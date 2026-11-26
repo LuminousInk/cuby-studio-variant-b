@@ -159,6 +159,8 @@ export class Engine {
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
     this.post.render(dt)
+    // the sub-pixel shear belongs to the render only: raycasts, labels and photo mode see the true projection
+    if (this.stillFrames > 2) this.camera.updateProjectionMatrix()
     this.adaptResolution(dt)
   }
 
