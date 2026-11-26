@@ -1,0 +1,11 @@
+(node:2880) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ lawn-chunks [opencode-go/deepseek-v4.1-flash] ok after 1 iter(s), 57s, out=7609 tok
+✔ editor-panel [opencode-go/deepseek-v4.1-flash] ok after 1 iter(s), 103s, out=13905 tok
+… furniture-batching iter 1 failed check (107s); feeding back 35 lines
+✔ nav-streamline [opencode-go/deepseek-v4.1-flash] ok after 1 iter(s), 162s, out=26074 tok
+✔ furniture-batching [opencode-go/deepseek-v4.1-flash] ok after 2 iter(s), 183s, out=10128 tok
+… plan-canvas iter 1 failed check (233s); feeding back 1 lines
+… plan-canvas iter 2 failed check (252s); feeding back 1 lines
+✔ plan-canvas [opencode-go/glm-5.3] ok after 3 iter(s), 313s, out=11063 tok
+✔ ui-time-of-day [opencode-go/glm-5.3] ok after 1 iter(s), 347s, out=47001 tok

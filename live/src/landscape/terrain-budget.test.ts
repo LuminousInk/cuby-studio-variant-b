@@ -1,0 +1,52 @@
+import '../test/domStub'
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { FIXTURE_HOMES as HOMES } from '../test/fixtures'
+import { MaterialLibrary } from '../engine/materials'
+import { buildHome } from '../builder/buildHome'
+import { makeGround, buildTerrain } from './terrain'
+
+// Acceptance test for the adaptive terrain grid: far fewer triangles, identical detail around the house.
+describe('terrain budget', () => {
+  const lib = new MaterialLibrary()
+  for (const spec of HOMES) {
+    it(`${spec.id}: keeps near detail, follows the ground far out, uses <= 35% of the triangles`, () => {
+      const ground = makeGround(spec.site)
+      const home = buildHome(spec, lib, ground)
+      const excl = [...home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
+      const t = buildTerrain(spec.site, ground, lib, excl)
+      const g = t.mesh.geometry
+      const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), nrm = g.getAttribute('normal')
+      const tris = (g.index ? g.index.count : pos.count) / 3
+      expect(tris, 'triangle budget (old uniform grid: 180000)').toBeLessThanOrEqual(Number(process.env.TERRAIN_BUDGET ?? 0.35) * 180000)
+      g.computeBoundingBox()
+      const b = g.boundingBox!
+      for (const [v, want] of [[b.min.x, -75], [b.max.x, 75], [b.min.z, -75], [b.max.z, 75]]) expect(Math.abs(v - want), 'extent stays a 150 m square on the origin').toBeLessThan(1e-3)
+      // every vertex of the original 0.5 m lattice within 24 m of the centre is still present
+      const have = new Set<string>()
+      for (let i = 0; i < pos.count; i++) have.add(`${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`)
+      let missing = 0
+      for (let x = -24; x <= 24.001; x += 0.5) for (let z = -24; z <= 24.001; z += 0.5) if (!have.has(`${Math.round(x * 1000)},${Math.round(z * 1000)}`)) missing++
+      expect(missing, 'original 0.5 m vertices missing within 24 m').toBe(0)
+      // heights come from the ground function, uv = (x, -z) in metres, unit normals
+      const n = new THREE.Vector3()
+      for (let i = 0; i < pos.count; i += 5) {
+        expect(Math.abs(pos.getY(i) - ground(pos.getX(i), pos.getZ(i)))).toBeLessThan(1e-4)
+        expect(Math.abs(uv.getX(i) - pos.getX(i)) + Math.abs(uv.getY(i) + pos.getZ(i))).toBeLessThan(1e-4)
+        expect(Math.abs(n.fromBufferAttribute(nrm, i).length() - 1)).toBeLessThan(1e-3)
+      }
+      // beyond the detailed zone the surface still follows the ground closely
+      const ray = new THREE.Raycaster(), probe = new THREE.Mesh(g)
+      let worst = 0
+      for (let k = 0; k < 160; k++) {
+        const a = k * 2.39996, r = 25 + (k * 7.3) % 48
+        const x = Math.cos(a) * r, z = Math.sin(a) * r
+        ray.set(new THREE.Vector3(x, 500, z), new THREE.Vector3(0, -1, 0))
+        const hit = ray.intersectObject(probe)[0]
+        expect(hit, `surface exists at ${x.toFixed(1)},${z.toFixed(1)}`).toBeTruthy()
+        worst = Math.max(worst, Math.abs(hit.point.y - ground(x, z)))
+      }
+      expect(worst, 'max height error beyond 25 m (m)').toBeLessThan(0.06)
+    })
+  }
+})

@@ -1,0 +1,17 @@
+node_modules/
+live/dist/
+shots/
+packed/
+assets-unused/
+studio/
+assets-pipeline/.cache/
+assets-pipeline/.glb-*/
+assets-pipeline/*.log
+tools/oc/*.log
+*.best
+*.failed
+.DS_Store
+*.log
+tasks/*.log
+review*.md
+*.bundle

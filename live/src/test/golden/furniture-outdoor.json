@@ -1,0 +1,168 @@
+{
+ "lowPlanter": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "ceramic": {
+    "meshes": 1,
+    "tris": 1040,
+    "verts": 3120,
+    "checksum": 777.354
+   },
+   "leaf": {
+    "meshes": 2,
+    "tris": 1200,
+    "verts": 3600,
+    "checksum": 1975.88
+   },
+   "soil": {
+    "meshes": 1,
+    "tris": 288,
+    "verts": 864,
+    "checksum": 342.099
+   }
+  },
+  "bounds": [
+   -0.3,
+   0,
+   -0.3,
+   0.3,
+   0.5719000000000001,
+   0.3
+  ]
+ },
+ "outdoorChair": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "fabricAccent": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1747.559
+   },
+   "linen": {
+    "meshes": 1,
+    "tris": 1944,
+    "verts": 5832,
+    "checksum": 2062.904
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 4248,
+    "verts": 12744,
+    "checksum": 2883.715
+   }
+  },
+  "bounds": [
+   -0.43,
+   0,
+   -0.43,
+   0.43,
+   0.8758,
+   0.43
+  ]
+ },
+ "outdoorCoffeeTable": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 764,
+    "verts": 2292,
+    "checksum": 2442.185
+   },
+   "glass": {
+    "meshes": 1,
+    "tris": 48,
+    "verts": 144,
+    "checksum": 131.809
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 64,
+    "verts": 192,
+    "checksum": 153.108
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 2808,
+    "verts": 8424,
+    "checksum": 1976.428
+   }
+  },
+  "bounds": [
+   -0.54,
+   0,
+   -0.28,
+   0.54,
+   0.7168,
+   0.28
+  ]
+ },
+ "outdoorSofa": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "fabricAccent": {
+    "meshes": 1,
+    "tris": 1944,
+    "verts": 5832,
+    "checksum": 2795.2780000000002
+   },
+   "linen": {
+    "meshes": 1,
+    "tris": 3888,
+    "verts": 11664,
+    "checksum": 4125.808
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 4428,
+    "verts": 13284,
+    "checksum": 3086.739
+   }
+  },
+  "bounds": [
+   -1.05,
+   0,
+   -0.43,
+   1.05,
+   0.8758,
+   0.43
+  ]
+ },
+ "planterUrn": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "ceramic": {
+    "meshes": 1,
+    "tris": 1728,
+    "verts": 5184,
+    "checksum": 2974.664
+   },
+   "leaf": {
+    "meshes": 2,
+    "tris": 8120,
+    "verts": 24360,
+    "checksum": 36831.525
+   },
+   "soil": {
+    "meshes": 1,
+    "tris": 320,
+    "verts": 960,
+    "checksum": 887.866
+   }
+  },
+  "bounds": [
+   -0.53,
+   0,
+   -0.6262,
+   0.5791000000000001,
+   1.7026000000000001,
+   0.5575
+  ]
+ }
+}

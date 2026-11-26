@@ -1,0 +1,253 @@
+{
+ "house": {
+  "meshes": 26,
+  "instances": 26,
+  "byMat": {
+   "baseboard": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 1944,
+    "checksum": 4707.144
+   },
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 144,
+    "verts": 288,
+    "checksum": 332.064
+   },
+   "ceiling": {
+    "meshes": 1,
+    "tris": 18,
+    "verts": 34,
+    "checksum": 196.922
+   },
+   "concrete": {
+    "meshes": 1,
+    "tris": 54,
+    "verts": 108,
+    "checksum": -1839.544
+   },
+   "deck": {
+    "meshes": 1,
+    "tris": 42,
+    "verts": 84,
+    "checksum": 1116.657
+   },
+   "door": {
+    "meshes": 1,
+    "tris": 72,
+    "verts": 144,
+    "checksum": 529.172
+   },
+   "fascia": {
+    "meshes": 1,
+    "tris": 26,
+    "verts": 52,
+    "checksum": 175.541
+   },
+   "floorTile": {
+    "meshes": 1,
+    "tris": 4,
+    "verts": 8,
+    "checksum": 43.856
+   },
+   "floorWood": {
+    "meshes": 1,
+    "tris": 14,
+    "verts": 26,
+    "checksum": 19.64
+   },
+   "foundation": {
+    "meshes": 1,
+    "tris": 128,
+    "verts": 254,
+    "checksum": 349.26800000000003
+   },
+   "frame": {
+    "meshes": 1,
+    "tris": 828,
+    "verts": 1656,
+    "checksum": 1853.924
+   },
+   "glass": {
+    "meshes": 1,
+    "tris": 42,
+    "verts": 84,
+    "checksum": 214.83
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 24,
+    "verts": 48,
+    "checksum": -479.731
+   },
+   "gutter": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 216,
+    "checksum": 1481.236
+   },
+   "post": {
+    "meshes": 2,
+    "tris": 96,
+    "verts": 192,
+    "checksum": 726.659
+   },
+   "railing": {
+    "meshes": 1,
+    "tris": 1116,
+    "verts": 2232,
+    "checksum": 5369.726
+   },
+   "roof": {
+    "meshes": 1,
+    "tris": 6,
+    "verts": 12,
+    "checksum": 41.141
+   },
+   "roofSeam": {
+    "meshes": 1,
+    "tris": 612,
+    "verts": 1224,
+    "checksum": 6591.243
+   },
+   "siding": {
+    "meshes": 1,
+    "tris": 34,
+    "verts": 52,
+    "checksum": 336.65000000000003
+   },
+   "soffit": {
+    "meshes": 1,
+    "tris": 4,
+    "verts": 8,
+    "checksum": 18.674
+   },
+   "solar": {
+    "meshes": 1,
+    "tris": 24,
+    "verts": 48,
+    "checksum": 75.011
+   },
+   "solarFrame": {
+    "meshes": 1,
+    "tris": 144,
+    "verts": 288,
+    "checksum": 441.231
+   },
+   "stone": {
+    "meshes": 1,
+    "tris": 20,
+    "verts": 24,
+    "checksum": 153.224
+   },
+   "stucco": {
+    "meshes": 1,
+    "tris": 58,
+    "verts": 68,
+    "checksum": 139.745
+   },
+   "wallInt": {
+    "meshes": 1,
+    "tris": 392,
+    "verts": 640,
+    "checksum": 2640.571
+   }
+  },
+  "bounds": [
+   -6.75,
+   -0.4,
+   -8.51,
+   6.8950000000000005,
+   5.4772,
+   7.312
+  ]
+ },
+ "colliders": 41,
+ "walkables": 7,
+ "rooms": [
+  [
+   "main",
+   0.45,
+   6
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ],
+  [
+   "main",
+   0.45,
+   4
+  ]
+ ],
+ "footprint": [
+  6,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4
+ ],
+ "terrain": {
+  "meshes": 9,
+  "instances": 9,
+  "byMat": {
+   "MeshStandardMaterial": {
+    "meshes": 8,
+    "tris": 9984,
+    "verts": 28741,
+    "checksum": 37102.399
+   },
+   "pavers": {
+    "meshes": 1,
+    "tris": 724,
+    "verts": 2172,
+    "checksum": -49986.643000000004
+   }
+  },
+  "bounds": [
+   -3000,
+   -1.0345,
+   -3000,
+   3000,
+   0.9945,
+   3000
+  ]
+ },
+ "groundSamples": [
+  -0.0846,
+  -0.0283,
+  0.1777,
+  0.1343,
+  0.0798
+ ]
+}

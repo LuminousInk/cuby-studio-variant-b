@@ -1,0 +1,28 @@
+{
+ "nightstand": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 12,
+    "verts": 36,
+    "checksum": 34.002
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 2616,
+    "verts": 7848,
+    "checksum": 1078.973
+   }
+  },
+  "bounds": [
+   -0.25,
+   0,
+   -0.2,
+   0.25,
+   0.52,
+   0.2
+  ]
+ }
+}

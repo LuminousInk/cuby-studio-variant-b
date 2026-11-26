@@ -1,0 +1,29 @@
+{
+ "root": "../live",
+ "defaults": {
+  "model": "opencode-go/glm-5.3",
+  "system": "You are a senior engineer working in a production TypeScript codebase: Vite + React 19 + three.js r187, strict TypeScript with verbatimModuleSyntax (type-only imports must use `import type`), no new npm dependencies. Work only in the files you are asked to output. Keep exported names and signatures other files use unless the task says otherwise. Prefer compact, clear code; keep comments that explain why. Output complete files."
+ },
+ "tasks": [
+  {
+   "id": "terrain-grid",
+   "model": "opencode-go/glm-5.3",
+   "thinking": 0,
+   "maxTokens": 60000,
+   "maxIters": 6,
+   "context": [
+    "src/landscape/terrain-budget.test.ts",
+    "src/model/spec.ts",
+    "src/builder/geo.ts"
+   ],
+   "outputs": [
+    "src/landscape/terrain.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/landscape/terrain-budget.test.ts"
+   ],
+   "instructions": "Replace the uniform terrain grid in buildTerrain (PlaneGeometry(150, 150, 300, 300) = 180,000 triangles) with an adaptive tensor-product grid that keeps exactly the same detail around the house and is much coarser far away:\n- x and z use the same sorted 1-D coordinate list: every 0.5 m from -24 to +24 inclusive (exactly the old lattice values, so near-house vertices are identical), then on each side steps that grow smoothly outward (each step at most 1.15x the previous, capped at 2.0 m) ending exactly at -75 and +75 (stretch the last few steps slightly so the ends land exactly).\n- Build the BufferGeometry directly: position (x, ground(x, z), z), uv = (x, -z) in metres, and an index with two triangles per cell wound so the faces point up (+y) like the old rotated PlaneGeometry (check with a cross product); then computeVertexNormals(). Keep the mesh name 'terrain', its material and receiveShadow.\n- Everything else in terrain.ts (makeGround, vnoise, lawnMaterial, the far horizon ring, beds, paths, drape/strip polygons, lawnAt, all exports and signatures) must behave exactly as now.\nThe acceptance test src/landscape/terrain-budget.test.ts (read it) must pass: at most 35% of the old triangle count, extent exactly +-75, every old 0.5 m lattice vertex within 24 m still present at the same height, uv = (x, -z), unit normals, and the surface beyond 25 m within 6 cm of ground(x, z). Reply with the complete file immediately."
+  }
+ ]
+}

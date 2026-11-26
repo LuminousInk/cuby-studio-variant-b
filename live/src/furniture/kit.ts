@@ -1,0 +1,165 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+// ---------------------------------------------------------------------------------------------
+// Furniture kit: the contract every procedural furniture generator follows.
+//
+//  * A generator is `(p: Params, m: FurnMats) => THREE.Group`.
+//  * Units are metres. The group's origin is the centre of the item's footprint ON THE FLOOR (y = 0).
+//  * The item FACES +Z (the side a person uses / sits on / looks at is toward +z). Back is -z.
+//  * Use ONLY materials from `m` (shared, palette-aware). Never create new materials except via
+//    `tinted(m.x, '#hex')` for small accents.
+//  * Every geometry must have UVs in metres (call `metreUV(geo)` after building primitives, or use
+//    the helpers below which already do). This keeps wood/fabric texture scale realistic.
+//  * Merge parts that share a material with `mergeByMaterial(parts)` to keep draw calls low.
+//  * All meshes cast and receive shadows (handled by `finish(group)`).
+// ---------------------------------------------------------------------------------------------
+
+export interface FurnMats {
+  fabric: THREE.Material // main upholstery (palette)
+  fabricAccent: THREE.Material // pillows, throws (palette accent)
+  linen: THREE.Material // bedding white/off-white
+  mattress: THREE.Material
+  leather: THREE.Material
+  wood: THREE.Material // light wood (oak), palette-independent
+  woodDark: THREE.Material // walnut
+  cabinet: THREE.Material // kitchen/bath cabinetry (palette)
+  counter: THREE.Material // countertops (palette)
+  tile: THREE.Material // backsplash / bath tile (palette)
+  brass: THREE.Material // fixtures metal (palette)
+  chrome: THREE.Material
+  blackMetal: THREE.Material
+  porcelain: THREE.Material // sinks, toilets, tubs
+  glass: THREE.Material // clear glass (shower screens etc.)
+  mirror: THREE.Material
+  ceramic: THREE.Material // pots, vases
+  rug: THREE.Material
+  glow: THREE.Material // emissive warm light (bulbs, lamp diffusers)
+  lampShade: THREE.Material // fabric shade (slightly emissive at night)
+  leaf: THREE.Material // generic plant leaf
+  soil: THREE.Material
+  stainless: THREE.Material // appliances
+}
+
+export type Params = Record<string, number | string | boolean | undefined>
+export type Generator = (p: Params, m: FurnMats) => THREE.Group
+
+export function num(p: Params, k: string, d: number): number { const v = p[k]; return typeof v === 'number' ? v : d }
+export function str(p: Params, k: string, d: string): string { const v = p[k]; return typeof v === 'string' ? v : d }
+export function bool(p: Params, k: string, d: boolean): boolean { const v = p[k]; return typeof v === 'boolean' ? v : d }
+
+/** Box-project UVs in metres (dominant-axis projection), works for any geometry. */
+export function metreUV(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo
+  g.computeVertexNormals()
+  const pos = g.getAttribute('position'), nrm = g.getAttribute('normal')
+  const uv = new Float32Array(pos.count * 2)
+  for (let i = 0; i < pos.count; i++) {
+    const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i))
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+    if (ny >= nx && ny >= nz) { uv[i * 2] = x; uv[i * 2 + 1] = z }
+    else if (nx >= nz) { uv[i * 2] = z; uv[i * 2 + 1] = y }
+    else { uv[i * 2] = x; uv[i * 2 + 1] = y }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  return g
+}
+
+export interface Part { geo: THREE.BufferGeometry; mat: THREE.Material }
+
+/** rounded box positioned by its centre; r = edge radius */
+export function rbox(w: number, h: number, d: number, r: number, x: number, y: number, z: number, mat: THREE.Material, rotY = 0): Part {
+  const rr = Math.max(0.0005, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4))
+  const g = new RoundedBoxGeometry(w, h, d, rr > 0.004 ? 3 : 1, rr)
+  if (rotY) g.rotateY(rotY)
+  g.translate(x, y, z)
+  return { geo: metreUV(g), mat }
+}
+
+/** plain box by centre */
+export function box(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, rotY = 0): Part {
+  const g = new THREE.BoxGeometry(w, h, d)
+  if (rotY) g.rotateY(rotY)
+  g.translate(x, y, z)
+  return { geo: metreUV(g), mat }
+}
+
+/** cylinder between two points */
+export function cyl(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, mat: THREE.Material, seg = 16): Part {
+  const dir = new THREE.Vector3().subVectors(b, a)
+  const len = dir.length()
+  const g = new THREE.CylinderGeometry(r1, r0, len, seg)
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()))
+  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
+  return { geo: metreUV(g), mat }
+}
+
+/** lathe (vases, lamp bases, basins): profile points (radius, height) */
+export function lathe(profile: [number, number][], x: number, y: number, z: number, mat: THREE.Material, seg = 32): Part {
+  const g = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg)
+  g.translate(x, y, z)
+  return { geo: metreUV(g), mat }
+}
+
+/** tube along a curve (faucet spouts, handles, cables) */
+export function tube(points: THREE.Vector3[], r: number, mat: THREE.Material, seg = 32): Part {
+  const curve = new THREE.CatmullRomCurve3(points)
+  const g = new THREE.TubeGeometry(curve, seg, r, 10, false)
+  return { geo: metreUV(g), mat }
+}
+
+/** soft cushion: rounded box with a slight crown on top (pillows, seat cushions, mattresses) */
+export function cushion(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, crown = 0.25, rotY = 0): Part {
+  const r = Math.min(h * 0.45, 0.06)
+  const g = new RoundedBoxGeometry(w, h, d, 4, r)
+  const pos = g.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i)
+    const fx = 1 - Math.pow(Math.abs(px) / (w / 2), 2), fz = 1 - Math.pow(Math.abs(pz) / (d / 2), 2)
+    const k = Math.max(0, fx) * Math.max(0, fz)
+    // crown the top and bottom faces, pinch the middle seam slightly
+    pos.setY(i, py + Math.sign(py) * k * h * crown)
+  }
+  g.computeVertexNormals()
+  if (rotY) g.rotateY(rotY)
+  g.translate(x, y, z)
+  return { geo: metreUV(g), mat }
+}
+
+/** merge parts per material into one mesh each */
+export function mergeByMaterial(parts: Part[], name = 'item'): THREE.Group {
+  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  for (const p of parts) {
+    let g = p.geo
+    if (g.index) g = g.toNonIndexed()
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k)
+    const l = byMat.get(p.mat) ?? []
+    l.push(g)
+    byMat.set(p.mat, l)
+  }
+  const group = new THREE.Group()
+  group.name = name
+  for (const [mat, geos] of byMat) {
+    const merged = mergeGeometries(geos, false)
+    if (!merged) continue
+    const mesh = new THREE.Mesh(merged, mat)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  return group
+}
+
+/** clone a material with a different colour (cached per material+colour) */
+const tintCache = new Map<string, THREE.Material>()
+export function tinted(mat: THREE.Material, color: string): THREE.Material {
+  const key = mat.uuid + color
+  let m = tintCache.get(key)
+  if (!m) {
+    m = mat.clone()
+    if ((m as THREE.MeshStandardMaterial).color) (m as THREE.MeshStandardMaterial).color.set(color)
+    tintCache.set(key, m)
+  }
+  return m
+}

@@ -1,0 +1,39 @@
+{
+ "root": "../live",
+ "defaults": {
+  "model": "opencode-go/glm-5.3"
+ },
+ "tasks": [
+  {
+   "id": "plancanvas",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/model/spec.ts",
+    "src/editor/ops.ts",
+    "src/editor/footprints.ts"
+   ],
+   "outputs": [
+    "src/editor/PlanCanvas.tsx"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 110000,
+   "instructions": "Write src/editor/PlanCanvas.tsx: a React 19 + TypeScript component that renders an interactive 2D floor plan editor on an HTML <canvas> (HiDPI aware via devicePixelRatio) for the HomeSpec format shown in spec.ts, using ONLY the pure operations exported from ops.ts (import them) and footprintOf from footprints.ts.\n\nExports:\n  export type Tool = 'select' | 'wall' | 'window' | 'door' | 'slider' | 'opening' | 'furniture'\n  export interface Selection { kind: 'corner' | 'wall' | 'opening' | 'room' | 'furniture'; id: string; wallId?: string }\n  export function PlanCanvas(props: {\n    spec: HomeSpec; levelId: string; tool: Tool; furnitureType?: string;\n    selection: Selection | null; onSelect: (s: Selection | null) => void;\n    onChange: (spec: HomeSpec, commit: boolean) => void; // commit=false while dragging (live preview), true on pointerup / discrete edits\n    onDelete?: () => void; className?: string\n  }): JSX.Element  (return type can be inferred)\n\nCoordinates: plan x -> screen x, plan z -> screen y (z grows downward on screen; the front of the house is at the bottom). Keep a view transform {scale (px per metre), ox, oy}. Fit the whole level (corners + furniture + platforms of spec) into the canvas with 24px padding on mount, whenever levelId or spec.id changes, and when a small 'Fit' button (absolutely positioned top-right inside a wrapper div) is pressed. The wrapper div fills its parent (position:relative; width/height 100%); the canvas fills the wrapper and resizes with a ResizeObserver.\n\nDrawing (dark theme, redraw with requestAnimationFrame when anything changes):\n- background #111413; grid: 0.5 m minor lines rgba(255,255,255,0.045), 1 m major rgba(255,255,255,0.085) (skip minor lines when scale < 18).\n- spec.platforms: dashed outlines rgba(233,211,166,0.45) with light fill rgba(233,211,166,0.05); spec.roofs (rectangles x,z,w,d): faint dashed rgba(255,255,255,0.12).\n- rooms of the level: filled polygons rgba(233,211,166,0.07); room name (uppercase, 11px, letterSpacing via manual spacing not required) + area in m\u00b2 and sq ft at the centroid (rgba(244,242,236,0.8)); selected room fill rgba(233,211,166,0.18).\n- walls: draw each wall as a filled quad (thickness = wall.thickness ?? (wall.outside ? 0.32 : 0.12) metres) from corner a to b, colour '#e8e5de' for exterior (wall.outside set) and '#a9a69f' for interior, selected wall '#e9d3a6'. Then draw openings as gaps: for each opening, clear a rectangle across the wall over [at - width/2, at + width/2] (fill with the room/background colour #111413 then overlay symbols): window: two thin parallel lines along the wall; slider: two offset thin lines each spanning 55% of the width; door: a leaf line perpendicular to the wall of length=width from the hinge end plus a quarter-circle swing arc; garage: dashed line; opening: nothing. Selected opening: accent '#e9d3a6'.\n- corners: 4px dots (radius 5 when hovered/selected) in '#e9d3a6' when selected, 'rgba(255,255,255,0.6)' otherwise; only draw corner dots when tool is 'select' or 'wall'.\n- furniture of the level (items whose level is undefined or equals levelId): rotated rectangles (footprintOf(type, p)), rotation rot degrees about Y where rot 0 faces +z (screen down) -> on screen rotate by -rot degrees; stroke rgba(255,255,255,0.55), fill rgba(255,255,255,0.06); a short line marking the front edge (+z side). Selected: stroke '#e9d3a6', label with the type name.\n- when a wall is selected, draw its length label (e.g. \"4.80 m \u00b7 15'9\\\"\") centred beside it.\n- wall tool preview: rubber-band line from the start point to the snapped cursor with its live length.\n\nInteraction (Pointer Events; support mouse, pen and touch; call preventDefault where needed; set touch-action:none on the canvas):\n- Hit testing (select tool), priority: corner within 12 px -> opening (point within the wall's thickness band and within the opening span) -> furniture (point inside its rotated rect) -> wall (distance to centreline < thickness/2 + 6px/scale) -> room (point in polygon) -> nothing (onSelect(null)).\n- Dragging a selected/hit corner: moveCorner(spec, levelId, id, p) with p snapped to 0.05 m, plus alignment snapping: if |p.x - other.x| < 0.15 m for any other corner use other.x (same for z); call onChange(next, false) during the drag and onChange(last, true) on pointerup. Always compute from the spec captured at drag start, never accumulate.\n- Dragging furniture: updateFurniture(spec, id, { x, z }) snapped to 0.05 (keep the grab offset).\n- Dragging an opening: updateOpening(spec, levelId, wallId, id, { at }) along its wall (project the pointer onto the wall).\n- Empty-space drag (select tool) pans; mouse wheel zooms around the cursor (scale clamp 6..400 px/m); two-pointer pinch zooms and pans; middle/right mouse drag pans in any tool.\n- wall tool: first click sets the start (snap to an existing corner within 12px via nearestCorner, else snap 0.05 m and alignment); each next click calls addWall(spec, levelId, start, end) with start/end as corner ids when snapped to corners else points, commits (onChange(next, true)) and continues from the end point; Escape, double-click or right-click ends the chain.\n- window/door/slider/opening tools: a click within 0.5 m of a wall: addOpening(spec, levelId, wall.id, at, kind) (kind = tool) -> onChange(next, true) and onSelect({ kind: 'opening', id, wallId }).\n- furniture tool: a click places addFurniture(spec, { type: furnitureType, x, z, rot: 0, level: levelId }) -> onChange(next, true) and select it.\n- Keyboard (window listener while mounted): Delete/Backspace -> props.onDelete?.(); Escape -> cancel wall chain / onSelect(null).\nKeep everything in one file, no external dependencies besides react and the given modules. Use useRef/useEffect/useState appropriately; avoid re-creating listeners every render (store props in a ref). Strict TypeScript, no unused variables."
+  },
+  {
+   "id": "opstest",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/model/spec.ts",
+    "src/editor/ops.ts"
+   ],
+   "outputs": [
+    "src/editor/ops.test.ts"
+   ],
+   "check": "test:src/editor/ops.test.ts",
+   "maxIters": 4,
+   "maxTokens": 80000,
+   "instructions": "Write vitest unit tests (import { describe, it, expect } from 'vitest') for src/editor/ops.ts using a small hand-built HomeSpec fixture (one level, a 6 x 4 m rectangular room with 4 exterior walls going a->b around the room, one interior wall, one window, one piece of furniture, one roof). Cover: moveCorner returns a new object and leaves the input untouched; splitWall creates two walls whose lengths sum to the original, keeps each opening on the correct new wall with its absolute position preserved (at adjusted for the second wall), and inserts the new corner into room polygons between the original corners; addOpening clamps an opening that would overflow the wall end; updateOpening clamps 'at'; deleteWall removes orphan corners; addFurniture/updateFurniture/deleteFurniture; History push/undo/redo/replace semantics including canUndo/canRedo; nearestWall returns the closest wall with t and at; nearestCorner respects the max distance; snap rounds to 0.05. Tests must pass against the given implementation (read it carefully)."
+  }
+ ]
+}

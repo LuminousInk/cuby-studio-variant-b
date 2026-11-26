@@ -1,0 +1,227 @@
+{
+ "root": "../live",
+ "defaults": {
+  "model": "opencode-go/glm-5.3",
+  "system": "You are a senior engineer working in a production TypeScript codebase: Vite + React 19 + three.js r187, strict TypeScript with verbatimModuleSyntax (type-only imports must use `import type`), no new npm dependencies. Work only in the files you are asked to output. Keep exported names and signatures other files use unless the task says otherwise. Prefer compact, clear code; keep comments that explain why. Output complete files."
+ },
+ "tasks": [
+  {
+   "id": "layout-woodland-modern",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/model/spec.ts",
+    "src/model/lint.ts",
+    "docs/layout/woodland-modern.md",
+    "docs/furniture-sizes.md"
+   ],
+   "outputs": [
+    "src/model/homes/woodland.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/test/lint-woodland-modern.test.ts"
+   ],
+   "maxIters": 7,
+   "maxTokens": 120000,
+   "instructions": "Fix the layout of the home in `src/model/homes/woodland.ts` so that the layout lint reports nothing (the checker runs src/test/lint-woodland-modern.test.ts and feeds its output back to you).\n\nRead first:\n- docs/layout/woodland-modern.md \u2014 every room, wall (centre line, thickness) and opening (world centre and span), every current item with its world footprint corners and height, and the current lint violations.\n- docs/furniture-sizes.md \u2014 the measured size and local bounds of every furniture type and the placement conventions (rot, front = local +z, absolute y, art origin at its bottom-centre with its back at local z = 0, tabletop items, kitchenRun p.uppers, vanity p.mirror).\n- src/model/lint.ts \u2014 the exact rules.\n\nThe lint checks: furniture must not stick into walls (> 3 cm), overlap other furniture, block door clearances (0.85 m deep on both sides of every door; for wide sliders/openings one 0.9 m lane must stay clear) or stand in front of a window when taller than its sill; tabletop items (tableLamp, vase, books, potted plants with y) need a support whose top equals their y (\u00b14 cm); floor items must not carry a y that differs from the floor; art/mirrors must hang flat against a wall face facing into the room, never across a door/window span (+ margins), bottom \u2265 0.75 m, top below a flat ceiling, never behind furniture taller than their bottom; curtains must hang over a window/slider; every door must be reachable on foot from the entrances, every room \u2265 50% walkable, every bed needs a walkable long side, desks/dressers/wardrobes/vanities/toilets/tubs/showers/kitchen runs/sofas/benches need a walkable front; wall joins: no wall ending in the middle of another wall, no collinear walls of different thickness meeting, no near-duplicate corners.\n\nHow to fix:\n- Furniture: move, rotate, re-size via params (len, w, \u2026), swap a type where sensible, set exact y for tabletop items (support floor + support height from the sizes table), and remove at most 10% of items (redundant decor only) \u2014 the home must stay fully furnished for each room's purpose (the test also requires \u2265 90% of the original item count). Keep the ids of kept items. Lay rooms out like an interior designer: bed headboard on a solid wall (not across a window unless the sill is above the headboard), a nightstand each side of the headboard, art centred above the headboard \u2265 0.25 m above it; a desk on a free wall with its chair, never jammed against a bed; sofa facing the TV / fireplace / view with the coffee table 0.4\u20130.45 m in front and a rug under the group; dining table with \u2265 0.9 m clear around it and its pendant (y: \"ceiling\") centred above it; kitchen runs along walls (p.uppers \"none\" where a window is behind them); island parallel to the run with a \u2265 1.0 m aisle, stools on the far side; vanity / toilet / tub / shower against walls with reachable fronts (vanity p.mirror false under a window); art centred over furniture or on the middle of a solid wall stretch at ~1.5 m centre height; outdoor furniture on the deck/terrace clear of doors and walls.\n- Wall joins: when a wall ends in the middle of another wall, split that other wall at the named corner into two walls (same properties; ids `<id>-a` and `<id>-b`; each opening goes to the half it falls in, its `at` re-based for the second half by subtracting the first half's length); when collinear walls meet with different thickness give both the thicker value (keep claddingFrom etc.); merge near-duplicate corners (keep one id, update every reference in walls and room polygons).\n- Change nothing else: corners (except merging), rooms, openings (other than re-basing on a split), roofs, platforms, stairs, site, views, finishes, facts stay as they are.\n\nOutput the complete file src/model/homes/woodland.ts."
+  },
+  {
+   "id": "layout-la-rebuild",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/model/spec.ts",
+    "src/model/lint.ts",
+    "docs/layout/la-rebuild.md",
+    "docs/furniture-sizes.md"
+   ],
+   "outputs": [
+    "src/model/homes/laRebuild.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/test/lint-la-rebuild.test.ts"
+   ],
+   "maxIters": 7,
+   "maxTokens": 120000,
+   "instructions": "Fix the layout of the home in `src/model/homes/laRebuild.ts` so that the layout lint reports nothing (the checker runs src/test/lint-la-rebuild.test.ts and feeds its output back to you).\n\nRead first:\n- docs/layout/la-rebuild.md \u2014 every room, wall (centre line, thickness) and opening (world centre and span), every current item with its world footprint corners and height, and the current lint violations.\n- docs/furniture-sizes.md \u2014 the measured size and local bounds of every furniture type and the placement conventions (rot, front = local +z, absolute y, art origin at its bottom-centre with its back at local z = 0, tabletop items, kitchenRun p.uppers, vanity p.mirror).\n- src/model/lint.ts \u2014 the exact rules.\n\nThe lint checks: furniture must not stick into walls (> 3 cm), overlap other furniture, block door clearances (0.85 m deep on both sides of every door; for wide sliders/openings one 0.9 m lane must stay clear) or stand in front of a window when taller than its sill; tabletop items (tableLamp, vase, books, potted plants with y) need a support whose top equals their y (\u00b14 cm); floor items must not carry a y that differs from the floor; art/mirrors must hang flat against a wall face facing into the room, never across a door/window span (+ margins), bottom \u2265 0.75 m, top below a flat ceiling, never behind furniture taller than their bottom; curtains must hang over a window/slider; every door must be reachable on foot from the entrances, every room \u2265 50% walkable, every bed needs a walkable long side, desks/dressers/wardrobes/vanities/toilets/tubs/showers/kitchen runs/sofas/benches need a walkable front; wall joins: no wall ending in the middle of another wall, no collinear walls of different thickness meeting, no near-duplicate corners.\n\nHow to fix:\n- Furniture: move, rotate, re-size via params (len, w, \u2026), swap a type where sensible, set exact y for tabletop items (support floor + support height from the sizes table), and remove at most 10% of items (redundant decor only) \u2014 the home must stay fully furnished for each room's purpose (the test also requires \u2265 90% of the original item count). Keep the ids of kept items. Lay rooms out like an interior designer: bed headboard on a solid wall (not across a window unless the sill is above the headboard), a nightstand each side of the headboard, art centred above the headboard \u2265 0.25 m above it; a desk on a free wall with its chair, never jammed against a bed; sofa facing the TV / fireplace / view with the coffee table 0.4\u20130.45 m in front and a rug under the group; dining table with \u2265 0.9 m clear around it and its pendant (y: \"ceiling\") centred above it; kitchen runs along walls (p.uppers \"none\" where a window is behind them); island parallel to the run with a \u2265 1.0 m aisle, stools on the far side; vanity / toilet / tub / shower against walls with reachable fronts (vanity p.mirror false under a window); art centred over furniture or on the middle of a solid wall stretch at ~1.5 m centre height; outdoor furniture on the deck/terrace clear of doors and walls.\n- Wall joins: when a wall ends in the middle of another wall, split that other wall at the named corner into two walls (same properties; ids `<id>-a` and `<id>-b`; each opening goes to the half it falls in, its `at` re-based for the second half by subtracting the first half's length); when collinear walls meet with different thickness give both the thicker value (keep claddingFrom etc.); merge near-duplicate corners (keep one id, update every reference in walls and room polygons).\n- Change nothing else: corners (except merging), rooms, openings (other than re-basing on a split), roofs, platforms, stairs, site, views, finishes, facts stay as they are.\n\nOutput the complete file src/model/homes/laRebuild.ts."
+  },
+  {
+   "id": "layout-two-story",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/model/spec.ts",
+    "src/model/lint.ts",
+    "docs/layout/two-story.md",
+    "docs/furniture-sizes.md"
+   ],
+   "outputs": [
+    "src/model/homes/twoStory.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/test/lint-two-story.test.ts"
+   ],
+   "maxIters": 7,
+   "maxTokens": 120000,
+   "instructions": "Fix the layout of the home in `src/model/homes/twoStory.ts` so that the layout lint reports nothing (the checker runs src/test/lint-two-story.test.ts and feeds its output back to you).\n\nRead first:\n- docs/layout/two-story.md \u2014 every room, wall (centre line, thickness) and opening (world centre and span), every current item with its world footprint corners and height, and the current lint violations.\n- docs/furniture-sizes.md \u2014 the measured size and local bounds of every furniture type and the placement conventions (rot, front = local +z, absolute y, art origin at its bottom-centre with its back at local z = 0, tabletop items, kitchenRun p.uppers, vanity p.mirror).\n- src/model/lint.ts \u2014 the exact rules.\n\nThe lint checks: furniture must not stick into walls (> 3 cm), overlap other furniture, block door clearances (0.85 m deep on both sides of every door; for wide sliders/openings one 0.9 m lane must stay clear) or stand in front of a window when taller than its sill; tabletop items (tableLamp, vase, books, potted plants with y) need a support whose top equals their y (\u00b14 cm); floor items must not carry a y that differs from the floor; art/mirrors must hang flat against a wall face facing into the room, never across a door/window span (+ margins), bottom \u2265 0.75 m, top below a flat ceiling, never behind furniture taller than their bottom; curtains must hang over a window/slider; every door must be reachable on foot from the entrances, every room \u2265 50% walkable, every bed needs a walkable long side, desks/dressers/wardrobes/vanities/toilets/tubs/showers/kitchen runs/sofas/benches need a walkable front; wall joins: no wall ending in the middle of another wall, no collinear walls of different thickness meeting, no near-duplicate corners.\n\nHow to fix:\n- Furniture: move, rotate, re-size via params (len, w, \u2026), swap a type where sensible, set exact y for tabletop items (support floor + support height from the sizes table), and remove at most 10% of items (redundant decor only) \u2014 the home must stay fully furnished for each room's purpose (the test also requires \u2265 90% of the original item count). Keep the ids of kept items. Lay rooms out like an interior designer: bed headboard on a solid wall (not across a window unless the sill is above the headboard), a nightstand each side of the headboard, art centred above the headboard \u2265 0.25 m above it; a desk on a free wall with its chair, never jammed against a bed; sofa facing the TV / fireplace / view with the coffee table 0.4\u20130.45 m in front and a rug under the group; dining table with \u2265 0.9 m clear around it and its pendant (y: \"ceiling\") centred above it; kitchen runs along walls (p.uppers \"none\" where a window is behind them); island parallel to the run with a \u2265 1.0 m aisle, stools on the far side; vanity / toilet / tub / shower against walls with reachable fronts (vanity p.mirror false under a window); art centred over furniture or on the middle of a solid wall stretch at ~1.5 m centre height; outdoor furniture on the deck/terrace clear of doors and walls.\n- Wall joins: when a wall ends in the middle of another wall, split that other wall at the named corner into two walls (same properties; ids `<id>-a` and `<id>-b`; each opening goes to the half it falls in, its `at` re-based for the second half by subtracting the first half's length); when collinear walls meet with different thickness give both the thicker value (keep claddingFrom etc.); merge near-duplicate corners (keep one id, update every reference in walls and room polygons).\n- Change nothing else: corners (except merging), rooms, openings (other than re-basing on a split), roofs, platforms, stairs, site, views, finishes, facts stay as they are.\n\nOutput the complete file src/model/homes/twoStory.ts."
+  },
+  {
+   "id": "layout-desert-694",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/model/spec.ts",
+    "src/model/lint.ts",
+    "docs/layout/desert-694.md",
+    "docs/furniture-sizes.md"
+   ],
+   "outputs": [
+    "src/model/homes/desertOne.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/test/lint-desert-694.test.ts"
+   ],
+   "maxIters": 7,
+   "maxTokens": 120000,
+   "instructions": "Fix the layout of the home in `src/model/homes/desertOne.ts` so that the layout lint reports nothing (the checker runs src/test/lint-desert-694.test.ts and feeds its output back to you).\n\nRead first:\n- docs/layout/desert-694.md \u2014 every room, wall (centre line, thickness) and opening (world centre and span), every current item with its world footprint corners and height, and the current lint violations.\n- docs/furniture-sizes.md \u2014 the measured size and local bounds of every furniture type and the placement conventions (rot, front = local +z, absolute y, art origin at its bottom-centre with its back at local z = 0, tabletop items, kitchenRun p.uppers, vanity p.mirror).\n- src/model/lint.ts \u2014 the exact rules.\n\nThe lint checks: furniture must not stick into walls (> 3 cm), overlap other furniture, block door clearances (0.85 m deep on both sides of every door; for wide sliders/openings one 0.9 m lane must stay clear) or stand in front of a window when taller than its sill; tabletop items (tableLamp, vase, books, potted plants with y) need a support whose top equals their y (\u00b14 cm); floor items must not carry a y that differs from the floor; art/mirrors must hang flat against a wall face facing into the room, never across a door/window span (+ margins), bottom \u2265 0.75 m, top below a flat ceiling, never behind furniture taller than their bottom; curtains must hang over a window/slider; every door must be reachable on foot from the entrances, every room \u2265 50% walkable, every bed needs a walkable long side, desks/dressers/wardrobes/vanities/toilets/tubs/showers/kitchen runs/sofas/benches need a walkable front; wall joins: no wall ending in the middle of another wall, no collinear walls of different thickness meeting, no near-duplicate corners.\n\nHow to fix:\n- Furniture: move, rotate, re-size via params (len, w, \u2026), swap a type where sensible, set exact y for tabletop items (support floor + support height from the sizes table), and remove at most 10% of items (redundant decor only) \u2014 the home must stay fully furnished for each room's purpose (the test also requires \u2265 90% of the original item count). Keep the ids of kept items. Lay rooms out like an interior designer: bed headboard on a solid wall (not across a window unless the sill is above the headboard), a nightstand each side of the headboard, art centred above the headboard \u2265 0.25 m above it; a desk on a free wall with its chair, never jammed against a bed; sofa facing the TV / fireplace / view with the coffee table 0.4\u20130.45 m in front and a rug under the group; dining table with \u2265 0.9 m clear around it and its pendant (y: \"ceiling\") centred above it; kitchen runs along walls (p.uppers \"none\" where a window is behind them); island parallel to the run with a \u2265 1.0 m aisle, stools on the far side; vanity / toilet / tub / shower against walls with reachable fronts (vanity p.mirror false under a window); art centred over furniture or on the middle of a solid wall stretch at ~1.5 m centre height; outdoor furniture on the deck/terrace clear of doors and walls.\n- Wall joins: when a wall ends in the middle of another wall, split that other wall at the named corner into two walls (same properties; ids `<id>-a` and `<id>-b`; each opening goes to the half it falls in, its `at` re-based for the second half by subtracting the first half's length); when collinear walls meet with different thickness give both the thicker value (keep claddingFrom etc.); merge near-duplicate corners (keep one id, update every reference in walls and room polygons).\n- Change nothing else: corners (except merging), rooms, openings (other than re-basing on a split), roofs, platforms, stairs, site, views, finishes, facts stay as they are.\n\nOutput the complete file src/model/homes/desertOne.ts."
+  },
+  {
+   "id": "layout-desert-1118",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/model/spec.ts",
+    "src/model/lint.ts",
+    "docs/layout/desert-1118.md",
+    "docs/furniture-sizes.md"
+   ],
+   "outputs": [
+    "src/model/homes/desertThree.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/test/lint-desert-1118.test.ts"
+   ],
+   "maxIters": 7,
+   "maxTokens": 120000,
+   "instructions": "Fix the layout of the home in `src/model/homes/desertThree.ts` so that the layout lint reports nothing (the checker runs src/test/lint-desert-1118.test.ts and feeds its output back to you).\n\nRead first:\n- docs/layout/desert-1118.md \u2014 every room, wall (centre line, thickness) and opening (world centre and span), every current item with its world footprint corners and height, and the current lint violations.\n- docs/furniture-sizes.md \u2014 the measured size and local bounds of every furniture type and the placement conventions (rot, front = local +z, absolute y, art origin at its bottom-centre with its back at local z = 0, tabletop items, kitchenRun p.uppers, vanity p.mirror).\n- src/model/lint.ts \u2014 the exact rules.\n\nThe lint checks: furniture must not stick into walls (> 3 cm), overlap other furniture, block door clearances (0.85 m deep on both sides of every door; for wide sliders/openings one 0.9 m lane must stay clear) or stand in front of a window when taller than its sill; tabletop items (tableLamp, vase, books, potted plants with y) need a support whose top equals their y (\u00b14 cm); floor items must not carry a y that differs from the floor; art/mirrors must hang flat against a wall face facing into the room, never across a door/window span (+ margins), bottom \u2265 0.75 m, top below a flat ceiling, never behind furniture taller than their bottom; curtains must hang over a window/slider; every door must be reachable on foot from the entrances, every room \u2265 50% walkable, every bed needs a walkable long side, desks/dressers/wardrobes/vanities/toilets/tubs/showers/kitchen runs/sofas/benches need a walkable front; wall joins: no wall ending in the middle of another wall, no collinear walls of different thickness meeting, no near-duplicate corners.\n\nHow to fix:\n- Furniture: move, rotate, re-size via params (len, w, \u2026), swap a type where sensible, set exact y for tabletop items (support floor + support height from the sizes table), and remove at most 10% of items (redundant decor only) \u2014 the home must stay fully furnished for each room's purpose (the test also requires \u2265 90% of the original item count). Keep the ids of kept items. Lay rooms out like an interior designer: bed headboard on a solid wall (not across a window unless the sill is above the headboard), a nightstand each side of the headboard, art centred above the headboard \u2265 0.25 m above it; a desk on a free wall with its chair, never jammed against a bed; sofa facing the TV / fireplace / view with the coffee table 0.4\u20130.45 m in front and a rug under the group; dining table with \u2265 0.9 m clear around it and its pendant (y: \"ceiling\") centred above it; kitchen runs along walls (p.uppers \"none\" where a window is behind them); island parallel to the run with a \u2265 1.0 m aisle, stools on the far side; vanity / toilet / tub / shower against walls with reachable fronts (vanity p.mirror false under a window); art centred over furniture or on the middle of a solid wall stretch at ~1.5 m centre height; outdoor furniture on the deck/terrace clear of doors and walls.\n- Wall joins: when a wall ends in the middle of another wall, split that other wall at the named corner into two walls (same properties; ids `<id>-a` and `<id>-b`; each opening goes to the half it falls in, its `at` re-based for the second half by subtracting the first half's length); when collinear walls meet with different thickness give both the thicker value (keep claddingFrom etc.); merge near-duplicate corners (keep one id, update every reference in walls and room polygons).\n- Change nothing else: corners (except merging), rooms, openings (other than re-basing on a split), roofs, platforms, stairs, site, views, finishes, facts stay as they are.\n\nOutput the complete file src/model/homes/desertThree.ts."
+  },
+  {
+   "id": "lawn-chunks",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/landscape/lawn-golden.test.ts",
+    "src/engine/Engine.ts",
+    "src/engine/photo.ts"
+   ],
+   "outputs": [
+    "src/landscape/lawn.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/landscape/lawn-golden.test.ts"
+   ],
+   "maxIters": 5,
+   "maxTokens": 100000,
+   "instructions": "Make the lawn cheaper to draw without changing it. buildLawn currently returns one InstancedMesh holding every grass clump (up to 70,000) that is drawn in full whenever any part is on screen. Split it into square chunks (8 m) so the renderer can frustum-cull them:\n- buildLawn returns a THREE.Group named 'lawn' containing one InstancedMesh per non-empty chunk. Every chunk mesh is named 'lawnBlades' (the photo renderer skips that name), shares the same geometry and material (so the wind uniforms keep working), keeps castShadow/receiveShadow/frustumCulled settings of the current mesh except that frustumCulled must be true, and gets a boundingSphere computed from its own instances (computeBoundingSphere after the matrices are written) so culling works.\n- The clump placements must be identical (same random sequence and transforms), only partitioned into chunks: src/landscape/lawn-golden.test.ts sums all placements over every InstancedMesh in the returned object and must pass.\n- Return type becomes THREE.Group (Engine only adds it to the scene). Keep the LawnOpts and windUniforms exports and everything else in the file working as now; streamline the code where it helps."
+  },
+  {
+   "id": "furniture-batching",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/builder/buildHome.ts",
+    "src/builder/geo.ts",
+    "src/test/golden.ts",
+    "src/test/fixtures/index.ts",
+    "src/engine/models.ts"
+   ],
+   "outputs": [
+    "src/engine/batch.ts",
+    "src/furniture/catalog.ts",
+    "src/engine/batch.test.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/engine/batch.test.ts"
+   ],
+   "maxIters": 5,
+   "maxTokens": 110000,
+   "instructions": "Cut furniture draw calls. placeFurniture (src/furniture/catalog.ts) returns a group with one holder per item, each holding a few meshes (one per material), so a furnished house costs ~300 draw calls.\n1) Add src/engine/batch.ts exporting `batchByCluster(root: THREE.Object3D, clusterOf: (worldPos: THREE.Vector3) => string): THREE.Group`. It walks root's meshes (after root.updateMatrixWorld(true)), groups them by cluster (cluster of the mesh's world bounding-box centre) and, inside a cluster, by material object, and merges each group into one mesh with BufferGeometryUtils.mergeGeometries from 'three/examples/jsm/utils/BufferGeometryUtils.js' (world transforms baked in, relative to root's world matrix so the result can replace root's children). Only merge meshes that are plain THREE.Mesh (not Instanced/Skinned), have a single material, and whose attributes are all non-interleaved, non-normalized Float32 BufferAttributes; give every merged geometry the same attribute set (position, normal, uv \u2014 create zero uvs if missing, drop other attributes) and make all of them indexed (add a trivial Uint32 index when missing). Meshes that cannot be merged (e.g. loaded glTF models with quantized attributes) are kept as they are, re-parented under the result with their world transform. Merged meshes get castShadow/receiveShadow true and computed bounding spheres. The result is a THREE.Group named like root.\n2) In catalog.ts, placeFurniture gets an optional 5th parameter `opts: { batch?: boolean } = {}` (default batch true) and, when batching, returns batchByCluster(root, clusterOf) where clusterOf is the room the point is in (`${room.level}:${room.id}` using home.rooms and pointInPoly from '../builder/geo'), or `out:${Math.floor(x / 12)},${Math.floor(z / 12)}` outside the rooms. Keep the group name 'furniture'. Everything else in catalog.ts must keep working (CATALOG, makeItem, placeOne, baseHeight, furnitureTypes).\n3) Write src/engine/batch.test.ts (vitest, node; first line exactly `import '../test/domStub'`): for FIXTURE_HOMES[0] (import { FIXTURE_HOMES } from '../test/fixtures'), with `const lib = new MaterialLibrary()` (from '../engine/materials'), a flat ground `const ground = () => 0` (do NOT import landscape/terrain), `const home = buildHome(spec, lib, ground)`, build the furniture twice \u2014 placeFurniture(spec, lib, home, ground, { batch: false }) and with batching (glTF models fail to load under node and are skipped; that is fine) \u2014 and assert with stats() from '../test/golden' that the per-material triangle totals and the bounds are identical, and that the batched mesh count is at most 40% of the unbatched count."
+  },
+  {
+   "id": "nav-streamline",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/engine/Engine.ts",
+    "src/ui/App.tsx",
+    "src/ui/Joystick.tsx",
+    "src/engine/quality.ts"
+   ],
+   "outputs": [
+    "src/nav/Navigator.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 110000,
+   "instructions": "Streamline src/nav/Navigator.ts and remove per-frame garbage without changing behaviour: hoist every temporary THREE.Vector3/Vector2/Quaternion/Euler/Matrix4/Raycaster/array that is created inside update(), the pointer/touch/keyboard handlers, collision and floor-height code into reusable scratch objects (module- or instance-level); avoid closures and arrays allocated per frame; remove dead code and duplicated logic. Keep the public API exactly (class name, constructor signature, every public method/field/callback that Engine.ts and App.tsx use \u2014 see the context files) and all input behaviour identical: orbit, walk drag-look with pitch, tap-to-walk with the marker ring, joystick, pinch, WASD, wall collisions, BVH floor raycast, plan mode, flyTo/jumpTo, mode and room change callbacks."
+  },
+  {
+   "id": "ui-time-of-day",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/engine/Engine.ts",
+    "src/engine/sky.ts",
+    "src/ui/PhotoPanel.tsx",
+    "src/editor/EditorPanel.tsx",
+    "src/model/spec.ts",
+    "src/model/homes/index.ts"
+   ],
+   "outputs": [
+    "src/ui/App.tsx",
+    "src/ui/state.ts",
+    "src/ui/styles.css",
+    "src/ui/icons.tsx",
+    "src/ui/parts.tsx"
+   ],
+   "check": "tsc",
+   "maxIters": 5,
+   "maxTokens": 120000,
+   "instructions": "1) Time-of-day control. The engine has a continuous clock (see Engine.ts and sky.ts): `engine.hour` (number), `engine.setHour(h)` (cheap; safe on every slider input), `engine.presetHour(t: TimeKey)`, `engine.events.onHour`, and in sky.ts `HOUR_MIN` (5), `HOUR_MAX` (22.5) and `formatHour(h)` (\"6:45 PM\"). Replace the time-preset buttons in the Design drawer with a proper control and make it easy to find:\n   - A sun/moon icon button in the top bar between the info and share buttons (aria-label \"Time of day\"; moon icon when the hour is before 6:00 or after 20:45) that toggles a compact floating card above the bottom dock; the Design drawer gets a \"Light\" section with the same control. The card shows the formatted time (large), a slider from HOUR_MIN to HOUR_MAX in 5-minute steps (44 px tall touch target, custom round thumb, track painted with a day gradient: deep blue night \u2192 amber sunrise \u2192 pale day sky \u2192 amber/rose dusk \u2192 night), and four chips: Morning (8:30), Midday (12:30), Golden hour (engine.presetHour('golden')), Night (21:45). While dragging call engine.setHour(h) (throttled to one call per animation frame) and commit the hour to React state when the drag ends; chips set it immediately. Close the card on outside tap.\n   - AppState gets `hour: number` instead of `time: TimeKey`. The share code in state.ts keeps its field layout; the time field becomes the hour as base-36 5-minute steps since 00:00 (prefix 'h', e.g. 'h' + steps.toString(36)); decoding an old code that holds a time key maps golden \u2192 19.7, day \u2192 12.5, dusk \u2192 20.6, night \u2192 21.6. A home without a code starts at the hour for its site.sky (same mapping).\n   - After a home loads apply the state's hour with engine.setHour (instead of setTime); switching homes resets the hour to the new home's default. Remove now-unused SKIES/TIMES/TimeKey usage from the UI.\n   - Match the existing visual language (dark glass panels, Chakra Petch, accent #e9d3a6; read styles.css) and add the needed CSS to styles.css; it must work at 360 px width without covering the joystick or the view chips.\n2) Load the editor and photo panels on demand: `const EditorPanel = lazy(() => import('../editor/EditorPanel').then((m) => ({ default: m.EditorPanel })))` and the same for PhotoPanel, rendered inside <Suspense fallback={null}>, so their code (PlanCanvas, fflate) leaves the initial bundle.\n3) Structural cleanup of App.tsx: move the Collection browser and the Design drawer into src/ui/parts.tsx as components with explicit props (markup and classNames identical). Never set React state from per-frame callbacks.\nKeep every existing className, aria-label, element order and behaviour other than what is described (automated UI checks rely on them)."
+  },
+  {
+   "id": "editor-panel",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/editor/ops.ts",
+    "src/engine/Engine.ts",
+    "src/ui/save.ts",
+    "src/furniture/catalog.ts",
+    "src/model/spec.ts"
+   ],
+   "outputs": [
+    "src/editor/EditorPanel.tsx"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 100000,
+   "instructions": "Streamline src/editor/EditorPanel.tsx without changing behaviour or markup: load fflate only when the user exports (`const { zipSync, strToU8 } = await import('fflate')` inside the export handler) so it leaves the editor chunk's static imports; remove duplicated logic and dead code; memoize handlers passed to children; keep the exported component name, its props type and every className/aria-label/text identical (App.tsx and automated checks depend on them)."
+  },
+  {
+   "id": "plan-canvas",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/editor/ops.ts",
+    "src/editor/footprints.ts",
+    "src/model/spec.ts",
+    "src/editor/EditorPanel.tsx"
+   ],
+   "outputs": [
+    "src/editor/PlanCanvas.tsx"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 120000,
+   "instructions": "Streamline src/editor/PlanCanvas.tsx (\u2248980 lines) without changing behaviour: factor repeated geometry/hit-testing/drawing code into small helpers, remove dead code and duplicated branches, avoid allocations inside the draw loop and pointer-move handlers, keep the same exports (PlanCanvas, Tool, Selection and the props type), the same drawing (colours, sizes, labels) and the same interactions (selection priority, corner/furniture/opening dragging with snapping, pan/zoom/pinch, wall chain tool, opening and furniture placement, keyboard handling, Fit button). Aim for a markedly shorter, clearer file."
+  }
+ ]
+}

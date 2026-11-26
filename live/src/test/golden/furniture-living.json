@@ -1,0 +1,264 @@
+{
+ "armchair": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 4296,
+    "verts": 12888,
+    "checksum": 4472.345
+   },
+   "fabricAccent": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1238.917
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 12.733
+   }
+  },
+  "bounds": [
+   -0.42500000000000004,
+   0,
+   -0.47500000000000003,
+   0.42500000000000004,
+   0.8442000000000001,
+   0.47500000000000003
+  ]
+ },
+ "coffeeTable": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "ceramic": {
+    "meshes": 1,
+    "tris": 720,
+    "verts": 2160,
+    "checksum": 1576.998
+   },
+   "fabricAccent": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 131.05
+   },
+   "linen": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 143.082
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 2464,
+    "verts": 7392,
+    "checksum": 2456.847
+   }
+  },
+  "bounds": [
+   -0.625,
+   0,
+   -0.35000000000000003,
+   0.625,
+   0.42350000000000004,
+   0.35000000000000003
+  ]
+ },
+ "floorLamp": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 752,
+    "verts": 2256,
+    "checksum": 278.307
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 80,
+    "verts": 240,
+    "checksum": 421.296
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 432,
+    "verts": 1296,
+    "checksum": 2385.353
+   },
+   "lampShade": {
+    "meshes": 1,
+    "tris": 336,
+    "verts": 1008,
+    "checksum": 1983.361
+   }
+  },
+  "bounds": [
+   -0.19,
+   0,
+   -0.19,
+   0.19,
+   1.6,
+   0.19
+  ]
+ },
+ "mediaConsole": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "wood": {
+    "meshes": 1,
+    "tris": 4324,
+    "verts": 12972,
+    "checksum": 8402.264000000001
+   },
+   "woodDark": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 80.879
+   }
+  },
+  "bounds": [
+   -1,
+   0,
+   -0.21000000000000002,
+   1,
+   0.5,
+   0.20750000000000002
+  ]
+ },
+ "mediaConsole{\"tv\":true}": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 2,
+    "tris": 600,
+    "verts": 1800,
+    "checksum": 2344.318
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 4324,
+    "verts": 12972,
+    "checksum": 8402.264000000001
+   },
+   "woodDark": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 80.879
+   }
+  },
+  "bounds": [
+   -1,
+   0,
+   -0.21000000000000002,
+   1,
+   1.665,
+   0.20750000000000002
+  ]
+ },
+ "rug": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 416,
+    "verts": 1248,
+    "checksum": 31.448
+   },
+   "rug": {
+    "meshes": 1,
+    "tris": 524,
+    "verts": 1572,
+    "checksum": 35.317
+   }
+  },
+  "bounds": [
+   -1.4020000000000001,
+   0,
+   -1.002,
+   1.4020000000000001,
+   0.013000000000000001,
+   1.002
+  ]
+ },
+ "sofa": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 8184,
+    "verts": 24552,
+    "checksum": 8946.548
+   },
+   "fabricAccent": {
+    "meshes": 1,
+    "tris": 1944,
+    "verts": 5832,
+    "checksum": 2786.93
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 12.733
+   }
+  },
+  "bounds": [
+   -1.2,
+   0,
+   -0.49000000000000005,
+   1.2,
+   0.8418,
+   0.49000000000000005
+  ]
+ },
+ "tableLamp": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "brass": {
+    "meshes": 1,
+    "tris": 144,
+    "verts": 432,
+    "checksum": 193.985
+   },
+   "ceramic": {
+    "meshes": 1,
+    "tris": 720,
+    "verts": 2160,
+    "checksum": 395.672
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 432,
+    "verts": 1296,
+    "checksum": 740.2230000000001
+   },
+   "lampShade": {
+    "meshes": 1,
+    "tris": 288,
+    "verts": 864,
+    "checksum": 545.547
+   }
+  },
+  "bounds": [
+   -0.1,
+   0,
+   -0.1,
+   0.1,
+   0.55,
+   0.1
+  ]
+ }
+}

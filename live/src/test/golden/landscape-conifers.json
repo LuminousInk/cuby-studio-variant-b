@@ -1,0 +1,314 @@
+{
+ "fir_big#1": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 633.403
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 2484,
+    "verts": 3726,
+    "checksum": 37552.297
+   }
+  },
+  "bounds": [
+   -4.1792,
+   -2.3715,
+   -4.2834,
+   4.2465,
+   16.3886,
+   4.1957
+  ]
+ },
+ "fir_big#2": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 633.403
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 1956,
+    "verts": 2934,
+    "checksum": 30824.259000000002
+   }
+  },
+  "bounds": [
+   -4.101100000000001,
+   -2.0674,
+   -4.272600000000001,
+   4.238700000000001,
+   16.3886,
+   4.2321
+  ]
+ },
+ "fir_big_lo#1": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 633.403
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 2484,
+    "verts": 3726,
+    "checksum": 37552.297
+   }
+  },
+  "bounds": [
+   -4.1792,
+   -2.3715,
+   -4.2834,
+   4.2465,
+   16.3886,
+   4.1957
+  ]
+ },
+ "fir_big_lo#2": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 633.403
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 1956,
+    "verts": 2934,
+    "checksum": 30824.259000000002
+   }
+  },
+  "bounds": [
+   -4.101100000000001,
+   -2.0674,
+   -4.272600000000001,
+   4.238700000000001,
+   16.3886,
+   4.2321
+  ]
+ },
+ "pine_big#1": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 593.839
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 556,
+    "verts": 834,
+    "checksum": 11676.035
+   }
+  },
+  "bounds": [
+   -3.7547,
+   0,
+   -3.6577,
+   3.7194000000000003,
+   15.3886,
+   3.7206
+  ]
+ },
+ "pine_big#2": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 593.839
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 508,
+    "verts": 762,
+    "checksum": 11004.174
+   }
+  },
+  "bounds": [
+   -3.5095,
+   0,
+   -3.6068000000000002,
+   3.6511,
+   15.3886,
+   3.4709000000000003
+  ]
+ },
+ "pine_big_lo#1": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 593.839
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 556,
+    "verts": 834,
+    "checksum": 11676.035
+   }
+  },
+  "bounds": [
+   -3.7547,
+   0,
+   -3.6577,
+   3.7194000000000003,
+   15.3886,
+   3.7206
+  ]
+ },
+ "pine_big_lo#2": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 593.839
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 508,
+    "verts": 762,
+    "checksum": 11004.174
+   }
+  },
+  "bounds": [
+   -3.5095,
+   0,
+   -3.6068000000000002,
+   3.6511,
+   15.3886,
+   3.4709000000000003
+  ]
+ },
+ "fir_medium#1": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 297.107
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 2364,
+    "verts": 3546,
+    "checksum": 16936.507
+   }
+  },
+  "bounds": [
+   -1.9181000000000001,
+   -1.1315,
+   -1.9472,
+   1.9275,
+   7.8886,
+   1.9052
+  ]
+ },
+ "fir_medium#2": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 297.107
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 2472,
+    "verts": 3708,
+    "checksum": 16579.65
+   }
+  },
+  "bounds": [
+   -2.0396,
+   -1.3003,
+   -2.0128,
+   1.9988000000000001,
+   7.8886,
+   1.9969000000000001
+  ]
+ },
+ "fir_young#1": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 142.80700000000002
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 2280,
+    "verts": 3420,
+    "checksum": 7266.728
+   }
+  },
+  "bounds": [
+   -1.3882,
+   -0.8551000000000001,
+   -1.3485,
+   1.4083,
+   3.9886000000000004,
+   1.4317
+  ]
+ },
+ "fir_young#2": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "bark": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 70,
+    "checksum": 142.80700000000002
+   },
+   "foliage": {
+    "meshes": 1,
+    "tris": 2100,
+    "verts": 3150,
+    "checksum": 6562.152
+   }
+  },
+  "bounds": [
+   -1.3469,
+   -0.7976000000000001,
+   -1.314,
+   1.3465,
+   3.9886000000000004,
+   1.3381
+  ]
+ }
+}

@@ -1,0 +1,128 @@
+{
+ "root": "../live",
+ "defaults": {
+  "model": "opencode-go/glm-5.3"
+ },
+ "tasks": [
+  {
+   "id": "kitchen",
+   "model": "opencode-go/glm-5.3",
+   "outputs": [
+    "src/furniture/procedural/kitchen.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/kitchen.ts exporting:\n1) makeKitchenRun(p,m): a straight run of base cabinets along X against a wall at the back (-Z side). Params: len (3.6), depth (0.64), sinkAt (x offset of sink centre, default 0), rangeAt (x offset of cooktop centre, default len/2-0.6; use NaN-check: if param 'range' === false omit), fridge (boolean true: a 0.92 m wide tall fridge column at the +X end, included within len), uppers ('cabinets' | 'shelves' | 'none', default 'shelves'), backsplashH (0.55).\n   - base cabinets: toe kick 0.10 recessed 0.06, carcass to 0.87 high, slab doors/drawer fronts with 3 mm gaps (doors in m.cabinet), a 3-drawer stack next to the range, long slim bar pulls (m.brass) on drawers.\n   - countertop 0.03 thick (m.counter) with 0.02 front overhang, total height 0.91.\n   - undermount sink: a recessed basin cut visually into the counter (counter made from pieces around a rectangular hole 0.70 x 0.42, basin = open box in m.chrome or m.porcelain below), drain disc, and a gooseneck faucet (tube, m.brass) rising from the counter behind the sink with a lever handle. The faucet must touch the counter.\n   - cooktop: black glass slab (m.blackMetal, very thin) inset flush in the counter with 4 subtle burner rings (thin torus or rings in m.chrome low profile), and a range hood above: a plaster-style box hood (m.cabinet) 0.9 wide tapering, bottom at 1.55 m.\n   - backsplash: m.tile panel on the wall face from counter to counter+backsplashH, full run length minus the fridge.\n   - uppers 'shelves': two floating shelves (m.wood, 0.04 thick, 0.26 deep) at 1.45 and 1.85 with a few simple objects (bowls/jars as lathe in m.ceramic) ; 'cabinets': upper cabinets 0.35 deep from 1.45 to 2.30 with doors.\n   - fridge column: tall panel-ready fridge (m.cabinet doors, two pulls) height 2.2, plus a tall pantry panel feel.\n2) makeIsland(p,m): kitchen island centred at origin. Params: len (2.6), depth (1.05), seats (3), sink (false), waterfall (true).\n   - cabinet body on the -Z side (working side) with drawers facing -Z... NOTE: the island 'faces +Z' meaning the seating overhang (0.30 deep knee space) is on +Z; cabinets/drawers face -Z.\n   - countertop m.counter 0.04 thick; if waterfall, the counter material wraps down both X ends to the floor (0.04 thick end panels).\n   - small fluted/vertical-panel detail on the +Z face under the overhang (thin vertical battens in m.cabinet every 0.05 m).\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "bed",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "outputs": [
+    "src/furniture/procedural/bed.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/bed.ts exporting makeBed(p,m). The headboard is at -Z (against the wall), the foot at +Z.\nParams: size ('queen' 1.60x2.03 mattress | 'king' 1.93x2.03 | 'twin' 0.99x1.91; default 'queen'), style ('upholstered' | 'wood', default 'upholstered'), headH (1.15 total headboard height above floor), throw (true).\nParts:\n- platform frame 0.30 high with a 0.05 reveal and short legs, upholstered (m.fabric) or wood (m.wood), frame slightly larger than mattress (+0.08 each side, +0.06 foot).\n- headboard: upholstered panel with 2-4 subtle vertical channel tufts (separate rounded slabs with 4 mm gaps) or a wood slab; 0.09 thick, width = frame width.\n- mattress 0.24 thick (m.mattress), top at ~0.56.\n- duvet: a soft slab (m.linen) covering the mattress from 0.35 m below the headboard to the foot, draping 0.22 down the sides and the foot. Build it as a custom BufferGeometry grid (e.g. 40x60 segments) shaped like a draped sheet: flat-ish top with gentle low-frequency waves (amplitude 1-2 cm, use sin/cos noise), rounded fold over the mattress edges, hanging skirt that flares out 2-3 cm at the bottom. Give it thickness by duplicating as a closed shell or make it double-sided via a second slightly offset inverted layer. The duvet top folds back near the head (a turned-down band 0.30 wide).\n- pillows: 2 (twin: 1) sleeping pillows leaning against the headboard (cushion() rotated ~-15 degrees about X so they lean back), 2 euro shams (square 0.65, behind), 1 lumbar pillow in m.fabricAccent in front. Pillows must rest on the mattress / against the headboard, not float.\n- throw: if throw, a folded throw blanket band (m.fabricAccent) 0.55 deep across the foot of the duvet, draping over the sides, with 2-3 soft wave folds.\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "bath",
+   "model": "opencode-go/glm-5.3",
+   "outputs": [
+    "src/furniture/procedural/bath.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/bath.ts exporting:\n1) makeVanity(p,m): floating (wall-hung) vanity against the wall at -Z. Params: len (1.2), sinks (1 or 2), depth (0.52). Cabinet body 0.45 tall hung with its bottom at 0.38 above floor (m.cabinet) with 2 drawers per sink bay (3 mm gaps, integrated finger-pull groove = small recessed strip). Counter top m.counter 0.03 thick. Sinks: rectangular undermount basins (open box shells in m.porcelain) with the counter cut around them, plus wall-mounted faucets (m.brass) coming out of the wall above the backsplash. A mirror per sink (rounded-rectangle thin slab in m.mirror with a thin m.brass frame) bottom at 1.15, 0.6x0.85; a slim vertical sconce (m.brass body + m.glow diffuser cylinder) beside each mirror at 1.55 high. A floor-level LED under-glow is NOT needed.\n2) makeToilet(p,m): modern one-piece rimless toilet (m.porcelain) built from lathe/rounded boxes: bowl, seat & lid (soft rounded slab), tank against the wall at -Z, flush button (m.chrome). Footprint ~0.38 x 0.70, seat height 0.42.\n3) makeTub(p,m): freestanding oval soaking tub (m.porcelain), outer length 1.70 x 0.80, rim 0.58 high, thin rounded rim, inner basin (make a shell with real wall thickness: build outer and inner surfaces from a stretched lathe/elliptical profile), plus a floor-mounted tub filler faucet (m.brass tube) at the +X end standing on the floor.\n4) makeShower(p,m): walk-in shower against the -Z wall and -X wall corner: params w (1.2), d (0.9). A low shower tray (m.tile slab 0.03 high) with a linear drain (thin m.chrome strip), a fixed glass panel along +Z side (m.glass 0.01 thick, 0.9 wide, 2.0 high) with a thin m.blackMetal top support bar to the wall, a wall-mounted rain shower head (m.brass disc 0.25 diameter on an arm from the wall at 2.1 high) and a valve trim plate at 1.1.\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "living",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "outputs": [
+    "src/furniture/procedural/living.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/living.ts exporting:\n1) makeSofa(p,m): modern low sofa. Params: len (2.4), depth (0.98), seats (3), arm ('track' | 'slope', default 'track'). Base plinth (m.fabric, low, on a recessed wood base 0.04 high in m.wood), seat cushions per seat (cushion() with crown ~0.2, seat top at 0.43), back cushions (thicker, leaning back ~12 degrees), arms (rounded slabs 0.16 wide, top at 0.60), 2 throw pillows (m.fabricAccent, rotated slightly, resting in the corners).\n2) makeArmchair(p,m): matching lounge armchair 0.85 wide.\n3) makeCoffeeTable(p,m): params shape ('round' | 'oval' | 'rect', default 'oval'), len (1.25), wid (0.7), h (0.36). Solid thick top (0.06, generous edge radius) in m.wood or stone (param material 'wood'|'stone' -> m.counter), on a recessed plinth base. Add a small styling stack: two books (thin boxes in m.fabricAccent/m.linen) and a ceramic bowl (lathe m.ceramic) on top.\n4) makeMediaConsole(p,m): low console len 2.0 h 0.5 d 0.42 in m.wood with fluted doors (vertical half-round battens), plus a thin wall TV (if param tv true) 1.45 x 0.83 black glass (m.blackMetal) mounted above at 1.25 centre, 0.03 thick, positioned against the wall at -Z.\n5) makeFloorLamp(p,m): arc or straight floor lamp 1.6 high, black metal stem, linen drum shade (m.lampShade, open cylinder, double sided) with a glowing bulb (m.glow small sphere) inside; weighted round base.\n6) makeTableLamp(p,m): ceramic base (lathe, m.ceramic) + drum shade (m.lampShade) + bulb, 0.55 high.\n7) makeRug(p,m): params len (2.8), wid (2.0). Rounded-corner rectangle (radius 0.04) 0.012 thick (m.rug) with a 0.06 border band slightly raised 1 mm in m.fabric... keep the band subtle.\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "dining",
+   "model": "opencode-go/glm-5.3",
+   "outputs": [
+    "src/furniture/procedural/dining.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/dining.ts exporting:\n1) makeDiningTable(p,m): params len (2.2), wid (0.95), h (0.75), legs ('trestle' | 'four', default 'four'). Thick solid wood top 0.045 (m.wood) with eased edges; 'four' = slightly splayed square legs set in 0.08; 'trestle' = two slab legs + stretcher. \n2) makeDiningChair(p,m): Scandinavian dining chair (seat height 0.45, total 0.80): wood frame (m.wood) with round legs (cyl, slight taper), curved back rail (a bent board built from a TubeGeometry with rectangular feel or several boxes along an arc), upholstered seat pad (cushion in m.fabric).\n3) makeDiningSet(p,m): table + chairs around it: params len, wid, chairs (6). Chairs at both long sides (facing the table) and optionally ends; chairs tucked in slightly (seat front 0.08 under the table edge). Use makeDiningTable/makeDiningChair and position the groups.\n4) makePendant(p,m): params style ('dome' | 'globe' | 'cone', default 'dome'), dia (0.40), drop (0.9). A ceiling canopy disc (m.brass) at y=0, a thin cord (cyl r 0.003 m.blackMetal) going DOWN to the shade; the shade hangs with its top at y = -drop. Dome: lathe shell in m.brass outside (double sided feel by giving the lathe thickness: outer and inner profile) with m.lampShade-white inside and a glowing bulb (m.glow sphere) visible from below; globe: m.glow-ish opal sphere (use m.lampShade). NOTE: this item's origin is at the CEILING (y = 0 is the ceiling, everything hangs below, negative y).\n5) makeBarStool(p,m): counter stool, seat height 0.65, round upholstered seat (m.fabric or m.leather), 4 black metal legs with a foot ring.\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "outdoor",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "outputs": [
+    "src/furniture/procedural/outdoor.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/outdoor.ts exporting (modern teak patio set like a luxury catalogue):\n1) makeOutdoorSofa(p,m): params len (2.1), depth (0.86). Solid teak frame (m.wood tinted warm via tinted(m.wood,'#c89b6d')): thick square arms 0.08 wide x 0.62 high, slatted base, low legs; thick seat cushions (cushion(), m.linen, top at 0.44) and back cushions (m.linen, leaning ~15 degrees), 2 throw pillows (m.fabricAccent) in the corners.\n2) makeOutdoorChair(p,m): matching lounge chair 0.86 wide.\n3) makeOutdoorCoffeeTable(p,m): teak table 1.1 x 0.6 x 0.36 with a slatted top (slats 0.06 wide, 8 mm gaps) and a lower slatted shelf; a lantern (m.blackMetal frame + m.glass panes + m.glow candle) on top.\n4) makePlanterUrn(p,m): tall ceramic urn planter (lathe, m.ceramic tinted '#d9d2c4'), height param h (0.75), max diameter 0.48, with a soil disc (m.soil) just below the rim and an ornamental grass clump inside: 120-200 thin curved blades (each blade a narrow tapered strip with 4-6 segments, built as one BufferGeometry, material = tinted(m.leaf,'#7d8a52')), arching outward up to 0.9 m above the rim, plus 25 slender flower plumes (thin cylinders with a fuzzy tip made of small elongated ellipsoids, material tinted(m.leaf,'#d8c8a0')). Use a deterministic random generator (mulberry32 seeded by param seed, default 1).\n5) makeLowPlanter(p,m): wide low bowl planter (lathe) 0.6 diameter 0.35 high with a mounded small shrub made of ~60 small leaf clusters (icosahedrons scaled, m.leaf).\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "storage",
+   "model": "opencode-go/glm-5.3",
+   "outputs": [
+    "src/furniture/procedural/storage.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/storage.ts exporting:\n1) makeDresser(p,m): len 1.5, h 0.78, d 0.48, 6 drawers (2 columns x 3) slab fronts with 3 mm gaps and slim m.brass pulls, on a recessed plinth, m.wood.\n2) makeBench(p,m): end-of-bed bench len 1.3 d 0.42 h 0.45: upholstered cushion top (m.fabric) on a slim wood frame (m.wood).\n3) makeDesk(p,m): writing desk 1.3 x 0.6 x 0.75 with a thin top and one drawer, plus a desk chair (simple upholstered chair) tucked in, and a small desk lamp (black metal arm + m.glow).\n4) makeWardrobe(p,m): built-in closet front len (2.4) h (2.4) d (0.62): 4 tall slab doors (m.cabinet) with long vertical m.brass pulls, a top header panel and a toe kick.\n5) makeShelving(p,m): open bookcase len 1.6 h 2.0 d 0.35 in m.wood with 5 shelves, filled with 'books' (groups of thin boxes in m.linen, m.fabricAccent, m.woodDark, m.fabric tones with varied heights 0.18-0.28 and widths 0.02-0.04, some leaning) and a few objects (vases via lathe m.ceramic, a small plant ball m.leaf).\n6) makeFireplace(p,m): linear modern fireplace wall: params len (2.4), h (2.6). A plaster surround slab (use m.counter as stone) 0.35 deep, with a recessed firebox 1.4 wide x 0.45 high at 0.45 above floor: black interior (m.blackMetal), a bed of small pebbles (tiny spheres m.ceramic dark) and a flame strip (m.glow, two rows of thin tall triangles/planes with slight random heights), a thin hearth ledge below.\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  },
+  {
+   "id": "decor",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "outputs": [
+    "src/furniture/procedural/decor.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/decor.ts exporting:\n1) makeArt(p,m): framed artwork hung on a wall at -Z. Params: w (1.2), h (0.8), frame ('oak'|'black'|'none'), seed (1). Frame profile 0.035 wide 0.03 deep (m.wood or m.blackMetal), a white mat (m.linen) and the art itself: generate a THREE.CanvasTexture (document.createElement('canvas') 512px) painted as an abstract landscape (horizon line, soft layered hills in muted sage/sand/clay colours, sky gradient, gentle noise) with a MeshStandardMaterial using that texture (this is the ONLY allowed new material, roughness 0.9). The art's back touches z=0 (the wall); origin is at the bottom-centre of the frame but placed with y = 0 at the bottom edge (caller sets height).\n2) makeDownlight(p,m): recessed ceiling downlight: a 0.09 diameter m.glow disc flush 2 mm below y=0 with a thin m.porcelain trim ring (origin at ceiling, hangs at y<=0).\n3) makeCurtain(p,m): params w (2.4), h (2.6), open (0.3 = fraction gathered). Sheer linen drapery (m.linen) hanging from a thin black rod at y=h: a vertical pleated sheet built as a BufferGeometry grid where x follows a sine wave pleat pattern (pleat depth 0.04-0.06, period 0.14) with a gentle random sway at the bottom; two panels gathered to each side when open. Material is m.linen (the caller may swap to a translucent one). Hem floats 1 cm above the floor.\n4) makeBooks(p,m): a stack of 3-4 coffee-table books (thin rounded boxes in muted colours via tinted(m.linen, ...)).\n5) makeVase(p,m): ceramic vase (lathe) with 3-5 dried branches (thin tubes with a few small leaf blades) params h (0.45).\n6) makePlantPot(p,m): tall indoor plant (fiddle-leaf / olive style): a cylindrical ceramic pot (lathe m.ceramic), soil disc, a slim trunk (tube m.woodDark) branching into 3-4 stems, and 80-120 leaves (each leaf an elongated, slightly curved double-sided quad pair/ellipse geometry in m.leaf), total height param h (1.6).\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 48000
+  }
+ ]
+}

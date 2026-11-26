@@ -1,0 +1,178 @@
+{
+ "bed": {
+  "meshes": 8,
+  "instances": 8,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 7632,
+    "verts": 22896,
+    "checksum": -13985.012
+   },
+   "fabricAccent": {
+    "meshes": 2,
+    "tris": 4868,
+    "verts": 14604,
+    "checksum": 23778.138
+   },
+   "linen": {
+    "meshes": 3,
+    "tris": 11152,
+    "verts": 33456,
+    "checksum": 16569.185
+   },
+   "mattress": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1604.383
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 63.548
+   }
+  },
+  "bounds": [
+   -0.88,
+   0,
+   -1.622,
+   0.88,
+   1.1599000000000002,
+   1.0835000000000001
+  ]
+ },
+ "bed{\"size\":\"queen\"}": {
+  "meshes": 8,
+  "instances": 8,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 7632,
+    "verts": 22896,
+    "checksum": -13985.012
+   },
+   "fabricAccent": {
+    "meshes": 2,
+    "tris": 4868,
+    "verts": 14604,
+    "checksum": 23778.138
+   },
+   "linen": {
+    "meshes": 3,
+    "tris": 11152,
+    "verts": 33456,
+    "checksum": 16569.185
+   },
+   "mattress": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1604.383
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 63.548
+   }
+  },
+  "bounds": [
+   -0.88,
+   0,
+   -1.622,
+   0.88,
+   1.1599000000000002,
+   1.0835000000000001
+  ]
+ },
+ "bed{\"size\":\"king\"}": {
+  "meshes": 8,
+  "instances": 8,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 7632,
+    "verts": 22896,
+    "checksum": -13985.012
+   },
+   "fabricAccent": {
+    "meshes": 2,
+    "tris": 4868,
+    "verts": 14604,
+    "checksum": 23778.119
+   },
+   "linen": {
+    "meshes": 3,
+    "tris": 11152,
+    "verts": 33456,
+    "checksum": 16569.121
+   },
+   "mattress": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1604.383
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 63.548
+   }
+  },
+  "bounds": [
+   -1.0450000000000002,
+   0,
+   -1.622,
+   1.0450000000000002,
+   1.1599000000000002,
+   1.0833000000000002
+  ]
+ },
+ "bed{\"size\":\"twin\"}": {
+  "meshes": 8,
+  "instances": 8,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 7632,
+    "verts": 22896,
+    "checksum": -12710.764000000001
+   },
+   "fabricAccent": {
+    "meshes": 2,
+    "tris": 4868,
+    "verts": 14604,
+    "checksum": 22867.717
+   },
+   "linen": {
+    "meshes": 3,
+    "tris": 9208,
+    "verts": 27624,
+    "checksum": 20408.974000000002
+   },
+   "mattress": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1604.383
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 63.548
+   }
+  },
+  "bounds": [
+   -0.5750000000000001,
+   0,
+   -1.562,
+   0.5750000000000001,
+   1.1599000000000002,
+   1.0243
+  ]
+ }
+}

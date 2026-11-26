@@ -1,0 +1,23 @@
+{
+ "root": "../live",
+ "defaults": {
+  "model": "opencode-go/glm-5.3"
+ },
+ "tasks": [
+  {
+   "id": "kitchen",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "outputs": [
+    "src/furniture/procedural/kitchen.ts"
+   ],
+   "instructions": "Follow the contract in src/furniture/kit.ts exactly (origin = footprint centre on the floor, item faces +Z, metres, only materials from FurnMats, merge with mergeByMaterial). Use the helpers rbox/box/cyl/lathe/tube/cushion from kit.ts. Study nightstand.ts as the style reference.\nRealism matters: real-world proportions, small bevels/radii on visible edges (rbox r 0.003-0.02), shadow gaps between doors/drawers (3 mm), no z-fighting (keep coplanar faces >= 1 mm apart), nothing floating (everything touches the floor or its support). Keep each item under ~25k triangles.\nEach exported function signature: `export function makeXxx(p: Params, m: FurnMats): THREE.Group` and read params with num/str/bool defaults. Import types with `import type` where only used as types (verbatimModuleSyntax is on). Import THREE as `import * as THREE from 'three'` only if you use runtime values from it.\n\nWrite src/furniture/procedural/kitchen.ts exporting:\n1) makeKitchenRun(p,m): a straight run of base cabinets along X against a wall at the back (-Z side). Params: len (3.6), depth (0.64), sinkAt (x offset of sink centre, default 0), rangeAt (x offset of cooktop centre, default len/2-0.6; use NaN-check: if param 'range' === false omit), fridge (boolean true: a 0.92 m wide tall fridge column at the +X end, included within len), uppers ('cabinets' | 'shelves' | 'none', default 'shelves'), backsplashH (0.55).\n   - base cabinets: toe kick 0.10 recessed 0.06, carcass to 0.87 high, slab doors/drawer fronts with 3 mm gaps (doors in m.cabinet), a 3-drawer stack next to the range, long slim bar pulls (m.brass) on drawers.\n   - countertop 0.03 thick (m.counter) with 0.02 front overhang, total height 0.91.\n   - undermount sink: a recessed basin cut visually into the counter (counter made from pieces around a rectangular hole 0.70 x 0.42, basin = open box in m.chrome or m.porcelain below), drain disc, and a gooseneck faucet (tube, m.brass) rising from the counter behind the sink with a lever handle. The faucet must touch the counter.\n   - cooktop: black glass slab (m.blackMetal, very thin) inset flush in the counter with 4 subtle burner rings (thin torus or rings in m.chrome low profile), and a range hood above: a plaster-style box hood (m.cabinet) 0.9 wide tapering, bottom at 1.55 m.\n   - backsplash: m.tile panel on the wall face from counter to counter+backsplashH, full run length minus the fridge.\n   - uppers 'shelves': two floating shelves (m.wood, 0.04 thick, 0.26 deep) at 1.45 and 1.85 with a few simple objects (bowls/jars as lathe in m.ceramic) ; 'cabinets': upper cabinets 0.35 deep from 1.45 to 2.30 with doors.\n   - fridge column: tall panel-ready fridge (m.cabinet doors, two pulls) height 2.2, plus a tall pantry panel feel.\n2) makeIsland(p,m): kitchen island centred at origin. Params: len (2.6), depth (1.05), seats (3), sink (false), waterfall (true).\n   - cabinet body on the -Z side (working side) with drawers facing -Z... NOTE: the island 'faces +Z' meaning the seating overhang (0.30 deep knee space) is on +Z; cabinets/drawers face -Z.\n   - countertop m.counter 0.04 thick; if waterfall, the counter material wraps down both X ends to the floor (0.04 thick end panels).\n   - small fluted/vertical-panel detail on the +Z face under the overhang (thin vertical battens in m.cabinet every 0.05 m).\n",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": "tsc",
+   "maxIters": 4,
+   "maxTokens": 120000
+  }
+ ]
+}

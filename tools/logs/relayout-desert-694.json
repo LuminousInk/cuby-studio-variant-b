@@ -1,0 +1,590 @@
+{
+ "home": "desert-694",
+ "before": 2,
+ "after": 0,
+ "violations": [],
+ "rooms": [
+  {
+   "room": "living",
+   "name": "Living · Kitchen · Dining",
+   "kind": "living",
+   "candidates": 12,
+   "ms": 8574,
+   "before": {
+    "home": 2,
+    "room": [
+     "[overlap] flamp (floorLamp at -5.70, 2.85) overlaps plant-living (plantPot at -5.75, 2.55)"
+    ],
+    "walk": 0.547
+   },
+   "after": {
+    "home": 1,
+    "room": [],
+    "walk": 0.537,
+    "score": 9.178
+   },
+   "accepted": true,
+   "notes": [],
+   "mapBefore": "\n### Living · Kitchen · Dining (level main) — map x -6.65..0.70, z -3.60..3.60; column ticks at whole metres (last digit of x shown)\n```\n         6    5    4    3    2    1    0   \n         |    |    |    |    |    |    |   \n -3.5                                      \n -3.3  ###########WWWWWWWWWWWW#############\n -3.1  ###########WWWWWWWWWWWW#############\n -2.9  ##fffffffff......................#  \n -2.7  ##fffffffff......................#mm\n -2.5  ##fffffffff......................#mm\n -2.3  ##...............................#mm\n -2.1  ##...............................#mm\n -1.9  WW...............................#mm\n -1.7  WW...............................#mm\n -1.5  WW...............................#mm\n -1.3  ##...............................#  \n -1.1  ##.....gggggggggggg..............#  \n -0.9  ##.....gggggggggggg..............#  \n -0.7  ##.....gggggggggggg..............#  \n -0.5  ##.....gggggggggggg..............###\n -0.3  ##.....gggggggggggg..............D  \n -0.1  ##.....ggggggggggggaaa...........D  \n  0.1  DD......hhaaiiaajjbbbbb..........D  \n  0.3  DD......hhaaiiaajjbbbbb..........D  \n  0.5  DD.......aaaaaaaaabbbbb...ccc....D  \n  0.7  DD.......aaaaaaaaabbbbb...ccc....D  \n  0.9  DD.......aaaaaaaaabbbbb...ccc....D  \n  1.1  DD.......aaakkkkkkbbbbb...ccc....D  \n  1.3  DD.......aaakkkkkkbbbbb...ccc....#  \n  1.5  DD.......aaakkkkkkbbbbb...ccc....#  \n  1.7  DD.......aaakkkkkkbbbbb..........#  \n  1.9  DD.......aaakkkkkkbbbbb..........#  \n  2.1  DD.......aaakkkkkkaaaa...........#  \n  2.3  DDeee.......kkkkkk...............#  \n  2.5  DDeee.......kkkkkk...............#  \n  2.7  DDeee............................#ll\n  2.9  ##.dd............................#ll\n  3.1  #####WWWWWWWW#####WWWWWWWWWWWW######\n  3.3  #####WWWWWWWW#####WWWWWWWWWWWW######\n  3.5                                      \n```\nlegend: a=rug-living(rug), b=sofa(sofa), c=ctable(coffeeTable), d=flamp(floorLamp), e=plant-living(plantPot), f=krun(kitchenRun), g=island(island), h=stool1(barStool), i=stool2(barStool), j=stool3(barStool), k=dining(diningSet), l=plant-entry(plantPot), m=vanity(vanity)",
+   "mapAfter": "\n### Living · Kitchen · Dining (level main) — map x -6.65..0.70, z -3.60..3.60; column ticks at whole metres (last digit of x shown)\n```\n         6    5    4    3    2    1    0   \n         |    |    |    |    |    |    |   \n -3.5                                      \n -3.3  ###########WWWWWWWWWWWW#############\n -3.1  ###########WWWWWWWWWWWW#############\n -2.9  ##fffffffff......................#  \n -2.7  ##fffffffff......................#mm\n -2.5  ##fffffffff......................#mm\n -2.3  ##...............................#mm\n -2.1  ##...............................#mm\n -1.9  WW...............................#mm\n -1.7  WW...............................#mm\n -1.5  WW...............dd..............#mm\n -1.3  ##...............dd..............#  \n -1.1  ##.....ggggggggggggbbbbbbbbbb....#  \n -0.9  ##.....ggggggggggggbbbbbbbbbb....#  \n -0.7  ##.....ggggggggggggbbbbbbbbbb....#  \n -0.5  ##.....ggggggggggggbbbbbbbbbbaa..###\n -0.3  ##.....ggggggggggggbbbbbbbbbbaa..D  \n -0.1  ##.....ggggggggggggaaaaaaaaaaaa..D  \n  0.1  DD......hh..ii..jjaaaaaaaaaaaaa..D  \n  0.3  DD......hh..ii..jjaaaccccccaaaa..D  \n  0.5  DD...............aaaaccccccaaaa..D  \n  0.7  DD...............aaaaccccccaaaa..D  \n  0.9  DD...............aaaaaaaaaaaaaa..D  \n  1.1  DD...............aaaaaaaaaaaaaa..D  \n  1.3  DD...............aaaaaaaaaaaaaa..#  \n  1.5  DD......kkkkkkkk.aaaaaaaaaaaaaa..#  \n  1.7  DD......kkkkkkkk.aaaaaaaaaaaaaa..#  \n  1.9  DD......kkkkkkkk.................#  \n  2.1  DD......kkkkkkkk.................#  \n  2.3  DD......kkkkkkkk.................#  \n  2.5  DD......kkkkkkkk.................#  \n  2.7  DD.............................ee#ll\n  2.9  ##.............................ee#ll\n  3.1  #####WWWWWWWW#####WWWWWWWWWWWW######\n  3.3  #####WWWWWWWW#####WWWWWWWWWWWW######\n  3.5                                      \n```\nlegend: a=rug-living(rug), b=sofa(sofa), c=ctable(coffeeTable), d=flamp(floorLamp), e=plant-living(plantPot), f=krun(kitchenRun), g=island(island), h=stool1(barStool), i=stool2(barStool), j=stool3(barStool), k=dining(diningSet), l=plant-entry(plantPot), m=vanity(vanity)",
+   "top": [
+    {
+     "home": 1,
+     "room": 0,
+     "walk": 0.537,
+     "score": 9.178,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+     ],
+     "notes": []
+    },
+    {
+     "home": 1,
+     "room": 0,
+     "walk": 0.526,
+     "score": 8.828,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+     ],
+     "notes": []
+    },
+    {
+     "home": 1,
+     "room": 0,
+     "walk": 0.525,
+     "score": 8.657,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+     ],
+     "notes": []
+    },
+    {
+     "home": 1,
+     "room": 0,
+     "walk": 0.529,
+     "score": 8.514,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+     ],
+     "notes": []
+    },
+    {
+     "home": 1,
+     "room": 0,
+     "walk": 0.528,
+     "score": 8.389,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+     ],
+     "notes": []
+    },
+    {
+     "home": 1,
+     "room": 0,
+     "walk": 0.528,
+     "score": 8.389,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+     ],
+     "notes": []
+    }
+   ]
+  },
+  {
+   "room": "bed",
+   "name": "Bedroom",
+   "kind": "bed",
+   "candidates": 20,
+   "ms": 1649,
+   "before": {
+    "home": 1,
+    "room": [
+     "[in-wall] bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
+    ],
+    "walk": 0.422
+   },
+   "after": {
+    "home": 0,
+    "room": [],
+    "walk": 0.451,
+    "score": 8.293
+   },
+   "accepted": true,
+   "notes": [
+    "settled fixed bward (wardrobe): turned to face the room, back on wall 'w-bed-front'"
+   ],
+   "mapBefore": "\n### Bedroom (level main) — map x 2.10..6.65, z -3.60..3.60; column ticks at whole metres (last digit of x shown)\n```\n          3    44   55   66  \n          |    ||   ||   ||  \n -3.5                        \n -3.3 ################WWWW## \n -3.1 ################WWWW## \n -2.9  #..................## \n -2.7  #..................## \n -2.5 b#...ege............## \n -2.3 b#...eeeddddddddd...## \n -2.1 b#ccccccddddddddd...## \n -1.9 b#ccccccddddddddd...## \n -1.7  #ccccccddddddddd...## \n -1.5  #ccccccddddddddd...WW \n -1.3  #ccccccddddddddd...WW \n -1.1  #ccccccddddddddd...WW \n -0.9  #ccccccddddddddd...WW \n -0.7  #ccccccddddddddd...## \n -0.5 D##cccccddddddddd...## \n -0.3   ##.fhfddddddddd...## \n -0.1   .##fff............## \n  0.1   ..##..............## \n  0.3   ...##.............## \n  0.5   .kk.##............## \n  0.7   .kk..DD...........## \n  0.9 a ......DD..........WW \n  1.1 a .......DD....jjjjjWW \n  1.3 a ........##...jjjjjWW \n  1.5 a .........##..jjjjjWW \n  1.7 a ..........##.jjjjj## \n  1.9 a ...........##.....## \n  2.1 a ............##....## \n  2.3   ..iiiiiii....##...## \n  2.5   ..iiiiiii.....##..## \n  2.7   ..iiiiiii.......#.## \n  2.9   ..iiiiiii........### \n  3.1 #####DDDDDDDDDDDD##### \n  3.3 #####DDDDDDDDDDDD##### \n  3.5       lllll            \n```\nlegend: a=bench-entry(bench), b=shower(shower), c=bed(bed), d=brug(rug), e=ns1(nightstand), f=ns2(nightstand), g=lamp1(tableLamp), h=lamp2(tableLamp), i=bward(wardrobe), j=bchair(armchair), k=plant-bed(plantPot), l=lantern(outdoorCoffeeTable)",
+   "mapAfter": "\n### Bedroom (level main) — map x 2.10..6.65, z -3.60..3.60; column ticks at whole metres (last digit of x shown)\n```\n          3    44   55   66  \n          |    ||   ||   ||  \n -3.5                        \n -3.3 ################WWWW## \n -3.1 ################WWWW## \n -2.9  #.ge.cccccccc.hf.kk## \n -2.7  #.ee.cccccccc.ff.kk## \n -2.5 b#....cccccccc......## \n -2.3 b#....cccccccc......## \n -2.1 b#.dddddddddddddd...## \n -1.9 b#.dddddddddddddd...## \n -1.7  #.dddddddddddddd...## \n -1.5  #.dddddddddddddd...WW \n -1.3  #.dddddddddddddd...WW \n -1.1  #.dddddddddddddd...WW \n -0.9  #.dddddddddddddd...WW \n -0.7  #.dddddddddddddd...## \n -0.5 D##dddddddddddddd...## \n -0.3   ##................## \n -0.1   .##...............## \n  0.1   ..##..............## \n  0.3   ...##.............## \n  0.5   ....##............## \n  0.7   .....DD...........## \n  0.9 a ......DD..........WW \n  1.1 a .......DD....jjjjjWW \n  1.3 a ........##...jjjjjWW \n  1.5 a .........##..jjjjjWW \n  1.7 a ..........##.jjjjj## \n  1.9 a ...........##jjjjj## \n  2.1 a ............##....## \n  2.3   .............##...## \n  2.5   ..iiiiiii.....##..## \n  2.7   ..iiiiiii.......#.## \n  2.9   ..iiiiiii........### \n  3.1 #####DDDDDDDDDDDD##### \n  3.3 #####DDDDDDDDDDDD##### \n  3.5       lllll            \n```\nlegend: a=bench-entry(bench), b=shower(shower), c=bed(bed), d=brug(rug), e=ns1(nightstand), f=ns2(nightstand), g=lamp1(tableLamp), h=lamp2(tableLamp), i=bward(wardrobe), j=bchair(armchair), k=plant-bed(plantPot), l=lantern(outdoorCoffeeTable)",
+   "top": [
+    {
+     "home": 0,
+     "room": 0,
+     "walk": 0.451,
+     "score": 8.293,
+     "v": [],
+     "fresh": [],
+     "kept": [],
+     "notes": []
+    },
+    {
+     "home": 0,
+     "room": 0,
+     "walk": 0.44,
+     "score": 8.169,
+     "v": [],
+     "fresh": [],
+     "kept": [],
+     "notes": []
+    },
+    {
+     "home": 0,
+     "room": 0,
+     "walk": 0.433,
+     "score": 8.141,
+     "v": [],
+     "fresh": [],
+     "kept": [],
+     "notes": []
+    },
+    {
+     "home": 0,
+     "room": 0,
+     "walk": 0.442,
+     "score": 8.045,
+     "v": [],
+     "fresh": [],
+     "kept": [],
+     "notes": []
+    },
+    {
+     "home": 0,
+     "room": 0,
+     "walk": 0.439,
+     "score": 7.979,
+     "v": [],
+     "fresh": [],
+     "kept": [],
+     "notes": []
+    },
+    {
+     "home": 0,
+     "room": 0,
+     "walk": 0.438,
+     "score": 7.979,
+     "v": [],
+     "fresh": [],
+     "kept": [],
+     "notes": []
+    }
+   ]
+  }
+ ],
+ "furniture": [
+  {
+   "id": "rug-living",
+   "type": "rug",
+   "x": -1.65,
+   "z": 0.633,
+   "p": {
+    "len": 2.6,
+    "wid": 2.4
+   },
+   "rot": 0
+  },
+  {
+   "id": "sofa",
+   "type": "sofa",
+   "x": -1.65,
+   "z": -0.757,
+   "rot": 0,
+   "p": {
+    "len": 2
+   }
+  },
+  {
+   "id": "ctable",
+   "type": "coffeeTable",
+   "x": -1.65,
+   "z": 0.533,
+   "rot": 0,
+   "p": {
+    "shape": "oval"
+   }
+  },
+  {
+   "id": "lounge",
+   "type": "model:lounge_chair",
+   "x": -2.488,
+   "z": 1.984,
+   "rot": 150
+  },
+  {
+   "id": "flamp",
+   "type": "floorLamp",
+   "x": -2.866,
+   "z": -1.344,
+   "rot": 0
+  },
+  {
+   "id": "plant-living",
+   "type": "plantPot",
+   "x": -0.036,
+   "z": 2.734,
+   "p": {
+    "h": 1.6
+   },
+   "rot": 180
+  },
+  {
+   "id": "art-living",
+   "type": "art",
+   "x": 0.235,
+   "z": -1.735,
+   "y": 1.4,
+   "rot": -90,
+   "p": {
+    "w": 1,
+    "h": 1.2,
+    "seed": 6
+   }
+  },
+  {
+   "id": "krun",
+   "type": "kitchenRun",
+   "x": -5.05,
+   "z": -2.715,
+   "rot": 0,
+   "p": {
+    "len": 1.5,
+    "sinkAt": 0.2,
+    "rangeAt": -0.5,
+    "uppers": "cabinets",
+    "fridge": true
+   }
+  },
+  {
+   "id": "island",
+   "type": "island",
+   "x": -3.9,
+   "z": -0.6,
+   "rot": 0,
+   "p": {
+    "len": 2.4,
+    "seats": 3
+   }
+  },
+  {
+   "id": "stool1",
+   "type": "barStool",
+   "x": -4.7,
+   "z": 0.15,
+   "rot": 180
+  },
+  {
+   "id": "stool2",
+   "type": "barStool",
+   "x": -3.9,
+   "z": 0.15,
+   "rot": 180
+  },
+  {
+   "id": "stool3",
+   "type": "barStool",
+   "x": -3.1,
+   "z": 0.15,
+   "rot": 180
+  },
+  {
+   "id": "pend1",
+   "type": "pendant",
+   "x": -4.7,
+   "z": -0.6,
+   "y": "ceiling",
+   "p": {
+    "style": "dome",
+    "drop": 1.3
+   }
+  },
+  {
+   "id": "pend2",
+   "type": "pendant",
+   "x": -3.1,
+   "z": -0.6,
+   "y": "ceiling",
+   "p": {
+    "style": "dome",
+    "drop": 1.3
+   }
+  },
+  {
+   "id": "dining",
+   "type": "diningSet",
+   "x": -3.957,
+   "z": 1.931,
+   "rot": 90,
+   "p": {
+    "len": 1.2,
+    "wid": 0.85,
+    "chairs": 4
+   }
+  },
+  {
+   "id": "pend3",
+   "type": "pendant",
+   "x": -3.957,
+   "z": 1.931,
+   "y": "ceiling",
+   "p": {
+    "style": "globe",
+    "drop": 1.55
+   }
+  },
+  {
+   "id": "bench-entry",
+   "type": "bench",
+   "x": 2.15,
+   "z": 1.5,
+   "rot": -90
+  },
+  {
+   "id": "plant-entry",
+   "type": "plantPot",
+   "x": 0.65,
+   "z": 2.8,
+   "p": {
+    "h": 1.2
+   }
+  },
+  {
+   "id": "art-entry",
+   "type": "art",
+   "x": 0.37,
+   "z": 2,
+   "y": 1.35,
+   "rot": 90,
+   "p": {
+    "w": 0.9,
+    "h": 0.6,
+    "seed": 11
+   }
+  },
+  {
+   "id": "vanity",
+   "type": "vanity",
+   "x": 0.64,
+   "z": -2.05,
+   "rot": 90,
+   "p": {
+    "len": 1.4,
+    "sinks": 1
+   }
+  },
+  {
+   "id": "toilet",
+   "type": "toilet",
+   "x": 1.16,
+   "z": -2.66,
+   "rot": 0
+  },
+  {
+   "id": "shower",
+   "type": "shower",
+   "x": 2,
+   "z": -2.2,
+   "rot": -90,
+   "p": {
+    "w": 0.9,
+    "d": 0.9
+   }
+  },
+  {
+   "id": "bed",
+   "type": "bed",
+   "x": 4.09,
+   "z": -1.413,
+   "rot": 0,
+   "p": {
+    "size": "queen"
+   }
+  },
+  {
+   "id": "brug",
+   "type": "rug",
+   "x": 4.09,
+   "z": -1.233,
+   "rot": 0,
+   "p": {
+    "len": 2.65,
+    "wid": 1.8
+   }
+  },
+  {
+   "id": "ns1",
+   "type": "nightstand",
+   "x": 2.89,
+   "z": -2.835,
+   "rot": 0,
+   "p": {
+    "w": 0.5
+   }
+  },
+  {
+   "id": "ns2",
+   "type": "nightstand",
+   "x": 5.32,
+   "z": -2.835,
+   "rot": 0,
+   "p": {
+    "w": 0.5
+   }
+  },
+  {
+   "id": "lamp1",
+   "type": "tableLamp",
+   "x": 2.85,
+   "z": -2.835,
+   "y": 0.97
+  },
+  {
+   "id": "lamp2",
+   "type": "tableLamp",
+   "x": 5.28,
+   "z": -2.835,
+   "y": 0.97
+  },
+  {
+   "id": "bward",
+   "type": "wardrobe",
+   "x": 3.6,
+   "z": 2.725,
+   "rot": 180,
+   "p": {
+    "len": 1.5
+   }
+  },
+  {
+   "id": "bchair",
+   "type": "armchair",
+   "x": 5.61,
+   "z": 1.495,
+   "rot": -90
+  },
+  {
+   "id": "art-bed",
+   "type": "art",
+   "x": 4.09,
+   "z": -3.035,
+   "y": 1.81,
+   "rot": 0,
+   "p": {
+    "w": 1.4,
+    "h": 0.7,
+    "seed": 3
+   }
+  },
+  {
+   "id": "plant-bed",
+   "type": "plantPot",
+   "x": 5.822,
+   "z": -2.805,
+   "rot": -90,
+   "p": {
+    "h": 1.3
+   }
+  },
+  {
+   "id": "ochair-a",
+   "type": "outdoorChair",
+   "x": 2.8,
+   "z": 4.7,
+   "rot": 90
+  },
+  {
+   "id": "ochair-b",
+   "type": "outdoorChair",
+   "x": 4.7,
+   "z": 4.7,
+   "rot": -90
+  },
+  {
+   "id": "otable",
+   "type": "outdoorCoffeeTable",
+   "x": 3.75,
+   "z": 4.7,
+   "rot": 90
+  },
+  {
+   "id": "lantern",
+   "type": "outdoorCoffeeTable",
+   "x": 3.75,
+   "z": 3.6,
+   "rot": 0
+  },
+  {
+   "id": "urn1",
+   "type": "planterUrn",
+   "x": 1.7,
+   "z": 4.9,
+   "p": {
+    "h": 1.05,
+    "seed": 2
+   }
+  },
+  {
+   "id": "urn2",
+   "type": "planterUrn",
+   "x": 5.9,
+   "z": 5,
+   "p": {
+    "h": 0.65,
+    "seed": 6
+   }
+  },
+  {
+   "id": "osofa",
+   "type": "outdoorSofa",
+   "x": -7.9,
+   "z": 2,
+   "rot": 90,
+   "p": {
+    "len": 2
+   }
+  },
+  {
+   "id": "otable-w",
+   "type": "outdoorCoffeeTable",
+   "x": -7.1,
+   "z": 1.4,
+   "rot": 90
+  },
+  {
+   "id": "ochair-w",
+   "type": "outdoorChair",
+   "x": -7,
+   "z": 0.4,
+   "rot": 180
+  },
+  {
+   "id": "urn3",
+   "type": "planterUrn",
+   "x": -8.25,
+   "z": 0.25,
+   "p": {
+    "h": 0.7,
+    "seed": 4
+   }
+  }
+ ]
+}

@@ -1,0 +1,164 @@
+{
+ "barStool": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 1648,
+    "verts": 4944,
+    "checksum": 1267.189
+   },
+   "fabric": {
+    "meshes": 1,
+    "tris": 576,
+    "verts": 1728,
+    "checksum": 1402.3500000000001
+   }
+  },
+  "bounds": [
+   -0.17500000000000002,
+   -0.0013000000000000002,
+   -0.17500000000000002,
+   0.17500000000000002,
+   0.65,
+   0.17500000000000002
+  ]
+ },
+ "diningChair": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "fabricAccent": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1662.266
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 3156,
+    "verts": 9468,
+    "checksum": 4393.071
+   }
+  },
+  "bounds": [
+   -0.2218,
+   -0.002,
+   -0.28390000000000004,
+   0.2218,
+   0.7816000000000001,
+   0.21000000000000002
+  ]
+ },
+ "diningSet": {
+  "meshes": 13,
+  "instances": 13,
+  "byMat": {
+   "fabricAccent": {
+    "meshes": 6,
+    "tris": 5832,
+    "verts": 17496,
+    "checksum": 10336.812
+   },
+   "wood": {
+    "meshes": 7,
+    "tris": 19588,
+    "verts": 58764,
+    "checksum": 46374.92
+   }
+  },
+  "bounds": [
+   -1.4739,
+   -0.0032,
+   -0.8489,
+   1.4739,
+   0.7816000000000001,
+   0.8489
+  ]
+ },
+ "diningSet{\"seats\":6}": {
+  "meshes": 13,
+  "instances": 13,
+  "byMat": {
+   "fabricAccent": {
+    "meshes": 6,
+    "tris": 5832,
+    "verts": 17496,
+    "checksum": 10336.812
+   },
+   "wood": {
+    "meshes": 7,
+    "tris": 19588,
+    "verts": 58764,
+    "checksum": 46374.92
+   }
+  },
+  "bounds": [
+   -1.4739,
+   -0.0032,
+   -0.8489,
+   1.4739,
+   0.7816000000000001,
+   0.8489
+  ]
+ },
+ "diningTable": {
+  "meshes": 1,
+  "instances": 1,
+  "byMat": {
+   "wood": {
+    "meshes": 1,
+    "tris": 652,
+    "verts": 1956,
+    "checksum": 1770.803
+   }
+  },
+  "bounds": [
+   -1.1,
+   -0.0032,
+   -0.47500000000000003,
+   1.1,
+   0.75,
+   0.47500000000000003
+  ]
+ },
+ "pendant": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 72,
+    "verts": 216,
+    "checksum": -208.573
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 1112,
+    "verts": 3336,
+    "checksum": -3859.952
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 720,
+    "verts": 2160,
+    "checksum": -2929.202
+   },
+   "lampShade": {
+    "meshes": 1,
+    "tris": 864,
+    "verts": 2592,
+    "checksum": -3275.168
+   }
+  },
+  "bounds": [
+   -0.2,
+   -1.0672000000000001,
+   -0.2,
+   0.2,
+   -0.001,
+   0.2
+  ]
+ }
+}

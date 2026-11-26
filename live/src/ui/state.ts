@@ -1,0 +1,103 @@
+import type { Finishes, HomeSpec, SiteSpec } from '../model/spec'
+import { HOUR_MAX, HOUR_MIN } from '../engine/sky'
+import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
+
+export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro'
+
+export interface AppState {
+  homeId: string
+  finishes: Finishes
+  /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
+  hour: number
+  viewId: string | null
+}
+
+/** the hour a named sky maps to — a home without a share code opens at this hour */
+export function hourForSky(sky: SiteSpec['sky']): number {
+  if (sky === 'day') return 12.5
+  if (sky === 'night') return 21.6
+  if (sky === 'dusk' || sky === 'evening') return 20.6
+  return 19.7 // golden
+}
+
+// option lists in a fixed order: the share code stores indices into these
+export const FINISH_KEYS: (keyof Finishes)[] = ['siding', 'metal', 'stucco', 'roof', 'trim', 'frames', 'door', 'interior']
+export const OPTIONS: Record<keyof Finishes, string[]> = {
+  siding: Object.keys(SIDING_FINISHES),
+  metal: Object.keys(METAL_FINISHES),
+  stucco: Object.keys(STUCCO_FINISHES),
+  roof: Object.keys(METAL_FINISHES),
+  trim: Object.keys(TRIM_FINISHES),
+  frames: Object.keys(FRAME_COLORS),
+  door: Object.keys(DOOR_FINISHES),
+  interior: Object.keys(INTERIOR_PALETTES),
+}
+
+/** plain, artifact-safe share code: #cuby-<home>-<finish digits base36>-<h + hour in base-36 5-min steps>-<view> */
+export function encodeState(s: AppState): string {
+  const digits = FINISH_KEYS.map((k) => Math.max(0, OPTIONS[k].indexOf(s.finishes[k] as string)).toString(36)).join('')
+  const hour = 'h' + Math.round(s.hour * 12).toString(36)
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}`
+}
+
+export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
+  const c = code.replace(/^#/, '')
+  if (!c.startsWith('cuby-')) return null
+  const body = c.slice(5)
+  // home ids contain dashes: match the longest known id prefix
+  const home = [...homes].sort((a, b) => b.id.length - a.id.length).find((h) => body === h.id || body.startsWith(h.id + '-'))
+  if (!home) return null
+  const rest = body.slice(home.id.length + 1).split('-')
+  const finishes = { ...home.finishes }
+  const digits = rest[0] ?? ''
+  FINISH_KEYS.forEach((k, i) => {
+    const d = digits[i]
+    if (d === undefined) return
+    const v = OPTIONS[k][parseInt(d, 36)]
+    if (v) (finishes as Record<string, string>)[k] = v
+  })
+  return { homeId: home.id, finishes, hour: decodeHour(rest[1] ?? '', home), viewId: rest.slice(2).join('-') || null }
+}
+
+/** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */
+function decodeHour(field: string, home: HomeSpec): number {
+  if (field.startsWith('h')) {
+    const steps = parseInt(field.slice(1), 36)
+    if (Number.isFinite(steps)) return Math.min(HOUR_MAX, Math.max(HOUR_MIN, steps / 12))
+  }
+  if (field === 'day') return 12.5
+  if (field === 'dusk') return 20.6
+  if (field === 'night') return 21.6
+  return field === '' ? hourForSky(home.site.sky) : 19.7 // 'golden' and anything unrecognized
+}
+
+export function finishLabel(k: keyof Finishes, v: string): string {
+  switch (k) {
+    case 'siding': return SIDING_FINISHES[v]?.label ?? v
+    case 'metal': case 'roof': return METAL_FINISHES[v]?.label ?? v
+    case 'stucco': return STUCCO_FINISHES[v]?.label ?? v
+    case 'trim': return TRIM_FINISHES[v]?.label ?? v
+    case 'door': return DOOR_FINISHES[v]?.label ?? v
+    case 'interior': return INTERIOR_PALETTES[v]?.label ?? v
+    case 'frames': return v[0].toUpperCase() + v.slice(1)
+  }
+}
+
+export function finishSwatch(k: keyof Finishes, v: string): string {
+  switch (k) {
+    case 'siding': return ({ 'natural-cedar': 'linear-gradient(90deg,#b8743d,#cf8d52 30%,#a9662f 55%,#c98447)', 'smoked-oak': 'linear-gradient(90deg,#6b5f52,#857565 35%,#5e5346 60%,#7a6b5c)', charcoal: 'linear-gradient(90deg,#2f2e2d,#3c3a38 40%,#2a2928)', weathered: 'linear-gradient(90deg,#9b9690,#b3aea7 40%,#8f8a84)' } as Record<string, string>)[v] ?? '#888'
+    case 'metal': case 'roof': return METAL_FINISHES[v]?.color ?? '#555'
+    case 'stucco': return STUCCO_FINISHES[v]?.color ?? '#ddd'
+    case 'trim': return TRIM_FINISHES[v]?.color ?? '#111'
+    case 'frames': return FRAME_COLORS[v as keyof typeof FRAME_COLORS] ?? '#111'
+    case 'door': return DOOR_FINISHES[v]?.wood ? 'linear-gradient(90deg,#c9a06e,#b08454)' : DOOR_FINISHES[v]?.color ?? '#111'
+    case 'interior': {
+      const p = INTERIOR_PALETTES[v]
+      return p ? `linear-gradient(135deg, ${p.fabric} 0 33%, ${p.cabinetTint === '#ffffff' ? '#8a6446' : p.cabinetTint} 33% 66%, ${p.tileTint === '#ffffff' ? '#d9cdb8' : p.tileTint} 66%)` : '#ccc'
+    }
+  }
+}
+
+export const FINISH_TITLES: Record<keyof Finishes, string> = {
+  siding: 'Wood siding', metal: 'Metal panels', stucco: 'Stucco', roof: 'Roof', trim: 'Trim & posts', frames: 'Window frames', door: 'Front door', interior: 'Interior palette',
+}

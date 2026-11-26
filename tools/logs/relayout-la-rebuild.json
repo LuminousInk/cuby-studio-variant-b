@@ -1,0 +1,956 @@
+{
+ "home": "la-rebuild",
+ "before": 17,
+ "after": 5,
+ "violations": [
+  "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+  "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill 1.60 m) on wall 'w-back-bath'; move it to a solid stretch of wall",
+  "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (opening centre at 9.95, -1.36, 0.80 m wide); move it away from the doorway",
+  "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m free walkways)",
+  "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door"
+ ],
+ "rooms": [
+  {
+   "room": "great",
+   "name": "Great Room",
+   "kind": "living",
+   "candidates": 13,
+   "ms": 9503,
+   "before": {
+    "home": 17,
+    "room": [
+     "[overlap] kisl (island at 5.35, -0.75) overlaps lsofa (sofa at 7.10, 0.90)",
+     "[blocks-door] lplant (plantPot at 9.30, 2.85) stands in the 0.85 m clearance of door 'entry' on wall 'w-front-entry' (opening centre at 8.95, 3.20, 1.05 m wide); move it away from the doorway"
+    ],
+    "walk": 0.397
+   },
+   "after": {
+    "home": 15,
+    "room": [],
+    "walk": 0.382,
+    "score": 8.825
+   },
+   "accepted": true,
+   "notes": [
+    "settled fixed lfire (fireplace): turned to face the room, back on wall 'i-hall-w'",
+    "added dtable2: a dining table for the 4 dining chairs"
+   ],
+   "mapBefore": "\n### Great Room (level main) — map x 3.00..10.35, z -3.80..3.60; column ticks at whole metres (last digit of x shown)\n```\n      3    4    5    6    7    8    9    0 \n      |    |    |    |    |    |    |    | \n -3.7                                      \n -3.5 ###############DDDDDDDDDD####WWWW####\n -3.3 ###############DDDDDDDDDD####WWWW####\n -3.1  ##aaa.....................#  tttt#pp\n -2.9  ##aaa.....................#  tttt#pp\n -2.7  ##aaa.....................#  tttt#pp\n -2.5  ##aaa.....................#      #pp\n -2.3  ##aaa.....................#   sss#pp\n -2.1  ##aaa.....................#      #pp\n -1.9  ##aaa...bbbbb.............#      #  \n -1.7  ##aaa...bbbbb...........nn#      D  \n -1.5  ##aaa...bbbbb...........nn#      D  \n -1.3  ##aaa...bbbbb.cc..........#rrrrrrD  \n -1.1  ##aaa...bbbbbjjjjjjjjjjjjj#rrrrrrD  \n -0.9  ##aaa...bbbbbjjjjjjjjjjjjj########  \n -0.7  ##aaa...bbbbbjjjjjlllllljj.......#  \n -0.5  ##aaa...bbbbbjjjjjlllllljj.......#  \n -0.3  ##aaa...bbbbbjjjjjlllllljj.......#  \n -0.1  ##aaa...bbbbbjjjjjjjjjjjjj.......#  \n  0.1  ##aaa...bbbbbjjjjjjjjjjjjjmmm....#  \n  0.3  ##aaa...bbbbbjjjjjjjjjjjjjmmm....#  \n  0.5  ##aaa........kkkkkkkkkkkkkmmm....#  \n  0.7  ##aaa........kkkkkkkkkkkkkmmm....#  \n  0.9  ##aaa........kkkkkkkkkkkkkmmm....#  \n  1.1  ##aaa.ff...ggkkkkkkkkkkkkkmmm....#  \n  1.3  ##....ff...ggkkkkkkkkkkkkkmmm....#  \n  1.5  ##....ff...gg.............mmm....#  \n  1.7  DD........................mmm....#  \n  1.9  DD........................mmm....#  \n  2.1  DD...............................#  \n  2.3  DD...............................#  \n  2.5  ##....hh...ii....................#qq\n  2.7  ##....hh...ii................ooo.#qq\n  2.9  ##....hh...ii................ooo.#  \n  3.1 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####\n  3.3 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####\n  3.5                     uuuuuuu          \n```\nlegend: a=krun(kitchenRun), b=kisl(island), c=ks1(barStool), d=ks2(barStool), e=ks3(barStool), f=dc1(diningChair), g=dc2(diningChair), h=dc3(diningChair), i=dc4(diningChair), j=lrug(rug), k=lsofa(sofa), l=lct(coffeeTable), m=lfire(fireplace), n=flamp(floorLamp), o=lplant(plantPot), p=hdesk(desk), q=hplant(plantPot), r=bvan(vanity), s=btoilet(toilet), t=bshower(shower), u=furn1(planterUrn)",
+   "mapAfter": "\n### Great Room (level main) — map x 3.00..10.35, z -3.80..3.60; column ticks at whole metres (last digit of x shown)\n```\n      3    4    5    6    7    8    9    0 \n      |    |    |    |    |    |    |    | \n -3.7                                      \n -3.5 ###############DDDDDDDDDD####WWWW####\n -3.3 ###############DDDDDDDDDD####WWWW####\n -3.1  ##aaa.....................#  uuuu#qq\n -2.9  ##aaa.....................#  uuuu#qq\n -2.7  ##aaa.....................#  uuuu#qq\n -2.5  ##aaa.....................#      #qq\n -2.3  ##aaa.....................#   ttt#qq\n -2.1  ##aaa.....................#      #qq\n -1.9  ##aaa...bbbbb.............#      #  \n -1.7  ##aaa...bbbbb.............#      D  \n -1.5  ##aaa...bbbbb.............#      D  \n -1.3  ##aaa...bbbbb.cc........oo#ssssssD  \n -1.1  ##aaa...bbbbb.cc........oo#ssssssD  \n -0.9  ##aaa...bbbbb.dd........oo########  \n -0.7  ##aaa...bbbbb.dd.................#  \n -0.5  ##aaa...bbbbb.ee.................#  \n -0.3  ##aaa...bbbbb.ee.................#  \n -0.1  ##aaa...bbbbb.......jjjjjjjjjj...#  \n  0.1  ##aaa...bbbbb....kkkkkjjjjjjjj.mm#  \n  0.3  ##aaa...bbbbb....kkkkkjjjjjjjj.mm#  \n  0.5  ##aaa............kkkkkjjjjjjjj.mm#  \n  0.7  ##aaa............kkkkkjjjjjjjj.mm#  \n  0.9  ##aaa............kkkkkjjllljjj.mm#  \n  1.1  ##aaa....ii.gg...kkkkkjjllljjj.mm#  \n  1.3  ##.......ii.gg...kkkkkjjllljjj.mm#  \n  1.5  ##......ppppppp..kkkkkjjllljjj.mm#  \n  1.7  DD......ppppppp..kkkkkjjllljjj.mm#  \n  1.9  DD......ppppppp..kkkkkjjllljjj.mm#  \n  2.1  DD......ppppppp..kkkkkjjjjjjjj...#  \n  2.3  DD.......hh.ff...kkkkk...........#  \n  2.5  ##.......hh.ff...kkkkk...........#rr\n  2.7  ##..............nn...............#rr\n  2.9  ##..............nn...............#  \n  3.1 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####\n  3.3 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####\n  3.5                     vvvvvvv          \n```\nlegend: a=krun(kitchenRun), b=kisl(island), c=ks1(barStool), d=ks2(barStool), e=ks3(barStool), f=dc1(diningChair), g=dc2(diningChair), h=dc3(diningChair), i=dc4(diningChair), j=lrug(rug), k=lsofa(sofa), l=lct(coffeeTable), m=lfire(fireplace), n=flamp(floorLamp), o=lplant(plantPot), p=dtable2(diningTable), q=hdesk(desk), r=hplant(plantPot), s=bvan(vanity), t=btoilet(toilet), u=bshower(shower), v=furn1(planterUrn)",
+   "top": [
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.382,
+     "score": 8.825,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.382,
+     "score": 8.7,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.38,
+     "score": 8.372,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.395,
+     "score": 8.68,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": [
+      "dropped dc4 (diningChair): no room at the table"
+     ]
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.394,
+     "score": 8.68,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": [
+      "dropped dc4 (diningChair): no room at the table"
+     ]
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.395,
+     "score": 8.555,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": [
+      "dropped dc4 (diningChair): no room at the table"
+     ]
+    }
+   ]
+  },
+  {
+   "room": "bedroom",
+   "name": "Bedroom",
+   "kind": "bed",
+   "candidates": 11,
+   "ms": 1693,
+   "before": {
+    "home": 15,
+    "room": [],
+    "walk": 0.409
+   },
+   "after": {
+    "home": 15,
+    "room": [],
+    "walk": 0.436,
+    "score": 10.351
+   },
+   "accepted": true,
+   "notes": [],
+   "mapBefore": "\n### Bedroom (level main) — map x 11.35..16.14, z -2.40..3.60; column ticks at whole metres (last digit of x shown)\n```\n         2    3    4    5    6\n         |    |    |    |    |\n -2.3     ##kkkkkkkk     ll## \n -2.1  ###################### \n -1.9  ##c##.bbbbbbbbbdd...## \n -1.7  ##e##.bbbbbbbbbff...## \n -1.5  ##.##.bbbbbbbbb.....## \n -1.3  ##.##.bbbbbbbbb.....## \n -1.1  ##.##.bbbbbbbbb.....## \n -0.9  #####.bbbbbbbbb.....## \n -0.7  ##.##.bbbbbbbbb.....## \n -0.5  ##....bbbbbbbbb.....## \n -0.3  ##....bbbbbbbbb.....## \n -0.1  DD..hhhhhhhhhhhh....## \n  0.1  DD..hhhhhhhhhhhh....## \n  0.3  DD..hhhhhhhhhhhh....WW \n  0.5  DD..hhhhhhhhhhhh....WW \n  0.7  ##..hhhhhhhhhhhh....WW \n  0.9  ##..hhhhhhhhhhhh....WW \n  1.1  ##..hhhhhhhhhhhh....WW \n  1.3 a##gghhhhhhhhhhhh....WW \n  1.5 a##gghhhhhhhhhhhh....## \n  1.7 a##gghhhhhhhhhhhh....## \n  1.9 a##gghhhhhhhhhhhh....## \n  2.1 a##gg................## \n  2.3 a##gg..............jj## \n  2.5 a##gg.iiiiii.......jj## \n  2.7  ##...iiiiii.......jj## \n  2.9  ##..................## \n  3.1 ######WWWWWWWWWWWW##### \n  3.3 ######WWWWWWWWWWWW##### \n  3.5                         \n```\nlegend: a=hbench(bench), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blamp1(tableLamp), f=blamp2(tableLamp), g=bdresser(dresser), h=brug(rug), i=bbench(bench), j=bplant(plantPot), k=mdresser(dresser), l=mplant(plantPot)",
+   "mapAfter": "\n### Bedroom (level main) — map x 11.35..16.14, z -2.40..3.60; column ticks at whole metres (last digit of x shown)\n```\n         2    3    4    5    6\n         |    |    |    |    |\n -2.3     ##kkkkkkkk     ll## \n -2.1  ###################### \n -1.9  ##.##.ccbbbbbbbbbdd.## \n -1.7  ##.##.ecbbbbbbbbbdf.## \n -1.5  ##.##...bbbbbbbbb...## \n -1.3  ##.##...bbbbbbbbb...## \n -1.1  ##.##...bbbbbbbbb...## \n -0.9  #####.hhhhhhhhhhhhh.## \n -0.7  ##.##.hhhhhhhhhhhhh.## \n -0.5  ##....hhhhhhhhhhhhh.## \n -0.3  ##....hhhhhhhhhhhhh.## \n -0.1  DD....hhhhhhhhhhhhh.## \n  0.1  DD....hhhhhhhhhhhhh.## \n  0.3  DD....hhhhhhhhhhhhh.WW \n  0.5  DD....hhhhhhhhhhhhh.WW \n  0.7  ##....hhhhhhhhhhhhh.WW \n  0.9  ##....hhhiiiiiiihhh.WW \n  1.1  ##.......iiiiiii....WW \n  1.3 a##..................WW \n  1.5 a##..................## \n  1.7 a##gg................## \n  1.9 a##gg................## \n  2.1 a##gg................## \n  2.3 a##gg................## \n  2.5 a##gg................## \n  2.7  ##gg..............jj## \n  2.9  ##gg..............jj## \n  3.1 ######WWWWWWWWWWWW##### \n  3.3 ######WWWWWWWWWWWW##### \n  3.5                         \n```\nlegend: a=hbench(bench), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blamp1(tableLamp), f=blamp2(tableLamp), g=bdresser(dresser), h=brug(rug), i=bbench(bench), j=bplant(plantPot), k=mdresser(dresser), l=mplant(plantPot)",
+   "top": [
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.436,
+     "score": 10.351,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.431,
+     "score": 10.342,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.431,
+     "score": 10.267,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.436,
+     "score": 10.215,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.436,
+     "score": 10.193,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    },
+    {
+     "home": 15,
+     "room": 0,
+     "walk": 0.436,
+     "score": 10.118,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+      "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.",
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+      "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+      "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+      "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.9",
+      "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-wes",
+      "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-mas",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long ",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": []
+    }
+   ]
+  },
+  {
+   "room": "master",
+   "name": "Master Bedroom",
+   "kind": "bed",
+   "candidates": 1,
+   "ms": 362,
+   "before": {
+    "home": 15,
+    "room": [
+     "[in-wall] mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room",
+     "[covers-opening] mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.00 m along the wall, the art 0.92–2.42); move it to a solid stretch of wall",
+     "[overlap] mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)",
+     "[overlap] mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)",
+     "[overlap] mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)",
+     "[blocks-window] mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.90 m) on wall 'w-master-back'; move it to a solid stretch of wall",
+     "[blocks-door] mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-west' (opening centre at 12.41, -4.80, 1.80 m wide); keep at least one 0.9 m lane in front of it open",
+     "[blocks-door] mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-west' (opening centre at 12.41, -4.80, 1.80 m wide); keep at least one 0.9 m lane in front of it open",
+     "[blocks-door] mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-w2' (opening centre at 12.41, -2.75, 0.85 m wide); move it away from the doorway",
+     "[circulation] mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long side of the bed"
+    ],
+    "walk": 0.275
+   },
+   "after": {
+    "home": 5,
+    "room": [],
+    "walk": 0.29,
+    "score": -0.696
+   },
+   "accepted": true,
+   "notes": [
+    "mbed: king → queen, a king bed cannot keep the doors and windows clear anywhere in this room",
+    "mns1: narrowed to 0.36 m to fit beside the bed",
+    "dropped mns2 (nightstand): no sensible place",
+    "dropped mbench (bench): no sensible place",
+    "dropped mchair (model:lounge_chair): no sensible place"
+   ],
+   "mapBefore": "\n### Master Bedroom (level main) — map x 12.01..16.14, z -6.55..-1.60; column ticks at whole metres (last digit of x shown)\n```\n      2    3    4    5    6\n      |    |    |    |    |\n -6.5      fffffffffff     \n -6.3  ########WWWWWWW#### \n -6.1  ########WWWWWWW#### \n -5.9  ##gigfffffffffhj.## \n -5.7  DDgggfffffffffhh.## \n -5.5  DD..fffffffffff..## \n -5.3  DD..fffffffffff..## \n -5.1  DD..fffffffffff..## \n -4.9  DD..fffffffffff..## \n -4.7  DD.lllllllllllll.WW \n -4.5  DD.lllllllllllll.WW \n -4.3  DD.lllllllllllll.WW \n -4.1  DD.lllmmmmmmllll.WW \n -3.9  ##.lllmmmmmmllll.WW \n -3.7  ##.lllllllllllll.WW \n -3.5 ###.lllllllllllll.WW \n -3.3 ###.lllllllllllll.WW \n -3.1  DD.lllllllllllll.## \n -2.9  DD.lllllllllllll.## \n -2.7  DD.llllllllllllnn## \n -2.5  DDkllllllllllllnn## \n -2.3  ##kkkkkkk......nn## \n -2.1 #################### \n -1.9  ##bdbaaaaaaaaaec ## \n -1.7  ##bbbaaaaaaaaacc ## \n```\nlegend: a=bbed(bed), b=bns1(nightstand), c=bns2(nightstand), d=blamp1(tableLamp), e=blamp2(tableLamp), f=mbed(bed), g=mns1(nightstand), h=mns2(nightstand), i=mlamp1(tableLamp), j=mlamp2(tableLamp), k=mdresser(dresser), l=mrug(rug), m=mbench(bench), n=mplant(plantPot)",
+   "mapAfter": "\n### Master Bedroom (level main) — map x 12.01..16.14, z -6.55..-1.60; column ticks at whole metres (last digit of x shown)\n```\n      2    3    4    5    6\n      |    |    |    |    |\n -6.5                      \n -6.3  ########WWWWWWW#### \n -6.1  ########WWWWWWW#### \n -5.9  ##.......jjjjjjjj## \n -5.7  DD.......jjjjjjjj## \n -5.5  DD...............## \n -5.3  DD....kkkkkkkkkkk## \n -5.1  DD....kkkkkkkkkll## \n -4.9  DD....kkkkkkkkkkk## \n -4.7  DD....kkkkkkkkkkkWW \n -4.5  DD....kkkkkkkkkkkWW \n -4.3  DD....kkkkkkkkkkkWW \n -4.1  DD....kkkkkkkkkkkWW \n -3.9  ##....kkkkkkkkkkkWW \n -3.7  ##....kkkkkkkkkkkWW \n -3.5 ###....kkkkkkkkkkkWW \n -3.3 ###....kkkkkkkkkkkWW \n -3.1  DD....kkkkkkkkkkk## \n -2.9  DD....fffffffff..## \n -2.7  DD....fffffffff..## \n -2.5  DD....fffffffffgg## \n -2.3  ##....fffffffffhg## \n -2.1 #################### \n -1.9  ##bdbaaaaaaaaaec ## \n -1.7  ##bbbaaaaaaaaacc ## \n```\nlegend: a=bbed(bed), b=bns1(nightstand), c=bns2(nightstand), d=blamp1(tableLamp), e=blamp2(tableLamp), f=mbed(bed), g=mns1(nightstand), h=mlamp1(tableLamp), i=mlamp2(tableLamp), j=mdresser(dresser), k=mrug(rug), l=mplant(plantPot)",
+   "top": [
+    {
+     "home": 5,
+     "room": 0,
+     "walk": 0.29,
+     "score": -0.696,
+     "v": [],
+     "fresh": [],
+     "kept": [
+      "[in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room",
+      "[blocks-window] bshower (shower at 9.35, -2.95) (top 2.13 m above the floor) stands against window 'bath-win' (sill ",
+      "[blocks-door] bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (ope",
+      "[circulation] door 'd-bath' on wall 'i-bath-e' cannot be walked to from the Bath side; clear a path (keep ~0.6 m f",
+      "[circulation] bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 "
+     ],
+     "notes": [
+      "dropped mns2 (nightstand): no sensible place",
+      "dropped mbench (bench): no sensible place",
+      "dropped mchair (model:lounge_chair): no sensible place"
+     ]
+    }
+   ]
+  }
+ ],
+ "furniture": [
+  {
+   "id": "gshelves",
+   "type": "shelving",
+   "x": 0.34,
+   "z": 0,
+   "rot": 90,
+   "p": {
+    "len": 1.4
+   }
+  },
+  {
+   "id": "krun",
+   "type": "kitchenRun",
+   "x": 3.825,
+   "z": -0.97,
+   "rot": 90,
+   "p": {
+    "len": 4.5,
+    "sinkAt": 1.2,
+    "rangeAt": -0.8,
+    "uppers": "cabinets"
+   }
+  },
+  {
+   "id": "kisl",
+   "type": "island",
+   "x": 5.35,
+   "z": -0.75,
+   "rot": 90,
+   "p": {
+    "len": 2.4,
+    "seats": 3
+   }
+  },
+  {
+   "id": "ks1",
+   "type": "barStool",
+   "x": 6.27,
+   "z": -1.15,
+   "rot": -90
+  },
+  {
+   "id": "ks2",
+   "type": "barStool",
+   "x": 6.27,
+   "z": -0.75,
+   "rot": -90
+  },
+  {
+   "id": "ks3",
+   "type": "barStool",
+   "x": 6.27,
+   "z": -0.35,
+   "rot": -90
+  },
+  {
+   "id": "kpend1",
+   "type": "pendant",
+   "x": 5.35,
+   "z": -1.15,
+   "y": "ceiling",
+   "p": {
+    "style": "cone",
+    "drop": 1.5
+   }
+  },
+  {
+   "id": "kpend2",
+   "type": "pendant",
+   "x": 5.35,
+   "z": -0.35,
+   "y": "ceiling",
+   "p": {
+    "style": "cone",
+    "drop": 1.5
+   }
+  },
+  {
+   "id": "dc1",
+   "type": "diningChair",
+   "x": 5.84,
+   "z": 2.33,
+   "rot": 180
+  },
+  {
+   "id": "dc2",
+   "type": "diningChair",
+   "x": 5.84,
+   "z": 1.21,
+   "rot": 0
+  },
+  {
+   "id": "dc3",
+   "type": "diningChair",
+   "x": 5.14,
+   "z": 2.33,
+   "rot": 180
+  },
+  {
+   "id": "dc4",
+   "type": "diningChair",
+   "x": 5.14,
+   "z": 1.21,
+   "rot": 0
+  },
+  {
+   "id": "dpend",
+   "type": "pendant",
+   "x": 5.49,
+   "z": 1.77,
+   "y": "ceiling",
+   "p": {
+    "style": "globe",
+    "drop": 1.55,
+    "dia": 0.4
+   }
+  },
+  {
+   "id": "lrug",
+   "type": "rug",
+   "x": 8.21,
+   "z": 0.98,
+   "p": {
+    "len": 2.4,
+    "wid": 2
+   },
+   "rot": 90
+  },
+  {
+   "id": "lsofa",
+   "type": "sofa",
+   "x": 7.03,
+   "z": 1.33,
+   "rot": 90,
+   "p": {
+    "len": 2.6
+   }
+  },
+  {
+   "id": "lct",
+   "type": "coffeeTable",
+   "x": 8.35,
+   "z": 1.33,
+   "rot": 90
+  },
+  {
+   "id": "llounge",
+   "type": "model:lounge_chair",
+   "x": 7.916,
+   "z": -0.288,
+   "rot": 15
+  },
+  {
+   "id": "lfire",
+   "type": "fireplace",
+   "x": 9.701,
+   "z": 1,
+   "rot": -90,
+   "p": {
+    "len": 2,
+    "h": 2.7
+   }
+  },
+  {
+   "id": "lart",
+   "type": "art",
+   "x": 8.485,
+   "z": -1.99,
+   "y": 1.5,
+   "rot": -90,
+   "p": {
+    "w": 1.2,
+    "h": 0.9,
+    "seed": 5
+   }
+  },
+  {
+   "id": "flamp",
+   "type": "floorLamp",
+   "x": 6.59,
+   "z": 2.87,
+   "rot": 90
+  },
+  {
+   "id": "lplant",
+   "type": "plantPot",
+   "x": 8.184,
+   "z": -1.053,
+   "p": {
+    "h": 1.6
+   },
+   "rot": -90
+  },
+  {
+   "id": "dtable2",
+   "type": "diningTable",
+   "x": 5.49,
+   "z": 1.77,
+   "p": {
+    "len": 1.4,
+    "wid": 0.9
+   },
+   "rot": 180
+  },
+  {
+   "id": "hdesk",
+   "type": "desk",
+   "x": 10.7,
+   "z": -2.3,
+   "rot": 0
+  },
+  {
+   "id": "hchair",
+   "type": "diningChair",
+   "x": 10.7,
+   "z": -2.72,
+   "rot": 0
+  },
+  {
+   "id": "hbench",
+   "type": "bench",
+   "x": 11.4,
+   "z": 1.9,
+   "rot": -90
+  },
+  {
+   "id": "hplant",
+   "type": "plantPot",
+   "x": 10.25,
+   "z": 2.65,
+   "rot": 0,
+   "p": {
+    "h": 1.4
+   }
+  },
+  {
+   "id": "bbed",
+   "type": "bed",
+   "x": 14.07,
+   "z": -0.313,
+   "rot": 0,
+   "p": {
+    "size": "queen"
+   }
+  },
+  {
+   "id": "bns1",
+   "type": "nightstand",
+   "x": 12.895,
+   "z": -1.735,
+   "rot": 0,
+   "p": {
+    "w": 0.45
+   }
+  },
+  {
+   "id": "bns2",
+   "type": "nightstand",
+   "x": 15.195,
+   "z": -1.735,
+   "p": {
+    "w": 0.45
+   },
+   "rot": 0
+  },
+  {
+   "id": "blamp1",
+   "type": "tableLamp",
+   "x": 12.895,
+   "z": -1.775,
+   "y": 0.97
+  },
+  {
+   "id": "blamp2",
+   "type": "tableLamp",
+   "x": 15.195,
+   "z": -1.775,
+   "y": 0.97
+  },
+  {
+   "id": "bdresser",
+   "type": "dresser",
+   "x": 12.055,
+   "z": 2.255,
+   "rot": 90
+  },
+  {
+   "id": "brug",
+   "type": "rug",
+   "x": 14.07,
+   "z": -0.033,
+   "p": {
+    "len": 2.65,
+    "wid": 2
+   },
+   "rot": 0
+  },
+  {
+   "id": "bbench",
+   "type": "bench",
+   "x": 14.07,
+   "z": 0.986,
+   "rot": 0
+  },
+  {
+   "id": "bart",
+   "type": "art",
+   "x": 14.07,
+   "z": -1.935,
+   "y": 1.81,
+   "p": {
+    "w": 1.4,
+    "h": 0.7,
+    "seed": 3
+   },
+   "rot": 0
+  },
+  {
+   "id": "bplant",
+   "type": "plantPot",
+   "x": 15.315,
+   "z": 2.747,
+   "p": {
+    "h": 1.5
+   },
+   "rot": 180
+  },
+  {
+   "id": "mbed",
+   "type": "bed",
+   "x": 14.325,
+   "z": -3.687,
+   "rot": 180,
+   "p": {
+    "size": "queen"
+   }
+  },
+  {
+   "id": "mns1",
+   "type": "nightstand",
+   "x": 15.405,
+   "z": -2.265,
+   "rot": 180,
+   "p": {
+    "w": 0.36
+   }
+  },
+  {
+   "id": "mlamp1",
+   "type": "tableLamp",
+   "x": 15.405,
+   "z": -2.265,
+   "y": 0.97
+  },
+  {
+   "id": "mlamp2",
+   "type": "tableLamp",
+   "x": 14.81,
+   "z": -5.745,
+   "y": 1.23
+  },
+  {
+   "id": "mdresser",
+   "type": "dresser",
+   "x": 14.81,
+   "z": -5.745,
+   "rot": 0
+  },
+  {
+   "id": "mrug",
+   "type": "rug",
+   "x": 14.525,
+   "z": -4.167,
+   "p": {
+    "len": 2.15,
+    "wid": 2.4
+   },
+   "rot": 180
+  },
+  {
+   "id": "mart",
+   "type": "art",
+   "x": 14.325,
+   "z": -2.065,
+   "y": 1.81,
+   "rot": 180,
+   "p": {
+    "w": 1.5,
+    "h": 0.7,
+    "seed": 8
+   }
+  },
+  {
+   "id": "bvan",
+   "type": "vanity",
+   "x": 9.25,
+   "z": -1.05,
+   "rot": 180,
+   "p": {
+    "len": 1.2,
+    "sinks": 1
+   }
+  },
+  {
+   "id": "btoilet",
+   "type": "toilet",
+   "x": 9.5,
+   "z": -2.3,
+   "rot": -90
+  },
+  {
+   "id": "bshower",
+   "type": "shower",
+   "x": 9.35,
+   "z": -2.95,
+   "rot": 180,
+   "p": {
+    "w": 0.9,
+    "d": 0.9
+   }
+  },
+  {
+   "id": "dsofa",
+   "type": "outdoorSofa",
+   "x": 9,
+   "z": -6.15,
+   "rot": 0,
+   "p": {
+    "len": 2.1
+   }
+  },
+  {
+   "id": "dchair1",
+   "type": "outdoorChair",
+   "x": 8.3,
+   "z": -5.05,
+   "rot": 90
+  },
+  {
+   "id": "dchair2",
+   "type": "outdoorChair",
+   "x": 10.45,
+   "z": -5.05,
+   "rot": -90
+  },
+  {
+   "id": "durn",
+   "type": "planterUrn",
+   "x": 6.85,
+   "z": -6.35,
+   "rot": 0,
+   "p": {
+    "h": 0.8,
+    "seed": 4
+   }
+  },
+  {
+   "id": "dpot",
+   "type": "plantPot",
+   "x": 11.5,
+   "z": -6.4,
+   "p": {
+    "h": 1.1
+   }
+  },
+  {
+   "id": "dlow",
+   "type": "lowPlanter",
+   "x": 6.4,
+   "z": -4.3
+  },
+  {
+   "id": "furn1",
+   "type": "planterUrn",
+   "x": 7.7,
+   "z": 4,
+   "p": {
+    "h": 0.75,
+    "seed": 2
+   }
+  },
+  {
+   "id": "fpot1",
+   "type": "plantPot",
+   "x": 10.15,
+   "z": 4,
+   "p": {
+    "h": 1.2
+   }
+  },
+  {
+   "id": "fac",
+   "type": "model:aircon",
+   "x": -1.05,
+   "z": -0.9,
+   "rot": 90
+  },
+  {
+   "id": "mplant",
+   "type": "plantPot",
+   "x": 15.337,
+   "z": -5.005,
+   "rot": -90,
+   "p": {
+    "h": 1.1
+   }
+  }
+ ]
+}

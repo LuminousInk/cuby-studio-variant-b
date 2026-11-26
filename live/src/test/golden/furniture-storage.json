@@ -1,0 +1,236 @@
+{
+ "bench": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "fabric": {
+    "meshes": 1,
+    "tris": 972,
+    "verts": 2916,
+    "checksum": 1547.084
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 2400,
+    "verts": 7200,
+    "checksum": 1726.999
+   }
+  },
+  "bounds": [
+   -0.635,
+   0,
+   -0.195,
+   0.635,
+   0.4509,
+   0.195
+  ]
+ },
+ "desk": {
+  "meshes": 6,
+  "instances": 6,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 1132,
+    "verts": 3396,
+    "checksum": -132.846
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 40,
+    "verts": 120,
+    "checksum": 222.752
+   },
+   "chrome": {
+    "meshes": 1,
+    "tris": 48,
+    "verts": 144,
+    "checksum": -73.688
+   },
+   "fabric": {
+    "meshes": 1,
+    "tris": 1944,
+    "verts": 5832,
+    "checksum": -1682.182
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 120,
+    "verts": 360,
+    "checksum": 328.043
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 3072,
+    "verts": 9216,
+    "checksum": 5557.0560000000005
+   }
+  },
+  "bounds": [
+   -0.65,
+   0,
+   -0.8431000000000001,
+   0.65,
+   1.1313,
+   0.304
+  ]
+ },
+ "dresser": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "brass": {
+    "meshes": 1,
+    "tris": 624,
+    "verts": 1872,
+    "checksum": 2024.767
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 1284,
+    "verts": 3852,
+    "checksum": 3660.331
+   },
+   "woodDark": {
+    "meshes": 1,
+    "tris": 12,
+    "verts": 36,
+    "checksum": 0.716
+   }
+  },
+  "bounds": [
+   -0.75,
+   0,
+   -0.24000000000000002,
+   0.75,
+   0.78,
+   0.24400000000000002
+  ]
+ },
+ "fireplace": {
+  "meshes": 4,
+  "instances": 4,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 168,
+    "verts": 504,
+    "checksum": 352.59000000000003
+   },
+   "ceramic": {
+    "meshes": 1,
+    "tris": 2760,
+    "verts": 8280,
+    "checksum": 3616.216
+   },
+   "counter": {
+    "meshes": 1,
+    "tris": 1020,
+    "verts": 3060,
+    "checksum": 3273.271
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 60,
+    "verts": 180,
+    "checksum": 112.423
+   }
+  },
+  "bounds": [
+   -1.2,
+   0,
+   -0.184,
+   1.2,
+   2.6,
+   0.4
+  ]
+ },
+ "shelving": {
+  "meshes": 13,
+  "instances": 13,
+  "byMat": {
+   "ceramic": {
+    "meshes": 2,
+    "tris": 648,
+    "verts": 1944,
+    "checksum": 5338.475
+   },
+   "fabric": {
+    "meshes": 2,
+    "tris": 372,
+    "verts": 1116,
+    "checksum": 1210.933
+   },
+   "fabricAccent": {
+    "meshes": 2,
+    "tris": 336,
+    "verts": 1008,
+    "checksum": 1107.49
+   },
+   "leaf": {
+    "meshes": 2,
+    "tris": 560,
+    "verts": 1680,
+    "checksum": 5250.095
+   },
+   "linen": {
+    "meshes": 3,
+    "tris": 444,
+    "verts": 1332,
+    "checksum": 1582.815
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 216,
+    "verts": 648,
+    "checksum": 1213.167
+   },
+   "woodDark": {
+    "meshes": 1,
+    "tris": 132,
+    "verts": 396,
+    "checksum": 388.728
+   }
+  },
+  "bounds": [
+   -0.8,
+   0,
+   -0.17500000000000002,
+   0.8,
+   2.2390000000000003,
+   0.17500000000000002
+  ]
+ },
+ "wardrobe": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 12,
+    "verts": 36,
+    "checksum": 0.329
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 416,
+    "verts": 1248,
+    "checksum": 2588.906
+   },
+   "cabinet": {
+    "meshes": 1,
+    "tris": 1056,
+    "verts": 3168,
+    "checksum": 8224.945
+   }
+  },
+  "bounds": [
+   -1.2,
+   0,
+   -0.31,
+   1.2,
+   2.4,
+   0.316
+  ]
+ }
+}

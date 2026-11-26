@@ -1,0 +1,72 @@
+{
+ "root": "../live",
+ "defaults": {
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "system": "You are a senior engineer working in a production TypeScript codebase: Vite + React 19 + three.js r187, strict TypeScript with verbatimModuleSyntax (type-only imports must use `import type`), no new npm dependencies. Work only in the files you are asked to output. Keep exported names and signatures other files use unless the task says otherwise. Prefer compact, clear code; keep comments that explain why. Output complete files."
+ },
+ "tasks": [
+  {
+   "id": "furn-a",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/test/furnitureGolden.ts",
+    "src/test/golden.ts"
+   ],
+   "outputs": [
+    "src/furniture/procedural/decor.ts",
+    "src/furniture/procedural/living.ts",
+    "src/furniture/procedural/storage.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/furniture/golden-a.test.ts"
+   ],
+   "maxIters": 4,
+   "maxTokens": 120000,
+   "instructions": "Streamline these furniture generator modules: src/furniture/procedural/decor.ts, src/furniture/procedural/living.ts, src/furniture/procedural/storage.ts.\nGoals: markedly shorter, clearer code (aim for 20\u201335% fewer lines) \u2014 remove duplicated local helpers and repeated part-building code by using the shared helpers in src/furniture/kit.ts (rbox, box, cyl, lathe, tube, cushion, mergeByMaterial, tinted, num/str/bool, metreUV) wherever they produce the identical geometry, hoist constant data out of functions, drop unused params/variables/branches, keep short comments that explain intent.\nHARD REQUIREMENT: every exported make* generator must produce exactly the same geometry as now. The golden test (src/furniture/golden-a.test.ts) compares, for the default params and a few variants, per material: the number of meshes, triangles and vertices, an order-independent checksum of all world-space vertex positions, and the overall bounds. So keep the same primitives with the same arguments and segment counts, the same materials per part, and the same parameters (names, defaults, ranges, including vanity p.mirror and kitchenRun p.uppers). Do not modify kit.ts. Keep every exported function name and signature."
+  },
+  {
+   "id": "furn-b",
+   "model": "opencode-go/glm-5.3",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/test/furnitureGolden.ts",
+    "src/test/golden.ts"
+   ],
+   "outputs": [
+    "src/furniture/procedural/kitchen.ts",
+    "src/furniture/procedural/bath.ts",
+    "src/furniture/procedural/dining.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/furniture/golden-b.test.ts"
+   ],
+   "maxIters": 4,
+   "maxTokens": 120000,
+   "instructions": "Streamline these furniture generator modules: src/furniture/procedural/kitchen.ts, src/furniture/procedural/bath.ts, src/furniture/procedural/dining.ts.\nGoals: markedly shorter, clearer code (aim for 20\u201335% fewer lines) \u2014 remove duplicated local helpers and repeated part-building code by using the shared helpers in src/furniture/kit.ts (rbox, box, cyl, lathe, tube, cushion, mergeByMaterial, tinted, num/str/bool, metreUV) wherever they produce the identical geometry, hoist constant data out of functions, drop unused params/variables/branches, keep short comments that explain intent.\nHARD REQUIREMENT: every exported make* generator must produce exactly the same geometry as now. The golden test (src/furniture/golden-b.test.ts) compares, for the default params and a few variants, per material: the number of meshes, triangles and vertices, an order-independent checksum of all world-space vertex positions, and the overall bounds. So keep the same primitives with the same arguments and segment counts, the same materials per part, and the same parameters (names, defaults, ranges, including vanity p.mirror and kitchenRun p.uppers). Do not modify kit.ts. Keep every exported function name and signature."
+  },
+  {
+   "id": "furn-c",
+   "model": "opencode-go/deepseek-v4.1-flash",
+   "context": [
+    "src/furniture/kit.ts",
+    "src/test/furnitureGolden.ts",
+    "src/test/golden.ts"
+   ],
+   "outputs": [
+    "src/furniture/procedural/bed.ts",
+    "src/furniture/procedural/outdoor.ts",
+    "src/furniture/procedural/nightstand.ts"
+   ],
+   "check": [
+    "tsc",
+    "test:src/furniture/golden-c.test.ts"
+   ],
+   "maxIters": 4,
+   "maxTokens": 120000,
+   "instructions": "Streamline these furniture generator modules: src/furniture/procedural/bed.ts, src/furniture/procedural/outdoor.ts, src/furniture/procedural/nightstand.ts.\nGoals: markedly shorter, clearer code (aim for 20\u201335% fewer lines) \u2014 remove duplicated local helpers and repeated part-building code by using the shared helpers in src/furniture/kit.ts (rbox, box, cyl, lathe, tube, cushion, mergeByMaterial, tinted, num/str/bool, metreUV) wherever they produce the identical geometry, hoist constant data out of functions, drop unused params/variables/branches, keep short comments that explain intent.\nHARD REQUIREMENT: every exported make* generator must produce exactly the same geometry as now. The golden test (src/furniture/golden-c.test.ts) compares, for the default params and a few variants, per material: the number of meshes, triangles and vertices, an order-independent checksum of all world-space vertex positions, and the overall bounds. So keep the same primitives with the same arguments and segment counts, the same materials per part, and the same parameters (names, defaults, ranges, including vanity p.mirror and kitchenRun p.uppers). Do not modify kit.ts. Keep every exported function name and signature."
+  }
+ ]
+}

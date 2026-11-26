@@ -1,0 +1,306 @@
+import * as THREE from 'three'
+import {
+  type FurnMats,
+  type Params,
+  type Part,
+  bool,
+  box,
+  cushion,
+  mergeByMaterial,
+  metreUV,
+  num,
+  rbox,
+  str,
+} from '../kit'
+
+interface SizeSpec {
+  w: number
+  l: number
+}
+
+const SIZES: Record<string, SizeSpec> = {
+  queen: { w: 1.6, l: 2.03 },
+  king: { w: 1.93, l: 2.03 },
+  twin: { w: 0.99, l: 1.91 },
+}
+
+const FOLD_R = 0.035 // radius of the roll where the cloth turns down over the mattress edge
+const SKIRT_SEGS = 8
+const FOLD_SEGS = 6
+const TURNED = 0.3 // length of the folded-back band at the head end
+
+/** deterministic cheap 2D value-ish noise from sin/cos, amplitude in metres */
+function wave(u: number, v: number): number {
+  return (
+    0.006 * Math.sin(u * 6.1 + 0.7) * Math.cos(v * 3.7 - 0.4) +
+    0.004 * Math.sin(u * 13.3 - v * 5.1) +
+    0.003 * Math.cos(u * 3.1 + v * 9.4 + 1.3)
+  )
+}
+
+/**
+ * U-shaped cross-section of a draped sheet: hanging skirt, rounded fold, flat top, then
+ * mirrored down the other side. Sampled across the bed (x); `drapeLayer` sweeps it along z.
+ */
+function drapeOutline(
+  halfW: number,
+  topY: number,
+  skirtDepth: number,
+  skirtFlare: number,
+  topSegs: number,
+): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = []
+  for (let i = 0; i < SKIRT_SEGS; i++) {
+    const t = i / SKIRT_SEGS
+    out.push({ x: -halfW - skirtFlare * t, y: topY - skirtDepth * (1 - t) })
+  }
+  const fold = (side: number): void => {
+    for (let i = 0; i <= FOLD_SEGS; i++) {
+      const a = (i / FOLD_SEGS) * (Math.PI / 2)
+      out.push({ x: side * (halfW - Math.sin(a) * FOLD_R), y: topY - FOLD_R + Math.cos(a) * FOLD_R })
+    }
+  }
+  fold(-1)
+  for (let i = 1; i < topSegs; i++) out.push({ x: -halfW + (i / topSegs) * halfW * 2, y: topY })
+  fold(1)
+  for (let i = 0; i < SKIRT_SEGS; i++) {
+    const t = 1 - i / SKIRT_SEGS
+    out.push({ x: halfW + skirtFlare * t, y: topY - skirtDepth * (1 - t) })
+  }
+  return out
+}
+
+/**
+ * One draped sheet as a triangle soup. The band under the head end is folded back (a lowered
+ * surface with a rolled lip); the hanging skirt sways twice as hard as the flat top.
+ */
+function drapeLayer(
+  frameW: number,
+  zStart: number,
+  zEnd: number,
+  topY: number,
+  skirtDepth: number,
+  skirtFlare: number,
+  segU: number,
+  segV: number,
+  flip: boolean,
+): Float32Array {
+  const halfW = frameW / 2
+  const outline = drapeOutline(halfW, topY, skirtDepth, skirtFlare, Math.max(6, Math.floor(segU / 4)))
+  const nc = outline.length
+  const rows = segV + 1
+  const spanZ = zEnd - zStart
+  const lipZ = zStart + TURNED
+  const grid = new Float32Array(nc * rows * 3)
+
+  for (let r = 0; r < rows; r++) {
+    const v = r / segV
+    const z = zStart + v * spanZ
+    const bandLift = (1 - THREE.MathUtils.clamp((z - zStart) / TURNED, 0, 1)) * 0.012
+    const lip = Math.exp(-Math.pow((z - lipZ) / 0.03, 2)) * 0.018
+    for (let c = 0; c < nc; c++) {
+      const p = outline[c]
+      const u = (p.x + halfW) / frameW
+      const skirt = p.y < topY - 0.001
+      const w = wave(u, v) * (skirt ? 1.6 : 1)
+      const flare = skirt ? (topY - p.y) / Math.max(0.001, skirtDepth) : 0
+      const o = (r * nc + c) * 3
+      grid[o] = p.x + Math.sign(p.x || 1) * flare * 0.018 * Math.sin(v * 9.1 + u * 4.3)
+      grid[o + 1] = p.y + bandLift + lip + (skirt ? 0 : w)
+      grid[o + 2] = z + (skirt ? w * 0.6 : 0) + (v > 0.985 ? -0.01 : 0)
+    }
+  }
+
+  const tris = new Float32Array((rows - 1) * (nc - 1) * 18)
+  let o = 0
+  const emit = (i: number): void => {
+    tris[o++] = grid[i * 3]
+    tris[o++] = grid[i * 3 + 1]
+    tris[o++] = grid[i * 3 + 2]
+  }
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < nc - 1; c++) {
+      const a = r * nc + c
+      const b = a + 1
+      const d = a + nc
+      const e = d + 1
+      // flip reverses the winding so the lining of a shell faces into the blanket
+      const order = flip ? [a, b, d, b, e, d] : [a, d, b, b, d, e]
+      for (const i of order) emit(i)
+    }
+  }
+  return tris
+}
+
+function drapeGeo(positions: Float32Array): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  return metreUV(g)
+}
+
+/** closed (doubled) shell so a draped surface reads as a thick blanket */
+function drapedShell(
+  frameW: number,
+  zStart: number,
+  zEnd: number,
+  topY: number,
+  skirtDepth: number,
+  skirtFlare: number,
+  segU: number,
+  segV: number,
+  thickness: number,
+): THREE.BufferGeometry {
+  const outer = drapeLayer(frameW, zStart, zEnd, topY, skirtDepth, skirtFlare, segU, segV, false)
+  const inner = drapeLayer(frameW, zStart, zEnd, topY - thickness, skirtDepth - thickness, skirtFlare, segU, segV, true)
+  const pos = new Float32Array(outer.length + inner.length)
+  pos.set(outer)
+  pos.set(inner, outer.length)
+  return drapeGeo(pos)
+}
+
+/**
+ * Bed: platform frame, headboard at -Z, mattress, draped duvet, pillows and throw.
+ *
+ * Params:
+ *   size:  'queen' | 'king' | 'twin'  (default 'queen')
+ *   style: 'upholstered' | 'wood'     (default 'upholstered')
+ *   headH: total headboard height above the floor (default 1.15)
+ *   throw: include a folded throw across the foot (default true)
+ */
+export function makeBed(p: Params, m: FurnMats): THREE.Group {
+  const sizeKey = str(p, 'size', 'queen')
+  const spec = SIZES[sizeKey] ?? SIZES.queen
+  const style = str(p, 'style', 'upholstered')
+  const headH = num(p, 'headH', 1.15)
+  const withThrow = bool(p, 'throw', true)
+  const isTwin = sizeKey === 'twin'
+  const matFrame = style === 'wood' ? m.wood : m.fabric
+
+  const mattressW = spec.w
+  const mattressL = spec.l
+  const frameW = mattressW + 0.16
+  const frameL = mattressL + 0.12
+  const platformH = 0.3
+  const mattressH = 0.24
+  const parts: Part[] = []
+
+  // ---- legs (short, inset, plus a centre support) -----------------------------------------
+  const legH = 0.055
+  const legR = 0.026
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      parts.push(rbox(legR * 2, legH, legR * 2, 0.006, sx * (frameW / 2 - 0.09), legH / 2, sz * (frameL / 2 - 0.09), matFrame))
+    }
+  }
+  parts.push(rbox(legR * 2, legH, legR * 2, 0.006, 0, legH / 2, 0, m.wood))
+
+  // ---- platform: recessed lower body under a flush upper slab (5 cm shadow reveal) -------
+  const reveal = 0.05
+  const lowerH = platformH - legH - reveal
+  parts.push(rbox(frameW - 0.024, lowerH, frameL - 0.024, 0.012, 0, legH + lowerH / 2, 0, matFrame))
+  parts.push(rbox(frameW, reveal, frameL, 0.01, 0, platformH - reveal / 2, 0, matFrame))
+  // clean surface for the mattress, 1 mm proud of the slab to avoid z-fighting
+  parts.push(box(frameW - 0.004, 0.004, frameL - 0.004, 0, platformH + 0.002, 0, matFrame))
+
+  // ---- headboard --------------------------------------------------------------------------
+  const headT = 0.09
+  const headZ = -frameL / 2 - headT / 2 + 0.002 // just behind the frame, tiny overlap
+  const headBottom = Math.max(0, legH - 0.02)
+  const headHeight = Math.max(headH, platformH + 0.35) - headBottom
+
+  if (style === 'wood') {
+    parts.push(rbox(frameW, headHeight, headT, 0.012, 0, headBottom + headHeight / 2, headZ, m.wood))
+    // shadow gap where the slab meets the frame
+    parts.push(box(frameW - 0.02, 0.006, 0.004, 0, headBottom + 0.004, headZ + headT / 2 + 0.001, m.woodDark))
+  } else {
+    const backT = 0.045
+    const cushionT = headT - backT
+    parts.push(rbox(frameW, headHeight, backT, 0.008, 0, headBottom + headHeight / 2, headZ - headT / 2 + backT / 2, m.fabric))
+    const channels = 3
+    const gap = 0.004
+    const chW = (frameW - gap * (channels - 1)) / channels
+    const chH = headHeight - 0.06
+    const chY = headBottom + chH / 2 + 0.03
+    const chZ = headZ - headT / 2 + backT + cushionT / 2 + 0.001
+    for (let i = 0; i < channels; i++) {
+      parts.push(cushion(chW, cushionT, chH, -frameW / 2 + chW / 2 + i * (chW + gap), chY, chZ, m.fabric, 0.12))
+    }
+    // rail under the channels so they don't float above the frame
+    parts.push(rbox(frameW, 0.03, cushionT + backT, 0.006, 0, headBottom + 0.015, chZ - cushionT / 2 - backT / 2 + 0.002, m.fabric))
+  }
+
+  // ---- mattress ---------------------------------------------------------------------------
+  const mattTop = platformH + mattressH
+  parts.push(cushion(mattressW, mattressH, mattressL, 0, platformH + mattressH / 2, 0, m.mattress, 0.08))
+
+  // ---- duvet: covers the mattress from 0.35 m below the headboard to the foot -------------
+  const duvetStartZ = -frameL / 2 + 0.35
+  const duvetEndZ = frameL / 2 - 0.012
+  const duvetTop = mattTop + 0.022
+  const skirtDepth = 0.22
+  const duvetW = mattressW + 0.02
+  const extraMeshes: THREE.Mesh[] = []
+
+  const duvet = new THREE.Mesh(drapedShell(duvetW, duvetStartZ, duvetEndZ, duvetTop, skirtDepth, 0.028, 30, 48, 0.02), m.linen)
+  duvet.name = 'duvet'
+  extraMeshes.push(duvet)
+
+  const footFlap = new THREE.Mesh(drapeGeo(drapeLayer(duvetW - 0.02, duvetEndZ - 0.006, duvetEndZ + 0.02, duvetTop, skirtDepth, 0.02, 20, 8, false)), m.linen)
+  extraMeshes.push(footFlap)
+
+  // ---- pillows ----------------------------------------------------------------------------
+  const headFrontZ = headZ + headT / 2
+  const shamSize = 0.65
+  const shamT = 0.14
+  const shamCount = isTwin ? 1 : 2
+  const shamY = mattTop + shamSize / 2 - 0.06
+  const shamZ = headFrontZ + shamT / 2 - 0.02
+  for (let i = 0; i < shamCount; i++) {
+    const x = shamCount === 1 ? 0 : (i === 0 ? -1 : 1) * (mattressW / 4 - 0.01)
+    parts.push(cushion(shamSize, shamSize, shamT, x, shamY, shamZ, m.linen, 0.14, 0))
+  }
+
+  const pillowW = isTwin ? 0.62 : mattressW > 1.75 ? 0.72 : 0.66
+  const pillowH = 0.17
+  const pillowD = 0.46
+  const sleepCount = isTwin ? 1 : 2
+  for (let i = 0; i < sleepCount; i++) {
+    const x = sleepCount === 1 ? 0 : (i === 0 ? -1 : 1) * (mattressW / 4 - 0.005)
+    const c = cushion(pillowW, pillowH, pillowD, 0, 0, 0, m.linen, 0.2)
+    c.geo.rotateX(THREE.MathUtils.degToRad(-15))
+    c.geo.translate(x, mattTop + pillowH / 2 + 0.012, shamZ + shamT / 2 + pillowD / 2 - 0.02)
+    parts.push(c)
+  }
+
+  // lumbar pillow in accent fabric, front and centre
+  const lumH = 0.24
+  const lum = cushion(isTwin ? 0.4 : 0.5, lumH, 0.16, 0, 0, 0, m.fabricAccent, 0.16)
+  lum.geo.rotateX(THREE.MathUtils.degToRad(-8))
+  lum.geo.translate(0, mattTop + lumH / 2 + 0.02, shamZ + shamT / 2 + pillowD - 0.05)
+  parts.push(lum)
+
+  // ---- throw ------------------------------------------------------------------------------
+  if (withThrow) {
+    const throwDepth = 0.55
+    const throwZ = duvetEndZ - throwDepth / 2 - 0.01
+    const throwTop = duvetTop + 0.034
+    const throwMesh = new THREE.Mesh(
+      drapedShell(duvetW + 0.05, throwZ - throwDepth / 2, throwZ + throwDepth / 2, throwTop, 0.26, 0.026, 22, 20, 0.022),
+      m.fabricAccent,
+    )
+    throwMesh.name = 'throw'
+    extraMeshes.push(throwMesh)
+    // two soft fold ridges across the throw
+    for (let i = 0; i < 2; i++) {
+      parts.push(rbox(duvetW - 0.02, 0.02, 0.05, 0.01, 0, throwTop + 0.006, throwZ - throwDepth / 4 + i * (throwDepth / 3), m.fabricAccent))
+    }
+  }
+
+  const group = mergeByMaterial(parts, 'bed')
+  for (const mesh of extraMeshes) {
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  return group
+}

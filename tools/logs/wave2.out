@@ -1,0 +1,7 @@
+(node:11875) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✘ furn-b error: HTTP 429: {"type":"error","error":{"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached (5-hour, resets in 3h 18m). To keep going now, turn on Extra Usage or upgrade to Go Plus at https://opencode.ai/console/org_01M7RPY9KA5NN5NPWDVYXYK1K3/go."},"metadata":{"workspace":"org_01M7RPY9KA5NN5NPWDVYXYK1K3","limitName":"5 hour"}}
+✘ furn-c error: HTTP 429: {"type":"error","error":{"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached (5-hour, resets in 3h 18m). To keep going now, turn on Extra Usage or upgrade to Go Plus at https://opencode.ai/console/org_01M7RPY9KA5NN5NPWDVYXYK1K3/go."},"metadata":{"workspace":"org_01M7RPY9KA5NN5NPWDVYXYK1K3","limitName":"5 hour"}}
+✘ furn-a error: HTTP 429: {"type":"error","error":{"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached (5-hour, resets in 3h 18m). To keep going now, turn on Extra Usage or upgrade to Go Plus at https://opencode.ai/console/org_01M7RPY9KA5NN5NPWDVYXYK1K3/go."},"metadata":{"workspace":"org_01M7RPY9KA5NN5NPWDVYXYK1K3","limitName":"5 hour"}}
+
+SUMMARY FAIL:furn-b FAIL:furn-c FAIL:furn-a

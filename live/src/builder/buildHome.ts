@@ -1,0 +1,159 @@
+import * as THREE from 'three'
+import type { HomeSpec, V2 } from '../model/spec'
+import type { MaterialLibrary } from '../engine/materials'
+import { GeoBuilder, centroid, signedArea, v3 } from './geo'
+import { buildWall, wallFrames } from './walls'
+import { buildOpening, buildSconce } from './openings'
+import { buildRoof } from './roofs'
+import { buildPlatform, buildStair, buildStairRail } from './platforms'
+import { buildCeiling, buildFlatCeilingUnder, buildFloor, roomPoly } from './rooms'
+import { normalizeSpec } from './normalize'
+
+export interface Collider { a: V2; b: V2; r: number; y0: number; y1: number }
+
+export interface RoomInfo { id: string; name: string; kind: string; level: string; poly: V2[]; center: V2; area: number; floorY: number }
+
+export interface BuiltHome {
+  root: THREE.Group
+  walls: THREE.Group
+  roofs: THREE.Group
+  ceilings: THREE.Group
+  base: THREE.Group
+  colliders: Collider[]
+  walkables: THREE.Mesh[]
+  rooms: RoomInfo[]
+  bounds: THREE.Box3
+  footprint: V2[][]
+  /** sconce light positions (world) for night lighting */
+  sconces: { pos: THREE.Vector3; dir: THREE.Vector3 }[]
+  dispose: () => void
+}
+
+export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number): BuiltHome {
+  const spec = normalizeSpec(authored)
+  const mats = lib.m as unknown as Record<string, THREE.Material>
+  const gbWalls = new GeoBuilder(), gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder(), gbBase = new GeoBuilder()
+  const colliders: Collider[] = []
+  const rooms: RoomInfo[] = []
+  const footprint: V2[][] = []
+  const sconces: BuiltHome['sconces'] = []
+  const skirt = 0.14
+
+  // platform-aware ground: stairs/posts land on platforms when they are above them
+  const platformAt = (x: number, z: number): number | null => {
+    let best: number | null = null
+    for (const p of spec.platforms ?? []) {
+      if (pointIn(x, z, p.poly)) best = best === null ? p.top : Math.max(best, p.top)
+    }
+    return best
+  }
+  const supportAt = (x: number, z: number) => platformAt(x, z) ?? groundAt(x, z)
+
+  const levels = [...spec.levels].sort((a, b) => a.elevation - b.elevation)
+  for (const [li, level] of levels.entries()) {
+    const above = levels[li + 1]
+    const frames = wallFrames(level, spec.roofs, above)
+    for (const f of frames) {
+      buildWall(f, { gb: gbWalls, level, skirt })
+      for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior)
+      // colliders: solid centreline pieces between doors / full-height openings
+      let segs: [number, number][] = [[0, f.len]]
+      for (const op of f.wall.openings ?? []) {
+        if (op.sill > 0.35) continue
+        const s0 = op.at - op.width / 2 + 0.05, s1 = op.at + op.width / 2 - 0.05
+        segs = segs.flatMap(([a, b]) => {
+          const r: [number, number][] = []
+          if (s0 > a) r.push([a, Math.min(b, s0)])
+          if (s1 < b) r.push([Math.max(a, s1), b])
+          return r
+        })
+      }
+      for (const [s0, s1] of segs) if (s1 - s0 > 0.02) colliders.push({
+        a: [f.a[0] + f.dir[0] * s0, f.a[1] + f.dir[1] * s0], b: [f.a[0] + f.dir[0] * s1, f.a[1] + f.dir[1] * s1],
+        r: f.t / 2, y0: level.elevation - 0.5, y1: level.elevation + level.ceiling,
+      })
+      // foundation band under exterior walls
+      if (f.exterior && li === 0) {
+        const out = f.nOut!
+        const grow = (p: V2, k: number): V2 => [p[0] + out[0] * k, p[1] + out[1] * k]
+        const outSide = f.wall.outside === 'left' ? f.left : f.right
+        const inSide = f.wall.outside === 'left' ? f.right : f.left
+        const poly: V2[] = [grow(outSide[0], 0.012), grow(outSide[1], 0.012), inSide[1], inSide[0]]
+        gbBase.prism('foundation', poly, -0.35, level.elevation - skirt, { top: true })
+      }
+      // exterior sconces either side of exterior doors and sliders
+      if (f.exterior) {
+        for (const op of f.wall.openings ?? []) {
+          if (op.kind !== 'door' && op.kind !== 'slider' && op.kind !== 'pivot') continue
+          for (const side of [-1, 1]) {
+            const s = op.at + side * (op.width / 2 + 0.38)
+            if (s < 0.3 || s > f.len - 0.3) continue
+            const out = f.nOut!
+            const pos = v3(f.a[0] + f.dir[0] * s + out[0] * (f.t / 2 + 0.07), level.elevation + Math.min(op.head + 0.05, 2.15), f.a[1] + f.dir[1] * s + out[1] * (f.t / 2 + 0.07))
+            buildSconce(gbWalls, pos, Math.atan2(f.dir[0], f.dir[1]))
+            sconces.push({ pos, dir: v3(out[0], 0, out[1]) })
+          }
+        }
+      }
+    }
+    for (const st of level.stairs ?? []) {
+      if (!above) continue
+      buildStair(gbBase, st.from, st.to, st.width, above.elevation, level.elevation, 'stair', false, true)
+      // stringer walls / rails
+      const dx = st.to[0] - st.from[0], dz = st.to[1] - st.from[1], L = Math.hypot(dx, dz)
+      const nl: V2 = [dz / L, -dx / L]
+      const sides = st.rail === 'both' ? [1, -1] : st.rail === 'left' ? [1] : st.rail === 'right' ? [-1] : []
+      for (const sg of sides) {
+        const a: V2 = [st.from[0] + nl[0] * sg * st.width / 2, st.from[1] + nl[1] * sg * st.width / 2]
+        const b: V2 = [st.to[0] + nl[0] * sg * st.width / 2, st.to[1] + nl[1] * sg * st.width / 2]
+        buildStairRail(gbBase, a, b, level.elevation, above.elevation)
+      }
+    }
+    for (const room of level.rooms) {
+      buildFloor(gbBase, level, room)
+      if (above) buildFlatCeilingUnder(gbCeil, level, room, above)
+      else buildCeiling(gbCeil, level, room, spec.roofs)
+      const poly = roomPoly(level, room)
+      rooms.push({ id: room.id, name: room.name, kind: room.kind, level: level.id, poly, center: centroid(poly), area: Math.abs(signedArea(poly)), floorY: level.elevation })
+      if (li === 0) footprint.push(poly)
+      // hidden slab under the floor so nothing shows through gaps
+      gbBase.prism('foundation', signedArea(poly) > 0 ? poly : [...poly].reverse(), level.elevation - 0.32, level.elevation - 0.005, { top: false, sides: false, bottom: true })
+    }
+  }
+  for (const r of spec.roofs) buildRoof(r, { gb: gbRoof, groundAt: supportAt })
+  for (const p of spec.platforms ?? []) {
+    buildPlatform(gbBase, p, groundAt)
+    for (const ei of p.railings ?? []) {
+      const a = p.poly[ei % p.poly.length], b = p.poly[(ei + 1) % p.poly.length]
+      colliders.push({ a, b, r: 0.05, y0: p.top, y1: p.top + 1 })
+    }
+  }
+
+  const root = new THREE.Group(); root.name = 'home'
+  const walls = gbWalls.build(mats, { name: 'walls' })
+  const roofs = gbRoof.build(mats, { name: 'roofs' })
+  const ceilings = gbCeil.build(mats, { name: 'ceilings', castShadow: true })
+  const base = gbBase.build(mats, { name: 'base' })
+  // glass never casts shadows and is drawn after opaque geometry
+  for (const g of [walls, roofs, base]) g.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).userData.matKey === 'glass') { o.castShadow = false; o.renderOrder = 2 }
+    if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).userData.matKey === 'glow') { o.castShadow = false }
+    // solar cells sit millimetres above their frames: self-shadowing there is pure acne, and their own shadow on the roof is negligible
+    if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).userData.matKey === 'solar' || (o as THREE.Mesh).userData.matKey === 'solarFrame')) { o.castShadow = false }
+  })
+  root.add(walls, roofs, ceilings, base)
+  const walkables: THREE.Mesh[] = []
+  base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
+  const bounds = new THREE.Box3().setFromObject(root)
+  const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
+  return { root, walls, roofs, ceilings, base, colliders, walkables, rooms, bounds, footprint, sconces, dispose }
+}
+
+function pointIn(x: number, z: number, poly: V2[]): boolean {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j]
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}

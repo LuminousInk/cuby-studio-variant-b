@@ -1,0 +1,160 @@
+{
+ "shower": {
+  "meshes": 5,
+  "instances": 5,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 24,
+    "verts": 72,
+    "checksum": 144.149
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 276,
+    "verts": 828,
+    "checksum": 1863.851
+   },
+   "chrome": {
+    "meshes": 1,
+    "tris": 72,
+    "verts": 216,
+    "checksum": 63.953
+   },
+   "glass": {
+    "meshes": 1,
+    "tris": 12,
+    "verts": 36,
+    "checksum": 72.193
+   },
+   "tile": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 6.367
+   }
+  },
+  "bounds": [
+   -0.6,
+   0,
+   -0.45,
+   0.6,
+   2.13,
+   0.455
+  ]
+ },
+ "toilet": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "chrome": {
+    "meshes": 1,
+    "tris": 132,
+    "verts": 396,
+    "checksum": 187.28300000000002
+   },
+   "porcelain": {
+    "meshes": 1,
+    "tris": 4176,
+    "verts": 12528,
+    "checksum": 6022.553
+   }
+  },
+  "bounds": [
+   -0.1875,
+   0,
+   -0.35000000000000003,
+   0.1875,
+   0.9500000000000001,
+   0.3113
+  ]
+ },
+ "tub": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "brass": {
+    "meshes": 1,
+    "tris": 832,
+    "verts": 2496,
+    "checksum": 4769.604
+   },
+   "porcelain": {
+    "meshes": 1,
+    "tris": 1920,
+    "verts": 5760,
+    "checksum": 2416.6040000000003
+   }
+  },
+  "bounds": [
+   -0.8500000000000001,
+   0,
+   -0.4,
+   0.9500000000000001,
+   1.0793000000000001,
+   0.4
+  ]
+ },
+ "vanity": {
+  "meshes": 8,
+  "instances": 8,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 24,
+    "verts": 72,
+    "checksum": 91.007
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 1312,
+    "verts": 3936,
+    "checksum": 5995.412
+   },
+   "cabinet": {
+    "meshes": 1,
+    "tris": 96,
+    "verts": 288,
+    "checksum": 257.802
+   },
+   "counter": {
+    "meshes": 1,
+    "tris": 48,
+    "verts": 144,
+    "checksum": 168.743
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 112,
+    "verts": 336,
+    "checksum": 553.2040000000001
+   },
+   "mirror": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 2864.436
+   },
+   "porcelain": {
+    "meshes": 1,
+    "tris": 60,
+    "verts": 180,
+    "checksum": 196.004
+   },
+   "tile": {
+    "meshes": 1,
+    "tris": 12,
+    "verts": 36,
+    "checksum": 30.743000000000002
+   }
+  },
+  "bounds": [
+   -0.6,
+   0.38,
+   -0.2725,
+   0.6,
+   2.0140000000000002,
+   0.26
+  ]
+ }
+}

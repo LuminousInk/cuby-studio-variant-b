@@ -1,0 +1,7 @@
+(node:5299) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+… terrain-grid iter 1 failed check (28s); feeding back 48 lines
+… terrain-grid iter 2 failed check (59s); feeding back 43 lines
+… terrain-grid iter 3 failed check (85s); feeding back 51 lines
+… terrain-grid iter 4 failed check (112s); feeding back 59 lines
+… terrain-grid iter 5 failed check (139s); feeding back 52 lines
