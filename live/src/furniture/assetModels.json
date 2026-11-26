@@ -1,0 +1,171 @@
+{
+ "sofa": [
+  {
+   "key": "f_sofa",
+   "id": "sofa_02",
+   "size": [
+    1.807,
+    0.71,
+    0.818
+   ],
+   "tris": 2452,
+   "kb": 231,
+   "front": "+z"
+  }
+ ],
+ "armchair": [
+  {
+   "key": "f_armchair",
+   "id": "modern_arm_chair_01",
+   "size": [
+    0.82,
+    1.023,
+    0.987
+   ],
+   "tris": 8023,
+   "kb": 469,
+   "front": "+z"
+  }
+ ],
+ "coffeeTable": [
+  {
+   "key": "f_coffeeTable",
+   "id": "modern_coffee_table_01",
+   "size": [
+    0.6,
+    0.39,
+    1.202
+   ],
+   "tris": 4052,
+   "kb": 260
+  }
+ ],
+ "diningChair": [
+  {
+   "key": "f_diningChair",
+   "id": "dining_chair_02",
+   "size": [
+    0.434,
+    0.973,
+    0.576
+   ],
+   "tris": 19371,
+   "kb": 425,
+   "front": "+z"
+  }
+ ],
+ "diningTable": [
+  {
+   "key": "f_diningTable",
+   "id": "round_wooden_table_01",
+   "size": [
+    1.399,
+    1.005,
+    1.399
+   ],
+   "tris": 7775,
+   "kb": 261
+  }
+ ],
+ "barStool": [
+  {
+   "key": "f_barStool",
+   "id": "metal_stool_01",
+   "size": [
+    0.352,
+    0.883,
+    0.355
+   ],
+   "tris": 6667,
+   "kb": 200
+  }
+ ],
+ "nightstand": [
+  {
+   "key": "f_nightstand",
+   "id": "side_table_01",
+   "size": [
+    0.55,
+    0.551,
+    0.45
+   ],
+   "tris": 2479,
+   "kb": 119
+  }
+ ],
+ "plantPot": [
+  {
+   "key": "f_plantPot",
+   "id": "potted_plant_02",
+   "size": [
+    0.701,
+    0.84,
+    0.656
+   ],
+   "tris": 12539,
+   "kb": 386
+  },
+  {
+   "key": "f_plantPot_2",
+   "id": "potted_plant_04",
+   "size": [
+    0.168,
+    0.267,
+    0.185
+   ],
+   "tris": 8195,
+   "kb": 258
+  }
+ ],
+ "vase": [
+  {
+   "key": "f_vase",
+   "id": "ceramic_vase_01",
+   "size": [
+    0.204,
+    0.4,
+    0.204
+   ],
+   "tris": 9266,
+   "kb": 132
+  },
+  {
+   "key": "f_vase_2",
+   "id": "ceramic_vase_03",
+   "size": [
+    0.112,
+    0.414,
+    0.112
+   ],
+   "tris": 10022,
+   "kb": 205
+  }
+ ],
+ "books": [
+  {
+   "key": "f_books",
+   "id": "book_encyclopedia_set_01",
+   "size": [
+    0.551,
+    0.237,
+    0.163
+   ],
+   "tris": 21082,
+   "kb": 559
+  }
+ ],
+ "outdoorChair": [
+  {
+   "key": "f_outdoorChair",
+   "id": "outdoor_table_chair_set_01",
+   "size": [
+    0.602,
+    0.859,
+    0.695
+   ],
+   "tris": 3376,
+   "kb": 267,
+   "front": "-z"
+  }
+ ]
+}

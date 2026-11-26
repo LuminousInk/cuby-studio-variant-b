@@ -20,3 +20,32 @@ Own work, released CC0:
   bird of paradise, lavender and rosemary mounds. No textures, no downloads.
 
 Sources considered and not used: Quaternius / Kenney / ambientCG offered no photoreal palms or Mediterranean trees that match the Poly Haven set.
+
+## Modern California home furniture
+
+Poly Haven (all CC0 1.0). Pipeline: `fetch.mjs` (MODELS `f_*` entries -> cache glTF, dedup/flatten/weld,
+meshopt simplify, 1024/512 px webp, meshopt) -> `.furn-src` -> `pack.mjs` -> `.furn-out/models/f_<type>.json` + `<key>_N.webp`
+-> `live/public/assets/models/`. Size = json + referenced webps.
+
+| Key | Source | Licence | Tris | Front | Packed size |
+|---|---|---|---|---|---|
+| `f_sofa` | Sofa 02, https://polyhaven.com/a/sofa_02 | CC0 1.0 | 2452 | +z | 231 KB |
+| `f_armchair` | Modern Arm Chair 01, https://polyhaven.com/a/modern_arm_chair_01 | CC0 1.0 | 8023 | +z | 469 KB |
+| `f_coffeeTable` | Modern Coffee Table 01, https://polyhaven.com/a/modern_coffee_table_01 | CC0 1.0 | 4052 | | 260 KB |
+| `f_diningChair` | Dining Chair 02, https://polyhaven.com/a/dining_chair_02 | CC0 1.0 | 19371 | +z | 425 KB |
+| `f_diningTable` | Round Wooden Table 01, https://polyhaven.com/a/round_wooden_table_01 | CC0 1.0 | 7775 | | 261 KB |
+| `f_barStool` | Metal Stool 01, https://polyhaven.com/a/metal_stool_01 | CC0 1.0 | 6667 | | 200 KB |
+| `f_nightstand` | Side Table 01, https://polyhaven.com/a/side_table_01 | CC0 1.0 | 2479 | | 119 KB |
+| `f_dresser` | Drawer Cabinet, https://polyhaven.com/a/drawer_cabinet | CC0 1.0 | 17155 | | 423 KB |
+| `f_plantPot` | Potted Plant 02, https://polyhaven.com/a/potted_plant_02 | CC0 1.0 | 12539 | | 386 KB |
+| `f_plantPot_2` | Potted Plant 04, https://polyhaven.com/a/potted_plant_04 | CC0 1.0 | 8195 | | 258 KB |
+| `f_vase` | Ceramic Vase 01, https://polyhaven.com/a/ceramic_vase_01 | CC0 1.0 | 9266 | | 132 KB |
+| `f_vase_2` | Ceramic Vase 03, https://polyhaven.com/a/ceramic_vase_03 | CC0 1.0 | 10022 | | 205 KB |
+| `f_tableLamp` | Industrial Pipe Lamp, https://polyhaven.com/a/industrial_pipe_lamp | CC0 1.0 | 7046 | | 217 KB |
+| `f_books` | Book Encyclopedia Set 01, https://polyhaven.com/a/book_encyclopedia_set_01 | CC0 1.0 | 21082 | | 559 KB |
+| `f_outdoorChair` | Outdoor Table Chair Set 01, https://polyhaven.com/a/outdoor_table_chair_set_01 | CC0 1.0 | 3376 | -z | 267 KB |
+
+Notes:
+- `f_outdoorChair` is a single chair (`..._chair_01` node) extracted from the 3-object set and recentered at the origin.
+- `f_books` floors at ~21k triangles (many small components); kept under the 1.2 MB budget.
+- Skipped `floorLamp`: no floor lamp model exists in the Poly Haven catalogue (only `industrial_pipe_lamp`, a table lamp).

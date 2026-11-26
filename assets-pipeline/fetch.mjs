@@ -8,7 +8,7 @@ import { execSync } from 'node:child_process'
 import sharp from 'sharp'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { dedup, prune, weld, simplify, textureCompress, resample, flatten, meshopt, compactPrimitive } from '@gltf-transform/functions'
+import { dedup, prune, weld, simplify, textureCompress, resample, flatten, meshopt, compactPrimitive, getBounds } from '@gltf-transform/functions'
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer'
 
 const OUT = join(dirname(new URL(import.meta.url).pathname), '../live/public/assets')
@@ -184,17 +184,17 @@ export const MODELS = {
   f_barStool: ['metal_stool_01', 512, 0.8],
   f_nightstand: ['side_table_01', 512, 0.9],
   f_dresser: ['drawer_cabinet', 1024, 0.65],
-  f_plantPot: ['potted_plant_02', 512, 0.18],
+  f_plantPot: ['potted_plant_02', 512, 0.18, 0.02],
   f_plantPot_2: ['potted_plant_04', 512, 0.9],
   f_vase: ['ceramic_vase_01', 512, 0.9],
   f_vase_2: ['ceramic_vase_03', 512, 0.9],
   f_tableLamp: ['industrial_pipe_lamp', 512, 0.8],
-  f_books: ['book_encyclopedia_set_01', 512, 0.16],
-  f_outdoorChair: ['outdoor_table_chair_set_01', 1024, 0.9],
+  f_books: ['book_encyclopedia_set_01', 512, 0.03, 0.2],
+  f_outdoorChair: ['outdoor_table_chair_set_01', 1024, 0.9, 0.002, /chair_01/],
 }
 
 async function doModel(key) {
-  const [id, texSize, ratio] = MODELS[key]
+  const [id, texSize, ratio, err = 0.002, keep] = MODELS[key]
   const files = JSON.parse((await cached(`https://api.polyhaven.com/files/${id}`, `ph/${id}.json`)).toString())
   const g = files.gltf?.['1k']?.gltf || files.gltf?.['2k']?.gltf
   if (!g) throw new Error('no gltf for ' + id)
@@ -211,10 +211,24 @@ async function doModel(key) {
   }
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   const doc = await io.read(gltfPath)
+  if (keep) {
+    for (const node of doc.getRoot().listNodes()) {
+      if (!keep.test(node.getName())) node.dispose()
+    }
+    const kept = doc.getRoot().listNodes()[0]
+    if (kept) {
+      const b = getBounds(kept)
+      kept.setTranslation([
+        -(b.min[0] + b.max[0]) / 2,
+        -b.min[1],
+        -(b.min[2] + b.max[2]) / 2,
+      ])
+    }
+  }
   const before = countTris(doc)
   await MeshoptSimplifier.ready
   const steps = [dedup(), flatten(), weld({})]
-  if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.002, lockBorder: false }))
+  if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: err, lockBorder: false }))
   steps.push(
     resample(),
     prune(),
