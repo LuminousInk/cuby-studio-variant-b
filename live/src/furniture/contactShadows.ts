@@ -7,6 +7,7 @@ export interface FloorFurniture {
   holder: THREE.Group
   bounds: THREE.Box3
   rug: boolean
+  tabletop?: boolean
 }
 
 /** A single batch covers recessed bases, individual feet and the rug pile. */
@@ -19,12 +20,12 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
   const p = new THREE.Vector3()
   const sample = new THREE.Vector3()
 
-  for (const { holder, bounds } of meshes) {
+  for (const { holder, bounds, tabletop } of meshes) {
     const { min, max } = bounds
     const width = max.x - min.x, depth = max.z - min.z
     if (width < 0.015 || depth < 0.015 || min.y > 0.18) continue
     holder.updateMatrixWorld(true)
-    const floorY = holder.position.y
+    const floorY = holder.getWorldPosition(p).y
     const inverse = holder.matrixWorld.clone().invert()
 
     const patch = (x: number, z: number, hw: number, hd: number, strength: number): void => {
@@ -44,6 +45,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
         }
       }
       append(polygon, floorY + 0.0015)
+      if (tabletop) return
       // Project the same contact onto any rug under it, clipped to the top of the pile.
       for (const rug of rugs) {
         if (Math.abs(rug.holder.position.y - floorY) > 0.008 ||
@@ -65,6 +67,11 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
         })
         append(onRug, floorY + RUG_HEIGHT + 0.001)
       }
+    }
+
+    if (tabletop) {
+      patch(0, 0, width / 2 + 0.014, depth / 2 + 0.014, 0.48)
+      continue
     }
 
     const cells = new Map<number, THREE.Vector2>()
