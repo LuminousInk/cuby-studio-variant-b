@@ -141,7 +141,7 @@ export interface TerrainResult {
   lawnAt: (x: number, z: number) => boolean
 }
 
-export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][]): TerrainResult {
+export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false): TerrainResult {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
@@ -190,7 +190,7 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
   }
   for (const b of site.beds ?? []) group.add(drapePolygon(b.poly, ground, bedMats[b.ground], 0.03))
   // pebble edging strip around beds (river pebbles), slightly wider than the bed
-  for (const p of site.paths ?? []) group.add(buildPath(p, ground, lib))
+  for (const p of site.paths ?? []) group.add(buildPath(p, ground, lib, compact))
 
   const beds = (site.beds ?? []).map((b) => b.poly)
   const paths = site.paths ?? []
@@ -216,14 +216,14 @@ function nearPolyline(x: number, z: number, pts: V2[], r: number): boolean {
 }
 
 /** triangulate a plan polygon, subdivide, and drape it on the ground */
-export function drapePolygon(poly: V2[], ground: GroundFn, mat: THREE.Material, lift: number): THREE.Mesh {
+export function drapePolygon(poly: V2[], ground: GroundFn, mat: THREE.Material, lift: number, maxEdge = 0.5): THREE.Mesh {
   const P = signedArea(poly) > 0 ? poly : [...poly].reverse()
   const contour = P.map(([x, z]) => new THREE.Vector2(x, z))
   const tris = THREE.ShapeUtils.triangulateShape(contour, [])
   const out: number[] = []
   const split = (a: THREE.Vector2, b: THREE.Vector2, c: THREE.Vector2, d: number) => {
     const m = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a))
-    if (m < 0.5 || d > 9) { out.push(a.x, a.y, b.x, b.y, c.x, c.y); return }
+    if (m < maxEdge || d > 9) { out.push(a.x, a.y, b.x, b.y, c.x, c.y); return }
     const ab = a.clone().lerp(b, 0.5), bc = b.clone().lerp(c, 0.5), ca = c.clone().lerp(a, 0.5)
     split(a, ab, ca, d + 1); split(ab, b, bc, d + 1); split(ca, bc, c, d + 1); split(ab, bc, ca, d + 1)
   }
@@ -263,10 +263,10 @@ function stripPolygon(pts: V2[], width: number): V2[] {
 }
 
 /** stepping stones, or a continuous strip for drives / pavers / gravel / concrete */
-function buildPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary): THREE.Object3D {
+function buildPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean): THREE.Object3D {
   if (p.kind !== 'stepping') {
     const mat = p.kind === 'gravel' ? pbr('gravel_light', { tile: 1.4 }) : p.kind === 'pavers' ? lib.m.pavers : lib.m.concrete
-    const mesh = drapePolygon(stripPolygon(p.pts, p.width), ground, mat, p.kind === 'gravel' ? 0.02 : 0.04)
+    const mesh = drapePolygon(stripPolygon(p.pts, p.width), ground, mat, p.kind === 'gravel' ? 0.02 : 0.04, compact ? 0.75 : 0.5)
     mesh.name = `path:${p.id}`
     return mesh
   }

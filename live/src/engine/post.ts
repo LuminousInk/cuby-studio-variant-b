@@ -105,14 +105,16 @@ export class Post {
       this.ao = ao
       this.composer.addPass(ao)
     }
-    this.bloom = new BloomEffect({ luminanceThreshold: 1.6, luminanceSmoothing: 0.3, intensity: 0.28, mipmapBlur: true, radius: 0.7 })
+    // Keep a small highlight glow on phones without the full eight-level blur pyramid.
+    const bloomLevels = { low: 3, medium: 4, high: 8 }[q.tier]
+    this.bloom = new BloomEffect({ luminanceThreshold: 1.6, luminanceSmoothing: 0.3, intensity: 0.28, mipmapBlur: true, radius: 0.7, levels: bloomLevels })
     const tm = new URLSearchParams(location.search).get('tm')
     const mode = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
     this.tone = new ToneMappingEffect({ mode })
     this.grade = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.07 })
     this.sat = new HueSaturationEffect({ saturation: 0.08 })
-    const effects = [this.exposure, this.bloom, this.tone, this.grade, this.sat, new VignetteEffect({ darkness: 0.38, offset: 0.32 })]
-    if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }) as never)
+    const effects: Effect[] = [this.exposure, this.bloom, this.tone, this.grade, this.sat, new VignetteEffect({ darkness: 0.38, offset: 0.32 })]
+    if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
     this.effectPass = new EffectPass(camera, ...effects)
     this.composer.addPass(this.effectPass)
     if (samples > 0 && new URLSearchParams(location.search).get('acc') !== '0') {

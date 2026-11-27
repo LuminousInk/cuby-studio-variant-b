@@ -1,29 +1,13 @@
 import * as THREE from 'three'
 import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder as WasmMeshopt } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { MeshoptDecoder as JsMeshopt } from './vendor/meshoptReference.js'
 import { assetUrl } from './materials'
+import modelLods from './modelLods.json'
 
-// The artifact viewer runs pages under a strict Content-Security-Policy: fetch() of data: URLs and WebAssembly
-// compilation can both be refused. The packed models keep their mesh buffer as a base64 data: URI inside the glTF
-// JSON and some are meshopt-compressed, so (1) data: buffers are decoded here in JS instead of being fetched, and
-// (2) the WASM meshopt decoder is used only if it actually instantiates — otherwise the pure-JS reference decoder.
-
-type MeshoptLike = { decodeGltfBuffer(target: Uint8Array, count: number, size: number, source: Uint8Array, mode: string, filter?: string): void }
-let meshoptImpl: MeshoptLike = JsMeshopt
-let meshoptKind = 'js'
-const meshoptReady: Promise<void> = Promise.race([
-  WasmMeshopt.ready.then(() => true),
-  new Promise<boolean>((r) => setTimeout(() => r(false), 3000)),
-]).catch(() => false).then((wasm) => { if (wasm) { meshoptImpl = WasmMeshopt as unknown as MeshoptLike; meshoptKind = 'wasm' } })
-const meshopt = {
-  supported: true,
-  ready: meshoptReady,
-  decodeGltfBuffer: (target: Uint8Array, count: number, size: number, source: Uint8Array, mode: string, filter?: string) =>
-    meshoptImpl.decodeGltfBuffer(target, count, size, source, mode, filter),
-}
-/** which meshopt decoder ended up in use ('wasm' | 'js'), for diagnostics */
-export const meshoptDecoderKind = (): string => meshoptKind
+// Packed glTF meshes use inline buffers plus same-origin WebP textures. Decode both the
+// inline payload and meshopt streams in JavaScript to comply with the artifact CSP.
+/** Decoder name exposed for diagnostics. */
+export const meshoptDecoderKind = (): string => 'js'
 
 function dataUriToArrayBuffer(uri: string): ArrayBuffer {
   const comma = uri.indexOf(',')
@@ -36,7 +20,7 @@ function dataUriToArrayBuffer(uri: string): ArrayBuffer {
 }
 
 const loader = new GLTFLoader()
-loader.setMeshoptDecoder(meshopt as unknown as Parameters<GLTFLoader['setMeshoptDecoder']>[0])
+loader.setMeshoptDecoder(JsMeshopt as unknown as Parameters<GLTFLoader['setMeshoptDecoder']>[0])
 loader.register((parser: GLTFParser) => {
   const p = parser as GLTFParser & { loadBuffer(index: number): Promise<ArrayBuffer>; json: { buffers?: { uri?: string }[] } }
   const original = p.loadBuffer.bind(p)
@@ -55,6 +39,21 @@ const LOAD_TIMEOUT_MS = 90000
 const cache = new Map<string, Promise<THREE.Group>>()
 let pending = 0
 export function modelsPending(): number { return pending }
+
+type ModelLod = 5 | 15 | 50
+
+/** The offline levels share the full model's textures and node transforms. */
+export function modelLodKey(key: string, level?: ModelLod): string {
+  const levels = (modelLods as Record<string, number[]>)[key]
+  if (!levels || !level) return key
+  const best = Math.min(...levels.filter((candidate) => candidate >= level))
+  return Number.isFinite(best) ? `${key}-lod${best}` : key
+}
+
+export function loadModelLod(key: string, level?: ModelLod): Promise<THREE.Group> {
+  const lodKey = modelLodKey(key, level)
+  return lodKey === key ? loadModel(key) : loadModel(lodKey).catch(() => loadModel(key))
+}
 
 /** load assets/models/<key>.json (glTF JSON + webp textures) once; returns the scene root (do not mutate; clone or instance it) */
 export function loadModel(key: string): Promise<THREE.Group> {

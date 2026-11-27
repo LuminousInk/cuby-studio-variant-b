@@ -42,13 +42,19 @@ export class RoomProbes {
   }
 
   get pending(): boolean { return this.queue.length > 0 }
+  get currentPending(): boolean { return this.current !== null && this.queue.some((room) => RoomProbes.key(room) === this.current) }
 
   /**
    * Capture up to `budget` rooms this frame. `hide` are objects left out of the capture (lawn, forest) to keep it cheap.
    * Returns true when something was captured.
    */
-  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1): boolean {
-    if (!this.queue.length) return false
+  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
+    const rooms = currentOnly
+      ? this.queue.filter((room) => RoomProbes.key(room) === this.current).slice(0, budget)
+      : this.queue.slice(0, budget)
+    if (!rooms.length) return false
+    if (currentOnly) this.queue = this.queue.filter((room) => !rooms.includes(room))
+    else this.queue.splice(0, rooms.length)
     const r = this.renderer
     const vis = hide.map((o) => o.visible)
     hide.forEach((o) => { o.visible = false })
@@ -59,8 +65,7 @@ export class RoomProbes {
     r.toneMapping = THREE.NoToneMapping
     r.shadowMap.autoUpdate = false
     r.shadowMap.needsUpdate = false
-    for (let i = 0; i < budget && this.queue.length; i++) {
-      const room = this.queue.shift()!
+    for (const room of rooms) {
       this.cam.position.set(room.center[0], room.floorY + 1.45, room.center[1])
       this.cam.update(r, scene)
       const key = RoomProbes.key(room)

@@ -241,11 +241,50 @@ export type ArchMat =
 export const INTERIOR_MATS: ArchMat[] = ['wallInt', 'ceiling', 'floorWood', 'floorTile', 'floorStone', 'floorCarpet', 'baseboard', 'stair',
   'cabinet', 'counter', 'tile', 'fabric', 'fabricAccent', 'linen', 'rug', 'mattress', 'wood', 'woodDark', 'leather', 'porcelain', 'ceramic', 'lampShade']
 
+/** Use the already-rendered opaque color for a soft view through large walk-mode windows. */
+class WindowBackdrop {
+  camera: THREE.Camera | null = null
+  readonly color = new THREE.Uniform(new THREE.FramebufferTexture(1, 1))
+  readonly texel = new THREE.Uniform(new THREE.Vector2())
+  readonly enabled = new THREE.Uniform(false)
+  private frame = -1
+
+  update(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    const target = renderer.getRenderTarget()
+    this.enabled.value = camera === this.camera && target !== null && target.samples === 0
+    if (!this.enabled.value || !target || renderer.info.render.frame === this.frame) return
+    const { width, height } = target
+    const type = target.texture.type
+    const texture = this.color.value
+    if (texture.image.width !== width || texture.image.height !== height || texture.type !== type) {
+      texture.dispose()
+      texture.image = { width, height }
+      texture.type = type
+      texture.minFilter = texture.magFilter = THREE.LinearFilter
+      texture.needsUpdate = true
+      this.texel.value.set(1 / width, 1 / height)
+    }
+    renderer.copyFramebufferToTexture(texture)
+    this.frame = renderer.info.render.frame
+  }
+}
+
 export class MaterialLibrary {
   readonly m = {} as Record<ArchMat, THREE.MeshStandardMaterial>
   finishes: Finishes | null = null
+  readonly physicalGlass: THREE.MeshPhysicalMaterial
+  private readonly windowBackdrop: WindowBackdrop | null
 
-  constructor() {
+  setWindowCamera(camera: THREE.Camera | null): void {
+    if (this.windowBackdrop) this.windowBackdrop.camera = camera
+  }
+
+  disposeWindowBackdrop(): void {
+    this.windowBackdrop?.color.value.dispose()
+  }
+
+  constructor(realtimeGlass = false, softenWindows = false) {
+    this.windowBackdrop = softenWindows ? new WindowBackdrop() : null
     const m = this.m
     m.siding = pbr('cedar', { rotate: 0, tile: 2.0, normalScale: 1.1, aoIntensity: 1 })
     m.metal = solid('#2a2c2e', 0.48, 0.55, { roughnessMap: metalRoughTex() })
@@ -265,6 +304,52 @@ export class MaterialLibrary {
       color: '#eef3f2', roughness: 0.015, metalness: 0, transmission: 1, thickness: 0.012, ior: 1.52,
       envMapIntensity: 1.25, side: THREE.DoubleSide, specularIntensity: 1, attenuationColor: new THREE.Color('#cfe0dc'), attenuationDistance: 0.6,
     })
+    this.physicalGlass = realtimeGlass ? glass.clone() : glass
+    if (realtimeGlass) {
+      // For thin architectural panes, composite the foreground reflection directly over
+      // the opaque scene. This avoids three.js' second render of every opaque object.
+      glass.transmission = 0
+      glass.transparent = true
+      glass.depthWrite = false
+      glass.forceSinglePass = true
+      glass.premultipliedAlpha = true
+      const backdrop = this.windowBackdrop
+      if (backdrop) glass.onBeforeRender = (renderer, _scene, camera) => backdrop.update(renderer, camera)
+      glass.onBeforeCompile = (shader) => {
+        if (backdrop) {
+          shader.uniforms.uWindowColor = backdrop.color
+          shader.uniforms.uWindowTexel = backdrop.texel
+          shader.uniforms.uWindowBackdrop = backdrop.enabled
+          shader.fragmentShader = `
+            uniform sampler2D uWindowColor;
+            uniform vec2 uWindowTexel;
+            uniform bool uWindowBackdrop;
+          ` + shader.fragmentShader
+        }
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <opaque_fragment>', `
+            float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
+            outgoingLight += totalSpecular * 0.12 - totalDiffuse * 0.98;
+            diffuseColor.a = 0.04 + 0.68 * grazing;
+            ${backdrop ? `
+              if (uWindowBackdrop) {
+                vec2 uv = gl_FragCoord.xy * uWindowTexel;
+                vec2 d = uWindowTexel * 1.3;
+                vec3 throughGlass = (
+                  texture2D(uWindowColor, uv + d).rgb +
+                  texture2D(uWindowColor, uv - d).rgb +
+                  texture2D(uWindowColor, uv + vec2(d.x, -d.y)).rgb +
+                  texture2D(uWindowColor, uv + vec2(-d.x, d.y)).rgb
+                ) * 0.25;
+                outgoingLight += throughGlass * (1.0 - diffuseColor.a);
+                diffuseColor.a = 1.0;
+              }
+            ` : ''}
+            #include <opaque_fragment>`)
+          .replace('#include <premultiplied_alpha_fragment>', '')
+      }
+      glass.customProgramCacheKey = () => backdrop ? 'soft-thin-window' : 'thin-window'
+    }
     m.glass = glass
     m.door = solid('#1a1b1c', 0.45, 0.2)
     m.garage = solid('#2a2c2e', 0.45, 0.5)

@@ -1,38 +1,13 @@
 import * as THREE from 'three'
 import { WebGLPathTracer } from 'three-gpu-pathtracer'
+import { floatGeometry } from './geometry'
+import { isInstanceBatch } from './instances'
 
 // Progressive GPU path tracing of the current view (three-gpu-pathtracer, WebGL2).
 // Instanced vegetation is expanded into plain meshes near the camera (the tracer ignores instancing);
 // lawn blades and the distant forest ring stay out (the lawn texture and sky carry them).
 
-/**
- * The tracer merges every geometry into one float buffer by copying raw attribute arrays, so quantized
- * glTF data (normalized Int16 positions, interleaved buffers, as in the Poly Haven models) must be expanded
- * to plain Float32 first — otherwise raw integers become coordinates (±32 km triangles that wall off the sky).
- * Per-instance attributes are dropped.
- */
-const floatCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
-function floatGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const hit = floatCache.get(g)
-  if (hit) return hit
-  const plain = Object.values(g.attributes).every((a) => !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && !a.normalized && (a as THREE.BufferAttribute).array instanceof Float32Array && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute)
-  let out = g
-  if (!plain) {
-    out = new THREE.BufferGeometry()
-    for (const [name, a] of Object.entries(g.attributes)) {
-      if ((a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) continue
-      const n = a.count, k = a.itemSize, arr = new Float32Array(n * k)
-      for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) arr[i * k + c] = a.getComponent(i, c)
-      out.setAttribute(name, new THREE.BufferAttribute(arr, k))
-    }
-    if (g.index) out.setIndex(new THREE.BufferAttribute(Uint32Array.from(g.index.array as ArrayLike<number>), 1))
-    for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex)
-  }
-  floatCache.set(g, out)
-  return out
-}
-
-export interface PhotoOptions { scale: number; bounces: number; radius: number }
+export interface PhotoOptions { scale: number; bounces: number; radius: number; glass: [THREE.Material, THREE.Material] }
 
 export class PhotoRenderer {
   readonly tracer: WebGLPathTracer
@@ -95,6 +70,7 @@ export class PhotoRenderer {
       return c
     }
     for (const o of list) {
+      if (isInstanceBatch(o) && o.parent && isInstanceBatch(o.parent)) continue
       const light = o as THREE.Light
       if (light.isLight) {
         if ((light as THREE.DirectionalLight).isDirectionalLight || (light as THREE.SpotLight).isSpotLight || (light as THREE.PointLight).isPointLight) {
@@ -112,6 +88,8 @@ export class PhotoRenderer {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh || mesh.name === 'lawnBlades') continue
       if ((mesh.material as THREE.Material).name === '__marker') continue
+      const inPhoto = (mat: THREE.Material) => mat === this.opts.glass[0] ? this.opts.glass[1] : mat
+      const mat = Array.isArray(mesh.material) ? mesh.material.map(inPhoto) : inPhoto(mesh.material)
       const inst = mesh as THREE.InstancedMesh
       if (inst.isInstancedMesh) {
         // expand instances within the radius of the camera
@@ -121,7 +99,8 @@ export class PhotoRenderer {
         // light geometry (card conifers, ~1k triangles) is kept at any distance so the forest still frames the shot
         const tris = (base.index ? base.index.count : base.getAttribute('position').count) / 3
         const reach2 = tris < 2500 ? 250 * 250 : r2
-        for (let i = 0; i < inst.count; i++) {
+        const count = isInstanceBatch(mesh) ? mesh.instancesCount : inst.count
+        for (let i = 0; i < count; i++) {
           inst.getMatrixAt(i, m4)
           m4.premultiply(inst.matrixWorld)
           tmp.setFromMatrixPosition(m4)
@@ -129,11 +108,11 @@ export class PhotoRenderer {
           const g = base.clone()
           g.applyMatrix4(m4)
           const casts = inst.castShadow && inShadowBox(tmp, r0 * m4.getMaxScaleOnAxis())
-          this.scene.add(new THREE.Mesh(g, casts ? inst.material : noShadow(inst.material)))
+          this.scene.add(new THREE.Mesh(g, casts ? mat : noShadow(mat)))
         }
         continue
       }
-      const copy = new THREE.Mesh(floatGeometry(mesh.geometry), mesh.castShadow ? mesh.material : noShadow(mesh.material))
+      const copy = new THREE.Mesh(floatGeometry(mesh.geometry), mesh.castShadow ? mat : noShadow(mat))
       copy.matrixAutoUpdate = false
       copy.matrix.copy(mesh.matrixWorld)
       copy.matrixWorld.copy(mesh.matrixWorld)
