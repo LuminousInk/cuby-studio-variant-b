@@ -27,7 +27,7 @@ import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, isInstanceBatch } from './instances'
-import { setBatchLevel } from './batch'
+import { setBatchLevel, StaticBatchCuller } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
@@ -81,6 +81,7 @@ export class Engine {
   private readonly atmosphere: Atmosphere
   private readonly windowEnvironment: WindowEnvironment
   private readonly distanceFog: THREE.FogExp2 | null
+  private readonly staticBatchCuller: StaticBatchCuller | null
   readonly nav: Navigator
   spec: HomeSpec | null = null
   home: BuiltHome | null = null
@@ -124,6 +125,7 @@ export class Engine {
   constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null } = {}) {
     this.canvas = canvas
     this.quality = pickQuality(opts.quality)
+    this.staticBatchCuller = this.quality.tier === 'low' ? new StaticBatchCuller() : null
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: true })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -251,7 +253,15 @@ export class Engine {
     if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
-    this.post.render(this.comparing ? 0 : dt, this.nav.mode === 'plan')
+    const plan = this.nav.mode === 'plan'
+    // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
+    const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
+    try {
+      culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
+      this.post.render(this.comparing ? 0 : dt, plan)
+    } finally {
+      culler?.restore()
+    }
     // the sub-pixel shear belongs to the render only: raycasts, labels and photo mode see the true projection
     if (this.stillFrames > 2) this.camera.updateProjectionMatrix()
     this.adaptResolution(dt)

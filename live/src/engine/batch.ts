@@ -77,11 +77,71 @@ function mergedMesh(geo: THREE.BufferGeometry, mat: THREE.Material, cluster: str
  * Merge static meshes under `root` into one mesh per (cluster, material).
  * `clusterOf` receives the source mesh and its world bounding-box centre (a reused vector).
  */
-interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer }
+interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer; keepPartBounds?: boolean }
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
 type DrawRange = { start: number; count: number }
+type BatchPart = { bounds: THREE.Box3; start: number; end: number }
 const levelRanges = new WeakMap<THREE.Object3D, Map<string, DrawRange>>()
 const instanceLevels = new WeakMap<THREE.Object3D, (string | undefined)[]>()
+const batchParts = new WeakMap<THREE.Mesh, BatchPart[]>()
+
+/** Tighten the static shell and furniture draws for the live camera. The ordinary sphere test
+ * can pass a long, narrow batch even when it is entirely outside the view. Within a merged draw
+ * we can also skip offscreen ranges at either end without uploading a new index buffer. */
+export class StaticBatchCuller {
+  private readonly frustum = new THREE.Frustum()
+  private readonly projection = new THREE.Matrix4()
+  private readonly box = new THREE.Box3()
+  private readonly hidden: THREE.Mesh[] = []
+  private readonly trimmed: { geometry: THREE.BufferGeometry; start: number; count: number }[] = []
+
+  cull(camera: THREE.Camera, ...roots: (THREE.Object3D | null | undefined)[]): void {
+    camera.updateMatrixWorld()
+    this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    this.frustum.setFromProjectionMatrix(this.projection, camera.coordinateSystem)
+    for (const root of roots) root?.traverseVisible((object) => {
+      if (!(object instanceof THREE.Mesh) || !object.frustumCulled ||
+          (object as THREE.InstancedMesh).isInstancedMesh || (object as THREE.BatchedMesh).isBatchedMesh ||
+          (object as THREE.SkinnedMesh).isSkinnedMesh || object.morphTargetInfluences) return
+      if (!(object.material instanceof THREE.MeshStandardMaterial) || object.material.displacementMap) return
+      const { geometry, matrixWorld } = object
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      if (!this.frustum.intersectsBox(this.box.copy(geometry.boundingBox!).applyMatrix4(matrixWorld))) {
+        this.hide(object)
+        return
+      }
+      const parts = batchParts.get(object)
+      if (!parts) return
+      const first = parts.findIndex(({ bounds }) => this.frustum.intersectsBox(this.box.copy(bounds).applyMatrix4(matrixWorld)))
+      if (first < 0) {
+        this.hide(object)
+        return
+      }
+      let last = parts.length - 1
+      while (last > first && !this.frustum.intersectsBox(this.box.copy(parts[last].bounds).applyMatrix4(matrixWorld))) last--
+      const { start, count } = geometry.drawRange
+      const a = Math.max(start, parts[first].start)
+      const b = Math.min(start + count, parts[last].end)
+      if (b <= a) this.hide(object)
+      else if (first > 0 || last < parts.length - 1) {
+        this.trimmed.push({ geometry, start, count })
+        geometry.setDrawRange(a, b - a)
+      }
+    })
+  }
+
+  private hide(mesh: THREE.Mesh): void {
+    mesh.visible = false
+    this.hidden.push(mesh)
+  }
+
+  restore(): void {
+    for (const mesh of this.hidden) mesh.visible = true
+    for (const { geometry, start, count } of this.trimmed) geometry.setDrawRange(start, count)
+    this.hidden.length = 0
+    this.trimmed.length = 0
+  }
+}
 
 function planLevel(mesh: THREE.Mesh): string | undefined {
   return mesh.userData.planLevel
@@ -211,6 +271,17 @@ export function batchByCluster(
     const merged = geometries.length > 1 ? mergeGeometries(geometries, false) : null
     if (merged) {
       const mesh = mergedMesh(merged, mat, name, cast, receive)
+      if (options.keepPartBounds) {
+        let start = 0
+        const parts = geometries.map((geometry) => {
+          geometry.computeBoundingBox()
+          const end = start + geometry.index!.count
+          const part = { bounds: geometry.boundingBox!, start, end }
+          start = end
+          return part
+        })
+        batchParts.set(mesh, parts)
+      }
       if (levels.size === 1) {
         const level = levels.keys().next().value
         if (level !== undefined) mesh.userData.planLevel = level
