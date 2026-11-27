@@ -260,7 +260,7 @@ export const desertOne: HomeSpec = {
       rooms: [
         {
           id: 'living',
-          name: 'Living · Kitchen · Dining',
+          name: 'Living',
           kind: 'living',
           poly: ['w_fl', 'w_fm', 'w_bm', 'w_br'],
           floor: 'wood',

@@ -5,7 +5,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 ## Level 'main' (Main level), floor at y = 0.45, flat ceiling 2.75 m above the floor
 
 ### Rooms
-- living "Living · Kitchen · Dining" (living, vaulted): x -6.25..0.30, z -3.20..3.20; polygon (-6.25, 3.20) (0.30, 3.20) (0.30, -3.20) (-6.25, -3.20)
+- living "Living" (living, vaulted): x -6.25..0.30, z -3.20..3.20; polygon (-6.25, 3.20) (0.30, 3.20) (0.30, -3.20) (-6.25, -3.20)
 - entry "Entry" (entry): x 0.30..2.50, z -0.50..3.20; polygon (0.30, 3.20) (2.50, 3.20) (2.50, -0.50) (0.30, -0.50)
 - bath "Bath" (bath): x 0.30..2.50, z -3.20..-0.50; polygon (0.30, -0.50) (2.50, -0.50) (2.50, -3.20) (0.30, -3.20)
 - bed "Bedroom" (bed): x 2.50..6.25, z -3.20..3.20; polygon (2.50, 3.20) (6.25, 3.20) (6.25, -3.20) (2.50, -3.20)
@@ -46,7 +46,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 
 ## Room maps (20 cm cells; # wall, D door/opening, W window, letters = furniture (see legend), . open floor; x across, z down)
 
-### Living · Kitchen · Dining (level main) — map x -6.65..0.70, z -3.60..3.60; column ticks at whole metres (last digit of x shown)
+### Living (level main) — map x -6.65..0.70, z -3.60..3.60; column ticks at whole metres (last digit of x shown)
 ```
          6    5    4    3    2    1    0
          |    |    |    |    |    |    |

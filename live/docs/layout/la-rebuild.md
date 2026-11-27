@@ -10,7 +10,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 - hall "Hall + Dining Nook" (hall): x 9.95..12.41, z -3.40..3.20; polygon (9.95, 3.20) (11.75, 3.20) (11.75, -0.81) (12.41, -0.81) (12.41, -3.40) (9.95, -3.40)
 - bath "Bath" (bath): x 8.20..9.95, z -3.40..-0.81; polygon (8.20, -0.81) (9.95, -0.81) (9.95, -3.40) (8.20, -3.40)
 - bedroom "Bedroom" (bed): x 11.75..15.74, z -2.00..3.20; polygon (11.75, 3.20) (15.74, 3.20) (15.74, -2.00) (11.75, -2.00)
-- master "Master Bedroom" (bed): x 12.41..15.74, z -6.15..-2.00; polygon (12.41, -2.00) (15.74, -2.00) (15.74, -6.15) (12.41, -6.15)
+- master "Primary Suite" (bed): x 12.41..15.74, z -6.15..-2.00; polygon (12.41, -2.00) (15.74, -2.00) (15.74, -6.15) (12.41, -6.15)
 
 ### Walls (centre lines; faces are ± thickness/2) and openings
 - w-gar-front: fl (0.00, 3.20) → gf (3.40, 3.20), length 3.40, thickness 0.32, exterior
@@ -260,7 +260,7 @@ legend: a=lrug(rug), b=llounge(model:lounge_chair), c=lplant(plantPot), d=bvan(v
 ```
 legend: a=brug(rug), b=hbench(bench), c=bbed(bed), d=bns1(nightstand), e=bns2(nightstand), f=blamp1(tableLamp), g=blamp2(tableLamp), h=bdresser(dresser), i=bbench(bench), j=bplant(plantPot), k=mbed(bed), l=mns1(nightstand), m=mlamp1(tableLamp)
 
-### Master Bedroom (level main) — map x 12.01..16.14, z -6.55..-1.60; column ticks at whole metres (last digit of x shown)
+### Primary Suite (level main) — map x 12.01..16.14, z -6.55..-1.60; column ticks at whole metres (last digit of x shown)
 ```
       2    3    4    5    6
       |    |    |    |    |
