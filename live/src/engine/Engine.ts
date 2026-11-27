@@ -3,14 +3,18 @@ import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
 import { INTERIOR_MATS, MaterialLibrary, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
 import { Post } from './post'
+import { LandscapeLights } from './landscapeLights'
+import type { Look } from './looks'
 import { pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } from './sky'
 import { buildHome, type BuiltHome } from '../builder/buildHome'
+import { pointInPoly } from '../builder/geo'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
 import { placeFurniture } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
+import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, isInstanceBatch } from './instances'
 import { Navigator, type NavMode } from '../nav/Navigator'
@@ -66,7 +70,8 @@ export class Engine {
   ground: GroundFn = () => 0
   time: TimeKey = 'golden'
   private world = new THREE.Group()
-  private interiorLights = new THREE.Group()
+  private readonly interiorLights = new THREE.Group()
+  private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
   private timer = new THREE.Clock()
   private raf = 0
   private loadToken = 0
@@ -95,7 +100,7 @@ export class Engine {
     setMaxAnisotropy(Math.min(this.quality.aniso, this.renderer.capabilities.getMaxAnisotropy()))
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
     this.lib = new MaterialLibrary(this.quality.tier !== 'high', this.quality.tier === 'low' && this.quality.msaa === 0)
-    this.scene.add(this.world, this.interiorLights)
+    this.scene.add(this.world, this.interiorLights, this.nightFill)
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
@@ -104,7 +109,7 @@ export class Engine {
     this.sun.shadow.normalBias = 0.025
     this.sun.shadow.radius = this.quality.tier === 'high' ? 3.2 : 2.7
     this.scene.add(this.sun, this.sun.target)
-    this.post = new Post(this.renderer, this.scene, this.camera, this.quality)
+    this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
@@ -187,12 +192,15 @@ export class Engine {
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
     const interiorWalk = this.indoors && this.nav.mode === 'walk'
-    this.post.setInterior(interiorWalk, this.daylightContrast)
-    const target = this.baseExposure * (interiorWalk ? (this.night ? 1.3 : this.probes?.active ? 1.38 : 1.5) : 1)
-    this.exposureNow += (target - this.exposureNow) * Math.min(1, dt * 2.5)
+    this.post.setInterior(interiorWalk)
+    // A room lit by practicals needs less gain than the dark landscape outside its windows.
+    const indoorGain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.88, this.practicals)
+    const target = this.baseExposure * (interiorWalk ? indoorGain : 1)
+    const adaptation = target > this.exposureNow ? 2.2 : 4.5
+    this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
-    this.post.render(dt)
+    this.post.render(dt, this.nav.mode === 'plan')
     // the sub-pixel shear belongs to the render only: raycasts, labels and photo mode see the true projection
     if (this.stillFrames > 2) this.camera.updateProjectionMatrix()
     this.adaptResolution(dt)
@@ -257,10 +265,12 @@ export class Engine {
   private loadedAt = 0
   private lastPending = -1
   private shadowsDirty = true
-  private night = false
+  private practicals = 0
   private lightsOn = false
-  private roomLights: THREE.PointLight[] = []
+  private roomLights: { light: THREE.PointLight; intensity: number }[] = []
   private sconceLights: THREE.SpotLight[] = []
+  private landscapeLights: LandscapeLights | null = null
+  private spaWater: THREE.MeshStandardMaterial | null = null
 
   private get mobileRenderer(): THREE.WebGLRenderer | undefined {
     return this.quality.tier === 'high' ? undefined : this.renderer
@@ -492,7 +502,7 @@ export class Engine {
         if (mesh.isMesh && !(mesh as THREE.InstancedMesh).isInstancedMesh && !mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
       })
     }
-    this.interiorLights.clear()
+    this.clearLightPool()
     this.home = null
   }
 
@@ -524,7 +534,6 @@ export class Engine {
   /** Exposure for the current sky. Walk mode indoors opens up like a camera would. */
   private baseExposure = 1
   private exposureNow = 1
-  private daylightContrast = 1
   private indoors = false
   setIndoors(v: boolean): void { this.indoors = v }
 
@@ -566,9 +575,11 @@ export class Engine {
       this.distanceFog.color.setRGB(0.005 + 0.26 * daylight, 0.008 + 0.34 * daylight, 0.016 + 0.45 * daylight)
     }
     this.baseExposure = num('exp', look.exposure)
-    this.daylightContrast = THREE.MathUtils.smoothstep(elevation, -10, 8)
-    this.night = look.night
-    this.setNightLights(look.lights, look.night)
+    // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
+    this.nightFill.intensity = 0.10 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
+    this.probes?.setDaylight(THREE.MathUtils.smoothstep(elevation, -4, 18))
+    this.post.setLight(elevation, look.lights)
+    this.setNightLights(look.lights)
     this.fitShadow()
     this.hourChangedAt = performance.now()
     this.events.onHour?.(hour)
@@ -585,22 +596,55 @@ export class Engine {
     if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)
   }
 
-  /** a fixed set of room + sconce lights per home; only their brightness changes, so shaders never recompile mid-drag */
-  private buildLightPool(): void {
+  private clearLightPool(): void {
+    this.landscapeLights?.dispose()
+    this.landscapeLights = null
     this.interiorLights.clear()
     this.lightsOn = false
     this.roomLights = []
     this.sconceLights = []
-    if (!this.home) return
-    const rooms = [...this.home.rooms].filter((r) => r.area >= 3).sort((a, b) => b.area - a.area).slice(0, this.quality.tier === 'high' ? 8 : 5)
-    for (const r of rooms) {
-      const l = new THREE.PointLight('#ffc98f', 0, Math.sqrt(r.area) * 2.4, 1.6)
-      l.position.set(r.center[0], r.floorY + 2.2, r.center[1])
-      l.userData.area = r.area
-      this.roomLights.push(l)
+    this.spaWater = null
+  }
+
+  /** A fixed light pool keeps shader variants stable while scrubbing through dusk. */
+  private buildLightPool(): void {
+    this.clearLightPool()
+    if (!this.home || !this.spec) return
+    const tier = this.quality.tier
+    this.landscapeLights = new LandscapeLights(this.spec, this.ground, tier)
+    this.interiorLights.add(this.landscapeLights)
+    if (this.spec.furniture?.some((item) => item.type === 'hotTub')) {
+      this.spaWater = hotTubWater(this.lib.m.porcelain)
+      this.spaWater.emissive.set('#56d9cd')
+      this.spaWater.emissiveIntensity = 0
     }
-    for (const sc of this.home.sconces.slice(0, this.quality.tier === 'high' ? 6 : 3)) {
-      const l = new THREE.SpotLight('#ffcf9a', 0, 5, Math.PI / 3, 0.8, 1.5)
+    const authored = (this.spec.lights ?? []).filter((light) => light.interior)
+    const lamps = (this.spec.furniture ?? []).filter((item) => item.type === 'pendant' || item.type === 'floorLamp')
+    const firstLevel = this.spec.levels[0].id
+    const rooms = this.home.rooms.filter((r) => r.area >= 3 && !['garage', 'closet'].includes(r.kind))
+      .sort((a, b) => b.area - a.area).slice(0, tier === 'high' ? 8 : 5)
+    for (const r of rooms) {
+      const sources = authored.filter(({ pos: [x, y, z] }) => y > r.floorY && y < r.floorY + 4.8 && pointInPoly(x, z, r.poly))
+      const practical = lamps.find((item) => (item.level ?? firstLevel) === r.level && pointInPoly(item.x, item.z, r.poly))
+      const wide = r.kind === 'living' && r.area > 38
+      const positions = sources.slice(0, wide ? { high: 3, medium: 2, low: 2 }[tier] : 1)
+        .map(({ pos: [x, y, z] }) => new THREE.Vector3(x, Math.min(y, r.floorY + 2.75), z))
+      if (!positions.length) {
+        positions.push(new THREE.Vector3(
+          practical ? THREE.MathUtils.lerp(r.center[0], practical.x, 0.65) : r.center[0],
+          r.floorY + (practical?.type === 'floorLamp' ? 1.55 : 2.15),
+          practical ? THREE.MathUtils.lerp(r.center[1], practical.z, 0.65) : r.center[1],
+        ))
+      }
+      for (const position of positions) {
+        const light = new THREE.PointLight(r.kind === 'bed' ? '#ffd4a8' : '#ffdfbc', 0, Math.min(15, Math.sqrt(r.area) * 2.25), 1.75)
+        light.position.copy(position)
+        const intensity = THREE.MathUtils.clamp(r.area * 1.05 / positions.length, 8, 28)
+        this.roomLights.push({ light, intensity })
+      }
+    }
+    for (const sc of this.home.sconces.slice(0, tier === 'high' ? 6 : 3)) {
+      const l = new THREE.SpotLight('#ffc18e', 0, 5.5, Math.PI / 4, 0.9, 1.8)
       l.position.copy(sc.pos).addScaledVector(sc.dir, 0.05)
       l.target.position.copy(sc.pos).add(new THREE.Vector3(0, -2, 0)).addScaledVector(sc.dir, 0.4)
       this.sconceLights.push(l)
@@ -608,21 +652,26 @@ export class Engine {
   }
 
   /** warm interior + sconce lighting for dusk/night (k 0..1) */
-  private setNightLights(k: number, night: boolean): void {
+  private setNightLights(k: number): void {
     const m = this.lib.m
-    m.glow.emissiveIntensity = 0.6 + k * 4
-    m.lampShade.emissiveIntensity = k * 0.8
-    // real lights only from dusk on: in daylight their pools are invisible but every pixel would still pay for them
-    const on = k > 0.3
+    const level = THREE.MathUtils.smoothstep(k, 0.06, 1)
+    this.practicals = level
+    m.glow.emissiveIntensity = 0.08 + level * 2.7
+    m.lampShade.emissiveIntensity = level * 1.15
+    if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
+    const on = level > 0.02
+    this.landscapeLights?.setLevel(level, on)
     if (on !== this.lightsOn) {
       // adding / removing the whole pool happens once when crossing dusk (one recompile), never per slider step
-      for (const l of this.roomLights) on ? this.interiorLights.add(l) : this.interiorLights.remove(l)
+      for (const { light } of this.roomLights) on ? this.interiorLights.add(light) : this.interiorLights.remove(light)
       for (const l of this.sconceLights) on ? this.interiorLights.add(l, l.target) : this.interiorLights.remove(l, l.target)
       this.lightsOn = on
     }
-    for (const l of this.roomLights) l.intensity = (night ? 14 : 6) * k * Math.min(1.6, (l.userData.area as number) / 18)
-    for (const l of this.sconceLights) l.intensity = 8 * k
+    for (const { light, intensity } of this.roomLights) light.intensity = intensity * level
+    for (const l of this.sconceLights) l.intensity = 10 * level
   }
+
+  setLook(look: Look): void { this.post.setLook(look) }
 
   setFinishes(f: Finishes): void {
     this.lib.applyFinishes(f)
@@ -756,6 +805,7 @@ export class Engine {
     this.probes?.dispose()
     this.atmosphere.dispose()
     this.post.dispose()
+    this.sun.dispose()
     this.renderer.dispose()
   }
 }

@@ -5,6 +5,7 @@ import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForSky } from '../engine/sky'
+import type { Look } from '../engine/looks'
 import {
   CubyMark, IconBrochure, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
 } from './icons'
@@ -24,7 +25,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
 }
 
 export function App() {
@@ -64,6 +65,8 @@ export function App() {
     return () => { resize.disconnect(); engine.dispose(); engineRef.current = null }
   }, [])
 
+  useEffect(() => { engineRef.current?.setLook(state.look) }, [state.look])
+
   // ---- load a home whenever the home changes
   const loadedHome = useRef<string | null>(null)
   useEffect(() => {
@@ -101,7 +104,7 @@ export function App() {
   const goHome = useCallback((id: string) => {
     const h = homeById(id)
     document.body.dataset.ready = '0'
-    setState({ homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null })
+    setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
     setPanel(null)
   }, [])
   const step = (d: number) => goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
@@ -111,6 +114,8 @@ export function App() {
     engineRef.current?.setFinishes(f)
     setState((s) => ({ ...s, finishes: f }))
   }
+
+  const setLook = (look: Look) => setState((s) => ({ ...s, look }))
 
   // ---- time of day: engine.setHour is safe on every input; React state commits only when the drag ends.
   // While dragging, at most one engine call per animation frame; no React state is set from the rAF callback.
@@ -255,7 +260,8 @@ export function App() {
 
       {/* ---------------- design drawer (parts.tsx) ---------------- */}
       {panel === 'design' && (
-        <DesignDrawer home={home} finishes={state.finishes} hour={state.hour} golden={golden} onSetFinish={setFinish} onHour={setHour} onClose={() => setPanel(null)} />
+        <DesignDrawer home={home} finishes={state.finishes} hour={state.hour} golden={golden} look={state.look}
+          onSetFinish={setFinish} onHour={setHour} onLook={setLook} onClose={() => setPanel(null)} />
       )}
 
       {/* ---------------- collection (parts.tsx) ---------------- */}
