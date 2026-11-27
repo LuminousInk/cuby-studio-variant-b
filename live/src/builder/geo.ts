@@ -33,11 +33,17 @@ export class GeoBuilder {
     const to2 = (p: THREE.Vector3) => new THREE.Vector2(_a.copy(p).sub(frame.origin).dot(frame.u), _a.copy(p).sub(frame.origin).dot(frame.v))
     let c3 = pts
     let c2 = pts.map(to2)
+    // Clipping can repeat the first point. Remove the closing point from both rings before
+    // ShapeUtils mutates the projected ring, so triangulation and the source vertices stay aligned.
+    if (c2[0].equals(c2[c2.length - 1])) { c3 = c3.slice(0, -1); c2.pop() }
+    if (c2.length < 3) return
     // three/Earcut convention: contour counter-clockwise, holes clockwise -> triangles CCW in (u,v)
     if (THREE.ShapeUtils.isClockWise(c2)) { c3 = [...c3].reverse(); c2 = [...c2].reverse() }
     const h3: THREE.Vector3[][] = [], h2: THREE.Vector2[][] = []
     for (const h of holes) {
       let a3 = h, a2 = h.map(to2)
+      if (a2.length > 1 && a2[0].equals(a2[a2.length - 1])) { a3 = a3.slice(0, -1); a2.pop() }
+      if (a2.length < 3) continue
       if (!THREE.ShapeUtils.isClockWise(a2)) { a3 = [...a3].reverse(); a2 = [...a2].reverse() }
       h3.push(a3); h2.push(a2)
     }

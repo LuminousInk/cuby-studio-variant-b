@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mulberry } from '../builder/geo'
 
-// Procedural coastal-Southern-California planting (palms, Italian stone pine, eucalyptus, agave / aloe, bird of paradise,
+// Procedural coastal-Southern-California planting (palms, agave / aloe, bird of paradise,
 // lavender / rosemary mounds, chaparral clumps). No textures: every shape is a handful of vertex-coloured triangles, seeded and
 // deterministic, so a whole planting is a few instanced draws and adds nothing to the download.
 
@@ -89,7 +89,6 @@ class GB {
   }
 }
 
-const rad = (c: V3, p: V3) => p.clone().sub(c).normalize()
 const jit = (r: () => number, k: number) => 1 + (r() - 0.5) * 2 * k
 
 // --------------------------------------------------------------------------------------------- palms
@@ -175,78 +174,6 @@ export function kingPalm(seed: number, H = 8, detail = 1): THREE.BufferGeometry 
 }
 
 // --------------------------------------------------------------------------------------------- trees
-
-/** Italian stone pine: clear bent trunk, flat-topped umbrella of dense dark pads on spreading limbs */
-export function stonePine(seed: number, H = 11, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 4001 + 5), g = new GB()
-  const bark = hex('#6e5a48'), barkD = hex('#4a3b30')
-  const trunkH = H * 0.42, lean = (r() - 0.5) * 1.1, lz = (r() - 0.5) * 1.1
-  const tpts: V3[] = [], trs: number[] = []
-  for (let i = 0; i <= 6; i++) { const t = i / 6; tpts.push(v3(lean * t * t, t * trunkH, lz * t * t)); trs.push(0.34 * (1 - t * 0.5) + (t < 0.1 ? 0.1 : 0)) }
-  g.tube(tpts, trs, 7, (t, k) => mix(bark, barkD, 0.5 + 0.5 * Math.sin(k * 9 + t * 20)))
-  const top = tpts[6]
-  const limbs = 4 + (detail >= 0.8 ? 1 : 0)
-  const padCol0 = hex('#14291a'), padCol1 = hex('#33512a'), needle = hex('#456a30')
-  const pad = (c: V3, rx: number, ry: number) => {
-    g.blob(c, rx, ry, rx * (0.85 + r() * 0.3), r, padCol0, padCol1, 0.2, 10, 5)
-    g.blob(c.clone().add(v3(0, -ry * 0.55, 0)), rx * 0.78, ry * 0.8, rx * 0.74, r, padCol0, padCol0, 0.2, 9, 4)
-    const tufts = Math.round(80 * detail * (rx / 2))
-    for (let i = 0; i < tufts; i++) {
-      const th = r() * Math.PI * 2, ph = Math.acos(1 - r() * 0.95) // upper hemisphere + sides
-      const d = v3(Math.sin(ph) * Math.cos(th), Math.cos(ph) * 0.6, Math.sin(ph) * Math.sin(th)).normalize()
-      const p = v3(c.x + d.x * rx * 0.92, c.y + d.y * ry * 1.0, c.z + d.z * rx * 0.92)
-      for (let q = 0; q < 3; q++) {
-        const dd = d.clone().add(v3((r() - 0.5) * 0.9, (r() - 0.4) * 0.6, (r() - 0.5) * 0.9)).normalize()
-        const sd = new THREE.Vector3().crossVectors(dd, UP).normalize()
-        g.blade(p, dd, sd.lengthSq() ? sd : v3(1, 0, 0), 0.7 + r() * 0.4, 0.3, -0.12, mix(padCol1, needle, r()), mix(needle, hex('#7c9a48'), r()), d)
-      }
-    }
-  }
-  for (let i = 0; i < limbs; i++) {
-    const a = (i / limbs) * Math.PI * 2 + r() * 0.8
-    const out = H * (0.1 + r() * 0.07), up = H * (0.16 + r() * 0.1)
-    const end = top.clone().add(v3(Math.cos(a) * out, up, Math.sin(a) * out))
-    const mid = top.clone().lerp(end, 0.5).add(v3(0, -0.1, 0))
-    g.tube([top.clone().add(v3(0, -0.3, 0)), mid, end], [0.2, 0.14, 0.09], 6, (t) => mix(bark, barkD, t))
-    pad(end.clone().add(v3(0, 0.55, 0)), H * (0.17 + r() * 0.05), H * 0.1)
-  }
-  const crownEnd = top.clone().add(v3(0, H * 0.34, 0))
-  g.tube([top.clone(), top.clone().lerp(crownEnd, 0.5), crownEnd], [0.2, 0.14, 0.09], 6, (t) => mix(bark, barkD, t))
-  pad(crownEnd.clone().add(v3(0, 0.5, 0)), H * 0.2, H * 0.1)
-  return g.geometry()
-}
-
-/** Eucalyptus (blue gum): tall, pale leaning trunk, open crown of drooping blue-grey leaf strands */
-export function eucalyptus(seed: number, H = 16, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 5003 + 13), g = new GB()
-  const bark = hex('#b7ab98'), barkD = hex('#8a7d6a')
-  const lean = (r() - 0.5) * 2.2, lz = (r() - 0.5) * 2.2
-  const trunkH = H * 0.55
-  const tp: V3[] = [], tr: number[] = []
-  for (let i = 0; i <= 8; i++) { const t = i / 8; tp.push(v3(lean * t * t, t * trunkH, lz * t * t + Math.sin(t * 4) * 0.2)); tr.push(0.3 * (1 - t * 0.55) + (t < 0.08 ? 0.08 : 0)) }
-  g.tube(tp, tr, 7, (t, k) => mix(bark, barkD, 0.5 + 0.5 * Math.sin(k * 11 + t * 30) * (0.4 + t * 0.4)))
-  const top = tp[8]
-  const leaf0 = hex('#47665a'), leaf1 = hex('#7f9c8a'), blobC = hex('#34503f')
-  const clusters = Math.round(5 * (detail >= 0.8 ? 1 : 0.8)) + 1
-  for (let i = 0; i < clusters; i++) {
-    const a = (i / clusters) * Math.PI * 2 + r() * 0.9
-    const out = H * (0.12 + r() * 0.12), up = H * (0.15 + r() * 0.3)
-    const c = top.clone().add(v3(Math.cos(a) * out, up, Math.sin(a) * out))
-    g.tube([top.clone().add(v3(0, -0.5, 0)), top.clone().lerp(c, 0.5), c], [0.16, 0.11, 0.06], 5, (t) => mix(bark, barkD, t))
-    const R = H * (0.1 + r() * 0.04)
-    g.blob(c, R, R * 0.7, R, r, blobC, mix(blobC, leaf0, 0.6), 0.25, 7, 4)
-    const strands = Math.round(110 * detail)
-    for (let s = 0; s < strands; s++) {
-      const th = r() * Math.PI * 2, ph = Math.acos(1 - r() * 1.9)
-      const d = v3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th))
-      const p = v3(c.x + d.x * R * 0.9, c.y + d.y * R * 0.65, c.z + d.z * R * 0.9)
-      const dd = d.clone().add(v3(0, -0.5, 0)).normalize()
-      const sd = new THREE.Vector3().crossVectors(dd, UP).normalize()
-      g.blade(p, dd, sd.lengthSq() ? sd : v3(1, 0, 0), 0.9 + r() * 0.7, 0.22, 0.8 + r() * 0.5, leaf0, mix(leaf1, leaf0, r() * 0.4), rad(c, p))
-    }
-  }
-  return g.geometry()
-}
 
 /** dark-green chaparral clump (scrub oak / toyon / sage): lumpy mound with leaf spikes, for the hillside */
 export function chaparral(seed: number, H = 1.5, detail = 1): THREE.BufferGeometry {
@@ -353,8 +280,6 @@ export interface ProcDef { make: (seed: number, H: number, detail: number) => TH
 export const PROC_SPECIES: Record<string, ProcDef> = {
   palm: { make: fanPalm, height: 12, variants: 4 },
   kingPalm: { make: kingPalm, height: 8, variants: 3 },
-  stonePine: { make: stonePine, height: 11, variants: 4 },
-  eucalyptus: { make: eucalyptus, height: 16, variants: 4 },
   chaparral: { make: chaparral, height: 1.5, variants: 4 },
   agave: { make: agave, height: 0.9, variants: 3 },
   aloe: { make: aloe, height: 0.7, variants: 3 },

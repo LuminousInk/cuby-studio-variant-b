@@ -50,7 +50,11 @@ export function roomGeom(level: LevelSpec, room: RoomSpec): RoomGeom {
   const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1])
   const bbox: [number, number, number, number] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]
   const all = walls(level)
-  const W = all.filter((X) => X.band.some(([x, z]) => x > bbox[0] - 1 && x < bbox[2] + 1 && z > bbox[1] - 1 && z < bbox[3] + 1))
+  const W = all.filter(({ band }) => {
+    const x = band.map((p) => p[0]), z = band.map((p) => p[1])
+    return Math.max(...x) > bbox[0] - 1 && Math.min(...x) < bbox[2] + 1
+      && Math.max(...z) > bbox[1] - 1 && Math.min(...z) < bbox[3] + 1
+  })
   const inBand = (x: number, z: number, skip: Wall) => W.some((Y) => Y !== skip && inPoly(x, z, Y.band))
   const faces: Face[] = []
   for (const X of W) for (const side of [1, -1]) {

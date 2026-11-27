@@ -111,10 +111,20 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
     member(gb, exterior ? 'frame' : 'baseboard', F, hw - 0.03, (y0 + y1) / 2, zc, 0.06, h, fd)
     const lw = w - 0.12, lh = h - 0.07
     if (exterior) {
-      // closed exterior door with a tall pull bar, lite strip beside the bar
-      member(gb, 'door', F, 0, y0 + lh / 2 + 0.01, zc, lw, lh, 0.05)
-      glassPane(gb, F, -lw / 2 + 0.12, -lw / 2 + 0.28, y0 + 0.25, y0 + lh - 0.2, zc + 0.026)
-      glassPane(gb, F, -lw / 2 + 0.12, -lw / 2 + 0.28, y0 + 0.25, y0 + lh - 0.2, zc - 0.026)
+      if (op.glazed) {
+        const stile = 0.09, rail = 0.10, base = y0 + 0.01
+        for (const x of [-lw / 2 + stile / 2, lw / 2 - stile / 2]) {
+          member(gb, 'frame', F, x, base + lh / 2, zc, stile, lh, 0.055)
+        }
+        for (const y of [base + rail / 2, base + lh - rail / 2]) {
+          member(gb, 'frame', F, 0, y, zc, lw - stile * 2, rail, 0.055)
+        }
+        glassPane(gb, F, -lw / 2 + stile, lw / 2 - stile, base + rail, base + lh - rail, zc)
+      } else {
+        member(gb, 'door', F, 0, y0 + lh / 2 + 0.01, zc, lw, lh, 0.05)
+        glassPane(gb, F, -lw / 2 + 0.12, -lw / 2 + 0.28, y0 + 0.25, y0 + lh - 0.2, zc + 0.026)
+        glassPane(gb, F, -lw / 2 + 0.12, -lw / 2 + 0.28, y0 + 0.25, y0 + lh - 0.2, zc - 0.026)
+      }
       const bx = lw / 2 - 0.12
       member(gb, 'blackMetal', F, bx, y0 + 1.05, zc + 0.075, 0.03, 0.9, 0.03)
       member(gb, 'blackMetal', F, bx, y0 + 0.65, zc + 0.045, 0.02, 0.02, 0.05)

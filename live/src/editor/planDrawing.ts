@@ -260,7 +260,13 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
   if (roof) {
     ctx.strokeStyle = '#d0ddd781'
     ctx.setLineDash([5 * u, 3 * u])
-    for (const r of spec.roofs) ctx.strokeRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d)
+    for (const r of spec.roofs) {
+      ctx.save()
+      ctx.translate(r.x, r.z)
+      ctx.rotate(-(r.rot ?? 0) * Math.PI / 180)
+      ctx.strokeRect(-r.w / 2, -r.d / 2, r.w, r.d)
+      ctx.restore()
+    }
     ctx.setLineDash([])
   }
   for (const { room, poly } of rooms) {

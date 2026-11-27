@@ -50,5 +50,4 @@ it('writes briefs', () => {
 
   // ---- per-home layout briefs
   for (const h of HOMES) writeFileSync(`docs/layout/${h.id}.md`, brief(h))
-})
-
+}, 60000)

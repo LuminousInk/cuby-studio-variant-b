@@ -4,7 +4,7 @@ import { INTERIOR_MATS, MaterialLibrary, setMaxAnisotropy, texturesPending } fro
 import { RoomProbes } from './probes'
 import { Post } from './post'
 import { pickQuality, type Quality } from './quality'
-import { clearSkyCache, envRotationFor, hourForElevation, loadHdri, lookFor, sunAt, sunVector, type TimeKey } from './sky'
+import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } from './sky'
 import { buildHome, type BuiltHome } from '../builder/buildHome'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
@@ -55,6 +55,8 @@ export class Engine {
   readonly quality: Quality
   readonly post: Post
   readonly sun: THREE.DirectionalLight
+  private readonly atmosphere: Atmosphere
+  private readonly distanceFog: THREE.FogExp2 | null
   readonly nav: Navigator
   spec: HomeSpec | null = null
   home: BuiltHome | null = null
@@ -89,19 +91,21 @@ export class Engine {
     // the scene is static: render the shadow map only when the sun, the house or the loaded assets change
     this.renderer.shadowMap.autoUpdate = false
     setMaxAnisotropy(Math.min(this.quality.aniso, this.renderer.capabilities.getMaxAnisotropy()))
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 4000)
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
     this.lib = new MaterialLibrary()
     this.scene.add(this.world, this.interiorLights)
     // sun
-    this.sun = new THREE.DirectionalLight('#ffd2a0', 3)
+    this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(this.quality.shadowSize, this.quality.shadowSize)
     this.sun.shadow.bias = -0.0002
     this.sun.shadow.normalBias = 0.025
-    this.sun.shadow.radius = this.quality.tier === 'high' ? 3 : 2
+    this.sun.shadow.radius = this.quality.tier === 'high' ? 3.2 : 2.7
     this.scene.add(this.sun, this.sun.target)
-    this.scene.fog = new THREE.Fog('#d6c9b6', 90, 900)
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality)
+    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe)
+    this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
+    this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe) : null
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
     this.nav.onModeChange = (m) => { this.applyModeVisibility(m); this.applyRoomLight(); this.events.onModeChange?.(m) }
@@ -118,10 +122,14 @@ export class Engine {
   private onContextLost = (e: Event): void => { e.preventDefault(); this.contextLost = true; this.events.onContextLost?.(true) }
   private onContextRestored = (): void => {
     this.contextLost = false
-    clearSkyCache()
     this.shadowsDirty = true
     const spec = this.spec
-    if (spec) void this.loadHome(spec, this.lib.finishes ?? undefined).then(() => this.setHour(this.hour)).then(() => this.events.onContextLost?.(false))
+    const hour = this.hour
+    if (spec) void this.loadHome(spec, this.lib.finishes ?? undefined).then(() => {
+      this.applyHour(hour)
+      this.updateSkyEnvironment()
+      this.events.onContextLost?.(false)
+    })
   }
 
   // ------------------------------------------------------------------------------------------
@@ -144,16 +152,20 @@ export class Engine {
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
     this.nav.update(dt)
+    this.terrain?.ocean?.advance(dt)
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
     // anything that changes the picture under a still camera restarts the still-frame average
-    if (this.shadowsDirty || pending > 0 || (this.probes?.pending && this.nav.mode === 'walk')) this.post.accum?.reset()
+    if (this.shadowsDirty || pending > 0 || (this.probes?.pending && this.probes.current)) this.post.accum?.reset()
     if (this.shadowsDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowsDirty = false }
-    // room light: recapture shortly after the time of day settles, then a room per frame
-    if (this.probes && this.home) {
-      if (this.hourChangedAt && performance.now() - this.hourChangedAt > 350) { this.hourChangedAt = 0; this.probes.invalidate(this.home.rooms) }
-      if (this.probes.pending && !this.renderer.shadowMap.needsUpdate) this.probes.step(this.scene, [this.lawnObj, this.vegObj].filter((o): o is THREE.Object3D => !!o))
+    // Refresh sky IBL after a slider drag, then recapture the rooms with the new outdoor light.
+    if (this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
+      this.updateSkyEnvironment()
+      this.post.accum?.reset()
+    }
+    if (!this.hourChangedAt && this.probes?.pending && this.probes.current && !this.renderer.shadowMap.needsUpdate) {
+      this.probes.step(this.scene, [this.lawnObj, this.vegObj].filter((o): o is THREE.Object3D => !!o))
     }
     const target = this.baseExposure * (this.indoors && this.nav.mode === 'walk' ? (this.night ? 1.3 : this.probes ? 1.45 : 2.1) : 1)
     this.exposureNow += (target - this.exposureNow) * Math.min(1, dt * 2.5)
@@ -252,8 +264,10 @@ export class Engine {
     const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
     this.nav.jumpTo(view, { immediate: true })
     progress(0.3, 'Lighting')
-    await this.setTime(spec.site.sky as TimeKey, true)
-    if (token !== this.loadToken) return
+    await this.atmosphere.ready
+    if (token !== this.loadToken || this.disposed) return
+    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
+    this.setTime(spec.site.sky, true)
     // furniture + vegetation stream in
     progress(0.45, 'Furnishing')
     const furn = await placeFurniture(spec, this.lib, this.home, this.ground)
@@ -271,7 +285,7 @@ export class Engine {
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     try {
-      const veg = await buildVegetation(spec.site, { ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest, grassCount: 0, stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2) })
+      const veg = await buildVegetation(spec.site, { ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest, foliageMSAA: this.quality.msaa > 0, grassCount: 0, stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2) })
       if (token !== this.loadToken) return
       this.world.add(veg)
       this.vegObj = veg
@@ -318,7 +332,8 @@ export class Engine {
     this.applyModeVisibility(this.nav.mode)
     this.buildLightPool()
     this.refreshRoomLight()
-    this.setNightLights(lookFor(sunAt(this.hour, this.spec?.site.sunAzimuth ?? -60, this.spec?.site.sunElevation ?? 15).el).lights, this.night)
+    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
+    this.applyHour(this.hour)
     this.shadowsDirty = true
   }
 
@@ -370,6 +385,8 @@ export class Engine {
     this.lawnObj = null
     this.vegObj = null
     this.home?.dispose()
+    this.terrain?.ocean?.dispose()
+    this.terrain = null
     this.furnitureRoot = null
     for (const c of [...this.world.children]) {
       this.world.remove(c)
@@ -385,7 +402,7 @@ export class Engine {
     const b = this.home.bounds.clone().expandByScalar(9)
     const c = b.getCenter(new THREE.Vector3())
     const r = b.getSize(new THREE.Vector3()).length() / 2
-    const dir = this.sunDir.clone()
+    const dir = this.atmosphere.sunDirection
     this.sun.position.copy(c).addScaledVector(dir, r * 2.2)
     this.sun.target.position.copy(c)
     const cam = this.sun.shadow.camera
@@ -396,68 +413,64 @@ export class Engine {
     this.shadowsDirty = true
   }
 
-  private sunDir = new THREE.Vector3(0, 1, 0)
-  /** exposure for the current sky; walk mode indoors opens up like an eye/camera would */
+  /** Exposure for the current sky. Walk mode indoors opens up like a camera would. */
   private baseExposure = 1
   private exposureNow = 1
   private indoors = false
   setIndoors(v: boolean): void { this.indoors = v }
 
-  /** time of day, hours (see HOUR_MIN / HOUR_MAX in sky.ts) */
-  hour = 19.7
-  private hourBusy = false
-  private hourPending: number | null = null
+  /** Time of day in local civil hours. */
+  hour = 17.5
 
-  /** the hour that recreates one of the named looks for the current home */
   presetHour(t: TimeKey): number {
-    if (t === 'day') return 12.5
-    if (t === 'dusk') return hourForElevation(2)
-    if (t === 'night') return hourForElevation(-12)
-    return hourForElevation(this.spec?.site.sunElevation ?? 15)
+    return hourForSky(t, this.spec?.site.sunElevation ?? 15)
   }
 
-  async setTime(t: TimeKey, _initial = false): Promise<void> {
-    void _initial
+  setTime(t: TimeKey, initial = false): void {
     this.time = t
-    await this.setHour(this.presetHour(t))
+    this.applyHour(this.presetHour(t))
+    if (initial) {
+      this.updateSkyEnvironment(false)
+      this.exposureNow = this.baseExposure
+    }
   }
 
-  /** move the sun to `hour` and light the scene to match; cheap enough to call on every slider move */
-  async setHour(hour: number): Promise<void> {
-    this.hourPending = hour
-    if (this.hourBusy) return
-    this.hourBusy = true
-    try {
-      while (this.hourPending !== null) { const h = this.hourPending; this.hourPending = null; await this.applyHour(h) }
-    } finally { this.hourBusy = false }
+  setHour(hour: number): void {
+    if (!Number.isFinite(hour)) return
+    hour = THREE.MathUtils.clamp(hour, HOUR_MIN, HOUR_MAX)
+    if (hour !== this.hour) this.applyHour(hour)
   }
 
-  private async applyHour(hour: number): Promise<void> {
+  private applyHour(hour: number): void {
     this.hour = hour
-    const spec = this.spec
-    const sun = sunAt(hour, spec?.site.sunAzimuth ?? -60, spec?.site.sunElevation ?? 15)
-    const look = lookFor(sun.el)
+    const elevation = this.atmosphere.setHour(hour)
+    const look = lookFor(elevation)
     const qp = new URLSearchParams(location.search)
-    const num = (k: string, d: number) => (qp.get(k) !== null ? Number(qp.get(k)) : d)
-    const h = await loadHdri(qp.get('hdri') ?? look.hdri, this.renderer)
-    const rot = envRotationFor(h, sun.az)
-    this.scene.environment = h.env
-    this.scene.background = h.texture
-    this.scene.environmentRotation.set(0, rot, 0)
-    this.scene.backgroundRotation.set(0, rot, 0)
-    this.scene.environmentIntensity = num('env', look.env)
-    this.scene.backgroundIntensity = look.bg
-    // after sunset the key light becomes a faint, cool moon high on the opposite side
-    this.sunDir.copy(sun.el > 0 ? sunVector(sun.az, Math.max(sun.el, 1.5)) : sunVector(sun.az + 180, 30))
-    this.sun.color.copy(look.sun)
-    this.sun.intensity = num('sun', look.sunIntensity)
-    ;(this.scene.fog as THREE.Fog).color.copy(look.fog)
+    const num = (k: string, d: number) => (qp.has(k) ? Number(qp.get(k)) : d)
+    const irradiance = this.atmosphere.sunIrradiance
+    const peak = Math.max(irradiance.r, irradiance.g, irradiance.b)
+    this.sun.color.copy(irradiance).multiplyScalar(peak > 0 ? 1 / peak : 0)
+    this.sun.intensity = num('sun', peak)
+    this.terrain?.ocean?.setAtmosphere(this.atmosphere.reflection, this.atmosphere.sunDirection, irradiance, !!this.distanceFog)
+    if (this.distanceFog) {
+      const daylight = THREE.MathUtils.smoothstep(elevation, -10, 18)
+      this.distanceFog.color.setRGB(0.005 + 0.26 * daylight, 0.008 + 0.34 * daylight, 0.016 + 0.45 * daylight)
+    }
     this.baseExposure = num('exp', look.exposure)
+    this.post.grade.contrast = 0.07 * THREE.MathUtils.smoothstep(elevation, -10, 8)
     this.night = look.night
     this.setNightLights(look.lights, look.night)
     this.fitShadow()
     this.hourChangedAt = performance.now()
     this.events.onHour?.(hour)
+  }
+
+  private updateSkyEnvironment(refreshProbes = true): void {
+    this.hourChangedAt = 0
+    this.atmosphere.captureEnvironment()
+    const env = new URLSearchParams(location.search).get('env')
+    if (env !== null) this.scene.environmentIntensity = Number(env)
+    if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)
   }
 
   /** a fixed set of room + sconce lights per home; only their brightness changes, so shaders never recompile mid-drag */
@@ -535,7 +548,8 @@ export class Engine {
     this.stopPhoto()
     const mobile = this.quality.tier !== 'high'
     const { PhotoRenderer } = await import('./photo')
-    this.photo = new PhotoRenderer(this.renderer, this.scene, this.camera, { scale: mobile ? 0.6 : 1, bounces: mobile ? 3 : 5, radius: mobile ? 30 : 55 })
+    if (this.hourChangedAt) this.updateSkyEnvironment()
+    this.photo = new PhotoRenderer(this.renderer, this.scene, this.camera, this.atmosphere.reflection, { scale: mobile ? 0.6 : 1, bounces: mobile ? 3 : 5, radius: mobile ? 30 : 55 })
     this.photo.setCamera(this.camera)
     await this.photo.build(onProgress)
     this.renderer.toneMapping = THREE.AgXToneMapping
@@ -560,7 +574,11 @@ export class Engine {
     window.removeEventListener('resize', this.resize)
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
+    this.stopPhoto()
     this.nav.dispose()
+    this.probes?.dispose()
+    this.terrain?.ocean?.dispose()
+    this.atmosphere.dispose()
     this.post.dispose()
     this.renderer.dispose()
   }

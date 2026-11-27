@@ -10,6 +10,7 @@ import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
 import { snapAll, snapToWall, type LocalBox } from './snap'
 import { normalizeLevel } from '../builder/normalize'
+import { modelPlacement } from './modelPlacement'
 
 // Every procedural module in ./procedural exports `makeXxx(p, m)` generators; they are discovered here,
 // so new modules (written by the worker models or by hand) plug in without touching this file.
@@ -52,11 +53,13 @@ export function makeItem(type: string, p: Params, m: FurnMats): THREE.Group | nu
 }
 
 /** floor height for an item: room floor, platform top or terrain */
-export function baseHeight(spec: HomeSpec, home: BuiltHome, ground: GroundFn, x: number, z: number, levelId?: string): number {
+export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, ground: GroundFn, x: number, z: number, levelId?: string): number {
   const level = spec.levels.find((l) => l.id === levelId) ?? spec.levels[0]
   for (const r of home.rooms) if (r.level === level.id && pointInPoly(x, z, r.poly)) return r.floorY
   let best: number | null = null
-  for (const p of spec.platforms ?? []) if (pointInPoly(x, z, p.poly)) best = Math.max(best ?? -1e9, p.top)
+  for (const p of spec.platforms ?? []) {
+    if ((!p.level || p.level === level.id) && pointInPoly(x, z, p.poly)) best = Math.max(best ?? -Infinity, p.top)
+  }
   return best ?? ground(x, z)
 }
 
@@ -97,6 +100,8 @@ interface AssetModel { key: string; size?: [number, number, number]; front?: '+z
 const ASSET_MODELS = (Object.values(import.meta.glob('./assetModels.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, AssetModel[]>
 const assetsOn = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural')
 /** decor is fitted by height (a vase is a vase); seating and tables by footprint */
+// These scans support other objects authored at the procedural tabletop height.
+const TABLETOP_MODELS = new Set(['nightstand', 'coffeeTable', 'diningTable'])
 const FIT_BY_HEIGHT = new Set(['plantPot', 'vase', 'tableLamp', 'floorLamp', 'books'])
 const FRONT_TURN: Record<string, number> = { '+z': 0, '-z': Math.PI, '+x': -Math.PI / 2, '-x': Math.PI / 2 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -113,7 +118,9 @@ function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, fro
   const ms = mb.getSize(new THREE.Vector3()), ps = pb.getSize(new THREE.Vector3())
   const out = new THREE.Group()
   out.add(turn)
-  if (FIT_BY_HEIGHT.has(type)) {
+  if (TABLETOP_MODELS.has(type)) {
+    out.scale.set(ps.x / Math.max(ms.x, 1e-6), ps.y / Math.max(ms.y, 1e-6), ps.z / Math.max(ms.z, 1e-6))
+  } else if (FIT_BY_HEIGHT.has(type)) {
     // fitted to the authored size, whatever units the scan came in (no absolute clamp: those would break cm/mm models)
     out.scale.setScalar(ps.y / Math.max(ms.y, 1e-6))
   } else {
@@ -135,7 +142,12 @@ function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, fro
 
 async function makeObject(it: FurnitureItem, m: FurnMats): Promise<THREE.Object3D | null> {
   if (it.type.startsWith('model:')) {
-    try { return (await loadModel(it.type.slice(6))).clone(true) } catch { return null }
+    try {
+      const model = (await loadModel(it.type.slice(6))).clone(true)
+      const transform = modelPlacement(it, new THREE.Box3().setFromObject(model))
+      if (transform) model.applyMatrix4(transform)
+      return model
+    } catch { return null }
   }
   const proc = makeItem(it.type, it.p ?? {}, m)
   const options = assetsOn ? ASSET_MODELS[it.type] : undefined

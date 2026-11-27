@@ -79,7 +79,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
         const outSide = f.wall.outside === 'left' ? f.left : f.right
         const inSide = f.wall.outside === 'left' ? f.right : f.left
         const poly: V2[] = [grow(outSide[0], 0.012), grow(outSide[1], 0.012), inSide[1], inSide[0]]
-        gbBase.prism('foundation', poly, -0.35, level.elevation - skirt, { top: true })
+        gbBase.prism('foundation', poly, Math.min(-0.35, level.elevation - 0.35), level.elevation - skirt, { top: true })
       }
       // exterior sconces either side of exterior doors and sliders
       if (f.exterior) {
@@ -111,8 +111,10 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     }
     for (const room of level.rooms) {
       buildFloor(gbBase, level, room)
-      if (above) buildFlatCeilingUnder(gbCeil, level, room, above)
-      else buildCeiling(gbCeil, level, room, spec.roofs)
+      if (room.ceiling !== 'open') {
+        if (above) buildFlatCeilingUnder(gbCeil, level, room, above)
+        else buildCeiling(gbCeil, level, room, spec.roofs)
+      }
       const poly = roomPoly(level, room)
       rooms.push({ id: room.id, name: room.name, kind: room.kind, level: level.id, poly, center: centroid(poly), area: Math.abs(signedArea(poly)), floorY: level.elevation })
       if (li === 0) footprint.push(poly)

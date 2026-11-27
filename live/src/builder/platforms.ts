@@ -9,16 +9,19 @@ export function buildPlatform(gb: GeoBuilder, p: PlatformSpec, groundAt: (x: num
   const poly = signedArea(p.poly) > 0 ? p.poly : [...p.poly].reverse()
   // body: from below grade to the top, skirt material on the sides
   const skirtKey = p.skirt === 'deck' ? 'deck' : p.skirt === 'stone' ? 'pavers' : p.material === 'deck' ? 'fascia' : 'concrete'
-  gb.prism(skirtKey, poly, -0.4, p.top - (p.material === 'deck' ? 0.04 : 0), { top: false })
+  const bottom = p.thickness === undefined ? -0.4 : p.top - p.thickness
+  const surfaceBottom = p.top - 0.04
+  const bodyTop = p.material === 'deck' || p.thickness !== undefined ? surfaceBottom : p.top
+  gb.prism(skirtKey, poly, bottom, bodyTop, { top: false, bottom: p.thickness !== undefined })
   // top surface
-  gb.prism(key, poly, p.top - 0.04, p.top, { sides: true, top: true }, key)
+  gb.prism(key, poly, surfaceBottom, p.top, { sides: true, top: true }, key)
   if (p.material === 'deck') {
     // board seams: thin dark gaps every 14 cm across the deck (parallel to x)
     let zmin = Infinity, zmax = -Infinity, xmin = Infinity, xmax = -Infinity
     for (const [x, z] of poly) { zmin = Math.min(zmin, z); zmax = Math.max(zmax, z); xmin = Math.min(xmin, x); xmax = Math.max(xmax, x) }
     void xmin; void xmax
   }
-  for (const s of p.stairs ?? []) buildStair(gb, s.from, s.to, s.width, p.top, groundAt(s.to[0], s.to[1]), key === 'pavers' ? 'pavers' : key, !!s.railing)
+  for (const s of p.stairs ?? []) buildStair(gb, s.from, s.to, s.width, p.top, groundAt(s.to[0], s.to[1]), key === 'pavers' ? 'pavers' : key, s.railing ?? false)
   for (const ei of p.railings ?? []) {
     const a = poly[ei % poly.length], b = poly[(ei + 1) % poly.length]
     buildRailing(gb, a, b, p.top, p.railingStyle ?? 'horizontal', p.stairs ?? [])
@@ -26,7 +29,7 @@ export function buildPlatform(gb: GeoBuilder, p: PlatformSpec, groundAt: (x: num
 }
 
 /** straight stair from `from` (top, at platform edge) to `to` (bottom) */
-export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop: number, yBot: number, key: string, railing: boolean, interior = false): void {
+export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop: number, yBot: number, key: string, railing: boolean | 'both', interior = false): void {
   const dx = to[0] - from[0], dz = to[1] - from[1]
   const run = Math.hypot(dx, dz)
   const d: V2 = [dx / run, dz / run]
@@ -71,7 +74,7 @@ export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop
   }
   if (railing) {
     const nl: V2 = [d[1], -d[0]]
-    for (const sgn of [1]) {
+    for (const sgn of railing === 'both' ? [1, -1] : [1]) {
       const ox = nl[0] * sgn * (width / 2 + 0.03), oz = nl[1] * sgn * (width / 2 + 0.03)
       const a: V2 = [from[0] + ox, from[1] + oz], b: V2 = [to[0] + ox, to[1] + oz]
       buildSlopedRailing(gb, a, b, yTop, yBot)
