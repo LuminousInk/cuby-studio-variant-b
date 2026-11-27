@@ -133,7 +133,7 @@ export class PhotoRenderer {
         continue
       }
       const mesh = o as THREE.Mesh
-      if (!mesh.isMesh || mesh.name === 'lawnBlades' || mesh.name === 'atmosphere') continue
+      if (!mesh.isMesh || mesh.name === 'lawnBlades' || mesh.name === 'atmosphere' || mesh.userData.rasterOnly) continue
       if ((mesh.material as THREE.Material).name === '__marker') continue
       const mat = Array.isArray(mesh.material) ? mesh.material.map(inPhoto) : inPhoto(mesh.material)
       const inst = mesh as THREE.InstancedMesh
