@@ -5,7 +5,8 @@ import type { ComparisonStills } from '../engine/Engine'
 import { LOOKS, type Look } from '../engine/looks'
 import { CubyMark, IconClose, IconPrev, IconShare } from './icons'
 import { PanelSurface, Selection } from './motion'
-import { TimeControl, type HourFn } from './parts'
+import { SkyControl, TimeControl, type HourFn } from './parts'
+import type { SkyMode } from '../engine/weather'
 import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS, type AppState } from './state'
 import './configurator.css'
 
@@ -21,6 +22,7 @@ interface Props {
   hasSaved: boolean
   onChange: (finishes: Finishes, upgrades: Upgrades) => void
   onHour: HourFn
+  onSky?: (sky: SkyMode) => void
   onLook: (look: Look) => void
   onSave: () => boolean
   onLoad: () => boolean
@@ -29,7 +31,7 @@ interface Props {
   onClose: () => void
 }
 
-export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, onChange, onHour, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
+export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, onChange, onHour, onSky, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
   const { finishes, upgrades, look, hour } = state
   const lookSelectionId = useId()
   const [screen, setScreen] = useState<'packages' | 'settings' | 'review'>('packages')
@@ -146,6 +148,7 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
           <section className="group">
             <h3 className="group-title">Light</h3>
             <TimeControl hour={hour} golden={golden} onHour={onHour} />
+            {onSky && <SkyControl sky={state.sky} onSky={onSky} />}
           </section>
           <section className="group">
             <h3 className="group-title" id="design-look">Look</h3>

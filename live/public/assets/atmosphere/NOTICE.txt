@@ -1,3 +1,5 @@
 Bruneton atmosphere lookup tables and stars.bin from @takram/three-atmosphere 0.19.1
 https://github.com/takram-design-engineering/three-geospatial/tree/atmosphere%400.19.1/packages/atmosphere
 The star data is derived from the Yale Bright Star Catalog, version 5.
+cloud-shapes.bin concatenates the scalar shape.bin and shape_detail.bin textures from @takram/three-clouds 0.7.6 (MIT, Shota Matsuda).
+https://github.com/takram-design-engineering/three-geospatial/tree/clouds%400.7.6/packages/clouds

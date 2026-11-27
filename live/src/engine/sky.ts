@@ -6,7 +6,10 @@ import {
 import type { AerialPerspectiveEffect, PrecomputedTextures } from '@takram/three-atmosphere'
 import { Ellipsoid, Geodetic } from '@takram/three-geospatial'
 import { assetUrl } from './materials'
-import type { HomeSpec } from '../model/spec'
+import type { HomeSpec, SiteSpec } from '../model/spec'
+import { weatherGLSL } from './weather'
+import type { SkyWeather } from './weather'
+import type { VolumetricClouds } from './volumetricClouds'
 
 export type TimeKey = 'golden' | 'evening' | 'day' | 'dusk' | 'night'
 
@@ -123,6 +126,8 @@ export class Atmosphere {
     private readonly scene: THREE.Scene,
     private readonly aerial: AerialPerspectiveEffect | null,
     probeSize: number,
+    private readonly weather: SkyWeather | null = null,
+    private readonly clouds: VolumetricClouds | null = null,
   ) {
     this.skyMesh.name = 'atmosphere'
     this.skyMesh.renderOrder = SKY_RENDER_ORDER
@@ -133,6 +138,18 @@ export class Atmosphere {
     const capture = new THREE.Mesh(this.skyGeometry, this.ambientSky)
     capture.frustumCulled = false
     this.captureScene.add(capture)
+    if (weather) {
+      // A sunless, single-sheet approximation also gives the ocean and the photo renderer a cloudy sky probe.
+      Object.assign(this.ambientSky.uniforms, weather.uniforms)
+      this.ambientSky.fragmentShader = this.ambientSky.fragmentShader.replace(
+        'void main() {', `${weatherGLSL}\nvoid main() {`,
+      ).replace('  outputColor.a = 1.0;', `
+        vec3 weatherRay = weatherToWorld * rayDirection;
+        outputColor.rgb = fairClouds(outputColor.rgb, vec3(0.0), weatherRay);
+        outputColor.rgb = marineClouds(outputColor.rgb, vec3(0.0), weatherRay, 45000.0);
+        outputColor.a = 1.0;`,
+      )
+    }
     this.skyCube = new THREE.WebGLCubeRenderTarget(probeSize, {
       type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false,
     })
@@ -158,6 +175,7 @@ export class Atmosphere {
     Object.assign(this.sky, textures)
     Object.assign(this.ambientSky, textures)
     if (this.aerial) Object.assign(this.aerial, textures)
+    if (this.clouds) Object.assign(this.clouds, textures)
     const stars = await starsRequest
     if (!stars || this.disposed) return
     Object.assign(this.starMaterial, textures)
@@ -170,10 +188,12 @@ export class Atmosphere {
     this.scene.add(this.stars)
   }
 
-  setSite(goldenAzimuth: number, goldenElevation: number): void {
+  setSite(goldenAzimuth: number, goldenElevation: number, site?: SiteSpec): void {
     this.frame.copy(siteFrame(goldenAzimuth, goldenElevation))
     this.inverseFrame.copy(this.frame).invert().setPosition(0, 0, 0)
-    for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial]) {
+    if (site) this.weather?.setSite(site)
+    this.weather?.uniforms.weatherToWorld.value.setFromMatrix4(this.inverseFrame)
+    for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial, this.clouds]) {
       material?.worldToECEFMatrix.copy(this.frame)
     }
   }
@@ -183,7 +203,7 @@ export class Atmosphere {
     solarDirection(hour, this.skyDirection)
     this.sunDirection.copy(this.skyDirection).transformDirection(this.inverseFrame)
     const elevation = radToDeg(Math.asin(this.sunDirection.y))
-    for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial]) {
+    for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial, this.clouds]) {
       material?.sunDirection.copy(this.skyDirection)
     }
     const airglow = 1 - smoothstep(elevation, -8, -3)
@@ -202,6 +222,7 @@ export class Atmosphere {
         this.stars.matrixWorldNeedsUpdate = true
       }
     }
+    this.weather?.setLight(hour, elevation, this.sunDirection, this.sunIrradiance)
     return elevation
   }
 

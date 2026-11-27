@@ -9,6 +9,7 @@ import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForHome } from '../engine/sky'
+import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
 import type { Look } from '../engine/looks'
 import {
   CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconMore, IconNext, IconPause,
@@ -16,7 +17,7 @@ import {
 } from './icons'
 import { Joystick } from './Joystick'
 import { framed } from './save'
-import { Collection, TimeControl } from './parts'
+import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { LoadingScene } from './LoadingScene'
@@ -52,7 +53,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), look: 'Natural', viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), look: 'Natural', sky: DEFAULT_SKY, viewId: q.get('view') }
 }
 
 export function App() {
@@ -86,6 +87,7 @@ export function App() {
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
+  const skyEnabled = ready && !!engineRef.current?.post.weather
   const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
   const showingPoster = !collectionOpen && (!ready || handoffHome === home.id)
   const selectedMode = requestedMode ?? mode
@@ -152,6 +154,7 @@ export function App() {
   }, [markUsed])
 
   useEffect(() => { engineRef.current?.setLook(state.look) }, [state.look])
+  useEffect(() => { engineRef.current?.setSkyMode(state.sky) }, [state.sky])
 
   // Hold the poster until the updated lighting and camera have reached the canvas.
   useEffect(() => {
@@ -297,6 +300,7 @@ export function App() {
   }
 
   const setLook = (look: Look) => setState((s) => ({ ...s, look }))
+  const setSky = (sky: SkyMode) => setState((s) => ({ ...s, sky }))
 
   // ---- time of day: engine.setHour is safe on every input; React state commits only when the drag ends.
   // While dragging, at most one engine call per animation frame; no React state is set from the rAF callback.
@@ -541,7 +545,7 @@ export function App() {
                 {panel === 'design' && (
                   <DesignDrawer key={`design-${home.id}`} home={home} state={state} golden={golden} ready={ready} shareLink={shareLink.href}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
-                    onChange={setConfiguration} onHour={setHour} onLook={setLook} onClose={closePanel}
+                    onChange={setConfiguration} onHour={setHour} onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
                     onCompare={async () => {
                       const engine = engineRef.current
                       if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')
@@ -551,8 +555,9 @@ export function App() {
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
                 {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} />}
                 {timeOpen && (
-                  <PanelSurface key="time" id="time-panel" className="timecard glass" label="Time of day" side="bottom">
+                  <PanelSurface key="time" id="time-panel" className="timecard glass" label={skyEnabled ? 'Light' : 'Time of day'} side="bottom">
                     <TimeControl hour={state.hour} golden={golden} onHour={setHour} />
+                    {skyEnabled && <SkyControl sky={state.sky} onSky={setSky} />}
                   </PanelSurface>
                 )}
                 {toolsOpen && (
