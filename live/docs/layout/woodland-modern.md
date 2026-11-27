@@ -8,7 +8,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 - great "Great Room" (living, vaulted): x -5.20..2.60, z -5.00..3.40; polygon (-5.20, 3.40) (0.00, 3.40) (2.60, 3.40) (2.60, -1.60) (2.60, -5.00) (-5.20, -5.00) (-5.20, -1.00) (-5.20, 3.00)
 - primary "Primary Suite" (bed): x -10.00..-5.20, z -1.00..3.00; polygon (-10.00, 3.00) (-5.20, 3.00) (-5.20, -1.00) (-7.40, -1.00) (-10.00, -1.00)
 - pbath "Primary Bath" (bath): x -10.00..-7.40, z -5.00..-1.00; polygon (-10.00, -1.00) (-7.40, -1.00) (-7.40, -5.00) (-10.00, -5.00)
-- closet "Walk-in Closet" (closet): x -7.40..-5.20, z -5.00..-1.00; polygon (-7.40, -1.00) (-5.20, -1.00) (-5.20, -5.00) (-7.40, -5.00)
+- closet "Primary Closet" (closet): x -7.40..-5.20, z -5.00..-1.00; polygon (-7.40, -1.00) (-5.20, -1.00) (-5.20, -5.00) (-7.40, -5.00)
 - dining "Dining" (dining, vaulted): x 2.60..8.40, z -1.60..3.40; polygon (2.60, 3.40) (8.40, 3.40) (8.40, 2.60) (8.40, -1.20) (8.40, -1.60) (5.00, -1.60) (2.60, -1.60)
 - pantry "Pantry + Laundry" (laundry): x 2.60..5.00, z -5.00..-1.60; polygon (2.60, -1.60) (5.00, -1.60) (5.00, -5.00) (2.60, -5.00)
 - mud "Mud Hall" (entry): x 5.00..8.40, z -5.00..-1.20; polygon (5.00, -1.60) (8.40, -1.60) (8.40, -1.20) (8.40, -4.00) (8.40, -5.00) (5.00, -5.00)
@@ -203,7 +203,7 @@ legend: a=prug(rug), b=fire(fireplace), c=krun(kitchenRun), d=pbed(bed), e=pns2(
 ```
 legend: a=pbed(bed), b=pns2(nightstand), c=plamp2(tableLamp), d=pvan(vanity), e=ptub(tub), f=pshower(shower), g=ptoilet(toilet)
 
-### Walk-in Closet (level main) — map x -7.80..-4.80, z -5.40..-0.60; column ticks at whole metres (last digit of x shown)
+### Primary Closet (level main) — map x -7.80..-4.80, z -5.40..-0.60; column ticks at whole metres (last digit of x shown)
 ```
           7    6    5
           |    |    |

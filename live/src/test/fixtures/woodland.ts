@@ -149,7 +149,7 @@ export const woodland: HomeSpec = {
         { id: 'great', name: 'Great Room', kind: 'living', poly: ['c_fl', 'c_fm', 'c_fr', 'r_mid_w', 'c_br', 'l_br', 'l_mid_e', 'l_fr'], ceiling: 'vault' },
         { id: 'primary', name: 'Primary Suite', kind: 'bed', poly: ['l_fl', 'l_fr', 'l_mid_e', 'l_div', 'l_mid_w'], accent: '#8a9479' },
         { id: 'pbath', name: 'Primary Bath', kind: 'bath', poly: ['l_mid_w', 'l_div', 'l_div_b', 'l_bl'], floor: 'tile' },
-        { id: 'closet', name: 'Walk-in Closet', kind: 'closet', poly: ['l_div', 'l_mid_e', 'l_br', 'l_div_b'] },
+        { id: 'closet', name: 'Primary Closet', kind: 'closet', poly: ['l_div', 'l_mid_e', 'l_br', 'l_div_b'] },
         { id: 'dining', name: 'Dining', kind: 'dining', poly: ['c_fr', 'r_fr', 'r_e1', 'e_mid_w', 'r_mid_e', 'r_div', 'r_mid_w'], ceiling: 'vault' },
         { id: 'pantry', name: 'Pantry + Laundry', kind: 'laundry', poly: ['r_mid_w', 'r_div', 'r_div_b', 'c_br'], floor: 'tile' },
         { id: 'mud', name: 'Mud Hall', kind: 'entry', poly: ['r_div', 'r_mid_e', 'e_mid_w', 'r_e2', 'r_br', 'r_div_b'], floor: 'tile' },

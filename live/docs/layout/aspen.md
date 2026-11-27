@@ -5,7 +5,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 ## Level 'main' (Main level), floor at y = 0.00, flat ceiling 3.00 m above the floor
 
 ### Rooms
-- great "Great Room + Kitchen" (living, vaulted): x -6.04..6.08, z -6.12..2.99; polygon (-6.04, -6.12) (-3.03, -6.12) (-0.78, -6.12) (1.82, -6.12) (6.08, -6.12) (6.08, -3.12) (6.08, 2.99) (-6.04, 2.99) (-6.04, -3.47)
+- great "Great Room" (living, vaulted): x -6.04..6.08, z -6.12..2.99; polygon (-6.04, -6.12) (-3.03, -6.12) (-0.78, -6.12) (1.82, -6.12) (6.08, -6.12) (6.08, -3.12) (6.08, 2.99) (-6.04, 2.99) (-6.04, -3.47)
 - foyer "Foyer" (entry, vaulted): x -0.78..1.82, z -9.12..-6.12; polygon (-0.78, -9.12) (1.82, -9.12) (1.82, -7.47) (1.82, -6.12) (-0.78, -6.12)
 - laundry "Laundry" (laundry): x -3.03..-0.78, z -9.12..-6.12; polygon (-3.03, -9.12) (-0.78, -9.12) (-0.78, -6.12) (-3.03, -6.12)
 - powder "Powder" (bath): x 1.82..3.42, z -9.12..-7.47; polygon (1.82, -9.12) (3.42, -9.12) (3.42, -7.47) (1.82, -7.47)
@@ -13,9 +13,9 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 - bed3 "Bedroom 3" (bed, vaulted): x -12.14..-7.49, z -6.12..-2.07; polygon (-12.14, -6.12) (-8.09, -6.12) (-8.09, -3.47) (-7.49, -3.47) (-7.49, -2.07) (-12.14, -2.07)
 - bath2 "Bathroom 2" (bath): x -8.09..-6.04, z -6.12..-3.47; polygon (-8.09, -6.12) (-6.04, -6.12) (-6.04, -3.47) (-7.49, -3.47) (-8.09, -3.47)
 - bed2 "Bedroom 2" (bed, vaulted): x -12.14..-7.49, z -2.07..1.23; polygon (-12.14, -2.07) (-7.49, -2.07) (-7.49, 1.23) (-10.73, 1.23) (-12.14, 1.23)
-- master "Master Bedroom" (bed, vaulted): x -10.73..-7.49, z 1.23..5.99; polygon (-10.73, 1.23) (-7.49, 1.23) (-7.49, 5.99) (-10.73, 5.99) (-10.73, 2.80)
-- mcloset "Master Closet" (closet): x -12.14..-10.73, z 1.23..2.80; polygon (-12.14, 1.23) (-10.73, 1.23) (-10.73, 2.80) (-12.14, 2.80)
-- mbath "Master Bath" (bath): x -12.14..-10.73, z 2.80..5.99; polygon (-12.14, 2.80) (-10.73, 2.80) (-10.73, 5.99) (-12.14, 5.99)
+- master "Primary Suite" (bed, vaulted): x -10.73..-7.49, z 1.23..5.99; polygon (-10.73, 1.23) (-7.49, 1.23) (-7.49, 5.99) (-10.73, 5.99) (-10.73, 2.80)
+- mcloset "Primary Closet" (closet): x -12.14..-10.73, z 1.23..2.80; polygon (-12.14, 1.23) (-10.73, 1.23) (-10.73, 2.80) (-12.14, 2.80)
+- mbath "Primary Bath" (bath): x -12.14..-10.73, z 2.80..5.99; polygon (-12.14, 2.80) (-10.73, 2.80) (-10.73, 5.99) (-12.14, 5.99)
 - hallw "West Hall" (hall): x -7.49..-6.04, z -3.47..2.99; polygon (-7.49, -3.47) (-6.04, -3.47) (-6.04, 2.99) (-7.49, 2.99)
 - halle "East Hall" (hall): x 6.08..7.52, z -3.12..6.07; polygon (6.08, -3.12) (7.52, -3.12) (7.52, 2.94) (7.52, 6.07) (6.08, 6.07) (6.08, 2.99)
 - office "Office" (office, vaulted): x 7.52..12.18, z -3.12..2.94; polygon (7.52, -3.12) (12.18, -3.12) (12.18, 2.94) (7.52, 2.94)
@@ -205,7 +205,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 
 ## Room maps (20 cm cells; # wall, D door/opening, W window, letters = furniture (see legend), . open floor; x across, z down)
 
-### Great Room + Kitchen (level main) — map x -6.44..6.48, z -6.52..3.39; column ticks at whole metres (last digit of x shown)
+### Great Room (level main) — map x -6.44..6.48, z -6.52..3.39; column ticks at whole metres (last digit of x shown)
 ```
         6    5    4    3    2    1    0    1    2    3    4    5    6
         |    |    |    |    |    |    |    |    |    |    |    |    |
@@ -445,7 +445,7 @@ legend: a=krun(kitchenRun), b=pantry(wardrobe), c=b3dresser(dresser), d=b2shower
 ```
 legend: a=b2rug(rug), b=hwrug(rug), c=b2bed(bed), d=b2ns1(nightstand), e=b2ns2(nightstand), f=b2lamp1(tableLamp), g=b2lamp2(tableLamp), h=b2dresser(dresser), i=b2art(art on wall), j=mshelf(shelving)
 
-### Master Bedroom (level main) — map x -11.13..-7.09, z 0.83..6.39; column ticks at whole metres (last digit of x shown)
+### Primary Suite (level main) — map x -11.13..-7.09, z 0.83..6.39; column ticks at whole metres (last digit of x shown)
 ```
        1    0    9    8
        |    |    |    |
@@ -480,7 +480,7 @@ legend: a=b2rug(rug), b=hwrug(rug), c=b2bed(bed), d=b2ns1(nightstand), e=b2ns2(n
 ```
 legend: a=mrug(rug), b=mbed(bed), c=mns1(nightstand), d=mns2(nightstand), e=mlamp1(tableLamp), f=mlamp2(tableLamp), g=mshower(shower)
 
-### Master Closet (level main) — map x -12.54..-10.33, z 0.83..3.20; column ticks at whole metres (last digit of x shown)
+### Primary Closet (level main) — map x -12.54..-10.33, z 0.83..3.20; column ticks at whole metres (last digit of x shown)
 ```
          2    1
          |    |
@@ -499,7 +499,7 @@ legend: a=mrug(rug), b=mbed(bed), c=mns1(nightstand), d=mns2(nightstand), e=mlam
 ```
 legend: a=b2dresser(dresser), b=mshelf(shelving), c=mvan(vanity)
 
-### Master Bath (level main) — map x -12.54..-10.33, z 2.40..6.39; column ticks at whole metres (last digit of x shown)
+### Primary Bath (level main) — map x -12.54..-10.33, z 2.40..6.39; column ticks at whole metres (last digit of x shown)
 ```
          2    1
          |    |

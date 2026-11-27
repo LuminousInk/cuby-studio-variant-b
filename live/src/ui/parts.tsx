@@ -13,7 +13,7 @@ export type HourFn = (hour: number, commit: boolean) => void
 
 const STEP = 1 / 12 // 5-minute steps
 
-/** slider + formatted time + preset chips; the drag drives the engine live, React state commits on release */
+/** The slider follows the pointer locally while the engine applies live lighting updates. */
 export function TimeControl({ hour, golden, onHour }: { hour: number; golden: number; onHour: HourFn }) {
   const selectionId = useId()
   const [live, setLive] = useState<number | null>(null)

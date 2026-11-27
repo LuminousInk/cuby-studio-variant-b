@@ -50,11 +50,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   box-shadow: var(--glass-shadow);
 }
 
-.top .glass, .card, .views, .dock, .plan-level, .room-label, .hint-chip, .timecard, .tools-sheet, .toast {
-  --glass: linear-gradient(145deg, rgba(46, 46, 46, 0.85), rgba(33, 33, 33, 0.87));
-  --glass-blur: blur(17px) saturate(35%) brightness(0.6);
+.top .glass, .card, .views, .dock, .plan-level, .room-label, .hint-chip, .timecard, .tools-sheet, .toast, .drawer.configurator {
+  --glass: linear-gradient(145deg, rgba(30, 30, 30, 0.58), rgba(20, 20, 20, 0.62));
+  --glass-blur: blur(20px) saturate(55%) brightness(0.65);
   --glass-border: rgba(255, 255, 255, 0.15);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 12px rgba(0, 0, 0, 0.11);
+  --glass-shadow: inset 0 .5px 0 rgba(255, 255, 255, 0.28), 0 6px 20px rgba(0, 0, 0, 0.16);
   --glass-strong: rgba(255, 255, 255, 0.17);
 }
 
@@ -126,6 +126,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   letter-spacing: 0.025em; color: var(--text); white-space: nowrap; }
 .chip:hover { background-color: rgba(255, 255, 255, 0.10); }
 .chip:focus-visible { outline-offset: -2px; }
+.chip[aria-pressed=true] { color: #111; }
+.chip[aria-pressed=true]:focus-visible { outline-color: #111; }
 .dock { display: flex; align-items: center; gap: 4px; padding: 5px; }
 .modes { display: flex; gap: 3px; }
 .modes button, .design-btn { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 10px;
@@ -135,7 +137,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 :is(.chip, .modes button, .filters button, .tod-chips button) { position: relative; isolation: isolate; }
 .selection { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: var(--glass-strong); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.31); }
-.views .selection { background: rgba(255, 255, 255, 0.11); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.66); }
+.views .selection { background: rgba(255, 255, 255, 0.9); box-shadow: none; }
 .dock .selection { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.56); }
 .dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 
@@ -148,6 +150,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .hint { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 121px); z-index: 3;
   display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-inline: 12px; pointer-events: none; }
 .hint-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; font-size: 12px; }
+.joystick-ghost { position: fixed; left: 12%; top: 71%; translate: -50% -50%; display: grid; place-items: center;
+  width: 60px; height: 60px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 50%; pointer-events: none; }
+.joystick-ghost::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
 .joystick { position: absolute; transform: translate(-50%, -50%); width: 90px; height: 90px; border-radius: 50%;
   opacity: 0.55; border: 1px solid rgba(255, 255, 255, 0.6); z-index: 3; pointer-events: none; animation: stick-in 120ms ease-out; }
 .joystick i { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px; border-radius: 50%; background: #fff; }
@@ -346,14 +351,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .card-title { font-size: 17px; margin: 3px 0 6px; }
   .facts { padding-top: 6px; font-size: 11px; }
   .bottom { left: 8px; right: 8px; transform: none; max-width: none; align-items: stretch; gap: 5px; }
-  .views { max-width: 100vw; }
+  .views { width: auto; max-width: 100%; align-self: stretch; }
   .plan-level { min-height: 44px; }
   .view-scroll { padding: 1px 8px; scroll-padding-inline: 8px; scroll-snap-type: x proximity; }
   .chip { height: 30px; scroll-snap-align: start; }
-  .dock { justify-content: space-between; padding: 3px; }
-  .modes { flex: 1; }
-  .modes button { flex: 1; flex-direction: column; gap: 3px; height: 44px; padding: 0 4px; font-size: 11px; justify-content: center; white-space: nowrap; }
-  .design-btn { flex-direction: column; gap: 3px; height: 44px; padding: 0 10px; font-size: 10.5px; justify-content: center; }
+  .dock { --dock-gap: 4px; --dock-cell-padding: 4px; gap: var(--dock-gap); padding: 3px; }
+  /* The group accounts for two internal gaps and the padding of three cells. */
+  .modes { flex: 3 1 calc(2 * var(--dock-gap) + 6 * var(--dock-cell-padding)); gap: var(--dock-gap); }
+  .modes button, .design-btn, .dock .tour-launch { flex: 1 1 0; flex-direction: column; gap: 3px; height: 44px; padding: 0 var(--dock-cell-padding);
+    min-height: 44px; font-size: 11px; justify-content: center; white-space: nowrap; }
   .dock-sep { display: none; }
   .app[data-sheet='open'] .bottom { visibility: hidden; }
   .drawer, .photo { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 64vh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
@@ -477,10 +483,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   background: rgba(255, 255, 255, 0.12); }
 .tour-controls button:hover { background: rgba(255, 255, 255, 0.25); }
 .tour-controls .tour-close { margin-left: auto; background: transparent; }
-@media (max-width: 760px) {
-  .dock .tour-launch { flex-direction: column; gap: 3px; height: 44px; padding: 0 9px; font-size: 10.5px; }
-}
-
 /* Furniture workspace */
 .mode-edit { --editor-width: clamp(405px, 52vw, 830px); }
 .mode-edit.edit-model { --editor-width: clamp(360px, 30vw, 440px); }

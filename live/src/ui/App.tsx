@@ -66,7 +66,6 @@ export function App() {
   const infoClose = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
-  const { used: gestures, markUsed } = useGestureHints()
   const [state, setState] = useState<AppState>(initialState)
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
   const [editorModel, setEditorModel] = useState(false)
@@ -90,6 +89,7 @@ export function App() {
   const skyEnabled = ready && !!engineRef.current?.post.weather
   const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
   const showingPoster = !collectionOpen && (!ready || handoffHome === home.id)
+  const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !showingPoster && !panel && !timeOpen && !touring)
   const selectedMode = requestedMode ?? mode
   const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
   const toolsOpen = panel === 'tools'
@@ -138,9 +138,10 @@ export function App() {
     engine.nav.onGesture = markUsed
     engine.events.onRoomChange = (r) => setRoom(r)
     engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
+    engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
     engine.events.onTourChange = (status, view) => {
       setTour(status)
-      if (view) setState((s) => ({ ...s, viewId: view.id, hour: engine.hour }))
+      if (view) setState((s) => ({ ...s, viewId: view.id }))
     }
     engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
     const resize = new ResizeObserver(() => {
@@ -302,15 +303,13 @@ export function App() {
   const setLook = (look: Look) => setState((s) => ({ ...s, look }))
   const setSky = (sky: SkyMode) => setState((s) => ({ ...s, sky }))
 
-  // ---- time of day: engine.setHour is safe on every input; React state commits only when the drag ends.
-  // While dragging, at most one engine call per animation frame; no React state is set from the rAF callback.
+  // TimeControl keeps the thumb under the pointer while the engine applies at most one update per frame.
   const pendingHour = useRef<number | null>(null)
   const hourRaf = useRef(0)
   const setHour = useCallback((hour: number, commit: boolean) => {
     const engine = engineRef.current
     if (commit) {
       pendingHour.current = null
-      setState((s) => ({ ...s, hour }))
       if (engine) void engine.setHour(hour)
       return
     }
@@ -529,15 +528,15 @@ export function App() {
                 </button>
                 <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
                   disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}>
-                  <IconPlay size={16} /><span>Tour</span>
+                  <IconPlay size={18} /><span>Tour</span>
                 </button>
               </div>
             </nav>
 
             {/* ---------------- walk HUD ---------------- */}
-            {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
+            {!touring && !toast && mode === 'walk' && state.viewId === null && room && <div className="room-label">{room}</div>}
             {ready && !touring && !panel && !timeOpen && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
-            <GestureHints mode={mode} touch={isTouch} visible={ready && !panel && !timeOpen && !touring} used={gestures} />
+            <GestureHints hint={hint} />
             {ready && !touring && mode === 'plan' && <PlanLabels key={plan.levelId} engine={engineRef.current} levelId={plan.levelId} />}
 
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
