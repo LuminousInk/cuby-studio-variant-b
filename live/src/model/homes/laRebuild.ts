@@ -32,7 +32,7 @@ export const laRebuild: HomeSpec = {
     sky: 'golden',
     sunAzimuth: 55,
     sunElevation: 16,
-    ground: 'gravel',
+    ground: 'lawn',
     slope: { toward: 142, grade: 0.3 },
     ocean: true,
     mounds: [{ x: 6, z: 0, rx: 17, rz: 11, h: 0.22 }],
@@ -75,7 +75,7 @@ export const laRebuild: HomeSpec = {
       },
       walls: [
         // ---- exterior (front left -> right, right side, back right -> left, left side) ----
-        { id: 'w-gar-front', a: 'fl', b: 'gf', outside: 'right', cladding: 'siding', openings: [
+        { id: 'w-gar-front', a: 'fl', b: 'gf', outside: 'right', cladding: 'board', openings: [
           { id: 'gar-door', kind: 'garage', at: 1.7, width: 2.6, sill: 0, head: 2.3 },
         ] },
         { id: 'w-front-a', a: 'gf', b: 'fe1', outside: 'right', cladding: 'stucco', openings: [
@@ -83,7 +83,7 @@ export const laRebuild: HomeSpec = {
           { id: 'l-win-a', kind: 'window', at: 2.6, width: 1.3, sill: 0.7, head: 2.35, panes: 2 },
           { id: 'l-win-b', kind: 'window', at: 4.05, width: 1.3, sill: 0.7, head: 2.35, panes: 2 },
         ] },
-        { id: 'w-front-entry', a: 'fe1', b: 'fe2', outside: 'right', cladding: 'siding', openings: [
+        { id: 'w-front-entry', a: 'fe1', b: 'fe2', outside: 'right', cladding: 'board', openings: [
           { id: 'entry', kind: 'door', at: 0.7, width: 1.05, sill: 0, head: 2.15, canopy: true },
         ] },
         { id: 'w-front-b', a: 'fe2', b: 'fh', outside: 'right', cladding: 'stucco' },

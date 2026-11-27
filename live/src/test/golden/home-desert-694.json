@@ -13,7 +13,7 @@
     "meshes": 1,
     "tris": 144,
     "verts": 288,
-    "checksum": 1825.085
+    "checksum": 1823.563
    },
    "ceiling": {
     "meshes": 1,
@@ -29,15 +29,15 @@
    },
    "door": {
     "meshes": 1,
-    "tris": 36,
-    "verts": 72,
-    "checksum": 418.492
+    "tris": 72,
+    "verts": 144,
+    "checksum": 1048.734
    },
    "fascia": {
     "meshes": 2,
-    "tris": 38,
-    "verts": 76,
-    "checksum": 611.3820000000001
+    "tris": 86,
+    "verts": 172,
+    "checksum": 1240.262
    },
    "floorCarpet": {
     "meshes": 1,
@@ -65,15 +65,15 @@
    },
    "frame": {
     "meshes": 1,
-    "tris": 912,
-    "verts": 1824,
-    "checksum": 5878.68
+    "tris": 1904,
+    "verts": 3264,
+    "checksum": 11214.996000000001
    },
    "glass": {
     "meshes": 1,
-    "tris": 36,
-    "verts": 72,
-    "checksum": 240.239
+    "tris": 34,
+    "verts": 68,
+    "checksum": 204.43200000000002
    },
    "glow": {
     "meshes": 1,
@@ -98,12 +98,6 @@
     "tris": 6,
     "verts": 12,
     "checksum": 78.759
-   },
-   "roofSeam": {
-    "meshes": 1,
-    "tris": 468,
-    "verts": 936,
-    "checksum": 7069.025000000001
    },
    "siding": {
     "meshes": 1,
@@ -135,18 +129,24 @@
     "verts": 80,
     "checksum": 81.532
    },
+   "trim": {
+    "meshes": 1,
+    "tris": 274,
+    "verts": 548,
+    "checksum": 1825.488
+   },
    "wallInt": {
     "meshes": 1,
     "tris": 246,
     "verts": 396,
-    "checksum": 1528.222
+    "checksum": 1527.82
    }
   },
   "bounds": [
-   -9.200000000000001,
+   -9.212,
    -0.4,
-   -3.6500000000000004,
-   6.800000000000001,
+   -3.6620000000000004,
+   6.812,
    5.2363,
    6.1586
   ]

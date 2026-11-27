@@ -17,7 +17,7 @@ type Tab = 'layout' | 'roof' | 'furniture' | 'file'
 
 const TABS: Tab[] = ['layout', 'roof', 'furniture', 'file']
 
-const CLADDINGS: CladdingZone[] = ['siding', 'metal', 'stucco', 'stone', 'panel', 'concrete']
+const CLADDINGS: CladdingZone[] = ['siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'concrete']
 const FLOORS: FloorZone[] = ['wood', 'tile', 'stone', 'concrete', 'carpet']
 const ROOM_KINDS: RoomKind[] = ['living', 'kitchen', 'dining', 'bed', 'bath', 'hall', 'closet', 'garage', 'office', 'laundry', 'gym', 'entry']
 const OPENING_KINDS: OpeningSpec['kind'][] = ['window', 'slider', 'door', 'pivot', 'garage', 'opening']

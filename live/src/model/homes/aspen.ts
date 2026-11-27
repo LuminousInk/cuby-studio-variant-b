@@ -399,9 +399,9 @@ export const aspen: HomeSpec = {
     { id: 'roof-office-s', kind: 'flat', x: 9.13, z: 5.99, w: 6.1, d: 6.0, eave: 4.04, ridge: 4.04, dir: 's', thickness: 0.3, soffit: 'white',
       overhang: { n: 0, s: 0.35, e: 0.35, w: 0.3 } },
     // garage (+12'-8")
-    { id: 'roof-garage-w', kind: 'flat', x: 9.13, z: -6.505, w: 6.1, d: 6.77, eave: 3.56, ridge: 3.56, dir: 's', thickness: 0.3,
+    { id: 'roof-garage-w', kind: 'flat', x: 9.13, z: -6.505, w: 6.1, d: 6.77, eave: 3.56, ridge: 3.56, dir: 's', thickness: 0.3, flatSurface: 'gravel',
       overhang: { n: 0.3, s: 0, e: 0, w: 0 } },
-    { id: 'roof-garage-e', kind: 'flat', x: 16.88, z: -6.505, w: 9.4, d: 6.77, eave: 3.56, ridge: 3.56, dir: 's', thickness: 0.3,
+    { id: 'roof-garage-e', kind: 'flat', x: 16.88, z: -6.505, w: 9.4, d: 6.77, eave: 3.56, ridge: 3.56, dir: 's', thickness: 0.3, flatSurface: 'gravel',
       overhang: { n: 0.3, s: 0.3, e: 0.3, w: 0 } },
     // ADU (+14'-3")
     { id: 'roof-adu', kind: 'shed', x: aduRoofX, z: aduRoofZ, rot: ADU_YAW, w: 6.0, d: 8.9, eave: 3.93, ridge: 4.04, dir: 's', thickness: 0.3,

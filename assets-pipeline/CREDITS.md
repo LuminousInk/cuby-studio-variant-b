@@ -2,6 +2,22 @@
 
 All third-party assets in Cuby Live are CC0 (public domain) unless noted. Attribution is not required but recorded here.
 
+## Exterior building finishes
+
+Poly Haven scans, all CC0 1.0. Rebuild the 1024 px color, OpenGL normal and packed AO/roughness/metal WebPs
+with `node fetch.mjs tex cedar_siding board_siding stucco_exterior stone_veneer board_concrete`.
+
+| Key (public/assets/tex) | Source | Adaptation |
+|---|---|---|
+| `cedar_siding` | [Japanese Cedar Planks](https://polyhaven.com/a/japanese_cedar_planks) | Neutralized amber cast and reinforced the scanned board joints in the normal map |
+| `board_siding` | [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) | Lightened horizontal timber for exterior stain choices |
+| `stucco_exterior` | [White Stucco 02](https://polyhaven.com/a/white_stucco_02) | Base maps for the stucco tint catalogue |
+| `stone_veneer` | [Stacked Stone Wall](https://polyhaven.com/a/stacked_stone_wall) | Lightened and desaturated for limestone-colored veneer |
+| `board_concrete` | [Wood Textured Concrete](https://polyhaven.com/a/wood_textured_concrete) | Neutralized cast concrete with horizontal form marks |
+| `gravel_light` (reused) | [Gravel Floor 02](https://polyhaven.com/a/gravel_floor_02) | Scaled as fine roof ballast |
+
+The painted panels, pitched roof coating and welded membrane maps are generated in `live/src/engine/materials.ts`.
+
 ## Coastal Southern California planting (Palisades palette)
 
 | Key (public/assets/models) | Source | Licence | What is used | Packed size (json + webp) |
