@@ -31,10 +31,17 @@ it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
   }
 
   const coffee = support('coffeeTable')!
-  const tray = staged(coffee, 'tray')
   const book = staged(coffee, 'book')
-  expect(book.min.y).toBeCloseTo(tray.min.y, 4)
-  expect(staged(coffee, 'vase').min.y).toBeGreaterThan(tray.min.y)
+  expect(book.min.y).toBeCloseTo(coffee.position.y + 0.36, 4)
+  if (spec.id === 'desert-694') {
+    const tray = staged(coffee, 'tray')
+    expect(tray.min.y).toBeCloseTo(book.min.y, 4)
+    expect(staged(coffee, 'candle').min.y).toBeGreaterThan(tray.min.y)
+  } else if (spec.id === 'desert-1118') {
+    expect(staged(coffee, 'bowl').min.y).toBeCloseTo(book.min.y, 4)
+  } else if (spec.id !== 'woodland-modern') {
+    expect(staged(coffee, 'branchVase').min.y).toBeCloseTo(book.min.y, 4)
+  }
   staged(support('sofa'), 'throw')
   staged(support('diningSet') ?? support('diningTable'), 'vase')
   staged(support('nightstand'), 'book')

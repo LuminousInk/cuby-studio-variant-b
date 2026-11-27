@@ -18,6 +18,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export interface FurnMats {
   fabric: THREE.Material // main upholstery (palette)
+  sofaFabric?: THREE.Material // brushed weave for modern upholstery
   fabricAccent: THREE.Material // pillows, throws (palette accent)
   linen: THREE.Material // bedding white/off-white
   mattress: THREE.Material

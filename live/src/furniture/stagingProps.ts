@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import type { FurnMats, Part } from './kit'
 import { box, cyl, lathe, mergeByMaterial, rbox, tinted, tube } from './kit'
+import { makeVase } from './procedural/decor'
 
-export type Prop = 'book' | 'pillow' | 'vase' | 'bowl' | 'board' | 'kettle' | 'lemon' | 'plant' | 'tray' | 'basket' | 'towels'
+export type Prop = 'book' | 'pillow' | 'vase' | 'branchVase' | 'candle' | 'bowl' | 'board' | 'kettle' | 'lemon' | 'plant' | 'tray' | 'basket' | 'towels'
 export type Size = [width: number, height: number, depth: number]
 export type LoadProp = (prop: Prop) => Promise<THREE.Object3D | null>
 
@@ -25,6 +26,15 @@ export async function stagingProp(prop: Prop, [w, h, d]: Size, m: FurnMats, load
 function fallback(prop: Prop, m: FurnMats): THREE.Group {
   const parts: Part[] = []
   switch (prop) {
+    case 'branchVase':
+      return makeVase({ branches: 4, seed: 17 }, m)
+    case 'candle': {
+      const jar = tinted(m.ceramic, '#aa7a50')
+      parts.push(lathe([[0, 0], [0.46, 0], [0.5, 0.1], [0.5, 0.94], [0.46, 1], [0.4, 1], [0.4, 0.82], [0, 0.82]],
+        0, 0, 0, jar, 20))
+      parts.push(box(0.04, 0.08, 0.04, 0, 0.86, 0, m.blackMetal))
+      break
+    }
     case 'book': {
       const cover = tinted(m.linen, '#776a57')
       parts.push(box(1, 0.05, 0.78, 0, 0.025, 0, cover), box(1, 0.05, 0.78, 0, 0.225, 0, cover),

@@ -102,7 +102,7 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
   }
 }
 
-/** Use the same luminance meter as adaptive Reinhard, with a bounded correction before AgX. */
+/** Bounded auto exposure using the adaptive Reinhard meter upstream of tone mapping. */
 class ExposureEffect extends Effect {
   private readonly luminance: LuminancePass | null = null
   private readonly adapted: AdaptiveLuminancePass | null = null
@@ -122,7 +122,7 @@ class ExposureEffect extends Effect {
         float correction = clamp(pow(0.20 / max(sceneLuminance, 0.02), 0.32), 0.78, 1.29);
         if (interiorMeter > 0.5) {
           float roomLuminance = exp2(sceneLuminance * 8.0 - 8.0);
-          correction = clamp(pow(0.18 / max(roomLuminance, 0.025), 0.58), 0.62, 1.9);
+          correction = clamp(pow(0.18 / max(roomLuminance, 0.025), 0.48), 0.72, 1.65);
         }
         gain *= mix(1.0, correction, metering);
         #endif
@@ -140,12 +140,23 @@ class ExposureEffect extends Effect {
       const interior = new THREE.Uniform(0)
       material.uniforms.interiorMeter = interior
       material.fragmentShader = 'uniform float interiorMeter;\n' + material.fragmentShader.replace(
-        'float l=luminance(texel.rgb);',
-        // Average in stops and cap the samples so high-luminance windows cannot dominate the room midtones.
-        'float l=luminance(texel.rgb); if(interiorMeter>0.5) l=(log2(clamp(l,0.016,0.52))+8.0)/8.0;',
+        'gl_FragColor=vec4(l*mask);',
+        // Filter highlights out of the log average. The green mip channel holds the remaining sample weight.
+        `if (interiorMeter > 0.5) {
+          float weight = 1.0 - smoothstep(0.45, 0.8, l);
+          float logLuminance = (log2(max(l, 0.016)) + 8.0) / 8.0;
+          gl_FragColor = vec4(logLuminance * weight, weight, 0.0, 1.0);
+        } else gl_FragColor = vec4(l * mask, 1.0, 0.0, 1.0);`,
       )
       this.adapted = new AdaptiveLuminancePass(target.texture, { minLuminance: 0.02, adaptationRate: 2.5 })
-      ;(this.adapted.fullscreenMaterial as AdaptiveLuminanceMaterial).mipLevel1x1 = Math.log2(size)
+      const adaptation = this.adapted.fullscreenMaterial as AdaptiveLuminanceMaterial
+      adaptation.mipLevel1x1 = Math.log2(size)
+      adaptation.uniforms.interiorMeter = interior
+      adaptation.fragmentShader = 'uniform float interiorMeter;\n' + adaptation.fragmentShader
+        .replaceAll(/float l1=(texture(?:2DLodEXT|Lod)\(luminanceBuffer1,vUv,MIP_LEVEL_1X1\))\.r;/g, 'vec2 sampleRG=$1.rg;')
+        .replace('l0=max(minLuminance,l0);', `float l1 = sampleRG.r;
+          if (interiorMeter > 0.5) l1 = sampleRG.g > 0.01 ? sampleRG.r / sampleRG.g : 0.69;
+          l0=max(minLuminance,l0);`)
       this.defines.set('METER', '1')
       this.uniforms.set('meterTexture', new THREE.Uniform(this.adapted.texture))
       this.uniforms.set('metering', new THREE.Uniform(1))
@@ -181,6 +192,20 @@ class ExposureEffect extends Effect {
  * exponential average, so anything that changes in the scene without the camera moving still shows up within ~20
  * frames instead of freezing.
  */
+/*! @license Five-tap sharpen-only FidelityFX CAS, adapted to GLSL for the accumulated frame.
+ * Copyright (c) 2017-2019 Advanced Micro Devices, Inc. All rights reserved.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+ * documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+ * to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+ * The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+ * the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+ * THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+ * IN THE SOFTWARE.
+ */
 class AccumulatePass extends Pass {
   private a: THREE.WebGLRenderTarget
   private b: THREE.WebGLRenderTarget
@@ -201,15 +226,40 @@ class AccumulatePass extends Pass {
       depthTest: false, depthWrite: false,
     })
     this.copy = new THREE.ShaderMaterial({
-      uniforms: { tAcc: { value: null } },
+      uniforms: { tAcc: { value: null }, pixel: new THREE.Uniform(new THREE.Vector2(1, 1)), sharpen: new THREE.Uniform(0) },
       vertexShader,
-      fragmentShader: 'uniform sampler2D tAcc; varying vec2 vUv;\nvoid main() {\n  gl_FragColor = vec4(texture2D(tAcc, vUv).rgb, 1.0);\n  #include <colorspace_fragment>\n}',
+      fragmentShader: `
+        uniform sampler2D tAcc;
+        uniform vec2 pixel;
+        uniform float sharpen;
+        varying vec2 vUv;
+        void main() {
+          vec3 c = texture2D(tAcc, vUv).rgb;
+          if (sharpen > 0.0) {
+            vec3 a = texture2D(tAcc, vUv - vec2(pixel.x, 0.0)).rgb;
+            vec3 b = texture2D(tAcc, vUv + vec2(pixel.x, 0.0)).rgb;
+            vec3 d = texture2D(tAcc, vUv - vec2(0.0, pixel.y)).rgb;
+            vec3 e = texture2D(tAcc, vUv + vec2(0.0, pixel.y)).rgb;
+            vec3 low = min(c, min(min(a, b), min(d, e)));
+            vec3 high = max(c, max(max(a, b), max(d, e)));
+            vec3 amplitude = sqrt(clamp(min(low, 1.0 - high) / max(high, vec3(0.0001)), 0.0, 1.0));
+            float w = -amplitude.g / mix(8.0, 5.0, sharpen);
+            c = mix(c, clamp((c + w * (a + b + d + e)) / (1.0 + 4.0 * w), 0.0, 1.0), sharpen);
+          }
+          gl_FragColor = vec4(c, 1.0);
+          #include <colorspace_fragment>
+        }`,
       depthTest: false, depthWrite: false,
     })
     this.fullscreenMaterial = this.blend
   }
   reset(): void { this.n = 0 }
-  override setSize(w: number, h: number): void { this.a.setSize(w, h); this.b.setSize(w, h); this.n = 0 }
+  override setSize(w: number, h: number): void {
+    this.a.setSize(w, h)
+    this.b.setSize(w, h)
+    this.copy.uniforms.pixel.value.set(1 / w, 1 / h)
+    this.reset()
+  }
   override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget | null, outputBuffer: THREE.WebGLRenderTarget | null): void {
     if (!inputBuffer) return
     this.blend.uniforms.tNew.value = inputBuffer.texture
@@ -221,6 +271,7 @@ class AccumulatePass extends Pass {
     const t = this.a; this.a = this.b; this.b = t
     this.n++
     this.copy.uniforms.tAcc.value = this.a.texture
+    this.copy.uniforms.sharpen.value = this.n > 2 ? 0.2 : 0
     this.fullscreenMaterial = this.copy
     renderer.setRenderTarget(this.renderToScreen ? null : outputBuffer)
     renderer.render(this.scene, this.camera)
@@ -245,6 +296,10 @@ export class Post {
   private readonly bloom: BloomEffect | null
   private readonly looks = LOOKS.map(createLookLut)
   private readonly grade: LUT3DEffect
+  private readonly toneMapping: ToneMappingEffect
+  private readonly exteriorTone: ToneMappingMode
+  private readonly interiorTone: ToneMappingMode
+  private readonly interiorGrade = new THREE.Uniform(0)
   private shafts: GodraysPass | null = null
   private elevation = -90
   private shaftStrength = -1
@@ -255,6 +310,7 @@ export class Post {
   accum: AccumulatePass | null = null
   private renderPass: RenderPass
   private effectPass: EffectPass
+  private fxaa: EffectPass | null = null
 
   constructor(
     renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.PerspectiveCamera, q: Quality,
@@ -290,7 +346,9 @@ export class Post {
       mipmapBlur: true, radius: 0.45, levels: q.tier === 'high' ? 6 : 4,
     })
     const tm = query.get('tm')
-    const mode = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
+    this.exteriorTone = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
+    this.interiorTone = tm ? this.exteriorTone : ToneMappingMode.NEUTRAL
+    this.toneMapping = new ToneMappingEffect({ mode: this.exteriorTone })
     this.exteriorMeter = q.tier === 'high'
     this.exposure = new ExposureEffect(q.tier !== 'low' && !query.has('exp'))
     this.grade = new LUT3DEffect(this.looks[0])
@@ -300,14 +358,32 @@ export class Post {
     this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial) : null
     const effects: Effect[] = []
     if (this.bloom) effects.push(this.bloom)
-    effects.push(this.exposure, new ToneMappingEffect({ mode }), this.nightVision, this.grade)
+    const roomGrade = new Effect('RoomGrade', `
+      uniform float strength;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        if (strength <= 0.0) {
+          outputColor = inputColor;
+          return;
+        }
+        vec3 rgb = inputColor.rgb;
+        const vec3 rec709 = vec3(0.2126, 0.7152, 0.0722);
+        float luminance = dot(rgb, rec709);
+        vec3 graded = rgb * smoothstep(0.015, 0.037, luminance);
+        graded *= mix(1.025, 1.16, smoothstep(0.42, 0.86, luminance));
+        graded = mix(vec3(dot(graded, rec709)), graded, 1.09);
+        outputColor = vec4(mix(rgb, clamp(graded, 0.0, 1.0), strength), inputColor.a);
+      }`, { uniforms: new Map([['strength', this.interiorGrade]]) })
+    effects.push(this.exposure, this.toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
     if (this.aerial) effects.unshift(this.aerial)
     if (this.clouds) effects.unshift(this.clouds)
     this.effectPass = new EffectPass(camera, ...effects)
     this.composer.addPass(this.effectPass)
-    if (q.smaa && samples > 0) this.composer.addPass(new EffectPass(camera, new FXAAEffect()))
+    if (q.smaa && samples > 0 && samples < 4) {
+      this.fxaa = new EffectPass(camera, new FXAAEffect())
+      this.composer.addPass(this.fxaa)
+    }
     if (samples > 0 && query.get('acc') !== '0') {
       this.accum = new AccumulatePass()
       this.composer.addPass(this.accum)
@@ -317,6 +393,7 @@ export class Post {
   setCamera(camera: THREE.PerspectiveCamera): void {
     this.renderPass.mainCamera = camera
     this.effectPass.mainCamera = camera
+    if (this.fxaa) this.fxaa.mainCamera = camera
     this.reflections?.setCamera(camera)
     if (this.ao) (this.ao as unknown as { camera: THREE.Camera }).camera = camera
     if (this.shafts && this.camera !== camera) {
@@ -336,7 +413,8 @@ export class Post {
     this.accum.reset()
     this.accum.enabled = enabled
     this.accum.renderToScreen = enabled
-    this.effectPass.renderToScreen = !enabled
+    const finishingPass = this.fxaa ?? this.effectPass
+    finishingPass.renderToScreen = !enabled
   }
 
   setLook(look: Look): void {
@@ -362,6 +440,7 @@ export class Post {
 
   private updateMeter(): void {
     this.exposure.interior = this.indoors
+    this.interiorGrade.value = this.indoors ? THREE.MathUtils.smoothstep(this.elevation, 3, 26) : 0
     this.exposure.metering = this.indoors
       ? THREE.MathUtils.smoothstep(this.elevation, 3, 26)
       : this.exteriorMeter ? THREE.MathUtils.smoothstep(this.elevation, -8, 7) : 0
@@ -370,7 +449,7 @@ export class Post {
   private updateAoIntensity(): void {
     if (this.ao) {
       this.ao.configuration.intensity = this.indoors
-        ? THREE.MathUtils.lerp(3.0, 1.85, THREE.MathUtils.smoothstep(this.elevation, 3, 26)) : 2.2
+        ? THREE.MathUtils.lerp(3.0, 2.7, THREE.MathUtils.smoothstep(this.elevation, 3, 26)) : 2.2
     }
   }
 
@@ -409,14 +488,15 @@ export class Post {
   setInterior(active: boolean): void {
     if (active === this.indoors) return
     this.indoors = active
+    this.toneMapping.mode = active ? this.interiorTone : this.exteriorTone
     this.exteriorAo.value = Number(!active)
     this.updateMeter()
     this.updateAoIntensity()
     this.shaftStrength = -1
     if (this.reflections) this.reflections.enabled = active
     if (this.ao) {
-      this.ao.configuration.aoRadius = active ? 0.48 : 1.1
-      this.ao.configuration.distanceFalloff = active ? 0.55 : 0.9
+      this.ao.configuration.aoRadius = active ? 0.8 : 1.1
+      this.ao.configuration.distanceFalloff = active ? 0.8 : 0.9
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }
     if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.32

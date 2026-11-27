@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
 import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
@@ -24,7 +25,7 @@ import { groundSkyDiffuse, pathSides } from '../landscape/groundMaterial'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
-import { placeFurniture } from '../furniture/catalog'
+import { placeFurniture, resolvePendant } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
@@ -100,6 +101,9 @@ export class Engine {
   private readonly moonDirection = new THREE.Vector3(0.4, 0.6, 0.7).normalize()
   private moonActive = false
   private readonly floorBounce = new THREE.HemisphereLight('#423d35', '#fff1e2', 0)
+  private readonly windowLights = new THREE.Group()
+  private readonly windowLightTarget = new THREE.Vector3()
+  private windowLightCount = 0
   private readonly timer = new THREE.Timer()
   private raf = 0
   private loadToken = 0
@@ -155,6 +159,12 @@ export class Engine {
     this.lib = new MaterialLibrary(this.quality.tier !== 'high')
     this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
     this.scene.add(this.world, this.interiorLights, this.nightFill, this.exteriorBounce, this.floorBounce)
+    if (this.quality.tier !== 'low') {
+      RectAreaLightUniformsLib.init()
+      for (let i = 0; i < 3; i++) this.windowLights.add(new THREE.RectAreaLight('#fff9f1', 0))
+      this.windowLights.visible = false
+      this.scene.add(this.windowLights)
+    }
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
@@ -186,6 +196,7 @@ export class Engine {
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
+    this.probes?.projectFloorReflections(this.lib.m.floorWood)
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
     this.nav.onModeChange = (m) => {
       this.applyModeVisibility(m)
@@ -239,7 +250,8 @@ export class Engine {
   resize = (): void => {
     if (this.capturing || this.photo?.active) return
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight
-    const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr) * this.dprScale
+    const scale = this.stillResolution ? 1 : this.dprScale
+    const dpr = Math.min(window.devicePixelRatio || 1, this.stillResolution ? 2 : this.quality.maxDpr) * scale
     this.renderer.setPixelRatio(dpr)
     this.renderer.setSize(w, h, false)
     this.post.setSize(w, h)
@@ -263,7 +275,10 @@ export class Engine {
     }
     const touring = this.tour?.moving ?? false
     this.post.setAccumulationEnabled(!touring && !this.comparing)
-    if ((touring || this.comparing) && this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() }
+    if (touring || this.comparing) {
+      this.setStillResolution(false)
+      if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() }
+    }
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
@@ -287,14 +302,21 @@ export class Engine {
     if (!this.comparing && !touring && !this.hourChangedAt && pending === 0) this.refreshWindowEnvironment()
     if (!this.comparing && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
       const currentPending = probes.currentPending
-      const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce].filter((o): o is THREE.Object3D => !!o)
+      const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights].filter((o): o is THREE.Object3D => !!o)
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
     const plan = this.nav.mode === 'plan'
-    // Light the cutaway in the editor and add warm floor bounce when walking indoors.
-    this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? 0.7 * this.skyBrightness : 0
+    // Light the editor cutaway and return warm diffuse floor light to ceilings in walk mode.
+    this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? 0.28 * this.skyBrightness : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
+    const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
+    this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
+    if (this.windowLights.visible) {
+      for (let i = 0; i < this.windowLightCount; i++) {
+        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight
+      }
+    }
     this.post.setInterior(interiorWalk)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
     const target = this.walkExposure(interiorWalk)
@@ -316,8 +338,16 @@ export class Engine {
   }
 
   private stillFrames = 0
+  private stillResolution = false
+  private stillSince = 0
   private stillAt = new THREE.Matrix4()
   private stillLens = ''
+
+  private setStillResolution(active: boolean): void {
+    if (this.stillResolution === active) return
+    this.stillResolution = active
+    this.resize()
+  }
   /**
    * While the camera holds still, offset the projection by a sub-pixel Halton(2,3) step each frame so the
    * accumulation pass (post.ts) supersamples the view; any camera or lens change drops straight back to plain frames.
@@ -335,12 +365,16 @@ export class Engine {
       this.stillAt.copy(cam.matrixWorld)
       this.stillLens = lens
       this.stillFrames = 0
+      this.stillSince = performance.now()
+      this.setStillResolution(false)
       acc.reset()
       cam.updateProjectionMatrix()
       return
     }
     this.stillFrames++
     if (this.stillFrames < 3) { acc.reset(); return } // let damping settle before averaging
+    if (!this.capturing && this.quality.tier === 'medium' && window.devicePixelRatio > this.quality.maxDpr &&
+      this.nav.mode !== 'plan' && performance.now() - this.stillSince >= 350) this.setStillResolution(true)
     // shear the projection by a sub-pixel step (the TAA way) rather than setViewOffset, which other passes read
     const i = (this.stillFrames % 16) + 1
     const size = this.renderer.getDrawingBufferSize(JITTER_SIZE)
@@ -354,7 +388,7 @@ export class Engine {
   /** keep phones smooth: drop the render scale when frames are slow, recover when fast */
   private adaptResolution(dt: number): void {
     // every change reallocates the post-processing targets (a visible hitch), so change rarely and only on a trend
-    if (this.capturing) return
+    if (this.capturing || this.stillResolution) return
     if (performance.now() - this.loadedAt < 4000) return
     this.frameTimes.push(dt)
     if (this.frameTimes.length < 90) return
@@ -502,7 +536,7 @@ export class Engine {
     if (!this.windowProbePending || !this.home || !this.spec || !this.scene.environment ||
       this.daylight < 0.45 || this.nav.mode === 'plan') return
     // The site reflection needs the streamed trees and the visible garden upgrade.
-    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce]
+    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce, this.windowLights]
     if (this.furnitureRoot) hidden.push(this.furnitureRoot)
     if (this.solarUpgrade) hidden.push(this.solarUpgrade)
     const bounce = this.exteriorBounce.intensity
@@ -761,6 +795,7 @@ export class Engine {
     const key = room ? RoomProbes.key(room) : null
     if (key !== this.roomKey) {
       this.roomKey = key
+      this.setRoomWindows(room)
       this.fitShadow()
     }
     this.applyRoomLight()
@@ -771,7 +806,25 @@ export class Engine {
     if (!this.probes) return
     const key = this.nav.mode === 'walk' ? this.roomKey : null
     this.probes.current = key
+    this.probes.setWindowFill(key !== null && this.windowLightCount > 0)
     this.probes.apply(key)
+  }
+
+  private setRoomWindows(room: BuiltHome['rooms'][number] | undefined): void {
+    const openings = room && this.windowLights.children.length ? this.home?.daylightOpenings
+      .filter(({ level, pos }) => level === room.level && pointInPoly(pos.x, pos.z, room.poly))
+      .sort((a, b) => b.width * b.height - a.width * a.height) : undefined
+    this.windowLightCount = Math.min(openings?.length ?? 0, this.windowLights.children.length)
+    this.windowLights.children.forEach((child, i) => {
+      const light = child as THREE.RectAreaLight
+      const opening = openings?.[i]
+      light.intensity = 0
+      if (!opening) return
+      light.width = opening.width
+      light.height = opening.height
+      light.position.copy(opening.pos)
+      light.lookAt(this.windowLightTarget.copy(opening.pos).add(opening.inward))
+    })
   }
 
   private disposeBatches(root: THREE.Object3D): void {
@@ -827,6 +880,7 @@ export class Engine {
     this.clearLightPool()
     this.home = null
     this.roomKey = null
+    this.setRoomWindows(undefined)
   }
 
   /** shadow camera hugging the house + near landscape */
@@ -892,7 +946,7 @@ export class Engine {
   }
 
   private walkExposure(interior: boolean): number {
-    const daylightGain = interior ? THREE.MathUtils.lerp(1, 3.55, this.skyBrightness) : 1
+    const daylightGain = interior ? THREE.MathUtils.lerp(1, this.quality.tier === 'low' ? 3.25 : 2.1, this.skyBrightness) : 1
     return this.viewExposure(interior) * daylightGain
   }
 
@@ -1033,6 +1087,7 @@ export class Engine {
     }
     const authored = (spec.lights ?? []).filter((light) => light.interior)
     const lamps = (spec.furniture ?? []).filter((item) => item.type === 'pendant' || item.type === 'floorLamp')
+      .map((item) => resolvePendant(item, spec))
     const firstLevel = spec.levels[0].id
     const rooms = home.rooms.filter((r) => r.area >= 3 && !['garage', 'closet'].includes(r.kind))
       .sort((a, b) => b.area - a.area).slice(0, tier === 'high' ? 8 : 5)
@@ -1412,7 +1467,9 @@ export class Engine {
     })
     this.photo = photo
     try {
-      photo.build()
+      const windowLightsVisible = this.windowLights.visible
+      this.windowLights.visible = false
+      try { photo.build() } finally { this.windowLights.visible = windowLightsVisible }
       this.renderer.setPixelRatio(1)
       this.renderer.setSize(width, height, false)
       this.canvas.dataset.photoPreview = 'true'

@@ -140,9 +140,16 @@ export function makeDiningSet(p: Params, m: FurnMats): THREE.Group {
  * y = -drop. Brass canopy + 3 mm black cord; dome/cone are brass shells with a white inner
  * liner and a glowing bulb peeking below the rim; globe is an opal sphere.
  */
+export function pendantShadeDepth(p: Params): number {
+  const style = str(p, 'style', 'dome')
+  const radius = Math.max(0.12, num(p, 'dia', 0.4) / 2)
+  if (style === 'globe') return 2 * radius
+  return radius * (style === 'cone' ? 0.95 : 0.62) + 0.012
+}
+
 export function makePendant(p: Params, m: FurnMats): THREE.Group {
   const style = str(p, 'style', 'dome')
-  const R = Math.max(0.12, num(p, 'dia', 0.4)) / 2
+  const R = Math.max(0.12, num(p, 'dia', 0.4) / 2)
   const topY = -num(p, 'drop', 0.9)
   const parts: Part[] = []
   // brass canopy (top face 1 mm below the ceiling plane)
@@ -157,7 +164,7 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
     return mergeByMaterial(parts, 'pendant')
   }
 
-  const H = style === 'cone' ? R * 0.95 : R * 0.62
+  const H = pendantShadeDepth(p) - 0.012
   // brass cord fitter at the shade apex + cord up to the canopy
   parts.push(cyl(new THREE.Vector3(0, topY + 0.006, 0), new THREE.Vector3(0, topY - 0.03, 0), 0.016, 0.016, m.brass, 14))
   parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY + 0.01, 0), 0.003, 0.003, m.blackMetal, 8))
