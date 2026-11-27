@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { FloorFurniture } from './contactShadows'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
@@ -64,7 +65,7 @@ export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, groun
 
 export async function placeFurniture(
   spec: HomeSpec, lib: MaterialLibrary, home: BuiltHome, ground: GroundFn,
-  opts: { batch?: boolean } = {},
+  opts: { batch?: boolean; onFloorFurniture?: (items: FloorFurniture[]) => void } = {},
 ): Promise<THREE.Group> {
   const root = new THREE.Group()
   root.name = 'furniture'
@@ -72,11 +73,26 @@ export async function placeFurniture(
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
   const items = spec.furniture ?? []
   const objs = await Promise.all(items.map((it) => makeObject(it, m)))
+  const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
-  items.forEach((it, i) => { const o = objs[i]; const b = o ? new THREE.Box3().setFromObject(o) : null; boxes.set(it, b && !b.isEmpty() ? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z } : null) })
+  items.forEach((it, i) => {
+    const b = bounds[i]
+    boxes.set(it, b && !b.isEmpty() ? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z } : null)
+  })
   const levelOf = (it: FurnitureItem) => normalizeLevel(spec.levels.find((l) => l.id === it.level) ?? spec.levels[0])
+  const floorFurniture: FloorFurniture[] = []
   const final = snapAll(items, levelOf, (it) => boxes.get(it) ?? null)
-  final.forEach((it, i) => { const o = objs[i]; if (o) root.add(placeObject(it, o, spec, home, ground)) })
+  final.forEach((it, i) => {
+    const object = objs[i]
+    if (!object) return
+    const holder = placeObject(it, object, spec, home, ground)
+    root.add(holder)
+    const box = bounds[i]
+    if (!opts.onFloorFurniture || !box || box.isEmpty() || it.y === 'ceiling') return
+    const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
+    if (onFloor) floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug' })
+  })
+  opts.onFloorFurniture?.(floorFurniture)
   if (opts.batch === false) return root
   // One merged mesh per (level, material) indoors, per plot cell outdoors. Room-level granularity was
   // tried first but a furnished house still cost ~100 draw calls that way; the house shell itself is
@@ -121,8 +137,10 @@ function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, fro
   } else {
     const sx = ps.x / Math.max(ms.x, 1e-6), sz = ps.z / Math.max(ms.z, 1e-6)
     const s = Math.min(sx, sz)
-    // stretch a little to the authored footprint (a 2.4 m sofa stays 2.4 m) but never distort past -15 / +20 %
-    out.scale.set(clamp(sx, s * 0.85, s * 1.2), s, clamp(sz, s * 0.85, s * 1.2))
+    // Keep a bedside table's authored top height so its lamp still lands on it.
+    const sy = type === 'nightstand' ? ps.y / Math.max(ms.y, 1e-6) : s
+    // Limit horizontal stretch to keep the scan's proportions recognisable.
+    out.scale.set(clamp(sx, s * 0.85, s * 1.2), sy, clamp(sz, s * 0.85, s * 1.2))
   }
   out.updateMatrixWorld(true)
   const fb = new THREE.Box3().setFromObject(out)
@@ -156,7 +174,7 @@ export async function placeOne(it: FurnitureItem, spec: HomeSpec, home: BuiltHom
   return placeObject(s ? { ...it, ...s } : it, obj, spec, home, ground)
 }
 
-function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, home: BuiltHome, ground: GroundFn): THREE.Object3D {
+function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, home: BuiltHome, ground: GroundFn): THREE.Group {
   const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
   let y: number
   if (it.y === 'ceiling') {

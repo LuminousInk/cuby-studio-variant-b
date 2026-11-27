@@ -10,6 +10,8 @@ import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
 import { placeFurniture } from '../furniture/catalog'
+import { furnitureContacts } from '../furniture/contactShadows'
+import type { FloorFurniture } from '../furniture/contactShadows'
 import { modelsPending } from './models'
 import { Navigator, type NavMode } from '../nav/Navigator'
 import type { PhotoRenderer } from './photo'
@@ -70,7 +72,7 @@ export class Engine {
   events: EngineEvents = {}
   private disposed = false
   photo: PhotoRenderer | null = null
-  /** per-room light capture (null on the low tier) */
+  /** Per-room light capture, sized by tier. */
   readonly probes: RoomProbes | null
   private lawnObj: THREE.Object3D | null = null
   private lodEye = new THREE.Vector3(1e9, 0, 0)
@@ -152,9 +154,11 @@ export class Engine {
     // room light: recapture shortly after the time of day settles, then a room per frame
     if (this.probes && this.home) {
       if (this.hourChangedAt && performance.now() - this.hourChangedAt > 350) { this.hourChangedAt = 0; this.probes.invalidate(this.home.rooms) }
-      if (this.probes.pending && !this.renderer.shadowMap.needsUpdate) this.probes.step(this.scene, [this.lawnObj, this.vegObj].filter((o): o is THREE.Object3D => !!o))
+      if (pending === 0 && this.probes.pending && !this.renderer.shadowMap.needsUpdate) this.probes.step(this.scene, [this.lawnObj, this.vegObj, this.contacts].filter((o): o is THREE.Object3D => !!o))
     }
-    const target = this.baseExposure * (this.indoors && this.nav.mode === 'walk' ? (this.night ? 1.3 : this.probes ? 1.45 : 2.1) : 1)
+    const interiorWalk = this.indoors && this.nav.mode === 'walk'
+    this.post.setInterior(interiorWalk)
+    const target = this.baseExposure * (interiorWalk ? (this.night ? 1.3 : this.probes?.active ? 1.38 : 1.5) : 1)
     this.exposureNow += (target - this.exposureNow) * Math.min(1, dt * 2.5)
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
@@ -255,10 +259,12 @@ export class Engine {
     if (token !== this.loadToken) return
     // furniture + vegetation stream in
     progress(0.45, 'Furnishing')
-    const furn = await placeFurniture(spec, this.lib, this.home, this.ground)
-    if (token !== this.loadToken) return
+    const contacts: { mesh: THREE.Mesh | null } = { mesh: null }
+    const furn = await placeFurniture(spec, this.lib, this.home, this.ground, this.furnitureOptions(contacts))
+    if (token !== this.loadToken) { this.disposeContacts(contacts.mesh); return }
     this.furnitureRoot = furn
     this.world.add(furn)
+    this.replaceContacts(contacts.mesh)
     progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
@@ -290,6 +296,28 @@ export class Engine {
   }
 
   private furnitureRoot: THREE.Group | null = null
+  private contacts: THREE.Mesh | null = null
+
+  private furnitureOptions(result: { mesh: THREE.Mesh | null }): { onFloorFurniture?: (items: FloorFurniture[]) => void } {
+    return { onFloorFurniture: (items) => { result.mesh = furnitureContacts(items, this.quality.ao) } }
+  }
+
+  private disposeContacts(mesh: THREE.Mesh | null): void {
+    if (!mesh) return
+    mesh.removeFromParent()
+    mesh.geometry.dispose()
+    const material = mesh.material as THREE.Material
+    material.dispose()
+  }
+
+  private replaceContacts(mesh: THREE.Mesh | null): void {
+    this.disposeContacts(this.contacts)
+    this.contacts = mesh
+    if (mesh) {
+      mesh.visible = this.nav.mode === 'walk'
+      this.world.add(mesh)
+    }
+  }
 
   /** fast path for the editor: rebuild only the house + furniture from an edited spec */
   async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
@@ -303,10 +331,12 @@ export class Engine {
     this.world.add(next.root)
     if (finishes) this.lib.applyFinishes(finishes)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
-    const furn = await placeFurniture(spec, this.lib, next, this.ground)
+    const contacts: { mesh: THREE.Mesh | null } = { mesh: null }
+    const furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
     if (this.furnitureRoot) this.world.remove(this.furnitureRoot)
     this.furnitureRoot = furn
     this.world.add(furn)
+    this.replaceContacts(contacts.mesh)
     this.applyModeVisibility(this.nav.mode)
     this.buildLightPool()
     this.refreshRoomLight()
@@ -333,7 +363,11 @@ export class Engine {
 
   /** interior surfaces + every furniture material receive the captured room light */
   private refreshRoomLight(): void {
-    if (!this.probes || !this.home) return
+    if (!this.home) return
+    const { floorWood, floorStone, floorTile, counter, stainless, brass } = this.lib.m
+    this.post.reflections?.setReceivers([this.home.root, ...(this.furnitureRoot ? [this.furnitureRoot] : [])],
+      [floorWood, floorStone, floorTile, counter, stainless, brass])
+    if (!this.probes) return
     const mats: THREE.Material[] = INTERIOR_MATS.map((k) => this.lib.m[k])
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
     this.probes.setMaterials(mats)
@@ -358,6 +392,8 @@ export class Engine {
   }
 
   private clearWorld(): void {
+    this.replaceContacts(null)
+    this.post.reflections?.setReceivers([], [])
     this.probes?.clear()
     this.lawnObj = null
     this.vegObj = null
@@ -491,7 +527,11 @@ export class Engine {
     for (const l of this.sconceLights) l.intensity = 8 * k
   }
 
-  setFinishes(f: Finishes): void { this.lib.applyFinishes(f) }
+  setFinishes(f: Finishes): void {
+    this.lib.applyFinishes(f)
+    if (this.home) this.probes?.invalidate(this.home.rooms)
+    this.post.accum?.reset()
+  }
 
   flyTo(view: ViewSpec): void { this.nav.flyTo(view) }
 
@@ -500,6 +540,7 @@ export class Engine {
   /** dollhouse / plan: hide roofs + ceilings and cut the walls */
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
+    if (this.contacts) this.contacts.visible = m === 'walk'
     const cut = m === 'plan'
     this.home.roofs.visible = !cut
     this.home.ceilings.visible = !cut
@@ -553,6 +594,8 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.nav.dispose()
+    this.replaceContacts(null)
+    this.probes?.dispose()
     this.post.dispose()
     this.renderer.dispose()
   }

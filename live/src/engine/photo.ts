@@ -110,7 +110,7 @@ export class PhotoRenderer {
         continue
       }
       const mesh = o as THREE.Mesh
-      if (!mesh.isMesh || mesh.name === 'lawnBlades') continue
+      if (!mesh.isMesh || mesh.name === 'lawnBlades' || mesh.userData.rasterOnly) continue
       if ((mesh.material as THREE.Material).name === '__marker') continue
       const inst = mesh as THREE.InstancedMesh
       if (inst.isInstancedMesh) {
