@@ -29,44 +29,158 @@ let assetBase = './assets/'
 export function setAssetBase(base: string): void { assetBase = base }
 export function assetUrl(rel: string): string { return assetBase + rel }
 
-const loader = new THREE.TextureLoader()
+const images = new THREE.ImageLoader()
+const textureFiles = new WeakMap<THREE.Texture, TextureFile>()
+const files = new Map<string, TextureFile>()
+const materialDependencies = new WeakMap<THREE.Material, THREE.Texture[]>()
+
+export function setTextureDependencies(material: THREE.Material, textures: THREE.Texture[]): void {
+  materialDependencies.set(material, textures)
+}
 const texCache = new Map<string, THREE.Texture>()
 let maxAniso = 8
 let loading = 0
 
 export function setMaxAnisotropy(n: number): void { maxAniso = n }
 
-/** Pending texture loads, so the app can show progress / wait before screenshots. */
+/** Pending image loads, including changes to finishes after the initial scene is shown. */
 export function texturesPending(): number { return loading }
 
-/** One Texture per (file, repeat, rotation): no clones, so uploads always happen after the image arrives. */
-function tex(url: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
+class TextureFile {
+  private full: Promise<void> | null = null
+  private image: HTMLImageElement | null = null
+  private readonly textures = new Map<THREE.Texture, ((texture: THREE.Texture) => void) | undefined>()
+  constructor(readonly path: string, readonly url: string) {}
+
+  add(texture: THREE.Texture, onLoad?: (texture: THREE.Texture) => void): void {
+    this.textures.set(texture, onLoad)
+    if (this.image) this.update(texture, this.image, onLoad)
+  }
+
+  private update(texture: THREE.Texture, image: HTMLImageElement, onLoad?: (texture: THREE.Texture) => void): void {
+    // WebGL texture storage is immutable after the preview's first upload.
+    // Release it before changing dimensions, keeping the material's Texture reference.
+    if (texture.image && texture.image !== image) texture.dispose()
+    texture.image = image
+    onLoad?.(texture)
+    texture.needsUpdate = true
+  }
+
+  private publish(image: HTMLImageElement): void {
+    this.image = image
+    for (const [texture, onLoad] of this.textures) this.update(texture, image, onLoad)
+  }
+
+  async preview(encoded: string): Promise<boolean> {
+    if (this.full) { await this.full; return false }
+    try {
+      // CSP permits data: as an image source. ImageLoader never fetches the URI.
+      const image = await images.loadAsync('data:image/webp;base64,' + encoded)
+      if (!this.full) this.publish(image)
+      return !this.full
+    } catch {
+      return false
+    }
+  }
+
+  load(): Promise<void> {
+    if (!this.full) {
+      loading++
+      this.full = images.loadAsync(this.url).then((image) => this.publish(image)).catch(() => {
+        this.full = null
+      }).finally(() => { loading-- })
+    }
+    return this.full
+  }
+}
+
+/** Each scene requests only files referenced by its meshes. Texture objects and full images survive home switches. */
+export class SceneTextures {
+  private readonly initial = new Map<TextureFile, Promise<void>>()
+  private readonly upgrades = new Set<TextureFile>()
+  private readonly previews: Promise<Record<string, string>>
+  private opening = true
+
+  constructor(home: string, signal: AbortSignal) {
+    this.previews = /^[\w-]+$/.test(home)
+      ? fetch(assetUrl(`previews/${home}.json`), { signal }).then((r) => r.ok ? r.json() : {}).catch(() => ({}))
+      : Promise.resolve({})
+  }
+
+  prepare(root: THREE.Object3D): Promise<void> {
+    const materials = new Set<THREE.Material>()
+    root.traverse((node) => {
+      const mesh = node as THREE.Mesh
+      if (!mesh.isMesh) return
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material)
+    })
+    const used = new Set<TextureFile>()
+    for (const material of materials) {
+      for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
+        const file = value?.isTexture ? textureFiles.get(value) : undefined
+        if (file) used.add(file)
+      }
+    }
+    return Promise.all([...used].map((file) => this.request(file))).then(() => undefined)
+  }
+
+  private request(file: TextureFile): Promise<void> {
+    if (!this.opening) return file.load()
+    let work = this.initial.get(file)
+    if (!work) {
+      work = this.previews.then(async (previews) => {
+        const preview = previews[file.path]
+        if (preview && await file.preview(preview)) this.upgrades.add(file)
+        else await file.load()
+      })
+      this.initial.set(file, work)
+    }
+    return work
+  }
+
+  openingFiles(): string[] { return [...this.initial.keys()].map((file) => file.path) }
+
+  async refine(yieldWork: () => Promise<boolean>): Promise<void> {
+    this.opening = false
+    this.initial.clear()
+    // Start at most two full-size downloads/uploads per idle slice.
+    const queue = [...this.upgrades]
+    this.upgrades.clear()
+    for (let i = 0; i < queue.length && await yieldWork(); i += 2) {
+      await Promise.all(queue.slice(i, i + 2).map((file) => file.load()))
+    }
+  }
+}
+
+/** One Texture per sampling transform and one decoded source image per URL. */
+function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
+  const url = assetUrl(path)
   const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}`
   let t = texCache.get(key)
   if (!t) {
-    loading++
-    t = loader.load(url, (texture) => {
-      try { onLoad?.(texture) } finally { loading-- }
-    }, undefined, () => { loading-- })
+    t = new THREE.Texture()
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.anisotropy = maxAniso
     t.repeat.set(rep, rep)
     t.rotation = rot
+    let file = files.get(url)
+    if (!file) files.set(url, file = new TextureFile(path, url))
+    file.add(t, onLoad)
+    textureFiles.set(t, file)
     texCache.set(key, t)
   }
   return t
 }
 
-/** A standalone texture that participates in the same load and shadow-refresh tracking as PBR sets. */
 export function assetTexture(path: string, srgb = true, tile = 1, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
-  return tex(assetUrl(path), srgb, 1 / tile, 0, onLoad)
+  return tex(path, srgb, 1 / tile, 0, onLoad)
 }
 
 export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0, colorKey = key): TexSet {
   const rep = 1 / tile
-  const u = (f: string) => assetUrl(`tex/${key}/${f}.webp`)
-  return { map: tex(assetUrl(`tex/${colorKey}/color.webp`), true, rep, rotate), normalMap: tex(u('normal'), false, rep, rotate), arm: tex(u('arm'), false, rep, rotate) }
+  const u = (f: string) => `tex/${key}/${f}.webp`
+  return { map: tex(`tex/${colorKey}/color.webp`, true, rep, rotate), normalMap: tex(u('normal'), false, rep, rotate), arm: tex(u('arm'), false, rep, rotate) }
 }
 
 export interface PbrOpts {

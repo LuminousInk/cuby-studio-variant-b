@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mulberry } from '../builder/geo'
-import { assetUrl, pbr } from '../engine/materials'
+import { assetTexture, pbr } from '../engine/materials'
 
 // Procedural conifers built from whorls of photoscanned branch-spray cards (fir twig sprays from Poly Haven's
 // fir_tree_01, composited into a branch texture offline). A 12 m tree is ~700 triangles yet reads as a full,
@@ -109,8 +109,8 @@ export function coniferMaterials(kind: ConiferKind): { foliage: THREE.MeshStanda
   const key = kind === 'fir' ? 'fir' : 'spruce'
   let m = matCache.get(key)
   if (!m) {
-    const tex = new THREE.TextureLoader().load(assetUrl(`tex/foliage/${key}_branch.webp`))
-    tex.colorSpace = THREE.SRGBColorSpace
+    const tex = assetTexture(`tex/foliage/${key}_branch.webp`)
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping
     tex.anisotropy = 4
     const foliage = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.48, side: THREE.DoubleSide, roughness: 0.88, metalness: 0, vertexColors: true, color: kind === 'pine' ? '#d8e6b8' : '#ffffff' })
     // light both faces of a card like the front (canopy normals are authored, not geometric)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
-import { assetTexture } from '../engine/materials'
+import { assetTexture, setTextureDependencies } from '../engine/materials'
 import { pointInPoly } from '../builder/geo'
 import { exteriorForegrounds, shorelineGLSL, type Coast } from './coastalSite'
 
@@ -122,6 +122,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   const soil = assetTexture('tex/forest_ground/color.webp')
   const stone = assetTexture('tex/coastal_rock/color.webp')
   const drainage = assetTexture('tex/sandy_gravel/color.webp')
+  setTextureDependencies(mat, [straw, soil, stone, drainage])
   const olive = new THREE.Color('#4a5236'), sage = new THREE.Color('#6d7462')
   const terrainRoad = compact && coast !== null
   mat.onBeforeCompile = (sh) => {
