@@ -1,4 +1,30 @@
 {
+ "hotTub": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "porcelain": {
+    "meshes": 2,
+    "tris": 194,
+    "verts": 582,
+    "checksum": 581.386
+   },
+   "woodDark": {
+    "meshes": 1,
+    "tris": 12,
+    "verts": 36,
+    "checksum": 15.917
+   }
+  },
+  "bounds": [
+   -1.1,
+   0,
+   -1.05,
+   1.1,
+   0.8200000000000001,
+   1.05
+  ]
+ },
  "lowPlanter": {
   "meshes": 4,
   "instances": 4,
@@ -147,7 +173,7 @@
     "meshes": 2,
     "tris": 8120,
     "verts": 24360,
-    "checksum": 36831.525
+    "checksum": 36838.633
    },
    "soil": {
     "meshes": 1,
@@ -161,8 +187,34 @@
    0,
    -0.6262,
    0.5791000000000001,
-   1.7026000000000001,
+   1.7042000000000002,
    0.5575
+  ]
+ },
+ "sunLounger": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "linen": {
+    "meshes": 1,
+    "tris": 120,
+    "verts": 360,
+    "checksum": 329.436
+   },
+   "wood": {
+    "meshes": 1,
+    "tris": 72,
+    "verts": 216,
+    "checksum": 22.846
+   }
+  },
+  "bounds": [
+   -0.36000000000000004,
+   0,
+   -0.9900000000000001,
+   0.36000000000000004,
+   0.8370000000000001,
+   0.9900000000000001
   ]
  }
 }

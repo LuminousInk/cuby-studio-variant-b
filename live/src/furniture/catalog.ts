@@ -52,11 +52,13 @@ export function makeItem(type: string, p: Params, m: FurnMats): THREE.Group | nu
 }
 
 /** floor height for an item: room floor, platform top or terrain */
-export function baseHeight(spec: HomeSpec, home: BuiltHome, ground: GroundFn, x: number, z: number, levelId?: string): number {
+export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, ground: GroundFn, x: number, z: number, levelId?: string): number {
   const level = spec.levels.find((l) => l.id === levelId) ?? spec.levels[0]
   for (const r of home.rooms) if (r.level === level.id && pointInPoly(x, z, r.poly)) return r.floorY
   let best: number | null = null
-  for (const p of spec.platforms ?? []) if (pointInPoly(x, z, p.poly)) best = Math.max(best ?? -1e9, p.top)
+  for (const p of spec.platforms ?? []) {
+    if ((!p.level || p.level === level.id) && pointInPoly(x, z, p.poly)) best = Math.max(best ?? -Infinity, p.top)
+  }
   return best ?? ground(x, z)
 }
 

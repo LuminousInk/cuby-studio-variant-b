@@ -1,28 +1,41 @@
-import type { HomeSpec } from '../spec'
+import type { FurnitureItem, HomeSpec, V2 } from '../spec'
 
 // Aspen — a 111' hillside home stepping down a Pacific Palisades canyon lot, from the architect's A101–A105 set
 // (Cuby "Aspen Renderings Custom"). Uphill (north) it is a single storey at grade: a 4-car garage, the entry block
 // (foyer, laundry, powder, coat/mud closet), a west bedroom wing and an office/gym wing. Its heart is a 1,217 SF
 // cedar-clad great room + kitchen that opens through a 5 m slider onto a 1,181 SF deck. Downhill (south) the ground
-// is cut away 2.8 m so two lower suites walk out under the deck and the west wing, with a covered patio between them.
-// A separate 526 SF ADU sits west of the bedroom wing (drawn rotated 20° on A101; set square here because roofs are
-// axis-aligned rectangles). Cladding: charcoal insulated metal panels and warm cedar-tone vertical panels, thin dark
-// fascias on near-flat roofs, tall black-framed windows with transoms.
-//
-// Plan (metres): +x east, +z south = downhill toward the deck and the sea. Plan feet → metres:
-// X = (x_ft − 40.3)·0.3048, Z = (y_ft − 54)·0.3048 on the A101/A102 sheets. Main floor y = 0, lower floor −2.79
-// (−9'-2"). The site grading (slope.grading) holds a flat pad at −0.12 round the house and cuts a terrace at −2.95
-// in front of the suites; the suites' buried walls are the retaining walls (their 0.5 m faces sit on the terrain's
-// 0.5 m lattice so the cut steps cleanly inside the wall).
+// drops 2.8 m so two lower suites walk out to a shared terrace beneath the deck. The independent ADU turns 20°
+// off the west wing. In the model, +z points downhill toward the sea and +x toward the garage in plan.
 
 const L = -2.79 // lower floor
-const LT = -0.39 // lower wall tops / lower roof undersides (lower ceiling)
+const LT = -0.39 // lower roof and deck underside
+const PATIO = L - 0.02
+const ADU_YAW = -20
+const aduAngle = -ADU_YAW * Math.PI / 180
+const aduCos = Math.cos(aduAngle), aduSin = Math.sin(aduAngle)
+
+/** Locate the ADU from the corner nearest the west wing, using a shared transform for the entire pavilion. */
+function aduPoint([x, z]: V2): V2 {
+  const dx = x + 16.15, dz = z + 7.85
+  return [-12.47 + dx * aduCos - dz * aduSin, -6.11 + dx * aduSin + dz * aduCos]
+}
+
+function aduFurniture(items: FurnitureItem[]): FurnitureItem[] {
+  return items.map((item) => {
+    const [x, z] = aduPoint([item.x, item.z])
+    return { ...item, x, z, rot: (item.rot ?? 0) + ADU_YAW }
+  })
+}
+
+const [aduRoofX, aduRoofZ] = aduPoint([-19.15, -3.4])
+const [aduLivingX, aduLivingZ] = aduPoint([-19.5, -5.5])
+const [aduBedroomX, aduBedroomZ] = aduPoint([-19.5, -0.4])
 
 export const aspen: HomeSpec = {
   id: 'aspen',
   name: 'Aspen',
   collection: 'Pacific Palisades',
-  tagline: 'Hillside walk-out, 6 bed + ADU',
+  tagline: 'Hillside walk-out with guest suites',
   description: 'A cedar great room and a deck above the canyon, two walk-out guest suites below, a bedroom wing, office and gym, a 4-car garage and a separate ADU, wrapped in charcoal metal and cedar-tone panels.',
   facts: {
     beds: 6, baths: 5.5, sqft: 4375, width: "111'", depth: "74'8\"", stories: 2,
@@ -30,13 +43,13 @@ export const aspen: HomeSpec = {
   },
   finishOptions: ['siding', 'metal', 'roof', 'trim', 'frames', 'door', 'interior'],
   finishes: {
-    siding: 'natural-cedar', metal: 'charcoal', stucco: 'chalk', roof: 'charcoal',
+    siding: 'natural-cedar', metal: 'graphite', stucco: 'chalk', roof: 'charcoal',
     trim: 'black', frames: 'black', door: 'black', interior: 'light-oak',
   },
   site: {
     climate: 'palisades',
-    sky: 'golden',
-    sunAzimuth: -38,
+    sky: 'day',
+    sunAzimuth: -66,
     sunElevation: 17,
     ground: 'lawn',
     slope: {
@@ -54,7 +67,7 @@ export const aspen: HomeSpec = {
     },
     ocean: true,
     beds: [
-      { id: 'court', poly: [[-15.7, -6.4], [-12.5, -6.4], [-12.5, 2.2], [-15.7, 2.2]], ground: 'mulch', density: 0.5, plants: ['grassPlume', 'searsia', 'succulent', 'othonna'], rocks: 3 },
+      { id: 'court', poly: [[-13.25, -3.2], [-12.45, -3.2], [-12.45, 1.9], [-14.7, 1.9]], ground: 'mulch', density: 0.55, plants: ['grassPlume', 'searsia', 'succulent', 'othonna'], rocks: 3 },
       { id: 'entry', poly: [[-2.8, -10.0], [-0.3, -10.0], [-0.3, -11.9], [-2.8, -11.9]], ground: 'pebbles', density: 0.55, plants: ['succulent', 'grassPlume', 'othonna'], rocks: 2 },
       { id: 'garage-side', poly: [[22.0, -9.6], [23.6, -9.6], [23.6, -1.8], [22.0, -1.8]], ground: 'mulch', density: 0.5, plants: ['searsia', 'grassPlume', 'rooibos'], rocks: 2 },
       { id: 'east-yard', poly: [[13.0, 2.0], [16.5, 2.0], [16.5, 7.6], [13.0, 7.6]], ground: 'pebbles', density: 0.45, plants: ['quiver', 'succulent', 'grassPlume'], rocks: 4 },
@@ -65,26 +78,25 @@ export const aspen: HomeSpec = {
       { id: 'apron', pts: [[13.83, -10.15], [13.83, -15.2]], width: 15.2, kind: 'concrete' },
       { id: 'drive', pts: [[13.0, -15.2], [11.5, -22], [8.5, -34]], width: 4.6, kind: 'drive' },
       { id: 'walk', pts: [[1.02, -10.45], [1.02, -12.6], [5.9, -14.4]], width: 1.4, kind: 'pavers' },
-      { id: 'adu-walk', pts: [[-18.2, -9.1], [-17.2, -11.2], [-12.0, -12.5], [-4.0, -12.7], [0.3, -12.7]], width: 0.8, kind: 'stepping' },
-      { id: 'patio', pts: [[-3.78, 6.2], [-3.78, 12.4]], width: 4.1, kind: 'concrete' },
-      { id: 'terrace-w', pts: [[-15.2, 10.15], [-5.9, 10.15]], width: 2.0, kind: 'pavers' },
-      { id: 'terrace-e', pts: [[-1.6, 13.15], [8.0, 13.15]], width: 1.9, kind: 'pavers' },
+      { id: 'adu-walk', pts: [aduPoint([-18.2, -9.05]), [-13.2, -10.35], [-8.5, -11.75], [-4.0, -12.7], [0.3, -12.7]], width: 1.1, kind: 'stepping' },
+      { id: 'lower-garden-walk', pts: [[-5.58, 17.06], [-7.0, 17.06], [-8.65, 11.99]], width: 1.42, kind: 'pavers' },
     ],
     trees: [
-      { species: 'tree_small', x: -26.5, z: -3.5, scale: 1.2, rot: 40 },
-      { species: 'tree_small', x: 25.5, z: 3.0, scale: 1.1, rot: 200 },
-      { species: 'tree_small', x: -9.0, z: -16.5, scale: 1.0, rot: 120 },
-      { species: 'pine_small', x: 24.5, z: -12.0, scale: 1.1 },
-      { species: 'tree_small', x: -24.0, z: 21.0, scale: 1.3, rot: 75 },
-      { species: 'tree_small', x: 21.0, z: 22.0, scale: 1.15, rot: 300 },
+      { species: 'olive', x: -24.5, z: 3.5, scale: 1.1, rot: 40 },
+      { species: 'oak', x: -25.0, z: -15.8, scale: 1.08, rot: 110 },
+      { species: 'stonePine', x: -11.6, z: -18.7, scale: 0.86, rot: 120 },
+      { species: 'stonePine', x: 24.5, z: -10.1, scale: 1.03, rot: 60 },
+      { species: 'olive', x: 16.6, z: 10.5, scale: 0.91, rot: 200 },
+      { species: 'oak', x: 27.3, z: 18.5, scale: 0.95, rot: 300 },
     ],
+    forest: { inner: 37, outer: 100, count: 36, species: ['chaparral', 'chaparral', 'oak', 'olive', 'stonePine'] },
     rocks: [{ x: -21.0, z: 13.5, r: 1.2, n: 4 }, { x: 18.5, z: 14.5, r: 1.0, n: 3 }],
     noGrass: [
       [[-12.4, -6.4], [-5.8, -6.4], [-5.8, 6.3], [-12.4, 6.3]],
       [[-6.2, -9.4], [6.3, -9.4], [6.3, 3.2], [-6.2, 3.2]],
       [[5.8, -3.4], [12.5, -3.4], [12.5, 9.3], [5.8, 9.3]],
       [[5.8, -10.2], [21.9, -10.2], [21.9, -2.8], [5.8, -2.8]],
-      [[-22.5, -8.2], [-15.8, -8.2], [-15.8, 1.4], [-22.5, 1.4]],
+      [[-22.5, -8.2], [-15.8, -8.2], [-15.8, 1.4], [-22.5, 1.4]].map(([x, z]) => aduPoint([x, z])),
       [[-15.6, 2.4], [-5.7, 2.4], [-5.7, 9.5], [-15.6, 9.5]],
       [[5.8, 8.8], [8.1, 8.8], [8.1, 12.6], [5.8, 12.6]],
     ],
@@ -109,8 +121,10 @@ export const aspen: HomeSpec = {
         // 4-car garage
         gaNW: [6.08, -9.89], gaNE: [21.58, -9.89], gaSE: [21.58, -3.12],
         // ADU
-        aNW: [-22.15, -7.85], aNE: [-16.15, -7.85], aSE: [-16.15, 1.05], aSW: [-22.15, 1.05],
-        aW1: [-22.15, -4.1], aW2: [-22.15, -1.9], aE1: [-16.15, -2.7], aC1: [-18.99, -4.1], aC2: [-18.99, -2.7], aC3: [-18.99, -1.9],
+        ...Object.fromEntries(Object.entries({
+          aNW: [-22.15, -7.85], aNE: [-16.15, -7.85], aSE: [-16.15, 1.05], aSW: [-22.15, 1.05],
+          aW1: [-22.15, -4.1], aW2: [-22.15, -1.9], aE1: [-16.15, -2.7], aC1: [-18.99, -4.1], aC2: [-18.99, -2.7], aC3: [-18.99, -1.9],
+        } satisfies Record<string, V2>).map(([id, point]) => [id, aduPoint(point)])),
       },
       walls: [
         // ---- exterior, south faces (west -> east) ----
@@ -156,7 +170,7 @@ export const aspen: HomeSpec = {
         { id: 'w-closet-n', a: 'cNE', b: 'c3', outside: 'right', cladding: 'metal', top: 4.46 },
         { id: 'w-powder-n', a: 'c3', b: 'c2', outside: 'right', cladding: 'metal', top: 4.46 },
         { id: 'w-foyer-n', a: 'c2', b: 'c1', outside: 'right', cladding: 'metal', top: 4.46, openings: [
-          { id: 'entry', kind: 'door', at: 0.8, width: 1.0, sill: 0, head: 2.45, canopy: true },
+          { id: 'entry', kind: 'door', at: 0.8, width: 1.0, sill: 0, head: 2.45, canopy: true, glazed: true },
         ] },
         { id: 'w-laundry-n', a: 'c1', b: 'cNW', outside: 'right', cladding: 'metal', top: 4.46 },
         { id: 'w-laundry-w', a: 'cNW', b: 'kNE', outside: 'right', cladding: 'metal', top: 4.46 },
@@ -234,19 +248,19 @@ export const aspen: HomeSpec = {
         ] },
         { id: 'i-office-gym', a: 'oW1', b: 'oE1', thickness: 0.2 },
         // ---- ADU ----
-        { id: 'a-s', a: 'aSW', b: 'aSE', outside: 'right', cladding: 'siding', top: 4.04, openings: [
+        { id: 'a-s', a: 'aSW', b: 'aSE', outside: 'right', cladding: 'siding', openings: [
           { id: 'adu-win-s', kind: 'window', at: 4.55, width: 2.0, sill: 0.41, head: 3.85, panes: 2, transom: 2.35 },
         ] },
-        { id: 'a-e1', a: 'aSE', b: 'aE1', outside: 'right', cladding: 'siding', top: 4.04 },
-        { id: 'a-e2', a: 'aE1', b: 'aNE', outside: 'right', cladding: 'siding', top: 4.04, openings: [
+        { id: 'a-e1', a: 'aSE', b: 'aE1', outside: 'right', cladding: 'siding' },
+        { id: 'a-e2', a: 'aE1', b: 'aNE', outside: 'right', cladding: 'siding', openings: [
           { id: 'adu-win-e', kind: 'window', at: 4.2, width: 1.4, sill: 0.6, head: 2.6, panes: 2 },
         ] },
-        { id: 'a-n', a: 'aNE', b: 'aNW', outside: 'right', cladding: 'siding', top: 4.04, openings: [
-          { id: 'adu-entry', kind: 'door', at: 2.05, width: 1.0, sill: 0, head: 2.45, canopy: true },
+        { id: 'a-n', a: 'aNE', b: 'aNW', outside: 'right', cladding: 'siding', openings: [
+          { id: 'adu-entry', kind: 'door', at: 2.05, width: 1.0, sill: 0, head: 2.45, canopy: true, glazed: true },
         ] },
-        { id: 'a-w1', a: 'aNW', b: 'aW1', outside: 'right', cladding: 'siding', top: 4.04 },
-        { id: 'a-w2', a: 'aW1', b: 'aW2', outside: 'right', cladding: 'siding', top: 4.04 },
-        { id: 'a-w3', a: 'aW2', b: 'aSW', outside: 'right', cladding: 'siding', top: 4.04, openings: [
+        { id: 'a-w1', a: 'aNW', b: 'aW1', outside: 'right', cladding: 'siding' },
+        { id: 'a-w2', a: 'aW1', b: 'aW2', outside: 'right', cladding: 'siding' },
+        { id: 'a-w3', a: 'aW2', b: 'aSW', outside: 'right', cladding: 'siding', openings: [
           { id: 'adu-win-w', kind: 'window', at: 1.5, width: 1.8, sill: 0.41, head: 3.85, panes: 2, transom: 2.35 },
         ] },
         { id: 'a-i-living', a: 'aW1', b: 'aC1', thickness: 0.15 },
@@ -278,20 +292,22 @@ export const aspen: HomeSpec = {
         { id: 'garage', name: '4-Car Garage', kind: 'garage', poly: ['gaNW', 'gaNE', 'gaSE', 'oNE', 'oN1', 'gE1', 'gNE', 'cNE'], floor: 'concrete', ceiling: 'vault' },
         { id: 'aliving', name: 'ADU Living', kind: 'living', poly: ['aNW', 'aNE', 'aE1', 'aC2', 'aC1', 'aW1'], ceiling: 'vault' },
         { id: 'abath', name: 'ADU Bathroom', kind: 'bath', poly: ['aW1', 'aC1', 'aC2', 'aC3', 'aW2'], floor: 'tile', ceilingHeight: 2.7 },
-        { id: 'abed', name: 'ADU Bedroom', kind: 'bed', poly: ['aW2', 'aC3', 'aC2', 'aE1', 'aSE', 'aSW'], ceiling: 'vault', accent: '#a39a8b' },
+        { id: 'abed', name: 'ADU Bedroom 4', kind: 'bed', poly: ['aW2', 'aC3', 'aC2', 'aE1', 'aSE', 'aSW'], ceiling: 'vault', accent: '#a39a8b' },
       ],
     },
     {
-      id: 'lower', name: 'Lower level', elevation: L, ceiling: 2.4,
+      id: 'lower', name: 'Lower level', elevation: L, ceiling: 2.37,
       corners: {
         // west suite (bedroom 5)
         lNW: [-15.25, 2.75], lN1: [-13.6, 2.75], lN2: [-12.14, 2.75], lNE: [-6.04, 2.75],
         lE1: [-6.04, 5.99], lSE: [-6.04, 8.99], lS1: [-12.14, 8.99], lSW: [-15.25, 8.99],
         lWc: [-13.6, 4.45], lD1: [-12.14, 4.45], ls1: [-7.33, 2.75], ls2: [-7.33, 6.61], ls3: [-6.04, 6.61],
+        lClosetNW: [-12.14, 3.56], lClosetNE: [-10.5, 3.56], lClosetSE: [-10.5, 5.38], lClosetSW: [-12.14, 5.38], lClosetEnd: [-11.32, 5.38],
         // east suite (bedroom 6)
         eNW: [-1.52, 5.99], eN1: [0.2, 5.99], eN2: [1.49, 5.99], eNE: [7.75, 5.99],
         eE1: [7.75, 8.99], eSE: [7.75, 12.0], eS1: [1.49, 12.0], eSW: [-1.52, 12.0],
         eWc: [0.2, 7.5], eD1: [1.49, 7.5], es1: [6.25, 5.99], es2: [6.25, 9.63], es3: [7.75, 9.63],
+        eClosetNW: [1.49, 6.73], eClosetNE: [3.13, 6.73], eClosetSE: [3.13, 8.5], eClosetSW: [1.49, 8.5], eClosetEnd: [2.31, 8.5],
         // deck post
         pA: [-5.88, 12.26], pB: [-5.62, 12.26],
       },
@@ -320,6 +336,7 @@ export const aspen: HomeSpec = {
         { id: 'l-w5-wc-s', a: 'lWc', b: 'lD1', thickness: 0.15, openings: [
           { id: 'd-w5-wc', kind: 'door', at: 0.73, width: 0.75, sill: 0, head: 2.05, swing: 'in' },
         ] },
+        { id: 'l-w5-closet-return', a: 'lClosetSW', b: 'lClosetEnd', thickness: 0.12, top: LT },
         // ---- covered patio under the deck ----
         { id: 'l-patio-n', a: 'lE1', b: 'eNW', outside: 'right', cladding: 'concrete', top: LT },
         { id: 'l-post', a: 'pA', b: 'pB', outside: 'right', cladding: 'metal', thickness: 0.16, top: -0.44 },
@@ -343,12 +360,17 @@ export const aspen: HomeSpec = {
         { id: 'l-e6-wc-s', a: 'eWc', b: 'eD1', thickness: 0.15, openings: [
           { id: 'd-e6-wc', kind: 'door', at: 0.645, width: 0.75, sill: 0, head: 2.05, swing: 'in' },
         ] },
+        { id: 'l-e6-closet-return', a: 'eClosetSW', b: 'eClosetEnd', thickness: 0.12, top: LT },
       ],
       rooms: [
-        { id: 'w5bed', name: 'Bedroom 5', kind: 'bed', poly: ['lN2', 'ls1', 'ls2', 'ls3', 'lSE', 'lS1', 'lD1'], accent: '#8a9479' },
+        { id: 'w5bed', name: 'Bedroom 5', kind: 'bed', poly: ['lN2', 'ls1', 'ls2', 'ls3', 'lSE', 'lS1', 'lClosetSW', 'lClosetSE', 'lClosetNE', 'lClosetNW'], accent: '#8a9479' },
+        { id: 'w5stairs', name: 'West Stairwell', kind: 'hall', poly: ['ls1', 'lNE', 'ls3', 'ls2'], ceiling: 'open' },
+        { id: 'w5closet', name: 'Suite 5 Dressing Closet', kind: 'closet', poly: ['lClosetNW', 'lClosetNE', 'lClosetSE', 'lClosetSW'] },
         { id: 'w5bath', name: 'Suite 5 Bath', kind: 'bath', poly: ['lNW', 'lN1', 'lWc', 'lD1', 'lS1', 'lSW'], floor: 'tile' },
         { id: 'w5wc', name: 'WC 1', kind: 'bath', poly: ['lN1', 'lN2', 'lD1', 'lWc'], floor: 'tile' },
-        { id: 'e6bed', name: 'Bedroom 6', kind: 'bed', poly: ['eN2', 'es1', 'es2', 'es3', 'eSE', 'eS1', 'eD1'], accent: '#a39a8b' },
+        { id: 'e6bed', name: 'Bedroom 6', kind: 'bed', poly: ['eN2', 'es1', 'es2', 'es3', 'eSE', 'eS1', 'eClosetSW', 'eClosetSE', 'eClosetNE', 'eClosetNW'], accent: '#a39a8b' },
+        { id: 'e6stairs', name: 'East Stairwell', kind: 'hall', poly: ['es1', 'eNE', 'es3', 'es2'], ceiling: 'open' },
+        { id: 'e6closet', name: 'Suite 6 Dressing Closet', kind: 'closet', poly: ['eClosetNW', 'eClosetNE', 'eClosetSE', 'eClosetSW'] },
         { id: 'e6bath', name: 'Suite 6 Bath', kind: 'bath', poly: ['eNW', 'eN1', 'eWc', 'eD1', 'eS1', 'eSW'], floor: 'tile' },
         { id: 'e6wc', name: 'WC 2', kind: 'bath', poly: ['eN1', 'eN2', 'eD1', 'eWc'], floor: 'tile' },
       ],
@@ -382,7 +404,7 @@ export const aspen: HomeSpec = {
     { id: 'roof-garage-e', kind: 'flat', x: 16.88, z: -6.505, w: 9.4, d: 6.77, eave: 3.56, ridge: 3.56, dir: 's', thickness: 0.3,
       overhang: { n: 0.3, s: 0.3, e: 0.3, w: 0 } },
     // ADU (+14'-3")
-    { id: 'roof-adu', kind: 'flat', x: -19.15, z: -3.4, w: 6.0, d: 8.9, eave: 4.04, ridge: 4.04, dir: 's', thickness: 0.3,
+    { id: 'roof-adu', kind: 'shed', x: aduRoofX, z: aduRoofZ, rot: ADU_YAW, w: 6.0, d: 8.9, eave: 3.93, ridge: 4.04, dir: 's', thickness: 0.3,
       overhang: { n: 0.35, s: 0.35, e: 0.35, w: 0.35 } },
     // lower-level roofs (T/O -0'-8"... flush with the pad) beside and below the wings
     { id: 'roof-low-w', kind: 'flat', x: -13.695, z: 5.87, w: 3.11, d: 6.24, eave: LT, ridge: LT, dir: 's', thickness: 0.29,
@@ -391,18 +413,17 @@ export const aspen: HomeSpec = {
       overhang: { n: 0, s: 0.32, e: 0.16, w: 0 } },
     { id: 'roof-low-e', kind: 'flat', x: 6.835, z: 10.495, w: 1.83, d: 3.01, eave: LT, ridge: LT, dir: 's', thickness: 0.29,
       overhang: { n: 0, s: 0.42, e: 0.25, w: 0 } },
-    // the deck's underside where it is open: over the patio and the strip past the east suite
-    { id: 'soffit-patio', kind: 'flat', x: -3.78, z: 9.285, w: 4.2, d: 6.27, eave: -0.44, ridge: -0.44, dir: 's', thickness: 0.04, soffit: 'wood',
-      overhang: { n: 0, s: 0, e: 0, w: 0 } },
-    { id: 'soffit-deck-s', kind: 'flat', x: 2.12, z: 12.29, w: 7.6, d: 0.26, eave: -0.44, ridge: -0.44, dir: 's', thickness: 0.04, soffit: 'wood',
-      overhang: { n: 0, s: 0, e: 0, w: 0 } },
   ],
   platforms: [
-    { id: 'deck', poly: [[-5.88, 2.99], [-5.88, 5.99], [-5.88, 12.42], [5.92, 12.42], [5.92, 8.99], [5.92, 2.99]], top: -0.02, material: 'deck', skirt: 'deck',
-      railings: [1, 2, 3], railingStyle: 'horizontal' },
-    { id: 'spa', poly: [[2.71, 9.05], [4.91, 9.05], [4.91, 11.15], [2.71, 11.15]], top: 0.88, material: 'concrete', skirt: 'deck' },
-    { id: 'stoop', poly: [[0.02, -10.42], [2.02, -10.42], [2.02, -9.28], [0.02, -9.28]], top: -0.03, material: 'concrete' },
-    { id: 'adu-stoop', poly: [[-18.9, -9.05], [-17.5, -9.05], [-17.5, -8.01], [-18.9, -8.01]], top: -0.03, material: 'concrete' },
+    { id: 'deck', level: 'main', poly: [[-6.04, 2.99], [6.08, 2.99], [6.08, 8.99], [6.08, 12.42], [-4.01, 12.42], [-5.29, 12.42], [-6.04, 12.42], [-6.04, 5.99]], top: -0.02,
+      material: 'deck', thickness: 0.37, railings: [2, 3, 5, 6], railingStyle: 'horizontal',
+      stairs: [{ from: [-4.65, 12.42], to: [-4.65, 16.7], width: 1.22, railing: 'both' }] },
+    { id: 'covered-patio', level: 'lower', poly: [[-6.03, 5.99], [-1.51, 5.99], [-1.51, 12.42], [-6.03, 12.42]], top: PATIO, thickness: 0.19, material: 'concrete' },
+    { id: 'west-terrace', level: 'lower', poly: [[-15.25, 8.99], [-6.03, 8.99], [-6.03, 12.45], [-15.25, 12.45]], top: PATIO, thickness: 0.20, material: 'pavers' },
+    { id: 'east-terrace', level: 'lower', poly: [[-1.51, 12.0], [7.75, 12.0], [7.75, 14.1], [-1.51, 14.1]], top: PATIO, thickness: 0.20, material: 'pavers' },
+    { id: 'stair-landing', level: 'lower', poly: [[-5.62, 16.37], [-3.68, 16.37], [-3.68, 17.78], [-5.62, 17.78]], top: -2.91, thickness: 0.24, material: 'concrete' },
+    { id: 'stoop', poly: [[0.02, -10.42], [2.02, -10.42], [2.02, -9.12], [0.02, -9.12]], top: -0.03, material: 'concrete' },
+    { id: 'adu-stoop', poly: [[-19.17, -9.05], [-17.24, -9.05], [-17.24, -7.85], [-19.17, -7.85]].map(([x, z]) => aduPoint([x, z])), top: -0.03, material: 'concrete' },
   ],
   furniture: [
     // ---- great room: kitchen ----
@@ -422,13 +443,14 @@ export const aspen: HomeSpec = {
     { id: 'dart', type: 'art', x: -5.86, z: 0.95, y: 1.45, rot: 90, p: { w: 1.6, h: 1.0, seed: 4 } },
     // ---- great room: sofa group round the fireplace ----
     { id: 'fire', type: 'fireplace', x: 3.55, z: -5.86, rot: 0, p: { len: 2.4, h: 2.7 } },
-    { id: 'lrug', type: 'rug', x: 3.55, z: -3.6, p: { len: 3.6, wid: 2.6 } },
+    { id: 'lrug', type: 'rug', x: 3.55, z: -3.5, p: { len: 3.6, wid: 2.9 } },
     { id: 'sofa', type: 'sofa', x: 3.55, z: -2.15, rot: 180, p: { len: 2.8 } },
     { id: 'ctable', type: 'coffeeTable', x: 3.55, z: -3.65, rot: 0, p: { len: 1.3, wid: 0.7 } },
     { id: 'chairL', type: 'armchair', x: 1.65, z: -3.65, rot: 90 },
     { id: 'chairR', type: 'armchair', x: 5.45, z: -3.65, rot: -90 },
     { id: 'flamp', type: 'floorLamp', x: 5.55, z: -1.7 },
     // ---- great room: reading corner by the east window ----
+    { id: 'reading-rug', type: 'rug', x: 4.55, z: 1.62, p: { len: 2.45, wid: 1.85 } },
     { id: 'lounge1', type: 'model:lounge_chair', x: 3.85, z: 1.85, rot: 160 },
     { id: 'lounge2', type: 'model:lounge_chair', x: 5.25, z: 1.85, rot: 200 },
     { id: 'ltable', type: 'coffeeTable', x: 4.55, z: 1.15, p: { shape: 'round' } },
@@ -501,34 +523,36 @@ export const aspen: HomeSpec = {
     { id: 'gashelf1', type: 'shelving', x: 21.25, z: -8.0, rot: -90, p: { len: 2.0 } },
     { id: 'gashelf2', type: 'shelving', x: 21.25, z: -5.4, rot: -90, p: { len: 2.0 } },
     // ---- ADU ----
-    { id: 'asofa', type: 'sofa', x: -20.6, z: -4.67, rot: 180, p: { len: 2.2 } },
-    { id: 'atable', type: 'coffeeTable', x: -20.6, z: -6.1, rot: 0 },
-    { id: 'atv', type: 'mediaConsole', x: -20.6, z: -7.48, rot: 0, p: { tv: true, len: 1.8 } },
-    { id: 'arug', type: 'rug', x: -20.6, z: -6.0, p: { len: 2.4, wid: 1.8 } },
-    { id: 'akitchen', type: 'kitchenRun', x: -16.64, z: -4.3, rot: -90, p: { len: 2.4, uppers: 'cabinets' } },
-    { id: 'adtable', type: 'diningTable', x: -17.15, z: -6.7, rot: 90, p: { len: 0.9, wid: 0.8 } },
-    { id: 'adchair1', type: 'diningChair', x: -17.15, z: -7.4, rot: 0 },
-    { id: 'adchair2', type: 'diningChair', x: -17.15, z: -5.95, rot: 180 },
-    { id: 'abed', type: 'bed', x: -20.6, z: -0.665, rot: 0, p: { size: 'queen', style: 'wood' } },
-    { id: 'ans1', type: 'nightstand', x: -21.74, z: -1.625, rot: 0, p: { w: 0.45 } },
-    { id: 'ans2', type: 'nightstand', x: -19.46, z: -1.625, rot: 0, p: { w: 0.45 } },
-    { id: 'alamp1', type: 'tableLamp', x: -21.74, z: -1.625, y: 0.52 },
-    { id: 'alamp2', type: 'tableLamp', x: -19.46, z: -1.625, y: 0.52 },
-    { id: 'award', type: 'wardrobe', x: -16.62, z: -0.85, rot: -90, p: { len: 2.2 } },
-    { id: 'aart', type: 'art', x: -20.6, z: -1.82, y: 1.45, rot: 0, p: { w: 1.2, h: 0.7, seed: 5 } },
-    { id: 'ashower', type: 'shower', x: -21.49, z: -3.57, rot: 0, p: { w: 1.0, d: 0.9 } },
-    { id: 'atoilet', type: 'toilet', x: -20.4, z: -2.33, rot: 180 },
-    { id: 'avan', type: 'vanity', x: -21.45, z: -2.24, rot: 180, p: { len: 0.9, sinks: 1 } },
+    ...aduFurniture([
+      { id: 'asofa', type: 'sofa', x: -20.6, z: -4.67, rot: 180, p: { len: 2.2 } },
+      { id: 'atable', type: 'coffeeTable', x: -20.6, z: -6.1, rot: 0 },
+      { id: 'atv', type: 'mediaConsole', x: -20.6, z: -7.48, rot: 0, p: { tv: true, len: 1.8 } },
+      { id: 'arug', type: 'rug', x: -20.6, z: -6.0, p: { len: 2.4, wid: 1.8 } },
+      { id: 'akitchen', type: 'kitchenRun', x: -16.64, z: -4.3, rot: -90, p: { len: 2.4, uppers: 'cabinets' } },
+      { id: 'adtable', type: 'diningTable', x: -17.15, z: -6.7, rot: 90, p: { len: 0.9, wid: 0.8 } },
+      { id: 'adchair1', type: 'diningChair', x: -17.15, z: -7.4, rot: 0 },
+      { id: 'adchair2', type: 'diningChair', x: -17.15, z: -5.95, rot: 180 },
+      { id: 'abed', type: 'bed', x: -20.6, z: -0.665, rot: 0, p: { size: 'queen', style: 'wood' } },
+      { id: 'ans1', type: 'nightstand', x: -21.74, z: -1.625, rot: 0, p: { w: 0.45 } },
+      { id: 'ans2', type: 'nightstand', x: -19.46, z: -1.625, rot: 0, p: { w: 0.45 } },
+      { id: 'alamp1', type: 'tableLamp', x: -21.74, z: -1.625, y: 0.52 },
+      { id: 'alamp2', type: 'tableLamp', x: -19.46, z: -1.625, y: 0.52 },
+      { id: 'award', type: 'wardrobe', x: -16.62, z: -0.85, rot: -90, p: { len: 2.2 } },
+      { id: 'aart', type: 'art', x: -20.6, z: -1.82, y: 1.45, rot: 0, p: { w: 1.2, h: 0.7, seed: 5 } },
+      { id: 'ashower', type: 'shower', x: -21.49, z: -3.57, rot: 0, p: { w: 1.0, d: 0.9 } },
+      { id: 'atoilet', type: 'toilet', x: -20.4, z: -2.33, rot: 180 },
+      { id: 'avan', type: 'vanity', x: -21.45, z: -2.24, rot: 180, p: { len: 0.9, sinks: 1 } },
+    ]),
     // ---- lower suite 5 (west) ----
-    { id: 'w5bed', type: 'bed', x: -9.75, z: 4.16, rot: 0, level: 'lower', p: { size: 'king', style: 'wood' } },
-    { id: 'w5ns1', type: 'nightstand', x: -11.06, z: 3.2, rot: 0, level: 'lower', p: { w: 0.45 } },
-    { id: 'w5ns2', type: 'nightstand', x: -8.44, z: 3.2, rot: 0, level: 'lower', p: { w: 0.45 } },
-    { id: 'w5lamp1', type: 'tableLamp', x: -11.06, z: 3.2, y: L + 0.52, level: 'lower' },
-    { id: 'w5lamp2', type: 'tableLamp', x: -8.44, z: 3.2, y: L + 0.52, level: 'lower' },
-    { id: 'w5ward', type: 'wardrobe', x: -11.75, z: 4.05, rot: 90, level: 'lower', p: { len: 1.8 } },
-    { id: 'w5bench', type: 'bench', x: -9.75, z: 5.5, rot: 0, level: 'lower', p: { len: 1.3 } },
-    { id: 'w5rug', type: 'rug', x: -9.75, z: 4.9, level: 'lower', p: { len: 3.0, wid: 2.4 } },
-    { id: 'w5art', type: 'art', x: -9.75, z: 3.01, y: L + 1.45, rot: 0, level: 'lower', p: { w: 1.5, h: 0.7, seed: 7 } },
+    { id: 'w5bed', type: 'bed', x: -9.4, z: 4.16, rot: 0, level: 'lower', p: { size: 'king', style: 'wood' } },
+    { id: 'w5ns1', type: 'nightstand', x: -10.71, z: 3.2, rot: 0, level: 'lower', p: { w: 0.45 } },
+    { id: 'w5ns2', type: 'nightstand', x: -8.09, z: 3.2, rot: 0, level: 'lower', p: { w: 0.45 } },
+    { id: 'w5lamp1', type: 'tableLamp', x: -10.71, z: 3.2, y: L + 0.52, level: 'lower' },
+    { id: 'w5lamp2', type: 'tableLamp', x: -8.09, z: 3.2, y: L + 0.52, level: 'lower' },
+    { id: 'w5ward', type: 'wardrobe', x: -11.75, z: 4.43, rot: 90, level: 'lower', p: { len: 1.5 } },
+    { id: 'w5bench', type: 'bench', x: -9.4, z: 5.5, rot: 0, level: 'lower', p: { len: 1.3 } },
+    { id: 'w5rug', type: 'rug', x: -9.4, z: 4.9, level: 'lower', p: { len: 3.0, wid: 2.4 } },
+    { id: 'w5art', type: 'art', x: -9.4, z: 3.01, y: L + 1.45, rot: 0, level: 'lower', p: { w: 1.5, h: 0.7, seed: 7 } },
     { id: 'w5lounge1', type: 'model:lounge_chair', x: -9.45, z: 7.45, rot: 160, level: 'lower' },
     { id: 'w5lounge2', type: 'model:lounge_chair', x: -7.68, z: 7.45, rot: 200, level: 'lower' },
     { id: 'w5table', type: 'coffeeTable', x: -8.56, z: 7.95, level: 'lower', p: { shape: 'round' } },
@@ -537,15 +561,15 @@ export const aspen: HomeSpec = {
     { id: 'w5tub', type: 'tub', x: -13.75, z: 8.42, rot: 180, level: 'lower' },
     { id: 'w5toilet', type: 'toilet', x: -12.87, z: 3.35, rot: 0, level: 'lower' },
     // ---- lower suite 6 (east) ----
-    { id: 'e6bed', type: 'bed', x: 3.85, z: 7.31, rot: 0, level: 'lower', p: { size: 'king', style: 'wood' } },
-    { id: 'e6ns1', type: 'nightstand', x: 2.54, z: 6.35, rot: 0, level: 'lower', p: { w: 0.45 } },
-    { id: 'e6ns2', type: 'nightstand', x: 5.16, z: 6.35, rot: 0, level: 'lower', p: { w: 0.45 } },
-    { id: 'e6lamp1', type: 'tableLamp', x: 2.54, z: 6.35, y: L + 0.52, level: 'lower' },
-    { id: 'e6lamp2', type: 'tableLamp', x: 5.16, z: 6.35, y: L + 0.52, level: 'lower' },
-    { id: 'e6ward', type: 'wardrobe', x: 1.88, z: 7.0, rot: 90, level: 'lower', p: { len: 1.6 } },
-    { id: 'e6bench', type: 'bench', x: 3.85, z: 8.65, rot: 0, level: 'lower', p: { len: 1.3 } },
-    { id: 'e6rug', type: 'rug', x: 3.85, z: 8.0, level: 'lower', p: { len: 3.0, wid: 2.4 } },
-    { id: 'e6art', type: 'art', x: 3.85, z: 6.16, y: L + 1.45, rot: 0, level: 'lower', p: { w: 1.5, h: 0.7, seed: 12 } },
+    { id: 'e6bed', type: 'bed', x: 4.22, z: 7.31, rot: 0, level: 'lower', p: { size: 'king', style: 'wood' } },
+    { id: 'e6ns1', type: 'nightstand', x: 2.91, z: 6.35, rot: 0, level: 'lower', p: { w: 0.45 } },
+    { id: 'e6ns2', type: 'nightstand', x: 5.53, z: 6.35, rot: 0, level: 'lower', p: { w: 0.45 } },
+    { id: 'e6lamp1', type: 'tableLamp', x: 2.91, z: 6.35, y: L + 0.52, level: 'lower' },
+    { id: 'e6lamp2', type: 'tableLamp', x: 5.53, z: 6.35, y: L + 0.52, level: 'lower' },
+    { id: 'e6ward', type: 'wardrobe', x: 1.88, z: 7.6, rot: 90, level: 'lower', p: { len: 1.5 } },
+    { id: 'e6bench', type: 'bench', x: 4.22, z: 8.65, rot: 0, level: 'lower', p: { len: 1.3 } },
+    { id: 'e6rug', type: 'rug', x: 4.22, z: 8.0, level: 'lower', p: { len: 3.0, wid: 2.4 } },
+    { id: 'e6art', type: 'art', x: 4.22, z: 6.16, y: L + 1.45, rot: 0, level: 'lower', p: { w: 1.5, h: 0.7, seed: 12 } },
     { id: 'e6lounge1', type: 'model:lounge_chair', x: 5.15, z: 10.85, rot: 160, level: 'lower' },
     { id: 'e6lounge2', type: 'model:lounge_chair', x: 6.95, z: 10.85, rot: 200, level: 'lower' },
     { id: 'e6table', type: 'coffeeTable', x: 6.05, z: 11.15, level: 'lower', p: { shape: 'round' } },
@@ -561,13 +585,10 @@ export const aspen: HomeSpec = {
     { id: 'purn', type: 'planterUrn', x: -4.6, z: 11.6, level: 'lower', p: { h: 0.8, seed: 3 } },
     // ---- deck ----
     { id: 'ddining', type: 'diningSet', x: -3.5, z: 7.3, rot: 90, p: { len: 2.6, wid: 1.0, chairs: 8, ends: false } },
-    { id: 'dsofa', type: 'outdoorSofa', x: 0.6, z: 6.4, rot: 0, p: { len: 2.1 } },
-    { id: 'dtable', type: 'outdoorCoffeeTable', x: 0.6, z: 7.55, rot: 0 },
-    { id: 'dchair1', type: 'outdoorChair', x: -0.05, z: 8.75, rot: 180 },
-    { id: 'dchair2', type: 'outdoorChair', x: 1.25, z: 8.75, rot: 180 },
+    { id: 'sun-lounger-1', type: 'sunLounger', x: 1.85, z: 6.85, rot: -17 },
+    { id: 'sun-lounger-2', type: 'sunLounger', x: 3.43, z: 7.32, rot: -17 },
+    { id: 'deck-spa', type: 'hotTub', x: 4.15, z: 10.58, p: { w: 2.3, d: 2.15 } },
     { id: 'durn1', type: 'planterUrn', x: -5.1, z: 3.95, p: { h: 0.9, seed: 5 } },
-    { id: 'durn2', type: 'planterUrn', x: 5.3, z: 11.8, p: { h: 0.8, seed: 2 } },
-    { id: 'dlow', type: 'lowPlanter', x: -5.35, z: 11.9 },
     // ---- outside ----
     { id: 'eurn', type: 'planterUrn', x: 2.65, z: -9.95, p: { h: 0.8, seed: 7 } },
     { id: 'ac', type: 'model:aircon', x: 22.3, z: -1.0, rot: 90 },
@@ -586,21 +607,22 @@ export const aspen: HomeSpec = {
     { id: 'dl-office', kind: 'downlight', pos: [9.8, 3.98, 0.0], interior: true },
     { id: 'dl-gym', kind: 'downlight', pos: [9.8, 3.98, 6.0], interior: true },
     { id: 'dl-garage', kind: 'downlight', pos: [13.8, 3.5, -6.5], interior: true },
-    { id: 'dl-adu', kind: 'downlight', pos: [-19.5, 3.98, -5.5], interior: true },
-    { id: 'dl-adu-bed', kind: 'downlight', pos: [-19.5, 3.98, -0.4], interior: true },
+    { id: 'dl-adu', kind: 'downlight', pos: [aduLivingX, 3.97, aduLivingZ], interior: true },
+    { id: 'dl-adu-bed', kind: 'downlight', pos: [aduBedroomX, 3.91, aduBedroomZ], interior: true },
     { id: 'dl-suite5', kind: 'downlight', pos: [-9.5, L + 2.35, 5.5], interior: true },
     { id: 'dl-suite6', kind: 'downlight', pos: [3.9, L + 2.35, 9.0], interior: true },
-    { id: 'dl-patio', kind: 'downlight', pos: [-3.78, -0.5, 9.0] },
+    { id: 'dl-patio', kind: 'downlight', pos: [-3.78, -0.41, 9.0] },
     { id: 'dl-entry', kind: 'downlight', pos: [1.02, 4.4, -9.8] },
   ],
   views: [
-    { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-9, -1.1, 30], target: [-1, 0.4, 4], fov: 50 },
-    { id: 'front', name: 'Entry', mode: 'orbit', pos: [8, 4.2, -26], target: [1, 2.0, -8], fov: 48 },
-    { id: 'deckview', name: 'Deck', mode: 'orbit', pos: [17, 3.5, 21], target: [0, 0.5, 6], fov: 50 },
-    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [10, 26, -40], target: [0, -4, 14], fov: 50 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-1.0, 1.62, -4.6], target: [0.5, 1.1, 3.0], fov: 62 },
-    { id: 'master', name: 'Master Bedroom', mode: 'walk', pos: [-10.2, 1.62, 2.9], target: [-7.6, 0.9, 4.2], fov: 64 },
-    { id: 'suite', name: 'Lower Suite', mode: 'walk', pos: [2.4, L + 1.62, 10.6], target: [4.2, L + 0.8, 7.0], fov: 64 },
+    { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-13, 2.2, 36], target: [-4.2, 0.45, 4.2], fov: 47 },
+    { id: 'front', name: 'Entry', mode: 'orbit', pos: [7.5, 4.2, -40], target: [2.0, 1.75, -8.2], fov: 51 },
+    { id: 'deckview', name: 'Deck', mode: 'orbit', pos: [19, 5.8, 29], target: [-0.9, 0.5, 5.0], fov: 48 },
+    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23.5, 30, -36], target: [-0.8, 0.5, 9.0], fov: 57 },
+    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-1.25, 1.62, 1.75], target: [3.6, 1.2, -0.8], fov: 70 },
+    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-0.75, 1.62, 0.7], target: [-3.65, 1.55, -4.7], fov: 68 },
+    { id: 'master', name: 'Master Bedroom', mode: 'walk', pos: [-10.15, 1.62, 5.42], target: [-8.12, 1.18, 3.62], fov: 63 },
+    { id: 'suite', name: 'Lower Suite', mode: 'walk', pos: [3.0, L + 1.62, 10.5], target: [4.5, L + 1.0, 7.2], fov: 64 },
     { id: 'deckwalk', name: 'On the Deck', mode: 'walk', pos: [-1.0, 1.6, 4.4], target: [3.5, 0.6, 11.0], fov: 62 },
   ],
 }

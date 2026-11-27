@@ -136,6 +136,57 @@ export function makeOutdoorChair(p: Params, m: FurnMats): THREE.Group {
   return buildLounge(num(p, 'len', 0.86), num(p, 'depth', 0.86), 1, 1, 1, m, 'outdoorChair')
 }
 
+export function makeSunLounger(_: Params, m: FurnMats): THREE.Group {
+  const teak = tinted(m.wood, TEAK_COLOR)
+  const parts: Part[] = [
+    box(0.72, 0.09, 1.98, 0, 0.27, 0, teak),
+    rbox(0.67, 0.09, 1.24, 0.004, 0, 0.35, 0.34, m.linen),
+  ]
+  for (const x of [-0.29, 0.29]) {
+    for (const z of [-0.8, 0.8]) parts.push(box(0.06, 0.24, 0.06, x, 0.12, z, teak))
+  }
+  const backrest = (w: number, h: number, offset: number, mat: THREE.Material) => {
+    const part = box(w, h, 0.76, 0, 0, 0, mat)
+    part.geo.rotateX(0.55).translate(0, 0.54 + offset, -0.61)
+    parts.push(part)
+  }
+  backrest(0.72, 0.055, 0, teak)
+  backrest(0.67, 0.09, 0.06, m.linen)
+  return mergeByMaterial(parts, 'sunLounger')
+}
+
+export function makeHotTub(p: Params, m: FurnMats): THREE.Group {
+  const w = num(p, 'w', 2.2), d = num(p, 'd', 2.1)
+  const h = 0.82
+  const acrylic = tinted(m.porcelain, '#d5d8d2')
+  const water = tinted(m.porcelain, '#67a8a4')
+  const outline = new THREE.Shape([
+    new THREE.Vector2(-w / 2, -d / 2), new THREE.Vector2(w / 2, -d / 2),
+    new THREE.Vector2(w / 2, d / 2), new THREE.Vector2(-w / 2, d / 2),
+  ])
+  const x = w / 2 - 0.14, z = d / 2 - 0.14, r = 0.24
+  const basin = new THREE.Path()
+  basin.moveTo(x - r, -z)
+  basin.lineTo(-x + r, -z)
+  basin.quadraticCurveTo(-x, -z, -x, -z + r)
+  basin.lineTo(-x, z - r)
+  basin.quadraticCurveTo(-x, z, -x + r, z)
+  basin.lineTo(x - r, z)
+  basin.quadraticCurveTo(x, z, x, z - r)
+  basin.lineTo(x, -z + r)
+  basin.quadraticCurveTo(x, -z, x - r, -z)
+  outline.holes.push(basin)
+  const shell = new THREE.ExtrudeGeometry(outline, { depth: 0.14, bevelEnabled: false, curveSegments: 8 })
+  shell.rotateX(-Math.PI / 2).translate(0, h - 0.14, 0)
+  const surface = new THREE.ShapeGeometry(new THREE.Shape(basin.getPoints(8)))
+  surface.rotateX(-Math.PI / 2).translate(0, h - 0.095, 0)
+  return mergeByMaterial([
+    box(w - 0.018, h - 0.145, d - 0.018, 0, (h - 0.145) / 2, 0, m.woodDark),
+    { geo: metreUV(shell), mat: acrylic },
+    { geo: metreUV(surface), mat: water },
+  ], 'hotTub')
+}
+
 // -------------------------------------------------------------------------------------------
 // Coffee table with slatted top, slatted shelf and a hurricane lantern on top.
 // -------------------------------------------------------------------------------------------
