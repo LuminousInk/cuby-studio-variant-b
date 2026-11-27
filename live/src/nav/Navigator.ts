@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import CameraControls from 'camera-controls'
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh'
 import type { HomeSpec, ViewSpec } from '../model/spec'
-import type { BuiltHome, Collider } from '../builder/buildHome'
+import type { BuiltHome, Collider, RoomInfo } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from '../engine/quality'
 import { pointInPoly } from '../builder/geo'
@@ -35,6 +35,7 @@ interface WalkFlight {
   toPitch: number
   fromFov: number
   toFov: number
+  authored: boolean
 }
 
 const EYE = 1.62
@@ -72,6 +73,7 @@ export class Navigator {
   mode: NavMode = 'orbit'
   onModeChange: ((m: NavMode) => void) | null = null
   onRoomChange: ((room: string | null) => void) | null = null
+  onViewChange: ((viewId: string | null) => void) | null = null
   onGesture: ((gesture: NavGesture) => void) | null = null
   /** virtual joystick input (-1..1), written by the UI */
   joy = { x: 0, y: 0 }
@@ -107,8 +109,9 @@ export class Navigator {
   private p1: Ptr | null = null
   private lastPinch = 0
   private lastCX = 0
+  private orbitDragged = false
   private lastTap: { x: number; y: number; time: number } | null = null
-  private room: string | null = null
+  private room: RoomInfo | null = null
   private readonly raycaster = new THREE.Raycaster()
   private readonly camera: THREE.PerspectiveCamera
   private readonly el: HTMLElement
@@ -258,7 +261,7 @@ export class Navigator {
     this.camera.fov = s.fov
     this.camera.updateProjectionMatrix()
     this.setModeRaw(s.mode)
-    if (s.mode === 'walk') this.updateRoom()
+    if (s.mode === 'walk') this.updateRoom(false)
   }
 
   jumpTo(view: ViewSpec, { immediate = false, fit = true } = {}): void {
@@ -290,7 +293,7 @@ export class Navigator {
     this.setModeRaw(pose.mode)
     if (pose.mode === 'walk') {
       this.feet.copy(pose.position).y -= EYE
-      this.updateRoom()
+      this.updateRoom(false)
     }
   }
 
@@ -306,8 +309,10 @@ export class Navigator {
     this.ptrs.clear()
     this.lastTap = null
     this.controls.cancel()
+    const authored = this.spec?.views.some((view) => view.id === v.id && view.mode === v.mode) ?? false
+    this.onViewChange?.(authored ? v.id : null)
     if (v.mode === 'walk') {
-      this.startWalkFlight(v, duration, immediate)
+      this.startWalkFlight(v, duration, immediate, authored)
       return
     }
 
@@ -336,7 +341,7 @@ export class Navigator {
     this.setModeRaw(v.mode)
   }
 
-  private startWalkFlight(view: ViewSpec, duration: number, immediate: boolean): void {
+  private startWalkFlight(view: ViewSpec, duration: number, immediate: boolean, authored: boolean): void {
     this.controls.enabled = false
     const toPos = new THREE.Vector3(...view.pos)
     const dir = this.vA.set(...view.target).sub(toPos)
@@ -350,7 +355,7 @@ export class Navigator {
     this.camera.fov = fromFov
     this.camera.updateProjectionMatrix()
     if (immediate) {
-      this.enterWalk(toPos, toYaw, toPitch, toFov)
+      this.enterWalk(toPos, toYaw, toPitch, toFov, authored)
       return
     }
 
@@ -359,11 +364,11 @@ export class Navigator {
     const yawDelta = Math.atan2(Math.sin(toYaw - from.y), Math.cos(toYaw - from.y))
     this.walkFlight = {
       elapsed: 0, duration, fromPos: this.camera.position.clone(), toPos,
-      fromYaw: from.y, fromPitch: from.x, toYaw: from.y + yawDelta, toPitch, fromFov, toFov,
+      fromYaw: from.y, fromPitch: from.x, toYaw: from.y + yawDelta, toPitch, fromFov, toFov, authored,
     }
   }
 
-  private enterWalk(eye: THREE.Vector3, yaw: number, pitch: number, fov: number): void {
+  private enterWalk(eye: THREE.Vector3, yaw: number, pitch: number, fov: number, authored: boolean): void {
     this.feet.copy(eye).y -= EYE
     this.yaw = yaw
     this.pitch = pitch
@@ -371,7 +376,8 @@ export class Navigator {
     this.setFov(fov)
     this.syncWalkCamera()
     this.setModeRaw('walk')
-    this.updateRoom()
+    this.updateRoom(false)
+    if (!authored) this.selectRoomView(this.room)
   }
 
   private configureControls(mode: NavMode): void {
@@ -419,6 +425,7 @@ export class Navigator {
       return
     }
     this.walkFlight = null
+    this.onViewChange?.(null)
     this.configureControls(m)
     this.setModeRaw(m)
   }
@@ -452,7 +459,7 @@ export class Navigator {
       this.setFov(fov)
       if (t === 1) {
         this.walkFlight = null
-        this.enterWalk(a.toPos, a.toYaw, a.toPitch, a.toFov)
+        this.enterWalk(a.toPos, a.toYaw, a.toPitch, a.toFov, a.authored)
       }
     } else if (this.mode === 'walk') {
       this.updateWalk(dt)
@@ -591,12 +598,33 @@ export class Navigator {
     return best
   }
 
-  private updateRoom(): void {
-    let r: string | null = null
-    for (const room of this.home?.rooms ?? []) {
-      if (Math.abs(room.floorY - this.feet.y) < 0.6 && pointInPoly(this.feet.x, this.feet.z, room.poly)) { r = room.name; break }
+  private updateRoom(selectView = true): void {
+    let room: RoomInfo | null = null
+    for (const candidate of this.home?.rooms ?? []) {
+      if (Math.abs(candidate.floorY - this.feet.y) < 0.6 && pointInPoly(this.feet.x, this.feet.z, candidate.poly)) {
+        room = candidate
+        break
+      }
     }
-    if (r !== this.room) { this.room = r; this.onRoomChange?.(r) }
+    if (room === this.room) return
+    this.room = room
+    this.onRoomChange?.(room?.name ?? null)
+    if (selectView) this.selectRoomView(room)
+  }
+
+  private selectRoomView(room: RoomInfo | null): void {
+    if (!room || !this.spec) { this.onViewChange?.(null); return }
+    let match: string | null = null
+    let nearest = Infinity
+    for (const view of this.spec.views) {
+      if (view.mode !== 'walk') continue
+      if (view.id === room.id) { match = view.id; break }
+      const [x, y, z] = view.pos
+      if (Math.abs(y - EYE - room.floorY) >= 0.6 || !pointInPoly(x, z, room.poly)) continue
+      const distance = Math.hypot(x - this.feet.x, z - this.feet.z)
+      if (distance < nearest) { match = view.id; nearest = distance }
+    }
+    this.onViewChange?.(match)
   }
 
   private syncWalkCamera(): void {
@@ -621,6 +649,7 @@ export class Navigator {
 
   private onDown = (e: PointerEvent): void => {
     if (this.walkFlight || this.tourActive) return
+    if (this.ptrs.size === 0) this.orbitDragged = false
     this.el.setPointerCapture?.(e.pointerId)
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false })
     if (this.mode === 'orbit' && e.pointerType === 'mouse') {
@@ -645,6 +674,10 @@ export class Navigator {
     const dragged = Math.hypot(p.x - p.sx, p.y - p.sy) > 7
     if (dragged) p.moved = true
     if (this.mode === 'orbit') {
+      if (dragged && !this.orbitDragged) {
+        this.orbitDragged = true
+        this.onViewChange?.(null)
+      }
       if (this.ptrs.size === 1 && dragged && e.buttons === 1 && !e.shiftKey) this.onGesture?.('orbit')
       if (this.ptrs.size === 2 && this.readPair()) {
         const a = this.p0!, b = this.p1!
@@ -652,7 +685,8 @@ export class Navigator {
       }
       return
     }
-    if (this.mode !== 'walk') return
+    // The floating stick claims movement while keeping this pointer's tap tracking.
+    if (this.mode !== 'walk' || e.defaultPrevented) return
     if (this.ptrs.size === 1) {
       // drag to look: grab-the-world feel; vertical drag looks up/down
       const k = (this.camera.fov * Math.PI / 180) / (this.el.clientHeight || 800)

@@ -11,7 +11,7 @@ import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForSky } from '../engine/sky'
 import type { Look } from '../engine/looks'
 import {
-  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPause,
+  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconMore, IconNext, IconPause,
   IconPlan, IconPlay, IconPrev, IconShare, IconSkip, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
@@ -26,6 +26,22 @@ import './styles.css'
 const isTouch = matchMedia('(pointer: coarse)').matches
 const hideUi = new URLSearchParams(location.search).get('ui') === '0'
 const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
+const feet = (value: string) => value.replace(/'(?=\d)/g, '′ ').replace(/'/g, '′').replace(/"/g, '″')
+
+function updateViewEdges(strip: HTMLDivElement) {
+  strip.toggleAttribute('data-scroll-start', strip.scrollLeft > 1)
+  strip.toggleAttribute('data-scroll-end', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1)
+}
+
+interface HomeTool {
+  label: string
+  Icon: typeof IconInfo
+  panel?: NonNullable<Panel>
+  className?: string
+  disabled?: boolean
+  busy?: boolean
+  run: (trigger: HTMLElement) => void
+}
 
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
 const EditorPanel = lazy(() => import('../editor/EditorPanel').then((m) => ({ default: m.EditorPanel })))
@@ -44,6 +60,9 @@ export function App() {
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
   const viewStrip = useRef<HTMLDivElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const desktopInfo = useRef<HTMLButtonElement>(null)
+  const infoClose = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
   const { used: gestures, markUsed } = useGestureHints()
@@ -69,8 +88,8 @@ export function App() {
   const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
   const showingPoster = !collectionOpen && (!ready || handoffHome === home.id)
   const selectedMode = requestedMode ?? mode
-  const selectedView = home.views.find((v) => v.mode === selectedMode && v.id === state.viewId)
-    ?? home.views.find((v) => v.mode === selectedMode)
+  const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
+  const toolsOpen = panel === 'tools'
   const canvasCovered = useRef(false)
   const golden = hourForSky('golden', home.site.sunElevation)
   const storageKey = `cuby.configuration.${home.id}`
@@ -85,12 +104,20 @@ export function App() {
 
   useLayoutEffect(() => {
     const strip = viewStrip.current
-    const active = strip?.querySelector('.chip[aria-pressed="true"]')
-    if (!strip || !active || strip.clientWidth === 0) return
-    const visible = strip.getBoundingClientRect()
-    const chip = active.getBoundingClientRect()
-    strip.scrollLeft += Math.min(0, chip.left - visible.left) + Math.max(0, chip.right - visible.right)
-  }, [home.id, mode, selectedView?.id])
+    if (!strip) return
+    const resize = new ResizeObserver(() => updateViewEdges(strip))
+    resize.observe(strip)
+    return () => resize.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    const strip = viewStrip.current
+    if (!strip || !strip.clientWidth) return
+    updateViewEdges(strip)
+    strip.querySelector('.chip[aria-pressed="true"]')?.scrollIntoView({
+      inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth',
+    })
+  }, [home.id, selectedMode, state.viewId, showingPoster, reduced])
 
   useLayoutEffect(() => {
     canvasCovered.current = collectionOpen && ready
@@ -106,6 +133,7 @@ export function App() {
     engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
     engine.nav.onGesture = markUsed
     engine.events.onRoomChange = (r) => setRoom(r)
+    engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
     engine.events.onTourChange = (status, view) => {
       setTour(status)
       if (view) setState((s) => ({ ...s, viewId: view.id, hour: engine.hour }))
@@ -202,9 +230,15 @@ export function App() {
 
   useLayoutEffect(() => {
     if (panel || timeOpen || showingPoster || touring) return
-    opener.current?.focus({ preventScroll: true })
+    const trigger = opener.current === moreButton.current && !moreButton.current?.offsetWidth
+      ? desktopInfo.current : opener.current
+    trigger?.focus({ preventScroll: true })
     opener.current = null
   }, [panel, timeOpen, showingPoster, touring])
+
+  useLayoutEffect(() => {
+    if (panel === 'info' && opener.current === moreButton.current) infoClose.current?.focus({ preventScroll: true })
+  }, [panel])
 
   useEffect(() => {
     if (!handoffHome) return
@@ -255,7 +289,7 @@ export function App() {
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
       if (view) flyToView(view)
-      setState(saved)
+      setState((current) => ({ ...saved, viewId: view?.id ?? current.viewId }))
       return true
     } catch { return false }
   }
@@ -285,18 +319,11 @@ export function App() {
     })
   }, [])
 
-  const goView = (v: ViewSpec) => {
-    flyToView(v)
-    setState((s) => ({ ...s, viewId: v.id }))
-  }
-
   const goMode = (m: NavMode) => {
     if (m === selectedMode) return
     const engine = engineRef.current
     engine?.setMode(m)
     setRequestedMode(engine?.nav.mode === m ? null : m)
-    const first = home.views.find((v) => v.mode === m)
-    if (first) setState((s) => ({ ...s, viewId: first.id }))
   }
 
   const onModeKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -340,6 +367,10 @@ export function App() {
     flash(await copyConfigurationLink() ? 'Configuration link copied' : 'Copy the address bar to share this configuration')
   }
 
+  const setJoystick = useCallback((x: number, y: number) => {
+    if (engineRef.current) engineRef.current.nav.joy = { x, y }
+  }, [])
+
   const brochure = async () => {
     const engine = engineRef.current
     if (!engine || brochureBusy) return
@@ -358,8 +389,33 @@ export function App() {
     }
   }
 
-  const exteriorViews = home.views.filter((v) => v.mode !== 'walk')
-  const interiorViews = home.views.filter((v) => v.mode === 'walk')
+  const toolActions: HomeTool[] = [
+    { label: 'About this home', Icon: IconInfo, panel: 'info', run: (trigger) => togglePanel('info', trigger) },
+    { label: 'Ray-traced photo', Icon: IconCamera, panel: 'photo', className: 'photo-btn', disabled: !ready || brochureBusy, run: (trigger) => togglePanel('photo', trigger) },
+    { label: 'Edit floor plan', Icon: IconEdit, panel: 'edit', className: 'edit-btn', run: (trigger) => { setEditorModel(false); togglePanel('edit', trigger) } },
+    { label: 'Download the brochure', Icon: IconBrochure, className: 'brochure-btn', disabled: brochureBusy, busy: brochureBusy, run: brochure },
+    { label: 'Share configuration', Icon: IconShare, run: () => { if (toolsOpen) closePanel(); void share() } },
+  ]
+  const renderDesktopTool = ({ label, Icon, panel: target, className, disabled, busy, run }: HomeTool) => (
+    <button key={label} ref={target === 'info' ? desktopInfo : undefined} className={`act ${className ?? ''}`}
+      onClick={(e) => run(e.currentTarget)} disabled={disabled} aria-busy={busy}
+      aria-expanded={target ? panel === target : undefined}
+      aria-controls={target === 'info' ? 'home-details' : undefined}
+      aria-haspopup={target === 'photo' || target === 'edit' ? 'dialog' : undefined} aria-label={label}>
+      <Icon />
+    </button>
+  )
+  const timeButton = (
+    <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day">
+      {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
+    </button>
+  )
+  const switcherTitle = (
+    <>
+      <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(HOMES.length).padStart(2, '0')}</span>
+      <span className="sw-title">{home.name}</span>
+    </>
+  )
 
   return (
     <MotionConfig reducedMotion="user">
@@ -373,31 +429,33 @@ export function App() {
               closePanel()
             }
           }}>
-            <canvas ref={canvasRef} className="stage" />
+            <canvas ref={canvasRef} className="stage" inert={toolsOpen} />
 
             {/* ---------------- top bar ---------------- */}
-            <header className="top">
+            <header className="top" inert={toolsOpen}>
               <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog">
                 <CubyMark size={20} />
                 <span className="brand-word">CUBY</span>
               </button>
               <div className="switcher glass" role="group" aria-label="Switch home plan">
                 <button className="sw-arrow" onClick={(e) => step(-1, e.currentTarget)} aria-label="Previous home"><IconPrev /></button>
-                <button className="sw-name" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-haspopup="dialog">
-                  <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(HOMES.length).padStart(2, '0')}</span>
-                  <span className="sw-title">{home.name}</span>
+                <button className="sw-name sw-browse" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-haspopup="dialog">
+                  {switcherTitle}
                 </button>
+                <div className="sw-name sw-current">{switcherTitle}</div>
                 <button className="sw-arrow" onClick={(e) => step(1, e.currentTarget)} aria-label="Next home"><IconNext /></button>
               </div>
               <div className="actions glass" role="group" aria-label="Home tools">
-                <button className="act" onClick={(e) => togglePanel('info', e.currentTarget)} aria-expanded={panel === 'info'} aria-controls="home-details" aria-label="About this home"><IconInfo /></button>
-                <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day">
-                  {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
+                {renderDesktopTool(toolActions[0])}
+                {timeButton}
+                {toolActions.slice(1).map(renderDesktopTool)}
+              </div>
+              <div className="mobile-actions glass" role="group" aria-label="Home tools">
+                {timeButton}
+                <button ref={moreButton} className="act more-btn" onClick={(e) => togglePanel('tools', e.currentTarget)}
+                  aria-expanded={toolsOpen} aria-controls="home-tools" aria-haspopup="dialog" aria-label="More home tools">
+                  <IconMore />
                 </button>
-                <button className="act photo-btn" disabled={!ready || brochureBusy} onClick={(e) => togglePanel('photo', e.currentTarget)} aria-expanded={panel === 'photo'} aria-haspopup="dialog" aria-label="Ray-traced photo"><IconCamera /></button>
-                <button className="act edit-btn" onClick={(e) => { setEditorModel(false); togglePanel('edit', e.currentTarget) }} aria-expanded={panel === 'edit'} aria-haspopup="dialog" aria-label="Edit"><IconEdit /></button>
-                <button className="act brochure-btn" onClick={brochure} disabled={brochureBusy} aria-label="Download the brochure" aria-busy={brochureBusy}><IconBrochure /></button>
-                <button className="act" onClick={share} aria-label="Share"><IconShare /></button>
               </div>
             </header>
 
@@ -407,13 +465,18 @@ export function App() {
                   initial={reduced ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: reduced ? 0 : -8, transition: reduced ? { duration: 0 } : fade }}
                   transition={spring}>
-                  <div className="card-kicker">{home.collection} · {home.tagline}</div>
-                  <h1 className="card-title">{home.name}</h1>
+                  <div className="card-heading">
+                    <div>
+                      <div className="card-kicker">{home.collection} · {home.tagline}</div>
+                      <h1 className="card-title">{home.name}</h1>
+                    </div>
+                    <button ref={infoClose} className="act" onClick={closePanel} aria-label="Close home details"><IconClose size={18} /></button>
+                  </div>
                   <div className="facts">
                     <span><b>{home.facts.beds}</b> bed</span>
                     <span><b>{home.facts.baths}</b> bath</span>
                     <span><b>{home.facts.sqft.toLocaleString()}</b> sq ft</span>
-                    <span><b>{home.facts.width}</b>×<b>{home.facts.depth}</b></span>
+                    <span><b>{feet(home.facts.width)} × {feet(home.facts.depth)}</b></span>
                   </div>
                   <div className="card-more">
                     <p>{home.description}</p>
@@ -425,17 +488,20 @@ export function App() {
             </AnimatePresence>
 
             {/* ---------------- bottom: modes + views ---------------- */}
-            <nav className="bottom" aria-label="Scene controls">
-              <motion.div ref={viewStrip} className="views glass" layoutScroll role="group" aria-label="Viewpoints">
-                {(selectedMode === 'walk' ? interiorViews : exteriorViews).concat(selectedMode === 'walk' ? exteriorViews.slice(0, 1) : interiorViews.slice(0, 2)).map((v, i) => (
-                  <motion.button key={v.id} className="chip" aria-pressed={selectedView?.id === v.id} onClick={() => goView(v)}
-                    initial={reduced ? false : { opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }} transition={{ ...fade, delay: reduced ? 0 : i * 0.028 }}>
-                    {selectedView?.id === v.id && <Selection id="view-selection" />}
-                    <span>{v.name}</span>
-                  </motion.button>
-                ))}
-              </motion.div>
+            <nav className="bottom" aria-label="Scene controls" inert={toolsOpen}>
+              <div className="views glass">
+                <motion.div ref={viewStrip} className="view-scroll" layoutScroll role="group" aria-label="Viewpoints"
+                  onScroll={(e) => updateViewEdges(e.currentTarget)}>
+                  {home.views.filter((v) => v.mode === viewMode).map((v, i) => (
+                    <motion.button key={v.id} className="chip" aria-pressed={state.viewId === v.id} onClick={() => flyToView(v)}
+                      initial={reduced ? false : { opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }} transition={{ ...fade, delay: reduced ? 0 : i * 0.028 }}>
+                      {state.viewId === v.id && <Selection id="view-selection" />}
+                      <span>{v.name}</span>
+                    </motion.button>
+                  ))}
+                </motion.div>
+              </div>
               <div className="dock glass">
                 <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
                   {modes.map(([m, label, Ico]) => (
@@ -458,7 +524,7 @@ export function App() {
 
             {/* ---------------- walk HUD ---------------- */}
             {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
-            {!touring && mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
+            {ready && !touring && !panel && !timeOpen && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
             <GestureHints mode={mode} touch={isTouch} visible={ready && !panel && !timeOpen && !touring} used={gestures} />
             {!touring && mode === 'plan' && <PlanLabels engine={engineRef.current} />}
 
@@ -481,9 +547,28 @@ export function App() {
                     <TimeControl hour={state.hour} golden={golden} onHour={setHour} />
                   </PanelSurface>
                 )}
+                {toolsOpen && (
+                  <PanelSurface key="tools" id="home-tools" className="tools-sheet glass" label="Home tools" side="bottom" modal>
+                    <div className="tool-heading">
+                      <h2>Home tools</h2>
+                      <button className="act" data-panel-focus onClick={closePanel} aria-label="Close home tools"><IconClose /></button>
+                    </div>
+                    <div className="tool-rows">
+                      {toolActions.map(({ label, Icon, className, disabled, busy, run }) => (
+                        <button key={label} className={className} disabled={disabled} aria-busy={busy} onClick={() => {
+                          const trigger = moreButton.current?.offsetWidth ? moreButton.current : desktopInfo.current
+                          if (trigger) run(trigger)
+                        }}>
+                          <Icon size={19} /><span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </PanelSurface>
+                )}
               </AnimatePresence>
             </Suspense>
             {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
+            {toolsOpen && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
           {!hideUi && tour && (
