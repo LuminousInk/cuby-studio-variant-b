@@ -38,17 +38,22 @@ export class RoomProbes {
 
   /** (re)capture every room, progressively; the current room goes first */
   invalidate(rooms: RoomInfo[]): void {
-    this.queue = [...rooms].filter((r) => r.area >= 2).sort((a, b) => (RoomProbes.key(b) === this.current ? 1 : 0) - (RoomProbes.key(a) === this.current ? 1 : 0))
+    this.queue = rooms.filter((r) => r.area >= 2)
   }
 
   get pending(): boolean { return this.queue.length > 0 }
+  get currentPending(): boolean { return this.current !== null && this.queue.some((room) => RoomProbes.key(room) === this.current) }
 
   /**
    * Capture up to `budget` rooms this frame. `hide` are objects left out of the capture (lawn, forest) to keep it cheap.
    * Returns true when something was captured.
    */
-  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1): boolean {
-    if (!this.queue.length) return false
+  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
+    if (budget < 1) return false
+    const currentIndex = this.queue.findIndex((room) => RoomProbes.key(room) === this.current)
+    const rooms = currentIndex >= 0 ? this.queue.splice(currentIndex, 1) : []
+    if (!currentOnly) rooms.push(...this.queue.splice(0, budget - rooms.length))
+    if (!rooms.length) return false
     const r = this.renderer
     const vis = hide.map((o) => o.visible)
     hide.forEach((o) => { o.visible = false })
@@ -59,9 +64,7 @@ export class RoomProbes {
     r.toneMapping = THREE.NoToneMapping
     r.shadowMap.autoUpdate = false
     r.shadowMap.needsUpdate = false
-    for (let i = 0; i < budget && this.queue.length; i++) {
-      const first = this.queue.findIndex((room) => RoomProbes.key(room) === this.current)
-      const [room] = this.queue.splice(Math.max(0, first), 1)
+    for (const room of rooms) {
       this.cam.position.set(room.center[0], room.floorY + 1.45, room.center[1])
       this.cam.update(r, scene)
       const key = RoomProbes.key(room)

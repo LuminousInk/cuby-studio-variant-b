@@ -11,6 +11,7 @@ import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
 import { placeFurniture } from '../furniture/catalog'
 import { modelsPending } from './models'
+import { expandInstanceBatch, isInstanceBatch } from './instances'
 import { Navigator, type NavMode } from '../nav/Navigator'
 import type { PhotoRenderer } from './photo'
 
@@ -92,7 +93,7 @@ export class Engine {
     this.renderer.shadowMap.autoUpdate = false
     setMaxAnisotropy(Math.min(this.quality.aniso, this.renderer.capabilities.getMaxAnisotropy()))
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
-    this.lib = new MaterialLibrary()
+    this.lib = new MaterialLibrary(this.quality.tier !== 'high', this.quality.tier === 'low' && this.quality.msaa === 0)
     this.scene.add(this.world, this.interiorLights)
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
@@ -156,16 +157,20 @@ export class Engine {
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
-    // anything that changes the picture under a still camera restarts the still-frame average
-    if (this.shadowsDirty || pending > 0 || (this.probes?.pending && this.probes.current)) this.post.accum?.reset()
-    if (this.shadowsDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowsDirty = false }
-    // Refresh sky IBL after a slider drag, then recapture the rooms with the new outdoor light.
+    // Refresh sky IBL after a slider drag, then recapture rooms with the new outdoor light.
     if (this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
       this.updateSkyEnvironment()
       this.post.accum?.reset()
     }
-    if (!this.hourChangedAt && this.probes?.pending && this.probes.current && !this.renderer.shadowMap.needsUpdate) {
-      this.probes.step(this.scene, [this.lawnObj, this.vegObj].filter((o): o is THREE.Object3D => !!o))
+    // Phones capture the occupied room on demand.
+    const currentRoomOnly = this.quality.tier !== 'high'
+    const capturePending = !this.hourChangedAt && this.probes && (currentRoomOnly
+      ? this.nav.mode === 'walk' && this.probes.currentPending
+      : this.probes.pending)
+    if (this.shadowsDirty || pending > 0 || (capturePending && this.nav.mode === 'walk')) this.post.accum?.reset()
+    if (this.shadowsDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowsDirty = false }
+    if (capturePending && !this.renderer.shadowMap.needsUpdate) {
+      this.probes?.step(this.scene, [this.lawnObj, this.vegObj].filter((o): o is THREE.Object3D => !!o), 1, currentRoomOnly)
     }
     const target = this.baseExposure * (this.indoors && this.nav.mode === 'walk' ? (this.night ? 1.3 : this.probes ? 1.45 : 2.1) : 1)
     this.exposureNow += (target - this.exposureNow) * Math.min(1, dt * 2.5)
@@ -240,6 +245,10 @@ export class Engine {
   private roomLights: THREE.PointLight[] = []
   private sconceLights: THREE.SpotLight[] = []
 
+  private get mobileRenderer(): THREE.WebGLRenderer | undefined {
+    return this.quality.tier === 'high' ? undefined : this.renderer
+  }
+
   // ------------------------------------------------------------------------------------------
   async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string): Promise<void> {
     const token = ++this.loadToken
@@ -257,7 +266,7 @@ export class Engine {
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl)
+    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low')
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
@@ -270,23 +279,28 @@ export class Engine {
     this.setTime(spec.site.sky, true)
     // furniture + vegetation stream in
     progress(0.45, 'Furnishing')
-    const furn = await placeFurniture(spec, this.lib, this.home, this.ground)
-    if (token !== this.loadToken) return
+    const furn = await placeFurniture(spec, this.lib, this.home, this.ground, { renderer: this.mobileRenderer, tier: this.quality.tier })
+    if (token !== this.loadToken) { this.disposeBatches(furn); return }
     this.furnitureRoot = furn
     this.world.add(furn)
     progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
-      const lawn = buildLawn({ ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius: 30 })
+      const lawn = buildLawn({ ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius: 30, renderer: this.mobileRenderer })
       this.world.add(lawn)
       this.lawnObj = lawn
       this.lodEye.set(1e9, 0, 0)
     }
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
+    const mobile = this.mobileRenderer ? { renderer: this.mobileRenderer, low: this.quality.tier === 'low' } : undefined
     try {
-      const veg = await buildVegetation(spec.site, { ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest, foliageMSAA: this.quality.msaa > 0, grassCount: 0, stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2) })
-      if (token !== this.loadToken) return
+      const veg = await buildVegetation(spec.site, {
+        ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest,
+        foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
+        stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
+      })
+      if (token !== this.loadToken) { this.disposeBatches(veg); return }
       this.world.add(veg)
       this.vegObj = veg
     } catch (e) {
@@ -298,6 +312,7 @@ export class Engine {
     this.applyModeVisibility(this.nav.mode)
     progress(0.9, 'Textures')
     await this.waitForAssets(token)
+    if (token !== this.loadToken) return
     this.shadowsDirty = true
     this.refreshRoomLight()
     this.loadedAt = performance.now()
@@ -309,6 +324,7 @@ export class Engine {
   /** fast path for the editor: rebuild only the house + furniture from an edited spec */
   async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
     if (!this.home || !this.terrain) return
+    const token = ++this.loadToken
     const old = this.home
     const next = buildHome(spec, this.lib, this.ground)
     this.spec = spec
@@ -318,14 +334,11 @@ export class Engine {
     this.world.add(next.root)
     if (finishes) this.lib.applyFinishes(finishes)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
-    const furn = await placeFurniture(spec, this.lib, next, this.ground)
-    const disposeFurniture = (root: THREE.Group) => {
-      root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
-    }
-    if (this.home !== next || this.disposed) { disposeFurniture(furn); return }
+    const furn = await placeFurniture(spec, this.lib, next, this.ground, { renderer: this.mobileRenderer, tier: this.quality.tier })
+    if (token !== this.loadToken) { this.disposeBatches(furn); return }
     if (this.furnitureRoot) {
       this.world.remove(this.furnitureRoot)
-      disposeFurniture(this.furnitureRoot)
+      this.disposeBatches(this.furnitureRoot)
     }
     this.furnitureRoot = furn
     this.world.add(furn)
@@ -334,7 +347,6 @@ export class Engine {
     this.refreshRoomLight()
     this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
     this.applyHour(this.hour)
-    this.shadowsDirty = true
   }
 
   /** binary glTF of the house + furniture (for CAD / other tools) */
@@ -342,7 +354,17 @@ export class Engine {
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
     const root = new THREE.Group()
     if (this.home) root.add(this.home.root.clone(true))
-    if (this.furnitureRoot) root.add(this.furnitureRoot.clone(true))
+    if (this.furnitureRoot) {
+      const furniture = new THREE.Group()
+      for (const child of this.furnitureRoot.children) {
+        furniture.add(isInstanceBatch(child) ? expandInstanceBatch(child) : child.clone(true))
+      }
+      root.add(furniture)
+    }
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (mesh.isMesh && mesh.material === this.lib.m.glass) mesh.material = this.lib.physicalGlass
+    })
     const out = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true })
     return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
   }
@@ -380,17 +402,34 @@ export class Engine {
     this.probes.apply(key)
   }
 
+  private disposeBatches(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (mesh.isMesh && mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
+      if (!isInstanceBatch(o)) return
+      if (!o.parent || !isInstanceBatch(o.parent)) o.dispose()
+      o.geometry.dispose()
+    })
+  }
+
   private clearWorld(): void {
     this.probes?.clear()
     this.lawnObj = null
     this.vegObj = null
-    this.home?.dispose()
+    if (this.home) {
+      this.world.remove(this.home.root)
+      this.home.dispose()
+    }
     this.terrain?.ocean?.dispose()
     this.terrain = null
     this.furnitureRoot = null
     for (const c of [...this.world.children]) {
       this.world.remove(c)
-      c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh) m.geometry?.dispose() })
+      this.disposeBatches(c)
+      c.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        if (mesh.isMesh && !(mesh as THREE.InstancedMesh).isInstancedMesh && !mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
+      })
     }
     this.interiorLights.clear()
     this.home = null
@@ -521,7 +560,9 @@ export class Engine {
   /** dollhouse / plan: hide roofs + ceilings and cut the walls */
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
+    this.lib.setWindowCamera(m === 'walk' ? this.camera : null)
     const cut = m === 'plan'
+    if (this.home.roofs.visible === cut) this.shadowsDirty = true
     this.home.roofs.visible = !cut
     this.home.ceilings.visible = !cut
     this.renderer.localClippingEnabled = cut
@@ -549,12 +590,17 @@ export class Engine {
     const mobile = this.quality.tier !== 'high'
     const { PhotoRenderer } = await import('./photo')
     if (this.hourChangedAt) this.updateSkyEnvironment()
-    this.photo = new PhotoRenderer(this.renderer, this.scene, this.camera, this.atmosphere.reflection, { scale: mobile ? 0.6 : 1, bounces: mobile ? 3 : 5, radius: mobile ? 30 : 55 })
-    this.photo.setCamera(this.camera)
-    await this.photo.build(onProgress)
+    const photo = new PhotoRenderer(this.renderer, this.scene, this.camera, this.atmosphere.reflection, {
+      scale: mobile ? 0.6 : 1, bounces: mobile ? 3 : 5, radius: mobile ? 30 : 55,
+      glass: [this.lib.m.glass, this.lib.physicalGlass],
+    })
+    this.photo = photo
+    photo.setCamera(this.camera)
+    await photo.build(onProgress)
+    if (this.photo !== photo) return
     this.renderer.toneMapping = THREE.AgXToneMapping
     this.renderer.toneMappingExposure = this.exposureNow * 1.3 // traced shadows get no ambient fill
-    this.photo.active = true
+    photo.active = true
   }
 
   stopPhoto(): void {
@@ -570,14 +616,16 @@ export class Engine {
 
   dispose(): void {
     this.disposed = true
+    this.loadToken++
     cancelAnimationFrame(this.raf)
     window.removeEventListener('resize', this.resize)
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.stopPhoto()
     this.nav.dispose()
+    this.clearWorld()
+    this.lib.disposeWindowBackdrop()
     this.probes?.dispose()
-    this.terrain?.ocean?.dispose()
     this.atmosphere.dispose()
     this.post.dispose()
     this.renderer.dispose()

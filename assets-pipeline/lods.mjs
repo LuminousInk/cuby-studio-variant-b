@@ -1,0 +1,93 @@
+// Bake lighter versions of packed CC0 models. Run with:
+// node assets-pipeline/lods.mjs live/public/assets/models
+import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
+
+const dir = process.argv[2]
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready])
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  'meshopt.decoder': MeshoptDecoder,
+  'meshopt.encoder': MeshoptEncoder,
+})
+
+const keys = /^(f_|aircon$|lounge_chair$|tree_small|pine_small|oak|olive|jacaranda|quiver_tree|fern|grass_clump|shrub_|rock_moss|stone|didelta|rooibos|searsia|othonna|succulent)/
+const files = (await readdir(dir)).filter((name) => name.endsWith('.json') && !/-lod\d+\.json$/.test(name) && keys.test(basename(name, '.json')))
+const manifest = {}
+for (const file of files) {
+  const key = basename(file, '.json')
+  const input = join(dir, file)
+  const source = JSON.parse(await readFile(input, 'utf8'))
+  const textureNames = new Map(await Promise.all(source.images.map(async ({ uri }) => [await readFile(join(dir, uri)).then((b) => b.toString('base64')), uri])))
+  for (const ratio of key === 'quiver_tree' ? [0.5, 0.15, 0.05] : [0.5, 0.15]) {
+    const doc = await io.read(input)
+    const result = { before: 0, after: 0 }
+    for (const mesh of doc.getRoot().listMeshes()) {
+      for (const primitive of mesh.listPrimitives()) simplifyPrimitive(doc, primitive, key, ratio, result)
+    }
+    console.log(key, ratio, result)
+    if (result.after > result.before * 0.9) continue
+    doc.createExtension(EXTMeshoptCompression).setRequired(true)
+    const { json, resources } = await io.writeJSON(doc)
+    for (const buffer of json.buffers) if (buffer.uri) buffer.uri = 'data:application/octet-stream;base64,' + Buffer.from(resources[buffer.uri]).toString('base64')
+    for (const image of json.images) {
+      const uri = textureNames.get(Buffer.from(resources[image.uri]).toString('base64'))
+      if (!uri) throw new Error(`No source texture for ${file}/${image.name}`)
+      image.uri = uri
+    }
+    const level = Math.round(ratio * 100)
+    await writeFile(join(dir, `${key}-lod${level}.json`), JSON.stringify(json))
+    ;(manifest[key] ??= []).push(level)
+  }
+}
+await writeFile(join(dir, '../../../src/engine/modelLods.json'), JSON.stringify(manifest, null, 2) + '\n')
+
+function simplifyPrimitive(doc, primitive, key, ratio, result) {
+  const indices = primitive.getIndices()
+  const position = primitive.getAttribute('POSITION')
+  const input = indices.getArray()
+  result.before += input.length / 3
+  result.after += input.length / 3
+  if (input.length < 192) return
+
+  const count = position.getCount()
+  const positions = new Float32Array(count * 3)
+  const uv = primitive.getAttribute('TEXCOORD_0')
+  const uvs = new Float32Array(count * 2)
+  const xyz = [], st = []
+  for (let i = 0; i < count; i++) {
+    positions.set(position.getElement(i, xyz), i * 3)
+    if (uv) uvs.set(uv.getElement(i, st), i * 2)
+  }
+  const cutout = primitive.getMaterial()?.getAlphaMode() === 'MASK'
+  // Preserve texture placement on leaf cards. Large foliage meshes have many tiny disconnected
+  // leaf clusters. Their silhouette survives pruning at the distance where the lighter model is used.
+  const leaves = cutout && /^(tree_small|pine_small|shrub_|quiver_tree|grass_clump|fern|searsia|othonna)/.test(key)
+  const flags = leaves ? ['Permissive', 'Prune'] : ['Permissive']
+  const error = ratio < 0.15 ? 0.045 : ratio === 0.5 ? (leaves ? 0.015 : 0.008) : (leaves ? 0.035 : 0.02)
+  const [output] = MeshoptSimplifier.simplifyWithAttributes(
+    new Uint32Array(input), positions, 3, uvs, 2, cutout ? [0.25, 0.25] : [0.1, 0.1],
+    null, Math.floor(input.length * ratio / 3) * 3, error, flags,
+  )
+  if (output.length === 0 || output.length >= input.length) return
+
+  const [remap, vertices] = MeshoptSimplifier.compactMesh(output)
+  const IndexArray = vertices < 65536 ? Uint16Array : Uint32Array
+  primitive.setIndices(doc.createAccessor().setBuffer(indices.getBuffer()).setArray(new IndexArray(output)))
+  if (indices.listParents().length === 1) indices.dispose()
+  for (const semantic of primitive.listSemantics()) {
+    const attribute = primitive.getAttribute(semantic)
+    const array = attribute.getArray()
+    const stride = attribute.getElementSize()
+    const compact = new array.constructor(vertices * stride)
+    for (let i = 0; i < remap.length; i++) {
+      if (remap[i] >= vertices) continue
+      compact.set(array.subarray(i * stride, (i + 1) * stride), remap[i] * stride)
+    }
+    primitive.setAttribute(semantic, attribute.clone().setArray(compact))
+    if (attribute.listParents().length === 1) attribute.dispose()
+  }
+  result.after += (output.length - input.length) / 3
+}
