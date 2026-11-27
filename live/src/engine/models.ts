@@ -13,13 +13,33 @@ function dataUriToArrayBuffer(uri: string): ArrayBuffer {
   const comma = uri.indexOf(',')
   const meta = uri.slice(5, comma), body = uri.slice(comma + 1)
   if (!meta.endsWith(';base64')) return new TextEncoder().encode(decodeURIComponent(body)).buffer as ArrayBuffer
+  const Uint8 = Uint8Array as typeof Uint8Array & { fromBase64?: (value: string) => Uint8Array<ArrayBuffer> }
+  if (Uint8.fromBase64) return Uint8.fromBase64(body).buffer
   const bin = atob(body)
   const out = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
   return out.buffer
 }
 
+// LODs and different models can share images. Reuse the decoded source while
+// keeping glTF's loader selection (including its older Safari fallback) and each sampler.
+const modelImages = new Map<string, Promise<THREE.Texture>>()
 const loader = new GLTFLoader()
+loader.register((parser) => {
+  const original = parser.loadImageSource.bind(parser)
+  parser.loadImageSource = (index, imageLoader) => {
+    const uri = parser.json.images?.[index]?.uri
+    if (typeof uri !== 'string' || !/^[\w-]+\.webp$/i.test(uri)) return original(index, imageLoader)
+    const key = new URL(THREE.LoaderUtils.resolveURL(uri, parser.options.path), document.baseURI).href
+    let image = modelImages.get(key)
+    if (!image) {
+      image = original(index, imageLoader).catch((error) => { modelImages.delete(key); throw error })
+      modelImages.set(key, image)
+    }
+    return image.then((source) => source.clone())
+  }
+  return { name: 'CUBY_shared_webp_sources' }
+})
 loader.setMeshoptDecoder(JsMeshopt as unknown as Parameters<GLTFLoader['setMeshoptDecoder']>[0])
 loader.register((parser: GLTFParser) => {
   const p = parser as GLTFParser & { loadBuffer(index: number): Promise<ArrayBuffer>; json: { buffers?: { uri?: string }[] } }

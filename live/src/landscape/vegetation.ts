@@ -205,10 +205,10 @@ function radialize(geo: THREE.BufferGeometry, mat: THREE.Matrix4, centre: THREE.
   if (!nrm) return g
   const v = new THREE.Vector3(), n = new THREE.Vector3(), inv = new THREE.Matrix3().getNormalMatrix(mat)
   const invMat = mat.clone().invert()
-  const c = centre.clone().applyMatrix4(invMat)
+  const c = centre.clone().applyMatrix4(invMat), rad = new THREE.Vector3()
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i)
-    const rad = new THREE.Vector3(v.x - c.x, (v.y - c.y) * 0.35 + 0.4, v.z - c.z).normalize()
+    rad.set(v.x - c.x, (v.y - c.y) * 0.35 + 0.4, v.z - c.z).normalize()
     n.fromBufferAttribute(nrm, i).applyMatrix3(inv).normalize()
     n.lerp(rad, k).normalize()
     nrm.setXYZ(i, n.x, n.y, n.z)
@@ -239,11 +239,16 @@ export interface VegetationOpts {
   /** exterior camera stations: forest trees keep a clear radius around them so no crown fills the frame */
   stations?: V2[]
   exteriorViews?: readonly ViewSpec[]
+  stream?: {
+    pause: () => Promise<boolean>
+    register: (root: THREE.Group, part?: THREE.Group) => Promise<boolean>
+  }
 }
 
 export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promise<THREE.Group> {
   const group = new THREE.Group()
   group.name = 'vegetation'
+  const stream = o.stream
   const rnd = mulberry(o.rng ?? 11)
   const coast = makeCoast(site)
   const compact = !!o.mobile?.low
@@ -288,6 +293,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     }
   }
   for (const [sp, list] of bySpecies) {
+    if (stream && !await stream.pause()) return group
     const far = sp.endsWith('_lo')
     if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !far, rnd, treeClear)); continue }
     const base = baseSpecies(sp)
@@ -313,6 +319,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
 
   // --- planting beds
   for (const bed of site.beds ?? []) {
+    if (stream && !await stream.pause()) return group
     const pts = scatterInPoly(bed.poly, bed.density, rnd)
     const plants = new Map<string, Placement[]>()
     for (const [x, z] of pts) {
@@ -370,6 +377,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE, clearFootprint: true })
   }
   if (coast) {
+    if (stream && !await stream.pause()) return group
     const { outcrops, boulders } = hillsideRocks(site, o, coast)
     queueModel('coastal_outcrop', outcrops.filter((_, i) => compact || i % 2 === 0), { castShadow: !compact })
     if (!compact) {
@@ -385,11 +393,18 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   }
   // One plant that fails to load must not stop the rest of the planting.
   if (o.mobile) batchProceduralPlants(group, o.mobile.renderer)
-  const settled = await Promise.allSettled([...models.values()].map(({ key, placements, options }) =>
-    instanceModel(key, placements, options, o.mobile, options.clearFootprint ? options.tree ? treeClear : bedClear : undefined)))
-  for (const r of settled) {
-    if (r.status === 'fulfilled') group.add(r.value)
-    else console.warn('planting: skipped a plant group', r.reason)
+  if (stream && !await stream.register(group)) return group
+  const entries = [...models.values()]
+  const width = stream ? 2 : Math.max(1, entries.length)
+  for (let i = 0; i < entries.length; i += width) {
+    if (stream && !await stream.pause()) break
+    const settled = await Promise.allSettled(entries.slice(i, i + width).map(({ key, placements, options }) =>
+      instanceModel(key, placements, options, o.mobile, options.clearFootprint ? options.tree ? treeClear : bedClear : undefined)))
+    for (const result of settled) {
+      if (result.status === 'rejected') console.warn('planting: skipped a plant group', result.reason)
+      else if (!stream) group.add(result.value)
+      else await stream.register(group, result.value)
+    }
   }
   return group
 }

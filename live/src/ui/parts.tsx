@@ -103,7 +103,7 @@ export function Collection({ current, intro, onPick, onClose, onTour }: {
             initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
             transition={{ ...spring, delay: reduced ? 0 : i * 0.045 }}>
             <div className="thumb">
-              <motion.img src={homePoster(h.id)} alt="" draggable={false}
+              <motion.img src={homePoster(h.id)} alt="" draggable={false} loading={h.id === current ? 'eager' : 'lazy'}
                 layoutId={reduced ? undefined : posterLayout(h.id)} transition={{ layout: spring }} />
               {h.id === current && <span className="badge glass">Viewing</span>}
             </div>

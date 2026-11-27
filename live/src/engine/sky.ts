@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import {
-  AtmosphereParameters, getECIToECEFRotationMatrix, getSunDirectionECEF, getSunLightColor, PrecomputedTexturesLoader,
+  AtmosphereParameters, getECIToECEFRotationMatrix, getSunDirectionECEF, getSunLightColor,
+  IRRADIANCE_TEXTURE_WIDTH, IRRADIANCE_TEXTURE_HEIGHT, TRANSMITTANCE_TEXTURE_WIDTH, TRANSMITTANCE_TEXTURE_HEIGHT,
+  SCATTERING_TEXTURE_WIDTH, SCATTERING_TEXTURE_HEIGHT, SCATTERING_TEXTURE_DEPTH,
   SKY_RENDER_ORDER, SkyMaterial, StarsGeometry, StarsMaterial,
 } from '@takram/three-atmosphere'
 import type { AerialPerspectiveEffect, PrecomputedTextures } from '@takram/three-atmosphere'
@@ -97,6 +99,52 @@ function makeSky(sun: boolean): SkyMaterial {
   return material
 }
 
+async function loadLookup(): Promise<PrecomputedTextures> {
+  const response = await fetch(assetUrl('atmosphere/lookup.bin'))
+  if (!response.ok) throw new Error(`Atmosphere lookup: ${response.status}`)
+  let bytes: Uint8Array
+  if (response.body && typeof DecompressionStream === 'function') {
+    bytes = new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())
+  } else {
+    const { gunzipSync } = await import('fflate')
+    bytes = gunzipSync(new Uint8Array(await response.arrayBuffer()))
+  }
+  return decodeAtmosphereLookup(bytes)
+}
+
+/** Reverse the lossless predictor in assets-pipeline/pack-atmosphere.mjs. */
+export function decodeAtmosphereLookup(bytes: Uint8Array): PrecomputedTextures {
+  const iw = IRRADIANCE_TEXTURE_WIDTH, ih = IRRADIANCE_TEXTURE_HEIGHT
+  const tw = TRANSMITTANCE_TEXTURE_WIDTH, th = TRANSMITTANCE_TEXTURE_HEIGHT
+  const width = SCATTERING_TEXTURE_WIDTH, height = SCATTERING_TEXTURE_HEIGHT, depth = SCATTERING_TEXTURE_DEPTH
+  const irradianceWords = iw * ih * 4, transmittanceWords = tw * th * 4, texels = width * height * depth
+  const offset = (irradianceWords + transmittanceWords) * 2
+  if (bytes.length !== offset + texels * 8) throw new Error('Invalid atmosphere lookup size')
+  const header = new Uint16Array(bytes.buffer, bytes.byteOffset, irradianceWords + transmittanceWords)
+  const words = new Uint16Array(texels * 4)
+  for (let c = 0; c < 4; c++) {
+    const lo = offset + c * texels, hi = lo + 4 * texels
+    for (let i = 0; i < texels; i++) words[i * 4 + c] = bytes[lo + i] | (bytes[hi + i] << 8)
+  }
+  for (const [stride, size] of [[width * height, depth], [width, height], [1, width]]) {
+    for (let i = stride; i < texels; i++) {
+      if (Math.floor(i / stride) % size === 0) continue
+      for (let c = 0; c < 4; c++) words[4 * i + c] += words[4 * (i - stride) + c]
+    }
+  }
+  // Takram's CPU sunlight sampler reinterprets the underlying half-float buffer from byte zero.
+  const irradianceTexture = new THREE.DataTexture(header.slice(0, irradianceWords), iw, ih, THREE.RGBAFormat, THREE.HalfFloatType)
+  const transmittanceTexture = new THREE.DataTexture(header.slice(irradianceWords), tw, th, THREE.RGBAFormat, THREE.HalfFloatType)
+  const scatteringTexture = new THREE.Data3DTexture(words, width, height, depth)
+  scatteringTexture.format = THREE.RGBAFormat
+  scatteringTexture.type = THREE.HalfFloatType
+  for (const texture of [irradianceTexture, transmittanceTexture, scatteringTexture]) {
+    texture.minFilter = texture.magFilter = THREE.LinearFilter
+    texture.needsUpdate = true
+  }
+  return { irradianceTexture, transmittanceTexture, scatteringTexture }
+}
+
 export class Atmosphere {
   readonly sunDirection = new THREE.Vector3()
   readonly sunIrradiance = new THREE.Color(0)
@@ -115,6 +163,8 @@ export class Atmosphere {
   private environment: ReturnType<THREE.PMREMGenerator['fromCubemap']> | null = null
   private textures: PrecomputedTextures | null = null
   private stars: THREE.Points | null = null
+  private starsRequest: Promise<void> | null = null
+  private hour = 12
   private disposed = false
   readonly ready: Promise<void>
 
@@ -143,13 +193,7 @@ export class Atmosphere {
   }
 
   private async load(): Promise<void> {
-    const base = assetUrl('atmosphere')
-    // The combined Bruneton tables ship with the app so low-power devices skip the multi-order GPU precompute.
-    const starsRequest = fetch(`${base}/stars.bin`).then((response) => {
-      if (!response.ok) throw new Error(`Star catalog: ${response.status}`)
-      return response.arrayBuffer()
-    }).catch((error) => { console.warn('Star catalog unavailable', error); return null })
-    const textures = await new PrecomputedTexturesLoader({ format: 'binary', higherOrderScattering: false }).loadAsync(base)
+    const textures = await loadLookup()
     if (this.disposed) {
       for (const texture of Object.values(textures)) texture?.dispose()
       return
@@ -158,16 +202,23 @@ export class Atmosphere {
     Object.assign(this.sky, textures)
     Object.assign(this.ambientSky, textures)
     if (this.aerial) Object.assign(this.aerial, textures)
-    const stars = await starsRequest
-    if (!stars || this.disposed) return
-    Object.assign(this.starMaterial, textures)
-    this.stars = new THREE.Points(new StarsGeometry(stars), this.starMaterial)
-    this.stars.name = 'stars'
-    this.stars.matrixAutoUpdate = false
-    this.stars.frustumCulled = false
-    this.stars.renderOrder = SKY_RENDER_ORDER + 1
-    this.stars.visible = false
-    this.scene.add(this.stars)
+  }
+
+  loadStars(): Promise<void> {
+    return this.starsRequest ??= fetch(assetUrl('atmosphere/stars.bin')).then(async (response) => {
+      if (!response.ok) throw new Error(`Star catalog: ${response.status}`)
+      const stars = await response.arrayBuffer()
+      await this.ready
+      if (this.disposed) return
+      Object.assign(this.starMaterial, this.textures)
+      this.stars = new THREE.Points(new StarsGeometry(stars), this.starMaterial)
+      this.stars.name = 'stars'
+      this.stars.matrixAutoUpdate = false
+      this.stars.frustumCulled = false
+      this.stars.renderOrder = SKY_RENDER_ORDER + 1
+      this.scene.add(this.stars)
+      this.setHour(this.hour)
+    }).catch((error) => { console.warn('Star catalog unavailable', error) })
   }
 
   setSite(goldenAzimuth: number, goldenElevation: number): void {
@@ -179,6 +230,7 @@ export class Atmosphere {
   }
 
   setHour(hour: number): number {
+    this.hour = hour
     const date = dateAt(hour)
     solarDirection(hour, this.skyDirection)
     this.sunDirection.copy(this.skyDirection).transformDirection(this.inverseFrame)
