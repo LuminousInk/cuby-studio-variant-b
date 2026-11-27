@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { shorelineGLSL, type Coast } from './coastalSite'
 
+const cloudReflectionRoughness = 0.52
+
 // A small periodic slope map. The second, rotated sample breaks up the repeating swell.
 function swellNormals(): THREE.DataTexture {
   const size = 128
@@ -47,10 +49,12 @@ export class OceanMaterial extends THREE.ShaderMaterial {
       fragmentShader: /* glsl */ `
         uniform sampler2D swell;
         uniform samplerCube sky;
+        uniform samplerCube reflectionSky;
+        uniform float reflectionLod;
         uniform vec3 sunDirection;
         uniform vec3 sunIrradiance;
         uniform float time;
-        uniform float marineHaze;
+        uniform float distanceHaze;
         uniform float shoreBase;
         uniform float phase;
 
@@ -76,6 +80,12 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           vec3 R = reflect(-V, N);
           R.y = max(R.y, 0.015);
           vec3 reflection = textureCube(sky, R).rgb;
+          if (reflectionLod > 0.0) {
+            // Swells steer the reflected ray while the prefiltered mip integrates smaller wave slopes.
+            vec3 roughRay = mix(R, N, ${(cloudReflectionRoughness ** 4).toFixed(4)});
+            vec3 clouds = textureLod(reflectionSky, roughRay, reflectionLod).rgb;
+            reflection = mix(reflection, clouds, 0.22);
+          }
           vec3 skyLight = textureCube(sky, vec3(0.0, 1.0, 0.0)).rgb;
           vec3 illumination = skyLight * 2.2 + sunIrradiance * 0.17 * max(sunDirection.y, 0.0);
           ${coast ? `
@@ -108,7 +118,7 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           color = mix(color, illumination * vec3(0.60, 0.71, 0.71), foam);` : ''}
           // Coastal aerosol evens out the far water as the view approaches the horizon.
           vec3 horizon = textureCube(sky, vec3(-V.x, 0.009, -V.z)).rgb;
-          color = mix(color, horizon, 1.0 - exp(-distanceToEye * marineHaze));
+          color = mix(color, horizon, 1.0 - exp(-distanceToEye * distanceHaze));
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -117,10 +127,12 @@ export class OceanMaterial extends THREE.ShaderMaterial {
       uniforms: {
         swell: { value: null },
         sky: { value: null },
+        reflectionSky: { value: null },
+        reflectionLod: { value: 0 },
         sunDirection: { value: new THREE.Vector3(0, 1, 0) },
         sunIrradiance: { value: new THREE.Color(0) },
         time: { value: 0 },
-        marineHaze: { value: 0 },
+        distanceHaze: { value: 0 },
         phase: { value: coast?.phase ?? 0 },
         shoreBase: { value: (coast?.shoreBase ?? seaOrigin) - seaOrigin },
       },
@@ -128,11 +140,18 @@ export class OceanMaterial extends THREE.ShaderMaterial {
     this.uniforms.swell.value = this.normals
   }
 
-  setAtmosphere(sky: THREE.CubeTexture, direction: THREE.Vector3, irradiance: THREE.Color, low: boolean, marine = 0): void {
-    this.uniforms.sky.value = sky
+  setAtmosphere(direction: THREE.Vector3, irradiance: THREE.Color, low: boolean): void {
     this.uniforms.sunDirection.value.copy(direction)
     this.uniforms.sunIrradiance.value.copy(irradiance)
-    this.uniforms.marineHaze.value = low ? 0.00045 : 0.00019 + marine * 0.00052
+    this.uniforms.distanceHaze.value = low ? 0.00045 : 0.00019
+  }
+
+  setReflection(sky: THREE.CubeTexture, filtered: THREE.CubeTexture | null): void {
+    this.uniforms.sky.value = sky
+    this.uniforms.reflectionSky.value = filtered
+    // Invert PMREMGenerator.lodToRoughness, as in three's physical material.
+    const roughness = cloudReflectionRoughness
+    this.uniforms.reflectionLod.value = filtered ? (filtered.mipmaps.length - 1) * roughness * (2 - roughness) : 0
   }
 
   advance(dt: number): void { this.uniforms.time.value += dt }

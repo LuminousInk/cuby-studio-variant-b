@@ -797,7 +797,6 @@ export class Engine {
     if (!weather || weather.mode === mode) return
     weather.mode = mode
     this.atmosphere.setHour(this.hour)
-    this.updateOceanAtmosphere()
     this.post.accum?.reset()
     this.hourChangedAt = performance.now()
   }
@@ -820,7 +819,7 @@ export class Engine {
       this.sun.color.copy(irradiance).multiplyScalar(peak > 0 ? 1 / peak : 0)
       this.sun.intensity = num('sun', peak)
     }
-    this.updateOceanAtmosphere()
+    this.terrain?.ocean?.setAtmosphere(this.atmosphere.sunDirection, irradiance, !!this.distanceFog)
     if (this.distanceFog) {
       const daylight = THREE.MathUtils.smoothstep(elevation, -10, 18)
       this.distanceFog.color.setRGB(0.005 + 0.26 * daylight, 0.008 + 0.34 * daylight, 0.016 + 0.45 * daylight)
@@ -847,17 +846,12 @@ export class Engine {
     for (const [material, base] of this.foliageMaterials) material.emissiveIntensity = base * this.daylight
   }
 
-  private updateOceanAtmosphere(): void {
-    // Medium uses the ocean's existing distance fog with the weather already in its sky probe.
-    const marine = this.quality.tier === 'medium' ? this.post.weather?.uniforms.weatherMarine.value : 0
-    this.terrain?.ocean?.setAtmosphere(
-      this.atmosphere.reflection, this.atmosphere.sunDirection, this.atmosphere.sunIrradiance, !!this.distanceFog, marine,
-    )
-  }
-
   private updateSkyEnvironment(refreshProbes = true): void {
     this.hourChangedAt = 0
-    this.atmosphere.captureEnvironment(this.scene.environmentIntensity)
+    const ocean = this.terrain?.ocean
+    this.atmosphere.captureEnvironment(this.scene.environmentIntensity, !!ocean)
+    const fair = this.post.weather?.uniforms.weatherFair.value
+    ocean?.setReflection(this.atmosphere.clearReflection, fair ? this.atmosphere.filteredReflection : null)
     // three uses the scene's intensity for an inherited environment. The panes have their own coating.
     this.windowEnvironment.setSky(this.scene.environment)
     if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)

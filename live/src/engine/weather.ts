@@ -8,7 +8,7 @@ export type SkyMode = typeof SKY_MODES[number]
 export const DEFAULT_SKY: SkyMode = 'Fair'
 
 export function marineStrength(hour: number): number {
-  return 1 - THREE.MathUtils.smoothstep(hour, 8, 11.75)
+  return 1 - THREE.MathUtils.smoothstep(hour, 7.5, 11)
 }
 
 /** Pack periodic cloud density, detail and two lighting gradients into one sample. */
@@ -78,7 +78,7 @@ export class SkyWeather {
     const coast = makeCoast(site)
     this.coastal = coast !== null
     if (coast) this.uniforms.weatherCoast.value.set(
-      Math.sin(coast.angle), Math.cos(coast.angle), coast.shoreBase + 260, oceanLevel(site),
+      Math.sin(coast.angle), Math.cos(coast.angle), coast.shoreBase + 1100, oceanLevel(site),
     )
   }
 
@@ -129,39 +129,35 @@ vec3 fairClouds(vec3 sky, vec3 eye, vec3 ray) {
 }
 
 vec3 marineClouds(vec3 behind, vec3 eye, vec3 ray, float sceneDistance) {
-  if (weatherMarine <= 0.0 || ray.y > 0.48) return behind;
+  float horizon = 1.0 - smoothstep(0.004, 0.038, abs(ray.y));
+  if (horizon <= 0.0) return behind;
   float offshore = dot(eye.xz, weatherCoast.xy) - weatherCoast.z;
   float heading = dot(ray.xz, weatherCoast.xy);
   if (offshore < 0.0 && heading < 0.001) return behind;
 
-  // Clip the ray against the offshore half-plane and the low inversion over the water.
+  // Clip the sightline to the offshore inversion and to the opaque surface behind it.
   float start = heading > 0.001 ? max(0.0, -offshore / heading) : 0.0;
-  float finish = min(sceneDistance, 14000.0);
+  float finish = min(sceneDistance, 16000.0);
   if (heading < -0.001) finish = min(finish, -offshore / heading);
-  if (start >= finish) return behind;
-
-  // Raise and lower the inversion along the coast so its top has a soft, broken silhouette.
-  vec2 p = eye.xz + ray.xz * max(1250.0, start);
-  vec2 noise = texture(weatherDensity, p * vec2(0.00019, 0.00027) + weatherWind).rg;
-  float floorY = weatherCoast.w - 14.0;
-  float topY = weatherCoast.w + 116.0 + 124.0 * noise.g;
-  float slope = abs(ray.y) < 0.0001 ? 0.0001 : ray.y;
-  float t0 = (floorY - eye.y) / slope;
-  float t1 = (topY - eye.y) / slope;
+  float eyeHeight = eye.y - weatherCoast.w;
+  float slope = ray.y < 0.0 ? min(ray.y, -0.0001) : max(ray.y, 0.0001);
+  float t0 = -eyeHeight / slope;
+  float t1 = (85.0 - eyeHeight) / slope;
   start = max(start, min(t0, t1));
   finish = min(finish, max(t0, t1));
   if (start >= finish) return behind;
 
-  float sampleDistance = start + min(2500.0, (finish - start) * 0.42);
-  float edge = smoothstep(0.0, 1100.0, offshore + heading * sampleDistance + noise.r * 480.0);
-  float height = (eye.y + ray.y * sampleDistance - floorY) / (topY - floorY);
-  float density = (0.28 + 1.18 * noise.r) * (1.0 - smoothstep(0.55, 1.0, height) * 0.72);
-  float alpha = (1.0 - exp2(-(finish - start) * 0.0016 * density * edge * weatherMarine)) * 0.97;
+  float midpoint = (start + finish) * 0.5;
+  float edge = smoothstep(0.0, 3600.0, offshore + heading * midpoint);
+  float height = eyeHeight + ray.y * midpoint;
+  float density = 1.0 - smoothstep(30.0, 85.0, height);
+  float opacity = 1.0 - exp(-(finish - start) * 0.00024 * density * edge);
+  float alpha = opacity * horizon * weatherMarine * 0.34;
   float forward = max(dot(ray, weatherSun), 0.0);
-  float daylight = smoothstep(-0.10, 0.24, weatherSun.y);
-  vec3 ambient = mix(vec3(0.076, 0.103, 0.15), vec3(0.29, 0.33, 0.39), daylight);
+  float daylight = smoothstep(0.02, 0.30, weatherSun.y);
+  vec3 ambient = mix(vec3(0.104, 0.079, 0.061), vec3(0.29, 0.33, 0.39), daylight);
   float forward2 = forward * forward;
-  vec3 fog = ambient * (0.81 + 0.34 * noise.g) + weatherDirect * (0.095 + 0.19 * forward2 * forward2 * forward);
+  vec3 fog = ambient + weatherDirect * (0.06 + 0.12 * forward2 * forward2 * forward);
   return mix(behind, fog, alpha);
 }
 `
