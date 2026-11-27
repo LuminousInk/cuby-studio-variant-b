@@ -1,309 +1,401 @@
 import * as THREE from 'three'
 import { mulberry } from '../builder/geo'
-
-// Procedural coastal-Southern-California planting (palms, agave / aloe, bird of paradise,
-// lavender / rosemary mounds, chaparral clumps). No textures: every shape is a handful of vertex-coloured triangles, seeded and
-// deterministic, so a whole planting is a few instanced draws and adds nothing to the download.
+import { coastalTexture } from './coastalTextures'
+import type { CoastalTexture } from './coastalTextures'
+import { windUniforms } from './lawn'
 
 type V3 = THREE.Vector3
+type RGB = [number, number, number]
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = v3(0, 1, 0)
-type RGB = [number, number, number]
-const hex = (h: string): RGB => { const c = new THREE.Color(h); return [c.r, c.g, c.b] }
-const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+const WHITE: RGB = [1, 1, 1]
+const hex = (value: string): RGB => {
+  const color = new THREE.Color(value)
+  return [color.r, color.g, color.b]
+}
+const mix = (a: RGB, b: RGB, t: number): RGB => [
+  THREE.MathUtils.lerp(a[0], b[0], t), THREE.MathUtils.lerp(a[1], b[1], t), THREE.MathUtils.lerp(a[2], b[2], t),
+]
 const shade = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k]
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 
-class GB {
-  pos: number[] = []; nrm: number[] = []; col: number[] = []; idx: number[] = []
-  vert(p: V3, n: V3, c: RGB): number {
-    this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.col.push(c[0], c[1], c[2])
-    return this.pos.length / 3 - 1
-  }
-  tri(a: number, b: number, c: number) { this.idx.push(a, b, c) }
-  /** tapered, pointed blade: 3 stations, `droop` bends the tip down (quadratic), flat double-sided card */
-  blade(base: V3, dir: V3, side: V3, len: number, wid: number, droop: number, c0: RGB, c1: RGB, n: V3, tipLift = 0) {
-    const ids: number[] = []
-    for (let i = 0; i <= 2; i++) {
-      const t = i / 2
-      const c = base.clone().addScaledVector(dir, len * t)
-      c.y += -droop * len * t * t + tipLift * len * t * t
-      const w = wid * (i === 0 ? 0.6 : 1) * 0.5
-      const col = mix(c0, c1, t)
-      ids.push(this.vert(c.clone().addScaledVector(side, -w), n, col), this.vert(c.clone().addScaledVector(side, w), n, col))
-    }
-    const tip = base.clone().addScaledVector(dir, len * 1.18); tip.y += -droop * len * 1.4 + tipLift * len * 1.4
-    const tp = this.vert(tip, n, c1)
-    this.tri(ids[0], ids[1], ids[3]); this.tri(ids[0], ids[3], ids[2])
-    this.tri(ids[2], ids[3], ids[5]); this.tri(ids[2], ids[5], ids[4])
-    this.tri(ids[4], ids[5], tp)
-  }
-  /** tapered tube through points; radii per point; open ends */
-  tube(pts: V3[], radii: number[], sides: number, colorAt: (t: number, k: number) => RGB) {
-    const rings: number[][] = []
-    for (let i = 0; i < pts.length; i++) {
-      const tan = (pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)])).normalize()
-      const a = Math.abs(tan.y) > 0.95 ? v3(1, 0, 0) : UP
-      const s = new THREE.Vector3().crossVectors(tan, a).normalize(), u = new THREE.Vector3().crossVectors(s, tan).normalize()
-      const ring: number[] = []
-      for (let k = 0; k <= sides; k++) {
-        const ang = (k / sides) * Math.PI * 2
-        const n = s.clone().multiplyScalar(Math.cos(ang)).addScaledVector(u, Math.sin(ang))
-        ring.push(this.vert(pts[i].clone().addScaledVector(n, radii[i]), n, colorAt(i / (pts.length - 1), k / sides)))
-      }
-      rings.push(ring)
-    }
-    for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sides; k++) {
-      const a = rings[i][k], b = rings[i][k + 1], c = rings[i + 1][k], d = rings[i + 1][k + 1]
-      this.tri(a, c, b); this.tri(b, c, d)
-    }
-  }
-  /** lumpy ellipsoid pad with outward normals */
-  blob(c: V3, rx: number, ry: number, rz: number, rnd: () => number, cLow: RGB, cHigh: RGB, jitter = 0.18, segs = 9, rings = 6) {
-    const grid: number[][] = []
-    for (let j = 0; j <= rings; j++) {
-      const phi = (j / rings) * Math.PI
-      const row: number[] = []
-      for (let k = 0; k < segs; k++) {
-        const th = (k / segs) * Math.PI * 2
-        const jx = 1 + (rnd() - 0.5) * jitter * 2
-        const d = v3(Math.sin(phi) * Math.cos(th), Math.cos(phi), Math.sin(phi) * Math.sin(th))
-        const p = v3(c.x + d.x * rx * jx, c.y + d.y * ry * jx, c.z + d.z * rz * jx)
-        const n = v3(d.x / rx, d.y / ry * 1.1, d.z / rz).normalize()
-        row.push(this.vert(p, n, mix(cLow, cHigh, (d.y + 1) / 2 * (0.8 + rnd() * 0.3))))
-      }
-      grid.push(row)
-    }
-    for (let j = 0; j < rings; j++) for (let k = 0; k < segs; k++) {
-      const a = grid[j][k], b = grid[j][(k + 1) % segs], c2 = grid[j + 1][k], d = grid[j + 1][(k + 1) % segs]
-      this.tri(a, c2, b); this.tri(b, c2, d)
-    }
-  }
-  geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3))
-    g.setIndex(this.idx)
-    g.computeBoundingSphere(); g.computeBoundingBox()
-    return g
-  }
-}
+class PlantGeometry {
+  private readonly positions: number[] = []
+  private readonly normals: number[] = []
+  private readonly colors: number[] = []
+  private readonly uvs: number[] = []
+  private readonly flex: number[] = []
+  private readonly indices: number[] = []
 
-const jit = (r: () => number, k: number) => 1 + (r() - 0.5) * 2 * k
-
-// --------------------------------------------------------------------------------------------- palms
-
-const BARK_PALM = hex('#8b8478'), BARK_PALM_D = hex('#5d574d'), FROND = hex('#34592a'), FROND_T = hex('#5f8a3a'), DEAD = hex('#7a6340')
-
-function fanFrond(g: GB, base: V3, ang: number, elev: number, len: number, blades: number, c0: RGB, c1: RGB, r: () => number) {
-  const dir = v3(Math.cos(ang) * Math.cos(elev), Math.sin(elev), Math.sin(ang) * Math.cos(elev)).normalize()
-  const side = v3(-Math.sin(ang), 0, Math.cos(ang))
-  const petLen = len * 0.55
-  const tipP = base.clone().addScaledVector(dir, petLen)
-  tipP.y -= 0.12 * petLen * (1 - elev)
-  const fanUp = new THREE.Vector3().crossVectors(side, dir).normalize()
-  if (fanUp.y < 0) fanUp.negate()
-  // petiole: a thin blade
-  g.blade(base, dir, side, petLen, 0.05, 0.05, shade(c0, 0.8), shade(c0, 0.9), UP)
-  for (let j = 0; j < blades; j++) {
-    const u = (j / (blades - 1)) * 2 - 1 // -1..1
-    const bd = dir.clone().multiplyScalar(Math.cos(u * 1.15)).addScaledVector(side, Math.sin(u * 1.15)).normalize()
-    bd.y -= 0.12 + Math.abs(u) * 0.28 + (elev < 0 ? 0.3 : 0)
-    bd.normalize()
-    const bl = len * 0.5 * (1 - Math.abs(u) * 0.28) * jit(r, 0.1)
-    g.blade(tipP, bd, new THREE.Vector3().crossVectors(bd, fanUp).normalize(), bl, 0.11, 0.22 + (elev < 0 ? 0.25 : 0), c0, c1, fanUp.clone().multiplyScalar(0.6).add(UP.clone().multiplyScalar(0.5)).normalize())
+  vertex(p: V3, n: V3, color: RGB, u = 0, v = 0, flex = 0): number {
+    this.positions.push(p.x, p.y, p.z)
+    this.normals.push(n.x, n.y, n.z)
+    this.colors.push(...color)
+    this.uvs.push(u, v)
+    this.flex.push(flex)
+    return this.positions.length / 3 - 1
   }
-}
 
-/** Mexican fan palm (Washingtonia): very tall slim trunk, small round crown of fan fronds, skirt of dead fronds */
-export function fanPalm(seed: number, H = 12, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 7919 + 3), g = new GB()
-  const lean = (r() - 0.5) * 0.9, curve = (r() - 0.5) * 0.7
-  const trunkH = H * 0.9
-  const pts: V3[] = [], rs: number[] = []
-  const N = 9
-  for (let i = 0; i <= N; i++) {
-    const t = i / N
-    pts.push(v3(Math.sin(t * Math.PI * 0.5) * lean * t + Math.sin(t * 5) * 0.03, t * trunkH, Math.sin(t * Math.PI * 0.5) * curve * t))
-    rs.push(0.2 * (1 - t * 0.45) + (t < 0.08 ? (0.08 - t) * 1.2 : 0))
+  private tri(a: number, b: number, c: number): void {
+    this.indices.push(a, b, c)
   }
-  g.tube(pts, rs, 7, (t, k) => mix(BARK_PALM, BARK_PALM_D, 0.5 + 0.5 * Math.sin(t * 90 + k * 3)))
-  const top = pts[N].clone()
-  const s = H / 12
-  const fronds = Math.round(15 * detail) + 3
-  for (let i = 0; i < fronds; i++) {
-    const a = i * 2.399 + r() * 0.3, e = (i / fronds) * 1.2 - 0.45 // old fronds low and drooping, young ones upright
-    fanFrond(g, top.clone().add(v3(0, 0.1 * s, 0)), a, e, 2.1 * s * jit(r, 0.12), Math.round(22 * Math.sqrt(detail)) + 4, mix(FROND, shade(FROND, 0.8), r() * 0.5), mix(FROND_T, FROND, r() * 0.3), r)
-  }
-  const skirt = Math.round(10 * detail) + 2
-  for (let i = 0; i < skirt; i++) fanFrond(g, top.clone().add(v3(0, -0.5 * s - r() * 0.35 * s, 0)), i * 2.399 + r(), -1.2 + r() * 0.15, 1.7 * s, 9, DEAD, shade(DEAD, 1.1), r)
-  return g.geometry()
-}
 
-/** King palm (Archontophoenix): shorter, pale trunk, green crownshaft, arching pinnate fronds */
-export function kingPalm(seed: number, H = 8, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 6007 + 11), g = new GB()
-  const lean = (r() - 0.5) * 0.6
-  const pts: V3[] = [], rs: number[] = []
-  const N = 8, trunkH = H * 0.86
-  for (let i = 0; i <= N; i++) { const t = i / N; pts.push(v3(lean * t * t, t * trunkH, 0)); rs.push(0.15 * (1 - t * 0.3)) }
-  g.tube(pts, rs, 7, (t, k) => mix(hex('#a89f8e'), hex('#7d7567'), 0.5 + 0.5 * Math.sin(t * 60 + k * 2)))
-  const top = pts[N].clone()
-  g.tube([top.clone(), top.clone().add(v3(0, 0.4, 0)), top.clone().add(v3(0, 0.9, 0))], [0.13, 0.12, 0.1], 7, (t) => mix(hex('#6f9a4a'), hex('#8dad5c'), t))
-  const crown = top.clone().add(v3(0, 0.85, 0))
-  const s = H / 8
-  const fronds = Math.round(9 * detail) + 2
-  for (let i = 0; i < fronds; i++) {
-    const a = i * 2.399 + r() * 0.3, e = 0.75 - (i / fronds) * 1.15
-    const dir = v3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize()
-    const side = v3(-Math.sin(a), 0, Math.cos(a))
-    const L = 2.7 * s * jit(r, 0.1), droop = 0.45 + (0.8 - e) * 0.5
-    const stations = Math.round(15 * Math.sqrt(detail)) + 4
-    const col0 = mix(hex('#4a7a35'), hex('#3c6a2c'), r()), col1 = hex('#79a54a')
-    for (let k = 1; k <= stations; k++) {
-      const t = k / stations
-      const p = crown.clone().addScaledVector(dir, L * t); p.y -= droop * L * t * t
-      for (const sg of [-1, 1]) {
-        const ld = side.clone().multiplyScalar(sg).addScaledVector(dir, 0.35).add(v3(0, -0.55 - t * 0.4, 0)).normalize()
-        g.blade(p, ld, new THREE.Vector3().crossVectors(ld, dir).normalize(), 0.75 * s * (Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) * 0.75 + 0.3), 0.1, 0.1, col0, col1, UP)
+  strip(rows: number[][]): void {
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = rows[i], b = rows[i + 1]
+      for (let j = 0; j < a.length - 1; j++) {
+        this.tri(a[j], a[j + 1], b[j])
+        this.tri(a[j + 1], b[j + 1], b[j])
       }
     }
-    g.blade(crown, dir, side, L, 0.05, droop, hex('#5a7a3a'), hex('#8aa05a'), UP)
   }
-  return g.geometry()
-}
 
-// --------------------------------------------------------------------------------------------- trees
-
-/** dark-green chaparral clump (scrub oak / toyon / sage): lumpy mound with leaf spikes, for the hillside */
-export function chaparral(seed: number, H = 1.5, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 3571 + 29), g = new GB()
-  const c0 = hex('#243a25'), c1 = hex('#4a5f33'), c2 = hex('#6d7a45')
-  const lobes = 3 + Math.floor(r() * 2)
-  for (let l = 0; l < lobes; l++) {
-    const a = r() * Math.PI * 2, d = r() * H * 0.45
-    const c = v3(Math.cos(a) * d, H * (0.35 + r() * 0.15), Math.sin(a) * d)
-    const R = H * (0.42 + r() * 0.22)
-    g.blob(c, R, R * 0.8, R, r, c0, c1, 0.22, 8, 4)
-    const sp = Math.round(16 * detail)
-    for (let s = 0; s < sp; s++) {
-      const th = r() * Math.PI * 2, ph = Math.acos(1 - r() * 1.4)
-      const dd = v3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th))
-      const p = v3(c.x + dd.x * R * 0.92, c.y + dd.y * R * 0.74, c.z + dd.z * R * 0.92)
-      const sd = new THREE.Vector3().crossVectors(dd, UP).normalize()
-      g.blade(p, dd, sd.lengthSq() ? sd : v3(1, 0, 0), H * 0.3, H * 0.16, 0.1, c1, mix(c1, c2, r()), dd)
+  tube(points: V3[], radii: number[], sides: number, color: (t: number, u: number) => RGB): void {
+    const rings = points.map((p, i) => {
+      const tangent = points[Math.min(i + 1, points.length - 1)].clone().sub(points[Math.max(0, i - 1)]).normalize()
+      const side = v3().crossVectors(tangent, Math.abs(tangent.y) > 0.93 ? v3(1, 0, 0) : UP).normalize()
+      const other = v3().crossVectors(side, tangent)
+      const t = i / (points.length - 1)
+      return Array.from({ length: sides + 1 }, (_, j) => {
+        const u = j / sides
+        const angle = u * Math.PI * 2
+        const normal = side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(other, Math.sin(angle))
+        return this.vertex(p.clone().addScaledVector(normal, radii[i]), normal, color(t, u), u, t)
+      })
+    })
+    for (let i = 0; i < rings.length - 1; i++) {
+      const a = rings[i], b = rings[i + 1]
+      for (let j = 0; j < sides; j++) {
+        this.tri(a[j], b[j], a[j + 1])
+        this.tri(a[j + 1], b[j], b[j + 1])
+      }
     }
   }
-  return g.geometry()
-}
 
-// --------------------------------------------------------------------------------------------- under-planting
+  /** A folded blade with a rounded shoulder and a point. Bend is the tip's vertical offset in leaf lengths. */
+  leaf(base: V3, dir: V3, side: V3, length: number, width: number, bend: number, root: RGB, tip: RGB, paddle = false): void {
+    const rows: number[][] = []
+    const profile = paddle ? [[0, 0.12], [0.20, 0.76], [0.50, 1.0], [0.82, 0.66]]
+      : [[0, 0.45], [0.30, 1], [0.63, 0.57]]
+    for (const [t, shape] of profile) {
+      const center = base.clone().addScaledVector(dir, length * t)
+      center.y += bend * length * t * t
+      const tangent = dir.clone().addScaledVector(UP, 2 * bend * t).normalize()
+      const normal = v3().crossVectors(side, tangent).normalize()
+      const color = mix(root, tip, t)
+      const lip = side.clone().multiplyScalar(width * shape * 0.5)
+      const fold = width * shape * (paddle ? 0.12 : 0.24)
+      rows.push([
+        this.vertex(center.clone().sub(lip), normal.clone().addScaledVector(side, paddle ? -0.2 : 0.25).normalize(), shade(color, 0.91)),
+        this.vertex(center.clone().addScaledVector(normal, paddle ? fold : -fold), normal, shade(color, 1.11)),
+        this.vertex(center.clone().add(lip), normal.clone().addScaledVector(side, paddle ? 0.2 : -0.25).normalize(), shade(color, 0.96)),
+      ])
+    }
+    this.strip(rows)
+    const point = base.clone().addScaledVector(dir, length)
+    point.y += bend * length
+    const end = this.vertex(point, v3().crossVectors(side, dir.clone().addScaledVector(UP, 2 * bend)).normalize(), tip)
+    const last = rows[rows.length - 1]
+    this.tri(last[0], last[1], end)
+    this.tri(last[1], last[2], end)
+  }
 
-function rosette(g: GB, r: () => number, n: number, len: number, wid: number, c0: RGB, c1: RGB, lift: number, droop: number, flat = 0.25) {
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.399 + r() * 0.2
-    const ring = i / n
-    const el = lift * (1 - ring * 0.85) + flat * ring + (r() - 0.5) * 0.1
-    const dir = v3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).normalize()
-    const side = v3(-Math.sin(a), 0, Math.cos(a))
-    const L = len * (0.55 + 0.45 * ring + 0.1 * r())
-    g.blade(v3(0, 0.02, 0), dir, side, L, wid * (0.7 + 0.3 * ring), droop * ring, shade(c0, 0.75 + 0.25 * ring), c1, v3(dir.x * 0.4, 0.8, dir.z * 0.4).normalize())
+  geometry(computeNormals = false): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
+    geometry.setAttribute('foliageFlex', new THREE.Float32BufferAttribute(this.flex, 1))
+    geometry.setIndex(this.indices)
+    if (computeNormals) geometry.computeVertexNormals()
+    geometry.computeBoundingSphere()
+    geometry.boundingSphere!.radius += 0.18
+    return geometry
   }
 }
 
-/** agave (blue-grey rosette) and aloe (green, red flower spike) */
-export function agave(seed: number, H = 0.9, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 1117 + 7), g = new GB()
-  rosette(g, r, Math.round(26 * detail) + 6, H * 0.95, H * 0.2, hex('#5d7d78'), hex('#9bb5aa'), 1.2, 0.35)
-  return g.geometry()
-}
-export function aloe(seed: number, H = 0.7, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 1231 + 9), g = new GB()
-  rosette(g, r, Math.round(16 * detail) + 5, H * 0.9, H * 0.17, hex('#4e7a4a'), hex('#86a870'), 1.0, 0.5, 0.15)
-  if (r() < 0.8) {
-    const stalk: V3[] = [v3(0, 0.1, 0), v3(0.05, H * 0.6, 0.02), v3(0.1, H * 1.15, 0.03)]
-    g.tube(stalk, [0.02, 0.015, 0.012], 5, () => hex('#8a5a3a'))
-    for (let i = 0; i < 5; i++) { const p = v3(0.1, H * (0.95 + i * 0.07), 0.03); g.blob(p, 0.045, 0.06, 0.045, r, hex('#c8421f'), hex('#f08a2a'), 0.1, 5, 3) }
-  }
-  return g.geometry()
+export interface CoastalPart {
+  geometry: THREE.BufferGeometry
+  texture?: CoastalTexture
 }
 
-/** bird of paradise: clump of long-stalked paddle leaves with a few orange crane flowers */
-export function birdOfParadise(seed: number, H = 1.5, detail = 1): THREE.BufferGeometry {
-  const r = mulberry(seed * 1451 + 21), g = new GB()
-  const n = Math.round(9 * detail) + 3
-  for (let i = 0; i < n; i++) {
-    const a = r() * Math.PI * 2, tilt = 0.15 + r() * 0.35, h = H * (0.7 + r() * 0.35)
-    const dir = v3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize()
-    const side = v3(-Math.sin(a), 0, Math.cos(a))
-    const tip = v3(0, 0, 0).addScaledVector(dir, h * 0.62)
-    g.tube([v3(0, 0, 0), tip.clone().multiplyScalar(0.5), tip], [0.018, 0.014, 0.012], 4, () => hex('#5a7a3a'))
-    const ld = dir.clone().add(v3(Math.cos(a) * 0.5, -0.1, Math.sin(a) * 0.5)).normalize()
-    g.blade(tip, ld, side, h * 0.55, h * 0.3, 0.25, hex('#3f6a34'), hex('#7ba35a'), UP)
-  }
-  const flowers = 2 + Math.floor(r() * 3)
-  for (let i = 0; i < flowers; i++) {
-    const a = r() * Math.PI * 2, d = 0.1 + r() * 0.15
-    const base = v3(Math.cos(a) * d, 0, Math.sin(a) * d), top = base.clone().add(v3(0, H * (0.9 + r() * 0.3), 0))
-    g.tube([base, base.clone().lerp(top, 0.5), top], [0.012, 0.01, 0.01], 4, () => hex('#5a7a3a'))
-    const dir = v3(Math.cos(a), 0.45, Math.sin(a)).normalize(), side = v3(-Math.sin(a), 0, Math.cos(a))
-    g.blade(top, dir, side, 0.2, 0.07, -0.1, hex('#e0701f'), hex('#f2a02a'), UP, 0.1)
-    g.blade(top, dir.clone().add(v3(0, 0.4, 0)).normalize(), side, 0.14, 0.05, 0, hex('#3a5ec0'), hex('#5a7ad8'), UP)
-  }
-  return g.geometry()
+function frond(g: PlantGeometry, base: V3, angle: number, length: number, width: number, lift: number,
+  endY: number, tilt: number, segments: number, color: RGB, kind: 'fan' | 'feather' | 'dead'): void {
+  const dir = v3(Math.cos(angle), 0, Math.sin(angle))
+  const side = v3(-dir.z, 0, dir.x)
+  const across = side.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(UP, Math.sin(tilt))
+  const isFan = kind !== 'feather'
+  const rows = Array.from({ length: segments + 1 }, (_, i) => {
+    const t = i / segments
+    const center = base.clone().addScaledVector(dir, length * t)
+    center.y += lift * Math.sin(t * Math.PI * 0.84) + endY * t * t
+    const v = isFan ? (kind === 'dead' ? 0 : 0.5) + (0.003 + t * 0.494) : 0.002 + t * 0.996
+    return [-0.5, 0, 0.5].map((u) => {
+      const position = center.clone().addScaledVector(across, u * width)
+      // The leaflets hang off the rachis, particularly toward the old frond tips.
+      position.y -= Math.abs(u) * width * (kind === 'feather' ? 0.26 : 0.13) * Math.sin(Math.PI * t * 0.86)
+      return g.vertex(position, UP, shade(color, 0.85 + 0.17 * t), u + 0.5, v, t * t)
+    })
+  })
+  g.strip(rows)
 }
 
-/** low mound of fine grey-green stems, lavender (purple spikes) or rosemary (blue-grey, pale flecks) */
-function stemMound(seed: number, H: number, detail: number, leaf0: RGB, leaf1: RGB, bloom: RGB | null): THREE.BufferGeometry {
-  const r = mulberry(seed * 977 + 31), g = new GB()
-  const n = Math.round(46 * detail) + 10
-  for (let i = 0; i < n; i++) {
-    const a = r() * Math.PI * 2, e = 0.75 + r() * 0.65, spread = r() ** 0.5
-    const dir = v3(Math.cos(a) * Math.cos(e) * (0.4 + spread), Math.sin(e), Math.sin(a) * Math.cos(e) * (0.4 + spread)).normalize()
-    const side = v3(-Math.sin(a), 0, Math.cos(a))
-    const L = H * (0.55 + 0.5 * r())
-    g.blade(v3(Math.cos(a) * 0.04, 0, Math.sin(a) * 0.04), dir, side, L, H * 0.07, 0.35, leaf0, mix(leaf1, leaf0, r() * 0.5), UP)
-    if (bloom && r() < 0.5) {
-      const p = v3(0, 0, 0).addScaledVector(dir, L * 1.1); p.y -= 0.35 * L * 1.4
-      g.blade(p.clone().add(v3(Math.cos(a) * 0.04, 0, Math.sin(a) * 0.04)), v3(dir.x * 0.3, 1, dir.z * 0.3).normalize(), side, H * 0.28, H * 0.06, 0, bloom, shade(bloom, 1.2), UP)
+function palm(seed: number, height: number, detail: number, king: boolean): CoastalPart[] {
+  const rnd = mulberry(seed * (king ? 6007 : 7919) + 11)
+  const stem = new PlantGeometry(), foliage = new PlantGeometry()
+  const size = height / (king ? 8.4 : 12)
+  const angle = rnd() * Math.PI * 2
+  const lean = (0.31 + rnd() * 0.81) * size
+  const curve = (rnd() - 0.5) * 0.51 * size
+  const heightVariation = 0.95 + rnd() * 0.10
+  const trunkH = height * heightVariation * (king ? 0.88 : 0.91)
+  const stations = Math.round(7 + detail * 11)
+  const points: V3[] = [], radii: number[] = []
+  for (let i = 0; i <= stations; i++) {
+    const t = i / stations
+    const x = lean * t ** 1.74
+    const z = curve * Math.sin(t * Math.PI) * t
+    points.push(v3(x * Math.cos(angle) - z * Math.sin(angle), trunkH * t, x * Math.sin(angle) + z * Math.cos(angle)))
+    const base = (king ? 0.19 : 0.196) * size * (1 + 0.27 * Math.exp(-t * 25))
+    const shaft = king && t > 0.87 ? 1 + Math.sin((t - 0.87) / 0.13 * Math.PI) * 0.18 : 1
+    radii.push(base * (1 - t * (king ? 0.21 : 0.34)) * shaft)
+  }
+  stem.tube(points, radii, Math.round(6 + detail * 7), (t, u) => {
+    const k = 0.89 + 0.09 * t + 0.052 * Math.sin(u * Math.PI * 4 + seed)
+    return [k, k, k]
+  })
+
+  const top = points[stations]
+  const phase = rnd() * Math.PI * 2
+  const count = Math.round(king ? 7 + 24 * detail : 9 + 27 * detail)
+  const segments = Math.round(3 + 5 * detail)
+  for (let i = 0; i < count; i++) {
+    const maturity = i / (count - 1)
+    const a = phase + i * GOLDEN_ANGLE + (rnd() - 0.5) * 0.32
+    const reach = (king ? 2.75 : 2.05) * size * (0.8 + 0.18 * Math.sin(maturity * Math.PI) + rnd() * 0.19)
+    const lift = (king ? 0.55 : 0.31) + maturity * (king ? 0.74 : 0.85)
+    const endY = (king ? -1.66 : -1.25) + maturity * (king ? 2.08 : 2.29) + (rnd() - 0.5) * 0.35
+    const width = (king ? 0.89 : 1.93) * size * (0.86 + rnd() * 0.22)
+    const base = top.clone().add(v3(Math.cos(a) * 0.065, (-0.20 + maturity * 0.46) * size, Math.sin(a) * 0.065))
+    const tilt = (rnd() - 0.5) * (king ? 0.95 : 1.12)
+    const k = 0.73 + 0.31 * rnd() + maturity * 0.13
+    frond(foliage, base, a, reach, width, lift * size, endY * size, tilt, segments,
+      [k * 1.01, k, k * 0.88], king ? 'feather' : 'fan')
+  }
+  if (!king) {
+    const dry = Math.round(4 + 10 * detail)
+    for (let i = 0; i < dry; i++) {
+      const a = phase + i * GOLDEN_ANGLE + rnd() * 0.42
+      const base = top.clone().add(v3(Math.cos(a) * 0.085, (-0.21 - 0.24 * rnd()) * size, Math.sin(a) * 0.085))
+      frond(foliage, base, a, (0.42 + rnd() * 0.54) * size, (1.11 + rnd() * 0.34) * size, (0.08 + rnd() * 0.18) * size,
+        -(1.13 + rnd() * 0.94) * size, (rnd() - 0.5) * 0.76, Math.max(3, segments - 2), shade(WHITE, 0.74 + 0.31 * rnd()), 'dead')
     }
   }
-  return g.geometry()
+  return [
+    { geometry: stem.geometry(), texture: king ? 'king-bark' : 'fan-bark' },
+    { geometry: foliage.geometry(true), texture: king ? 'king' : 'fan' },
+  ]
 }
-export const lavender = (seed: number, H = 0.6, detail = 1) => stemMound(seed, H, detail, hex('#6d8470'), hex('#9fb09a'), hex('#7a58b0'))
-export const rosemary = (seed: number, H = 0.8, detail = 1) => stemMound(seed, H, detail, hex('#4d6a50'), hex('#7b9680'), hex('#8fa6d0'))
 
-// --------------------------------------------------------------------------------------------- registry
+type ShrubKind = 'scrub' | 'lavender' | 'rosemary'
 
-export interface ProcDef { make: (seed: number, H: number, detail: number) => THREE.BufferGeometry; height: number; variants: number; tint?: [number, number] }
+function shrub(seed: number, height: number, detail: number, kind: ShrubKind): CoastalPart[] {
+  const rnd = mulberry(seed * 3581 + 17)
+  const g = new PlantGeometry()
+  const scrub = kind === 'scrub'
+  const count = Math.round(scrub ? 12 + 43 * detail : 8 + 28 * detail)
+  const spread = (kind === 'rosemary' ? 0.89 : scrub ? 0.61 : 0.59) * (0.90 + rnd() * 0.28)
+  const gray = seed % 4 < 2
+  const phase = rnd() * Math.PI * 2
+  for (let i = 0; i < count; i++) {
+    const a = phase + i * GOLDEN_ANGLE + (rnd() - 0.5) * 0.76
+    const radial = v3(Math.cos(a), 0, Math.sin(a))
+    const level = (i + 0.5) / count
+    const bump = 0.90 + 0.13 * Math.sin(a * 3 + phase) + 0.12 * Math.sin(a * 5 - phase)
+    const reach = spread * height * Math.sqrt(1 - level * level) * bump * (0.60 + rnd() * 0.36)
+    const h = height * (0.13 + (scrub ? 0.49 : 0.64) * level + rnd() * 0.12)
+    const center = radial.clone().multiplyScalar(reach)
+    center.y = h
+    const forward = radial.clone().multiplyScalar(0.77 - level * 0.56).addScaledVector(UP, 0.48 + level * 0.48).normalize()
+    const across = v3().crossVectors(forward, radial).normalize()
+    across.applyAxisAngle(forward, (rnd() - 0.5) * 2.7)
+    const normal = scrub ? UP.clone().addScaledVector(radial, 0.34 + level * 0.23).normalize()
+      : v3().crossVectors(across, forward).lerp(radial, 0.52).addScaledVector(UP, 0.42).normalize()
+    const length = height * (scrub ? 0.39 : 0.55) * (0.68 + 0.53 * rnd())
+    const wide = length * (scrub ? 1.22 : 0.92) * (0.79 + 0.35 * rnd())
+    const root = center.clone().addScaledVector(forward, -length * 0.57)
+    root.y = Math.max(0.006, root.y)
+    const tip = root.clone().addScaledVector(forward, length)
+    const brightness = 0.72 + level * 0.22 + rnd() * 0.19
+    const tint: RGB = gray && scrub ? [brightness * 0.80, brightness * 0.93, brightness * 1.07] : shade(WHITE, brightness)
+    const alternate = scrub ? (gray ? i % 5 === 0 : i % 5 !== 0) : rnd() < 0.45
+    const start = alternate ? 0.503 : 0.003
+    const rows = [root, tip].map((point, row) => [-0.5, 0.5].map((u) =>
+      g.vertex(point.clone().addScaledVector(across, wide * u), normal, shade(tint, row ? 1.06 : scrub ? 0.80 : 0.69),
+        start + (u + 0.5) * 0.494, 0.008 + row * 0.984, row * height * 0.24),
+    ))
+    g.strip(rows)
+  }
+  return [{ geometry: g.geometry(), texture: kind }]
+}
+
+function succulent(seed: number, height: number, detail: number, aloe: boolean): CoastalPart[] {
+  const rnd = mulberry(seed * (aloe ? 1231 : 1117) + 9)
+  const g = new PlantGeometry()
+  const count = Math.round((aloe ? 11 : 15) + detail * (aloe ? 8 : 10))
+  const root = hex(aloe ? '#355936' : '#426763')
+  const tip = hex(aloe ? '#739365' : '#87a89e')
+  for (let i = 0; i < count; i++) {
+    const age = i / (count - 1)
+    const a = i * GOLDEN_ANGLE + (rnd() - 0.5) * 0.21
+    const elev = 1.41 - age * (aloe ? 0.86 : 0.96) + (rnd() - 0.5) * 0.15
+    const dir = v3(Math.cos(a) * Math.cos(elev), Math.sin(elev), Math.sin(a) * Math.cos(elev))
+    const side = v3(-Math.sin(a), 0, Math.cos(a))
+    const length = height * (0.52 + 0.61 * age + rnd() * 0.16)
+    const width = height * (aloe ? 0.127 : 0.212) * (0.66 + age * 0.32 + rnd() * 0.15)
+    const base = v3(Math.cos(a) * age * 0.041, 0.027 + (1 - age) * height * 0.10, Math.sin(a) * age * 0.041)
+    const bend = aloe ? -0.18 - age * 0.33 : -0.19 + age * 0.069
+    g.leaf(base, dir, side, length, width, bend, shade(root, 0.86 + rnd() * 0.27), shade(tip, 0.88 + rnd() * 0.22))
+  }
+  if (aloe && seed % 4 !== 0) {
+    const stemColor = hex('#745443')
+    const top = v3(0.09, height * 1.46, 0.058)
+    const p = v3(0, height * 0.36, 0)
+    g.tube([p, p.clone().lerp(top, 0.48), top], [0.014, 0.010, 0.004], 5, () => stemColor)
+    const bloom = hex('#c45d3c'), burnt = hex('#8e2c21'), lit = hex('#e79f59')
+    const buds = 14
+    for (let i = 0; i < buds; i++) {
+      const t = i / (buds - 1)
+      const a = i * GOLDEN_ANGLE
+      const dir = v3(Math.cos(a) * 0.77, -0.60 + t * 0.34, Math.sin(a) * 0.77).normalize()
+      const side = v3(-Math.sin(a), 0, Math.cos(a))
+      const base = p.clone().lerp(top, 0.67 + 0.32 * t)
+      g.leaf(base, dir, side, height * (0.15 - t * 0.058), 0.024, -0.22, mix(burnt, bloom, t), mix(lit, bloom, t))
+    }
+  }
+  return [{ geometry: g.geometry() }]
+}
+
+function birdOfParadise(seed: number, height: number, detail: number): CoastalPart[] {
+  const rnd = mulberry(seed * 1451 + 21), g = new PlantGeometry()
+  const n = Math.round(5 + 5 * detail)
+  const green = hex('#465c32'), root = hex('#35562e'), tip = hex('#739659')
+  for (let i = 0; i < n; i++) {
+    const a = i * GOLDEN_ANGLE + rnd() * 0.5
+    const radial = v3(Math.cos(a), 0, Math.sin(a))
+    const side = v3(-radial.z, 0, radial.x)
+    const base = radial.clone().multiplyScalar(rnd() * 0.15)
+    const tilt = 0.21 + rnd() * 0.59
+    const spread = tilt * height * (0.43 + rnd() * 0.16)
+    const top = base.clone().addScaledVector(radial, spread).addScaledVector(UP, height * (0.36 + rnd() * 0.31))
+    const knee = base.clone().lerp(top, 0.51).addScaledVector(radial, -spread * 0.2)
+    g.tube([base, knee, top], [0.015, 0.013, 0.008], 4, () => green)
+    const dir = radial.clone().multiplyScalar(0.55 + tilt * 0.62).addScaledVector(UP, 0.75 + rnd() * 0.47).normalize()
+    side.applyAxisAngle(dir, (rnd() - 0.5) * 1.24)
+    g.leaf(top, dir, side, height * (0.42 + rnd() * 0.20), height * (0.125 + rnd() * 0.052), -0.44,
+      shade(root, 0.86 + rnd() * 0.24), shade(tip, 0.85 + rnd() * 0.23), true)
+  }
+  const bloom = 2 + seed % 2
+  for (let i = 0; i < bloom; i++) {
+    const a = (i + 0.3 * rnd()) * GOLDEN_ANGLE
+    const nose = v3(Math.cos(a), 0, Math.sin(a))
+    const side = v3(-nose.z, 0, nose.x)
+    const base = nose.clone().multiplyScalar(0.08 + rnd() * 0.12)
+    const top = base.clone().addScaledVector(nose, height * (0.17 + rnd() * 0.19)).addScaledVector(UP, height * (0.76 + rnd() * 0.24))
+    g.tube([base, base.clone().lerp(top, 0.52), top], [0.014, 0.012, 0.009], 4, () => green)
+    const beak = nose.clone().addScaledVector(UP, -0.11).normalize()
+    g.leaf(top, beak, side, 0.24, 0.038, 0.075, hex('#535234'), hex('#686c43'))
+    const keel = top.clone().addScaledVector(nose, 0.047).addScaledVector(UP, 0.011)
+    for (let j = 0; j < 3; j++) {
+      const launch = nose.clone().multiplyScalar(0.30 + j * 0.30).addScaledVector(UP, 0.96 - j * 0.19).normalize()
+      g.leaf(keel.clone().addScaledVector(nose, j * 0.025), launch, side, 0.15 + j * 0.017, 0.030, -0.075, hex('#c06525'), hex('#ebb141'))
+    }
+    g.leaf(keel.clone().addScaledVector(nose, 0.068), nose.clone().addScaledVector(UP, 0.48).normalize(), side, 0.15, 0.022, 0.19, hex('#433765'), hex('#526aa6'))
+  }
+  return [{ geometry: g.geometry() }]
+}
+
+interface ProcDef {
+  make: (seed: number, height: number, detail: number) => CoastalPart[]
+  height: number
+  variants: number
+}
 
 export const PROC_SPECIES: Record<string, ProcDef> = {
-  palm: { make: fanPalm, height: 12, variants: 4 },
-  kingPalm: { make: kingPalm, height: 8, variants: 3 },
-  chaparral: { make: chaparral, height: 1.5, variants: 4 },
-  agave: { make: agave, height: 0.9, variants: 3 },
-  aloe: { make: aloe, height: 0.7, variants: 3 },
-  birdOfParadise: { make: birdOfParadise, height: 1.5, variants: 3 },
-  lavender: { make: lavender, height: 0.6, variants: 3 },
-  rosemary: { make: rosemary, height: 0.8, variants: 3 },
+  palm: { make: (seed, h, detail) => palm(seed, h, detail, false), height: 12, variants: 4 },
+  kingPalm: { make: (seed, h, detail) => palm(seed, h, detail, true), height: 8.4, variants: 3 },
+  chaparral: { make: (seed, h, detail) => shrub(seed, h, detail, 'scrub'), height: 1.45, variants: 4 },
+  agave: { make: (seed, h, detail) => succulent(seed, h, detail, false), height: 0.82, variants: 3 },
+  aloe: { make: (seed, h, detail) => succulent(seed, h, detail, true), height: 0.68, variants: 3 },
+  birdOfParadise: { make: birdOfParadise, height: 1.42, variants: 3 },
+  lavender: { make: (seed, h, detail) => shrub(seed, h, detail, 'lavender'), height: 0.66, variants: 3 },
+  rosemary: { make: (seed, h, detail) => shrub(seed, h, detail, 'rosemary'), height: 0.60, variants: 3 },
 }
 
-let procMat: THREE.MeshStandardMaterial | null = null
-export function procMaterial(): THREE.MeshStandardMaterial {
-  if (!procMat) {
-    procMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide })
-    // normals are authored (soft, outward): light both faces of a card like its front
-    procMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;') }
-    procMat.customProgramCacheKey = () => 'coastal-proc'
+const materials = new Map<string, THREE.MeshStandardMaterial>()
+export function procMaterial(texture: CoastalTexture | undefined, multisample: boolean): THREE.MeshStandardMaterial {
+  const foliage = texture !== undefined && !texture.endsWith('-bark')
+  const spray = texture === 'scrub' || texture === 'lavender' || texture === 'rosemary'
+  const key = (texture ?? 'solid') + (foliage && multisample ? ':msaa' : '')
+  const cached = materials.get(key)
+  if (cached) return cached
+  const map = texture ? coastalTexture(texture) : null
+  const material = new THREE.MeshStandardMaterial({
+    name: 'coastal:' + (texture ?? 'solid'),
+    vertexColors: true,
+    roughness: texture ? 0.88 : 0.77,
+    side: texture?.endsWith('-bark') ? THREE.FrontSide : THREE.DoubleSide,
+    map,
+    alphaTest: foliage ? (spray ? 0.36 : 0.40) : 0,
+    alphaToCoverage: foliage && multisample,
+    emissive: foliage ? 0xffffff : 0,
+    emissiveIntensity: foliage ? 0.065 : 0,
+    emissiveMap: foliage ? map : null,
+  })
+  if (foliage) {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, windUniforms)
+      shader.vertexShader = 'attribute float foliageFlex;\nuniform float uTime;\nuniform float uWind;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float phase = 0.0;
+          #ifdef USE_INSTANCING
+            phase = dot(instanceMatrix[3].xz, vec2(0.31, 0.19));
+          #endif
+          float wave = sin(uTime * 1.4 + phase) * 0.58 + sin(uTime * 2.9 + phase + position.x * 0.8) * 0.42;
+          transformed += vec3(0.088, 0.047, -0.066) * wave * uWind * foliageFlex;`)
+      const lighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+        'vec3 irradiance = dotNL * directLight.color;',
+        `vec3 irradiance = dotNL * directLight.color;
+         reflectedLight.directDiffuse += 0.24 * max(0.0, -dot(geometryNormal, directLight.direction)) *
+           directLight.color * BRDF_Lambert(material.diffuseColor);`,
+      )
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', lighting)
+      if (spray) {
+        // Shade the branch spray from the outside of the bush on either side of its card.
+        const normal = THREE.ShaderChunk.normal_fragment_begin.replace(
+          'float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;',
+          'float faceDirection = 1.0;',
+        )
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', normal)
+      }
+    }
+    material.customProgramCacheKey = () => spray ? 'coastal-spray' : 'coastal-frond'
   }
-  return procMat
+  materials.set(key, material)
+  return material
 }
 
-const procCache = new Map<string, THREE.BufferGeometry[]>()
-export function procVariants(sp: string, far: boolean): THREE.BufferGeometry[] {
-  const def = PROC_SPECIES[sp]
-  const key = `${sp}${far ? '-far' : ''}`
-  let v = procCache.get(key)
-  if (!v) { v = Array.from({ length: def.variants }, (_, i) => def.make(i + 1, def.height, far ? 0.55 : 1)); procCache.set(key, v) }
-  return v
+export type CoastalDetail = 'near' | 'mobile' | 'far'
+const DETAIL: Record<CoastalDetail, number> = { near: 1, mobile: 0.77, far: 0.46 }
+const variants = new Map<string, CoastalPart[][]>()
+export function procVariants(species: string, detail: CoastalDetail): CoastalPart[][] {
+  const key = species + ':' + detail
+  let cached = variants.get(key)
+  if (!cached) {
+    const def = PROC_SPECIES[species]
+    cached = Array.from({ length: def.variants }, (_, i) => def.make(i + 1, def.height, DETAIL[detail]))
+    variants.set(key, cached)
+  }
+  return cached
 }
