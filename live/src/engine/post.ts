@@ -4,9 +4,29 @@ import {
   BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset,
   ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
+import { AerialPerspectiveEffect } from '@takram/three-atmosphere'
 import { N8AOPostPass } from 'n8ao'
 import { InteriorReflections } from './reflections'
 import type { Quality } from './quality'
+
+/** Keep the atmospheric lookup on the terrain beyond the house. */
+class TerrainAerialPerspective extends AerialPerspectiveEffect {
+  constructor(camera: THREE.PerspectiveCamera) {
+    super(camera, { correctGeometricError: false, moon: false })
+    this.setFragmentShader(this.getFragmentShader().replace(
+      'depth = reverseLogDepth(depth, cameraNear, cameraFar);',
+      `depth = reverseLogDepth(depth, cameraNear, cameraFar);
+        float viewDistance = -getViewZ(depth);
+        if (viewDistance < 30.0) {
+          outputColor = inputColor;
+          return;
+        }`,
+    ).replace(
+      'outputColor = vec4(radiance, inputColor.a);',
+      'outputColor = vec4(mix(inputColor.rgb, radiance, smoothstep(30.0, 85.0, viewDistance)), inputColor.a);',
+    ))
+  }
+}
 
 /** linear exposure before tone mapping (the tone mapping effect ignores renderer.toneMappingExposure) */
 class ExposureEffect extends Effect {
@@ -76,6 +96,7 @@ class AccumulatePass extends Pass {
 
 export class Post {
   readonly exposure = new ExposureEffect()
+  readonly aerial: AerialPerspectiveEffect | null
   composer: EffectComposer
   ao: N8AOPostPass | null = null
   readonly reflections: InteriorReflections | null
@@ -119,8 +140,10 @@ export class Post {
     this.grade = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.07 })
     this.sat = new HueSaturationEffect({ saturation: 0.08 })
     this.vignette = new VignetteEffect({ darkness: 0.38, offset: 0.32 })
-    const effects = [this.exposure, this.bloom, this.tone, this.grade, this.sat, this.vignette]
-    if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }) as never)
+    this.aerial = q.aerialPerspective ? new TerrainAerialPerspective(camera) : null
+    const effects: Effect[] = [this.exposure, this.bloom, this.tone, this.grade, this.sat, this.vignette]
+    if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
+    if (this.aerial) effects.unshift(this.aerial)
     this.effectPass = new EffectPass(camera, ...effects)
     this.composer.addPass(this.effectPass)
     if (samples > 0 && query.get('acc') !== '0') {
@@ -136,7 +159,8 @@ export class Post {
     if (this.ao) (this.ao as unknown as { camera: THREE.Camera }).camera = camera
   }
 
-  setInterior(active: boolean): void {
+  setInterior(active: boolean, daylightContrast: number): void {
+    this.grade.contrast = (active ? 0.05 : 0.07) * daylightContrast
     if (active === this.indoors) return
     this.indoors = active
     if (this.reflections) this.reflections.enabled = active
@@ -146,7 +170,6 @@ export class Post {
       this.ao.configuration.intensity = active ? 3.0 : 2.2
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }
-    this.grade.contrast = active ? 0.05 : 0.07
     this.vignette.darkness = active ? 0.18 : 0.38
     this.accum?.reset()
   }

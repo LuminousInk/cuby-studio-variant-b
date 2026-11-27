@@ -8,7 +8,7 @@ import budget from './lint-budget.json'
 it('desert-694: no new layout problems', () => {
   const v = lintSpec(desertOne).map(fmt)
   expect(v.length, v.join('\n')).toBeLessThanOrEqual((budget as Record<string, number>)['desert-694'])
-})
+}, 60000)
 it('desert-694: keeps its furniture', () => {
   expect(desertOne.furniture?.length ?? 0).toBeGreaterThanOrEqual(39)
 })

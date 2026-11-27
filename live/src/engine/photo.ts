@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { WebGLPathTracer } from 'three-gpu-pathtracer'
+import { OceanMaterial } from '../landscape/ocean'
 
 // Progressive GPU path tracing of the current view (three-gpu-pathtracer, WebGL2).
 // Instanced vegetation is expanded into plain meshes near the camera (the tracer ignores instancing);
@@ -32,16 +34,60 @@ function floatGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return out
 }
 
+/** Read a scene-linear equirectangular sky for the tracer's CPU importance sampler. */
+export function readPhotoSky(renderer: THREE.WebGLRenderer, sky: THREE.CubeTexture): THREE.DataTexture {
+  const face = sky.images[0] as { width: number }
+  const width = 4 * face.width, height = width / 2
+  const target = new THREE.WebGLRenderTarget(width, height, { type: THREE.FloatType, depthBuffer: false })
+  const material = new THREE.ShaderMaterial({
+    uniforms: { sky: { value: sky } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform samplerCube sky;
+      varying vec2 vUv;
+      void main() {
+        float azimuth = (vUv.x - 0.5) * 6.28318530718;
+        float polar = (1.0 - vUv.y) * 3.14159265359;
+        vec3 direction = vec3(sin(polar) * cos(azimuth), cos(polar), sin(polar) * sin(azimuth));
+        gl_FragColor = textureCube(sky, direction);
+      }
+    `,
+    depthTest: false,
+    depthWrite: false,
+  })
+  const quad = new FullScreenQuad(material)
+  const previous = renderer.getRenderTarget()
+  const pixels = new Float32Array(width * height * 4)
+  try {
+    renderer.setRenderTarget(target)
+    quad.render(renderer)
+    renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
+  } finally {
+    renderer.setRenderTarget(previous)
+    quad.dispose()
+    material.dispose()
+    target.dispose()
+  }
+  const half = Uint16Array.from(pixels, (value) => THREE.DataUtils.toHalfFloat(Math.max(0, value)))
+  const texture = new THREE.DataTexture(half, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
+  texture.mapping = THREE.EquirectangularReflectionMapping
+  texture.wrapS = THREE.RepeatWrapping
+  texture.minFilter = texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
 export interface PhotoOptions { scale: number; bounces: number; radius: number }
 
 export class PhotoRenderer {
   readonly tracer: WebGLPathTracer
   readonly scene = new THREE.Scene()
   private built = false
+  private equirect: THREE.DataTexture | null = null
   private readonly camera: THREE.PerspectiveCamera
   active = false
 
-  constructor(renderer: THREE.WebGLRenderer, private src: THREE.Scene, camera: THREE.PerspectiveCamera, private opts: PhotoOptions) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, private src: THREE.Scene, camera: THREE.PerspectiveCamera, private sky: THREE.CubeTexture, private opts: PhotoOptions) {
     this.camera = camera.clone()
     this.tracer = new WebGLPathTracer(renderer)
     this.tracer.bounces = opts.bounces
@@ -61,15 +107,11 @@ export class PhotoRenderer {
   async build(onProgress?: (p: number) => void): Promise<void> {
     const cam = this.camera
     this.scene.clear()
-    // the tracer samples an equirect environment directly (a PMREM cube-UV texture would need shader chunks
-    // three r187 no longer ships): hand it the source HDR sky for both lighting and background
-    const sky = (this.src.background as THREE.Texture | null)
-    this.scene.environment = sky && (sky as THREE.DataTexture).isDataTexture ? sky : this.src.environment
-    this.scene.background = sky
+    // The tracer's bundled cube converter depends on a shader chunk removed in three r187.
+    this.equirect?.dispose()
+    this.equirect = readPhotoSky(this.renderer, this.sky)
+    this.scene.environment = this.scene.background = this.equirect
     this.scene.environmentIntensity = this.src.environmentIntensity
-    this.scene.backgroundIntensity = this.src.backgroundIntensity
-    this.scene.environmentRotation.copy(this.src.environmentRotation)
-    this.scene.backgroundRotation.copy(this.src.backgroundRotation)
     const camPos = cam.position
     const r2 = this.opts.radius * this.opts.radius
     const m4 = new THREE.Matrix4()
@@ -110,7 +152,7 @@ export class PhotoRenderer {
         continue
       }
       const mesh = o as THREE.Mesh
-      if (!mesh.isMesh || mesh.name === 'lawnBlades' || mesh.userData.rasterOnly) continue
+      if (!mesh.isMesh || mesh.name === 'lawnBlades' || mesh.name === 'atmosphere' || mesh.userData.rasterOnly) continue
       if ((mesh.material as THREE.Material).name === '__marker') continue
       const inst = mesh as THREE.InstancedMesh
       if (inst.isInstancedMesh) {
@@ -133,7 +175,8 @@ export class PhotoRenderer {
         }
         continue
       }
-      const copy = new THREE.Mesh(floatGeometry(mesh.geometry), mesh.castShadow ? mesh.material : noShadow(mesh.material))
+      const material = mesh.material instanceof OceanMaterial ? mesh.material.photoMaterial : mesh.material
+      const copy = new THREE.Mesh(floatGeometry(mesh.geometry), mesh.castShadow ? material : noShadow(material))
       copy.matrixAutoUpdate = false
       copy.matrix.copy(mesh.matrixWorld)
       copy.matrixWorld.copy(mesh.matrixWorld)
@@ -168,5 +211,5 @@ export class PhotoRenderer {
 
   reset(): void { this.tracer.reset() }
 
-  dispose(): void { this.tracer.dispose(); this.scene.clear() }
+  dispose(): void { this.tracer.dispose(); this.equirect?.dispose(); this.scene.clear() }
 }

@@ -1,0 +1,12 @@
+# night queue, priority order (one Codex agent per task; briefs in tools/agents/<task>.md)
+exterior-materials
+terrain-ground
+decor-art
+lighting-post
+lightmaps
+ux-motion
+tour
+photo-mode
+configurator
+qa-sweep
+perf-final

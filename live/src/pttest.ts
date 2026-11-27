@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { WebGLPathTracer } from 'three-gpu-pathtracer'
-import { loadHdri } from './engine/sky'
+import { Atmosphere } from './engine/sky'
+import { readPhotoSky } from './engine/photo'
 const canvas = document.getElementById('c') as HTMLCanvasElement
 const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true })
 renderer.setSize(480, 300, false)
@@ -15,7 +16,15 @@ scene.add(box, floor)
 const sun = new THREE.DirectionalLight('#fff0d0', 3); sun.position.set(5, 6, 3); scene.add(sun)
 const mode = new URLSearchParams(location.search).get('env') ?? 'hdr'
 ;(async () => {
-  if (mode === 'hdr') { const h = await loadHdri('day', renderer); scene.environment = h.texture; scene.background = h.texture }
+  if (mode === 'hdr') {
+    const atmosphere = new Atmosphere(renderer, new THREE.Scene(), null, 64)
+    await atmosphere.ready
+    atmosphere.setSite(-62, 14)
+    atmosphere.setHour(12)
+    atmosphere.captureEnvironment()
+    scene.environment = scene.background = readPhotoSky(renderer, atmosphere.reflection)
+    atmosphere.dispose()
+  }
   else if (mode === 'grad') { scene.background = new THREE.Color('#88aacc') }
   const pt = new WebGLPathTracer(renderer)
   pt.tiles.set(1, 1)

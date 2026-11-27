@@ -53,6 +53,11 @@ function tex(url: string, srgb: boolean, rep: number, rot: number): THREE.Textur
   return t
 }
 
+/** A standalone texture that participates in the same load and shadow-refresh tracking as PBR sets. */
+export function assetTexture(path: string, srgb = true): THREE.Texture {
+  return tex(assetUrl(path), srgb, 1, 0)
+}
+
 export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0, colorKey = key): TexSet {
   const rep = 1 / tile
   const u = (f: string) => assetUrl(`tex/${key}/${f}.webp`)

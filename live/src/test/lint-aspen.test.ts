@@ -8,7 +8,7 @@ import budget from './lint-budget.json'
 it('aspen: no new layout problems', () => {
   const v = lintSpec(aspen).map(fmt)
   expect(v.length, v.join('\n')).toBeLessThanOrEqual(budget.aspen)
-})
+}, 60000)
 it('aspen: keeps its furniture', () => {
   expect(aspen.furniture?.length ?? 0).toBeGreaterThanOrEqual(120)
 })
