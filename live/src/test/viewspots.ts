@@ -1,4 +1,13 @@
+import './domStub'
 import * as THREE from 'three'
+import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh'
+import { buildHome } from '../builder/buildHome'
+import { pointInPoly } from '../builder/geo'
+import { MaterialLibrary } from '../engine/materials'
+import { placeFurniture } from '../furniture/catalog'
+import { clearWalkSpawn, walkViewFov } from '../nav/walkSpawn'
+import type { TourObstacle } from '../nav/tourPath'
+import { makeGround } from './fixtures/ground'
 import type { HomeSpec } from '../model/spec'
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 import { normalizeSpec } from '../builder/normalize'
@@ -36,8 +45,10 @@ export function viewMoves(authored: HomeSpec): { id: string; from: [number, numb
       }
       return d
     }
-    const ok = (x: number, z: number) => rooms.some((q) => inPoly(x, z, q)) && clearance(x, z) >= 0.45
     const [x0, , z0] = v.pos
+    const room = rooms.find((poly) => inPoly(x0, z0, poly))
+    if (!room) continue
+    const ok = (x: number, z: number) => inPoly(x, z, room) && clearance(x, z) >= 0.45
     if (ok(x0, z0)) continue
     let found: [number, number] | null = null
     for (let r = 0.15; r <= 3 && !found; r += 0.15) for (let k = 0; k < 24 && !found; k++) {
@@ -47,4 +58,85 @@ export function viewMoves(authored: HomeSpec): { id: string; from: [number, numb
     if (found) moves.push({ id: v.id, from: [x0, z0], to: found })
   }
   return moves
+}
+
+/** Run walk-camera composition checks against the shell and furniture at the runtime spawn pose. */
+export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
+  const lib = new MaterialLibrary()
+  const ground = makeGround(spec.site)
+  const home = buildHome(spec, lib, ground)
+  const obstacles: TourObstacle[] = []
+  const furniture = await placeFurniture(spec, lib, home, ground, {
+    batch: false, tier: 'medium',
+    onFurnitureBounds(holder, bounds) {
+      holder.updateWorldMatrix(true, false)
+      obstacles.push({ bounds, inverse: holder.matrixWorld.clone().invert(), baseY: holder.position.y })
+    },
+  })
+  home.root.updateMatrixWorld(true)
+  furniture.updateMatrixWorld(true)
+  const subjects: Record<string, Record<string, string>> = {
+    'woodland-modern': { great: 'fire', kitchen: 'krun' },
+    aspen: { great: 'fire', kitchen: 'krun' },
+    'la-rebuild': { great: 'lfire', kitchen: 'krun' },
+    'desert-694': { living: 'sofa', kitchen: 'krun' },
+    'desert-1118': { great: 'living-sofa', kitchen: 'k-run' },
+  }
+  const opaque: THREE.Mesh[] = []
+  for (const root of [home.root, furniture]) root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || [object.material].flat().some((m) => m.transparent || m.name === 'glass')) return
+    opaque.push(object)
+    if (object.geometry.attributes.position.count >= 120) {
+      object.geometry.boundsTree ??= new MeshBVH(object.geometry, { indirect: true })
+      object.raycast = acceleratedRaycast
+    }
+  })
+  const ray = new THREE.Raycaster()
+  ray.firstHitOnly = true
+  const failures: string[] = []
+  for (const view of spec.views.filter((view) => view.mode === 'walk')) {
+    const [x, y, z] = view.pos
+    const floor = y - 1.62
+    const room = home.rooms.find((r) => Math.abs(r.floorY - floor) < 0.4 && pointInPoly(x, z, r.poly))
+    const feet = room?.floorY ?? floor
+    const eye = clearWalkSpawn(new THREE.Vector3(x, feet + 1.62, z), feet, home, obstacles)
+    for (const [format, aspect] of [['phone', 390 / 664], ['desktop', 1280 / 760]] as const) {
+      const camera = new THREE.PerspectiveCamera(walkViewFov(view.fov ?? 50, aspect), aspect, 0.05, 100)
+      camera.position.copy(eye)
+      camera.lookAt(new THREE.Vector3(...view.target))
+      camera.updateMatrixWorld(true)
+      const screen = new THREE.Vector2()
+      let nearHits = 0
+      ray.far = 1
+      for (let j = 0; j < 6; j++) {
+        for (let i = 0; i < 10; i++) {
+          screen.set(-1 + (i + 0.5) * 0.2, -1 + (j + 0.5) * 0.2)
+          ray.setFromCamera(screen, camera)
+          if (ray.intersectObjects(opaque, false).length) nearHits++
+        }
+      }
+      const label = `${view.id} on ${format}`
+      if (nearHits > 6) failures.push(`${label}: ${nearHits}/60 lower-frustum rays hit geometry within 1 m`)
+
+      const id = subjects[spec.id]?.[view.id]
+      const subject = id && furniture.getObjectByName(`item:${id}`)
+      if (!subject) continue
+      const center = new THREE.Box3().setFromObject(subject).getCenter(new THREE.Vector3())
+      const projected = center.clone().project(camera)
+      if (Math.max(Math.abs(projected.x), Math.abs(projected.y), Math.abs(projected.z)) >= 1) {
+        failures.push(`${label}: ${id} is outside the frustum`)
+        continue
+      }
+      ray.far = center.distanceTo(eye)
+      ray.set(eye, center.clone().sub(eye).normalize())
+      const unrelated = opaque.filter((mesh) => {
+        for (let node: THREE.Object3D | null = mesh; node; node = node.parent) if (node === subject) return false
+        return true
+      })
+      const obstruction = ray.intersectObjects(unrelated, false)[0]
+      if (obstruction) failures.push(`${label}: ${id} is occluded by ${obstruction.object.parent?.name || obstruction.object.name}`)
+    }
+  }
+  home.dispose()
+  return failures
 }

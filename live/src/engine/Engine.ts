@@ -7,6 +7,7 @@ import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { ShellLightmaps } from './lightmaps'
 import type { LightmapMesh } from './lightmapFormat'
 import { Post } from './post'
+import './shadowKernel'
 import { LandscapeLights } from './landscapeLights'
 import type { Look } from './looks'
 import { isTouchDevice, pickQuality, type Quality } from './quality'
@@ -28,19 +29,6 @@ import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
 import type { PhotoCamera, PhotoRenderer } from './photo'
 import { photoProfile } from './photoSettings'
 import type { PhotoSettings, PhotoShot } from './photoSettings'
-
-// three r187 rotates its PCF kernel per pixel with interleaved gradient noise (meant to be averaged by TAA); without
-// temporal accumulation that reads as speckled shadow edges and sun patches. Use a fixed tent-weighted 3x3 kernel.
-THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
-  /\/\/ Use IGN to rotate sampling pattern per pixel[\s\S]*?\) \* 0\.2;/,
-  `vec2 st = radius * 0.5 + texelSize * 0.75;
-				shadow = (
-					texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) ) * 4.0 +
-					( texture( shadowMap, vec3( shadowCoord.xy + vec2( st.x, 0.0 ), shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy - vec2( st.x, 0.0 ), shadowCoord.z ) ) +
-					  texture( shadowMap, vec3( shadowCoord.xy + vec2( 0.0, st.y ), shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy - vec2( 0.0, st.y ), shadowCoord.z ) ) ) * 2.0 +
-					texture( shadowMap, vec3( shadowCoord.xy + st, shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy - st, shadowCoord.z ) ) +
-					texture( shadowMap, vec3( shadowCoord.xy + vec2( st.x, - st.y ), shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy + vec2( - st.x, st.y ), shadowCoord.z ) )
-				) * ( 1.0 / 16.0 );`)
 
 export interface EngineEvents {
   onProgress?: (p: number, label: string) => void
@@ -94,6 +82,7 @@ export class Engine {
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
+  private readonly floorBounce = new THREE.HemisphereLight('#423d35', '#fff1e2', 0)
   private timer = new THREE.Clock()
   private raf = 0
   private loadToken = 0
@@ -132,7 +121,7 @@ export class Engine {
     setMaxAnisotropy(Math.min(this.quality.aniso, this.renderer.capabilities.getMaxAnisotropy()))
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
     this.lib = new MaterialLibrary(this.quality.tier !== 'high', this.quality.tier === 'low' && this.quality.msaa === 0)
-    this.scene.add(this.world, this.interiorLights, this.nightFill)
+    this.scene.add(this.world, this.interiorLights, this.nightFill, this.floorBounce)
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
@@ -222,7 +211,8 @@ export class Engine {
       this.post.accum?.reset()
     }
     // Baked diffuse light is already available in empty rooms. Capture probes on demand for the occupied room.
-    const currentRoomOnly = this.quality.tier !== 'high' || this.lightmaps !== null
+    const interiorWalk = this.indoors && this.nav.mode === 'walk'
+    const currentRoomOnly = interiorWalk || this.quality.tier !== 'high' || this.lightmaps !== null
     const probes = this.probes
     const capturePending = probes && !this.hourChangedAt && pending === 0 && this.nav.mode !== 'plan' &&
       (currentRoomOnly ? probes.currentPending : probes.pending)
@@ -230,13 +220,14 @@ export class Engine {
     if (this.shadowsDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowsDirty = false }
     if (!this.comparing && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
       const currentPending = probes.currentPending
-      const hidden = [this.lawnObj, this.vegObj, this.contacts].filter((o): o is THREE.Object3D => !!o)
+      const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce].filter((o): o is THREE.Object3D => !!o)
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
-    const interiorWalk = this.indoors && this.nav.mode === 'walk'
+    // The underside of the ceiling receives warm diffuse light reflected off the floor.
+    this.floorBounce.intensity = interiorWalk ? 0.7 * this.skyBrightness : 0
     this.post.setInterior(interiorWalk)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
-    const target = this.viewExposure(interiorWalk)
+    const target = this.walkExposure(interiorWalk)
     const adaptation = target > this.exposureNow ? 2.2 : 4.5
     if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
@@ -382,6 +373,8 @@ export class Engine {
     this.world.add(furn)
     this.replaceContacts(contacts.mesh)
     this.tourObstacles = contacts.tourObstacles
+    this.nav.setSpawnFurniture(contacts.tourObstacles)
+    if (view.mode === 'walk' && this.nav.mode === 'walk') this.nav.jumpTo(view, { immediate: true })
     progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
@@ -473,8 +466,13 @@ export class Engine {
     this.contacts = mesh
     if (mesh) {
       mesh.visible = this.nav.mode === 'walk'
+      this.updateContactShadows()
       this.world.add(mesh)
     }
+  }
+
+  private updateContactShadows(): void {
+    if (this.contacts) (this.contacts.material as THREE.ShaderMaterial).uniforms.daylight.value = this.skyBrightness
   }
 
   /** fast path for the editor: rebuild only the house + furniture from an edited spec */
@@ -509,6 +507,7 @@ export class Engine {
     this.world.add(furn)
     this.replaceContacts(contacts.mesh)
     this.tourObstacles = contacts.tourObstacles
+    this.nav.setSpawnFurniture(contacts.tourObstacles)
     this.applyModeVisibility(this.nav.mode)
     this.buildLightPool()
     this.refreshRoomLight()
@@ -563,7 +562,11 @@ export class Engine {
   private trackRoom(name: string | null): void {
     const feet = this.camera.position.y - 1.62
     const room = name ? this.home?.rooms.find((r) => r.name === name && Math.abs(r.floorY - feet) < 0.8) : undefined
-    this.roomKey = room ? RoomProbes.key(room) : null
+    const key = room ? RoomProbes.key(room) : null
+    if (key !== this.roomKey) {
+      this.roomKey = key
+      this.fitShadow()
+    }
     this.applyRoomLight()
   }
 
@@ -620,6 +623,7 @@ export class Engine {
     }
     this.clearLightPool()
     this.home = null
+    this.roomKey = null
   }
 
   /** shadow camera hugging the house + near landscape */
@@ -632,16 +636,36 @@ export class Engine {
     this.sun.position.copy(c).addScaledVector(dir, r * 2.2)
     this.sun.target.position.copy(c)
     const cam = this.sun.shadow.camera
+    const room = this.nav.mode === 'walk' && this.home.rooms.find((room) => RoomProbes.key(room) === this.roomKey)
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r
-    if (this.quality.tier === 'low') {
-      // Use the full shadow map for the projected house and its near landscape.
+    cam.near = 0.5; cam.far = r * 4.5
+    // Keep the walk bias in the millimetre range so the near side of a miter
+    // still shades the opposite face close to a join.
+    this.sun.shadow.normalBias = room ? 0.008 : 0.025
+    this.sun.shadow.bias = room ? -0.00015 : -0.0002
+    this.sun.shadow.radius = room ? 1.35 : this.quality.tier === 'high' ? 3.2 : 2.7
+    if (room) {
+      // Crop the receiver region in light space. Preserve the depth of the roof,
+      // nearby walls and landscaping that can cast shadows into that region.
+      const roomBounds = new THREE.Box3()
+      for (const [x, z] of room.poly) {
+        roomBounds.expandByPoint(new THREE.Vector3(x, room.floorY, z))
+        roomBounds.expandByPoint(new THREE.Vector3(x, Math.min(room.floorY + 5, b.max.y), z))
+      }
+      b.copy(roomBounds).expandByScalar(2.5)
+    }
+    if (room || this.quality.tier === 'low') {
       cam.position.copy(this.sun.position)
       cam.lookAt(c)
       cam.updateMatrixWorld()
       b.applyMatrix4(cam.matrixWorldInverse)
       cam.left = b.min.x; cam.right = b.max.x; cam.bottom = b.min.y; cam.top = b.max.y
+      if (room) {
+        const shell = this.home.bounds.clone().applyMatrix4(cam.matrixWorldInverse)
+        cam.near = Math.max(0.5, -shell.max.z - 15)
+        cam.far = -b.min.z + 2
+      }
     }
-    cam.near = 0.5; cam.far = r * 4.5
     cam.updateProjectionMatrix()
     this.sun.shadow.needsUpdate = true
     this.shadowsDirty = true
@@ -656,6 +680,19 @@ export class Engine {
   private viewExposure(interior: boolean): number {
     const gain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.88, this.practicals)
     return this.baseExposure * (interior ? gain : 1)
+  }
+
+  private walkExposure(interior: boolean): number {
+    const daylightGain = interior ? THREE.MathUtils.lerp(1, 3.55, this.skyBrightness) : 1
+    return this.viewExposure(interior) * daylightGain
+  }
+
+  /** Snap the live exposure for stills and visual QA. */
+  settleExposure(): void {
+    this.exposureNow = this.walkExposure(this.indoors && this.nav.mode === 'walk')
+    this.post.exposure.exposure = this.exposureNow
+    this.post.exposure.settle()
+    this.post.accum?.reset()
   }
 
   /** Time of day in local civil hours. */
@@ -697,6 +734,7 @@ export class Engine {
     }
     this.baseExposure = num('exp', look.exposure)
     this.skyBrightness = THREE.MathUtils.smoothstep(elevation, -3, 34)
+    this.updateContactShadows()
     this.lightmaps?.update(this.skyBrightness, this.nav.mode !== 'plan')
     // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
     this.nightFill.intensity = 0.10 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))

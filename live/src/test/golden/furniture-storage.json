@@ -113,15 +113,15 @@
   "byMat": {
    "blackMetal": {
     "meshes": 1,
-    "tris": 168,
-    "verts": 504,
-    "checksum": 352.59000000000003
+    "tris": 144,
+    "verts": 432,
+    "checksum": 305.13800000000003
    },
    "ceramic": {
     "meshes": 1,
-    "tris": 2760,
-    "verts": 8280,
-    "checksum": 3616.216
+    "tris": 2820,
+    "verts": 8460,
+    "checksum": 3752.928
    },
    "counter": {
     "meshes": 1,
@@ -133,7 +133,7 @@
     "meshes": 1,
     "tris": 60,
     "verts": 180,
-    "checksum": 112.423
+    "checksum": 108.541
    }
   },
   "bounds": [

@@ -359,10 +359,19 @@ export function makeFireplace(p: Params, m: FurnMats): THREE.Group {
   parts.push(rbox(pw, fh, wallD, 0.004, -w / 2 + pw / 2, fy + fh / 2, 0, stone))
   parts.push(rbox(pw, fh, wallD, 0.004, w / 2 - pw / 2, fy + fh / 2, 0, stone))
 
-  // firebox shell: recessed black interior box (all faces but the front opening)
-  parts.push(box(fw - 0.004, fh - 0.004, wallD - inset + 0.02, 0, fy + fh / 2, -inset / 2 + 0.001, m.blackMetal))
+  // A recessed lining with a back, two jambs and a lintel. The front remains open.
+  const lining = tinted(m.ceramic, '#2a2623') as THREE.MeshStandardMaterial
+  lining.roughness = 0.92
+  const liningDepth = wallD - inset + 0.02
+  const liningZ = -inset / 2 + 0.001
+  const liningT = 0.012
+  parts.push(box(fw, fh, liningT, 0, fy + fh / 2, liningZ - (liningDepth - liningT) / 2, lining))
+  parts.push(box(fw, liningT, liningDepth, 0, fy + fh - liningT / 2, liningZ, lining))
+  for (const sign of [-1, 1]) {
+    parts.push(box(liningT, fh, liningDepth, sign * (fw - liningT) / 2, fy + fh / 2, liningZ, lining))
+  }
   // interior floor plate 2 mm above the stone edge
-  parts.push(box(fw - 0.006, 0.008, wallD - inset - 0.005, 0, fy + 0.004, -inset / 2 - 0.004, m.blackMetal))
+  parts.push(box(fw - 0.006, 0.008, wallD - inset - 0.005, 0, fy + 0.004, -inset / 2 - 0.004, lining))
   // dark rim lining the opening edges (1 mm proud in z, so no coplanar overlap)
   const rim = 0.03
   const rimZ = wallD / 2 - inset - 0.006
@@ -374,7 +383,7 @@ export function makeFireplace(p: Params, m: FurnMats): THREE.Group {
   parts.push(rbox(w - 0.1, 0.03, 0.24, 0.005, 0, fy - 0.014, wallD / 2 + 0.105, stone))
 
   // bed of small dark pebbles on the firebox floor
-  const pebble = tinted(m.ceramic, '#26262a')
+  const pebble = lining
   const py = fy + 0.004 + 0.007
   for (let i = 0; i < 46; i++) {
     const bx = (rng() - 0.5) * (fw - 0.12)
@@ -385,8 +394,8 @@ export function makeFireplace(p: Params, m: FurnMats): THREE.Group {
   // burner tray plus two rows of flame blades
   const burnerZ = -0.02
   parts.push(rbox(fw - 0.3, 0.014, 0.05, 0.003, 0, fy + 0.012, burnerZ, m.blackMetal))
-  parts.push(flameRow(0, burnerZ + 0.012, fy + 0.018, (fw - 0.34) / 2, 34, 0.06, 0.14, 0.012, rng, m.glow))
-  parts.push(flameRow(0, burnerZ - 0.006, fy + 0.018, (fw - 0.36) / 2, 26, 0.04, 0.1, 0.01, rng, m.glow))
+  parts.push(flameRow(0, burnerZ + 0.012, fy + 0.018, (fw - 0.34) / 2, 34, 0.025, 0.065, 0.012, rng, m.glow))
+  parts.push(flameRow(0, burnerZ - 0.006, fy + 0.018, (fw - 0.36) / 2, 26, 0.016, 0.04, 0.01, rng, m.glow))
 
   return mergeByMaterial(parts, 'fireplace')
 }

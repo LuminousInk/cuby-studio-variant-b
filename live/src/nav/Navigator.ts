@@ -6,7 +6,8 @@ import type { BuiltHome, Collider } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from '../engine/quality'
 import { pointInPoly } from '../builder/geo'
-import type { TourPose } from './tourPath'
+import type { TourObstacle, TourPose } from './tourPath'
+import { clearWalkSpawn, walkViewFov } from './walkSpawn'
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree
@@ -99,6 +100,7 @@ export class Navigator {
   private spec: HomeSpec | null = null
   private walkables: THREE.Mesh[] = []
   private pickables: THREE.Object3D[] = []
+  private spawnFurniture: readonly TourObstacle[] = []
   // input
   private readonly ptrs = new Map<number, Ptr>()
   private p0: Ptr | null = null
@@ -158,6 +160,7 @@ export class Navigator {
 
   setWorld(w: { home: BuiltHome; terrain: THREE.Mesh; spec: HomeSpec }): void {
     this.home = w.home
+    this.spawnFurniture = []
     this.spec = w.spec
     this.walkables = [...w.home.walkables, w.terrain]
     if (!w.terrain.geometry.boundsTree) w.terrain.geometry.computeBoundsTree()
@@ -177,19 +180,26 @@ export class Navigator {
     }
     this.controls.setBoundary(this.lotBoundary)
     this.configureControls(this.mode)
+    if (this.room !== null) {
+      this.room = null
+      this.onRoomChange?.(null)
+    }
+    if (this.mode === 'walk') this.updateRoom()
   }
 
   // ------------------------------------------------------------------------------------------
   // views & modes
   // ------------------------------------------------------------------------------------------
 
+  setSpawnFurniture(furniture: readonly TourObstacle[]): void { this.spawnFurniture = furniture }
+
   /** adapt authored (landscape) views to tall phone screens: widen + pull back so the house still fits */
   fitView(v: ViewSpec): ViewSpec {
     const aspect = this.camera.aspect || 1.6
     if (aspect >= 1.25 || v.mode === 'plan') return v
     const k = 1.25 / aspect
-    const fov = Math.min(v.mode === 'walk' ? 78 : 66, (v.fov ?? 50) * Math.pow(k, 0.42))
-    if (v.mode === 'walk') return { ...v, fov }
+    if (v.mode === 'walk') return { ...v, fov: walkViewFov(v.fov ?? 50, aspect) }
+    const fov = Math.min(66, (v.fov ?? 50) * Math.pow(k, 0.42))
     const p = this.vA.set(v.target[0], v.target[1], v.target[2])
     const off = this.vB.set(v.pos[0], v.pos[1], v.pos[2]).sub(p).multiplyScalar(Math.pow(k, 0.38))
     return { ...v, fov, pos: [p.x + off.x, p.y + off.y, p.z + off.z] }
@@ -311,12 +321,24 @@ export class Navigator {
 
   private startWalkFlight(view: ViewSpec, duration: number, immediate: boolean): void {
     this.controls.enabled = false
-    const toPos = new THREE.Vector3(...view.pos)
+    let toPos = new THREE.Vector3(...view.pos)
+    const floor = this.floorAt(toPos.x, toPos.z, toPos.y - EYE + 0.3)
+    if (floor !== null) {
+      toPos.y = floor + EYE
+      if (this.home) {
+        const clear = clearWalkSpawn(toPos, floor, this.home, this.spawnFurniture)
+        if (clear !== toPos) {
+          const clearFloor = this.floorAt(clear.x, clear.z, floor + 0.25)
+          if (clearFloor !== null && Math.abs(floor - clearFloor) < 0.25) {
+            toPos = clear
+            toPos.y = clearFloor + EYE
+          }
+        }
+      }
+    }
     const dir = this.vA.set(...view.target).sub(toPos)
     const toYaw = Math.atan2(-dir.x, -dir.z)
     const toPitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z))
-    const floor = this.floorAt(toPos.x, toPos.z, toPos.y - EYE + 0.3)
-    if (floor !== null) toPos.y = floor + EYE
     const fromFov = this.camera.getEffectiveFOV()
     const toFov = view.fov ?? fromFov
     this.camera.zoom = 1
