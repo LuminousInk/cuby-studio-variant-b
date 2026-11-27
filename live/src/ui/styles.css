@@ -175,10 +175,8 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
 .photo-stats span { color: var(--muted); }
 
 /* ------------------------------------------------------------------ editor */
-.editor { position: absolute; left: 12px; top: calc(var(--safe-t) + 56px); bottom: calc(var(--safe-b) + 6px); width: min(600px, 48vw); display: flex; flex-direction: column;
+.editor { position: absolute; left: 12px; top: calc(var(--safe-t) + 56px); bottom: calc(var(--safe-b) + 6px); width: var(--editor-width); display: flex; flex-direction: column;
   z-index: 7; overflow: hidden; }
-.mode-edit .card { display: none; }
-@media (min-width: 761px) { .mode-edit .views { display: none; } .mode-edit .bottom { left: auto; right: 16px; transform: none; } }
 .ed-head-actions { display: flex; gap: 4px; }
 .ed-head-actions button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; font-size: 18px; }
 .ed-head-actions button:disabled { opacity: 0.3; }
@@ -260,8 +258,8 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .sw-name { min-width: 0; flex: 1; padding: 0 6px; }
   .sw-title { font-size: 13px; letter-spacing: 0.1em; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
   .actions { gap: 6px; }
-  /* keep info, the time button and share; hide the rest */
-  .actions .act:not(:last-child):not(:first-child):not(.time-btn) { display: none; }
+  /* Keep info, time, edit and share visible on phones. */
+  .actions .act:not(:last-child):not(:first-child):not(.time-btn):not(.edit-btn) { display: none; }
   .act { width: 44px; height: 48px; }
   .card { left: 8px; right: 8px; width: auto; top: calc(var(--safe-t) + 58px); bottom: auto; padding: 10px 14px; }
   .card-title { font-size: 17px; margin: 3px 0 6px; }
@@ -276,8 +274,6 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .design-btn { flex-direction: column; gap: 3px; height: 56px; padding: 0 10px; font-size: 10.5px; justify-content: center; }
   .dock-sep { display: none; }
   .drawer, .photo { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 64vh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
-  .editor { left: 0; right: 0; bottom: 0; top: 34vh; width: auto; border-radius: 18px 18px 0 0; }
-  .ed-canvas { flex-basis: 48%; }
   .collection { padding: calc(var(--safe-t) + 12px) 14px 30px; }
   .grid { grid-template-columns: 1fr; gap: 12px; }
   .grid .home-card:first-child { grid-column: auto; }
@@ -307,3 +303,59 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.38); border-radius: 3px; }
+
+/* Split workspace. The renderer uses this element's actual size for its camera and post passes. */
+.mode-edit { --editor-width: clamp(380px, 54vw, 880px); }
+.mode-edit .stage { left: calc(var(--editor-width) + 24px); width: calc(100% - var(--editor-width) - 24px); }
+.mode-edit .bottom { left: calc(var(--editor-width) + 28px); right: 8px; transform: none; align-items: center; }
+.mode-edit :is(.card, .views) { display: none; }
+.mode-edit .plan-labels { left: calc(var(--editor-width) + 24px); }
+.mode-edit .top .edit-btn { background: var(--glass-strong); }
+.editor { background: linear-gradient(145deg, #324149de, #1b242bea 58%, #222d33ed); }
+.editor .drawer-head { flex: none; min-height: 48px; }
+.ed-heading { white-space: nowrap; }
+.ed-switch { display: none; }
+.ed-tabs { flex: none; padding-top: 6px; }
+.ed-tools { flex: none; }
+.ed-tools button { touch-action: none; }
+.ed-canvas { flex: 1 1 310px; min-height: 130px; background: linear-gradient(145deg, #2b3a418e, #152026ad); border-color: #b5ccd34d; }
+.ed-body { flex: 0 0 clamp(76px, 18%, 128px); min-height: 0; }
+.ed-body:has(> .ed-hint) { padding-top: 5px; padding-bottom: 6px; }
+.ed-body select option, .ed-level option { background: #26333b; color: #fff; }
+.plan-viewport { position: absolute; inset: 0; touch-action: none; outline-offset: -2px; }
+.plan-viewport:focus-visible { outline: 1px solid #b3cad67a; }
+.plan-view-tools { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 1px; border: 1px solid #a6c0c94f; border-radius: 8px; background: #26363ede; }
+.plan-view-tools button { min-width: 31px; height: 30px; font-size: 12px; }
+.plan-view-tools button:hover, .plan-context button:hover { background: #f5f7f521; }
+.plan-context { position: absolute; display: flex; background: #2c3b43ef; white-space: nowrap; }
+.plan-context button { padding: 9px 10px; font-size: 12px; }
+.plan-warning { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); white-space: nowrap; color: #ffc0ab; background: #332d2ceb; border: 1px solid #ffc0ab75; border-radius: 8px; padding: 4px 8px; font-size: 12px; }
+
+@media (max-width: 900px) and (min-width: 761px) {
+  .mode-edit .dock .modes button, .mode-edit .dock .design-btn { padding-inline: 8px; font-size: 10px; }
+}
+
+@media (max-width: 760px) {
+  .mode-edit .stage { left: 0; width: 100%; }
+  .mode-edit .bottom { left: 8px; align-items: stretch; }
+  .mode-edit .plan-labels { left: 0; }
+  .mode-edit.edit-plan :is(.stage, .bottom, .room-label, .joystick, .plan-labels, .hint) { display: none; }
+  .editor { left: 8px; right: 8px; top: calc(var(--safe-t) + 56px); bottom: var(--safe-b); width: auto; border-radius: 14px; }
+  .editor.editor-model { bottom: auto; }
+  .editor-model :is(.ed-tabs, .ed-tools, .ed-canvas, .ed-body) { display: none; }
+  .editor .drawer-head { gap: 4px; padding-inline: 9px; }
+  .ed-heading { font-size: 11px; }
+  .ed-heading svg { display: none; }
+  .ed-head-actions { gap: 1px; }
+  .ed-head-actions button { width: 28px; }
+  .ed-switch { display: flex; flex: none; padding: 2px; border: 1px solid var(--glass-border); border-radius: 9px; }
+  .ed-switch button { width: auto; height: 32px; padding: 5px 8px; font-size: 12px; color: var(--muted); border-radius: 6px; }
+  .ed-switch button[aria-pressed=true] { color: #fff; background: var(--glass-strong); }
+  .ed-tabs { padding-inline: 7px; }
+  .ed-tabs button { padding-inline: 7px; }
+  .ed-level { max-width: 110px; }
+  .ed-tools { padding: 6px 7px; gap: 3px; }
+  .ed-tools button { padding-inline: 7px; letter-spacing: 0; font-size: 11px; }
+  .ed-canvas { margin: 0 7px; }
+  .ed-body { flex-basis: clamp(76px, 16%, 110px); padding-inline: 10px; }
+}
