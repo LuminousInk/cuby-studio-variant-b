@@ -53,6 +53,10 @@ Claude-Session: https://claude.ai/code/session_01LtUtT8LEjf3VH3nkRWyaCt" >/dev/n
 
 sync_main() {  # merge main into the task branch; Codex resolves conflicts if any
   local t=$1 wt=/home/user/wt/$1
+  # untracked copies of files that main now tracks (e.g. helper scripts copied in by hand) would block the merge
+  git -C "$wt" ls-files --others --exclude-standard | while read -r f; do
+    git -C "$MAIN" cat-file -e "main:$f" 2>/dev/null && rm -f "$wt/$f"
+  done
   git -C "$wt" merge -q --no-edit main >>"$N/runner.log" 2>&1 && return 0
   local files; files=$(git -C "$wt" diff --name-only --diff-filter=U)
   [ -z "$files" ] && { git -C "$wt" merge --abort 2>/dev/null; return 1; }
