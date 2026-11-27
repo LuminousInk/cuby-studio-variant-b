@@ -6,7 +6,7 @@ import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
 import { placeFurniture } from '../furniture/catalog'
 import { stats } from '../test/golden'
-import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel } from './batch'
+import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel, StaticBatchCuller } from './batch'
 import { isInstanceBatch } from './instances'
 
 describe('furniture batching', () => {
@@ -73,5 +73,37 @@ describe('furniture batching', () => {
     expect(setBatchLevel(instances)).toBe(true)
     expect(instances.getVisibilityAt(0)).toBeTruthy()
     expect(instances.getVisibilityAt(1)).toBeTruthy()
+  })
+
+  it('trims offscreen furniture parts for the live camera and restores the full batch', () => {
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100)
+    const furniture = new THREE.Group()
+    const material = new THREE.MeshStandardMaterial()
+    for (const x of [-10, 0, 10]) {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(), material)
+      mesh.position.set(x, 0, -3)
+      furniture.add(mesh)
+    }
+    const batch = batchByCluster(furniture, () => 'inside', { keepPartBounds: true })
+    const mesh = batch.children[0] as THREE.Mesh
+    const culler = new StaticBatchCuller()
+
+    culler.cull(camera, batch)
+    expect(mesh.visible).toBe(true)
+    expect(mesh.geometry.drawRange).toEqual({ start: 6, count: 6 })
+    culler.restore()
+    expect(mesh.geometry.drawRange).toEqual({ start: 0, count: Infinity })
+
+    camera.position.x = 5
+    culler.cull(camera, batch)
+    expect(mesh.visible).toBe(false)
+    culler.restore()
+    expect(mesh.visible).toBe(true)
+
+    camera.position.x = 10
+    culler.cull(camera, batch)
+    expect(mesh.geometry.drawRange).toEqual({ start: 12, count: 6 })
+    culler.restore()
+    expect(mesh.geometry.index!.count).toBe(18)
   })
 })
