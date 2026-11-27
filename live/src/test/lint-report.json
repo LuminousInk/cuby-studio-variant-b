@@ -15,79 +15,14 @@
    "msg": "bshower (shower at 13.70, -1.71) stands in the 0.85 m clearance of door 'd-bath2' on wall 'i-e-bath' (opening centre at 12.40, -2.60, 0.80 m wide); move it away from the doorway"
   }
  ],
+ "aspen": [],
  "la-rebuild": [
-  {
-   "rule": "in-wall",
-   "level": "main",
-   "item": "mbed",
-   "wall": "w-master-back",
-   "msg": "mbed (bed at 14.07, -5.50) sticks into wall 'w-master-back'; move it fully inside the room"
-  },
-  {
-   "rule": "covers-opening",
-   "level": "main",
-   "item": "mart",
-   "wall": "w-master-back",
-   "msg": "mart (art at 14.07, -5.99) covers window 'm-back-win' on wall 'w-master-back' (opening spans 0.60–2.00 m along the wall, the art 0.92–2.42); move it to a solid stretch of wall"
-  },
   {
    "rule": "in-wall",
    "level": "main",
    "item": "bshower",
    "wall": "w-back-bath",
    "msg": "bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room"
-  },
-  {
-   "rule": "overlap",
-   "level": "main",
-   "item": "kisl",
-   "msg": "kisl (island at 5.35, -0.75) overlaps lsofa (sofa at 7.10, 0.90)"
-  },
-  {
-   "rule": "overlap",
-   "level": "main",
-   "item": "mbed",
-   "msg": "mbed (bed at 14.07, -5.50) overlaps mns1 (nightstand at 12.90, -5.78)"
-  },
-  {
-   "rule": "overlap",
-   "level": "main",
-   "item": "mbed",
-   "msg": "mbed (bed at 14.07, -5.50) overlaps mns2 (nightstand at 15.25, -5.78)"
-  },
-  {
-   "rule": "overlap",
-   "level": "main",
-   "item": "mdresser",
-   "msg": "mdresser (dresser at 13.30, -2.30) overlaps mchair (model:lounge_chair at 14.10, -2.55)"
-  },
-  {
-   "rule": "blocks-door",
-   "level": "main",
-   "item": "lplant",
-   "wall": "w-front-entry",
-   "msg": "lplant (plantPot at 9.30, 2.85) stands in the 0.85 m clearance of door 'entry' on wall 'w-front-entry' (opening centre at 8.95, 3.20, 1.05 m wide); move it away from the doorway"
-  },
-  {
-   "rule": "blocks-window",
-   "level": "main",
-   "item": "mbed",
-   "wall": "w-master-back",
-   "msg": "mbed (bed at 14.07, -5.50) (top 1.16 m above the floor) stands against window 'm-back-win' (sill 0.90 m) on wall 'w-master-back'; move it to a solid stretch of wall"
-  },
-  {
-   "rule": "blocks-door",
-   "level": "main",
-   "item": "mbed",
-   "wall": "w-master-west",
-   "msg": "mbed (bed at 14.07, -5.50) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-west' (opening centre at 12.41, -4.80, 1.80 m wide); keep at least one 0.9 m lane in front of it open"
-  },
-  {
-   "rule": "blocks-door",
-   "level": "main",
-   "item": "mns1",
-   "wall": "w-master-west",
-   "msg": "mns1 (nightstand at 12.90, -5.78) stands in the 0.85 m clearance of slider 'm-slider' on wall 'w-master-west' (opening centre at 12.41, -4.80, 1.80 m wide); keep at least one 0.9 m lane in front of it open"
   },
   {
    "rule": "blocks-window",
@@ -104,13 +39,6 @@
    "msg": "bvan (vanity at 9.25, -1.15) stands in the 0.60 m clearance of door 'd-bath' on wall 'i-bath-e' (opening centre at 9.95, -1.36, 0.80 m wide); move it away from the doorway"
   },
   {
-   "rule": "blocks-door",
-   "level": "main",
-   "item": "mdresser",
-   "wall": "i-mst-w2",
-   "msg": "mdresser (dresser at 13.30, -2.30) stands in the 0.85 m clearance of door 'd-master' on wall 'i-mst-w2' (opening centre at 12.41, -2.75, 0.85 m wide); move it away from the doorway"
-  },
-  {
    "rule": "circulation",
    "level": "main",
    "wall": "i-bath-e",
@@ -119,52 +47,12 @@
   {
    "rule": "circulation",
    "level": "main",
-   "item": "mbed",
-   "msg": "mbed (bed at 14.07, -5.50) has no walkable side: keep ≥ 0.6 m of open floor along at least one long side of the bed"
-  },
-  {
-   "rule": "circulation",
-   "level": "main",
    "item": "bshower",
    "msg": "bshower (shower at 9.35, -2.95): its front (local +z side, rot 180°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door"
   }
  ],
- "desert-694": [
-  {
-   "rule": "in-wall",
-   "level": "main",
-   "item": "bed",
-   "wall": "i-entry-e",
-   "msg": "bed (bed at 4.19, -1.30) sticks into wall 'i-entry-e'; move it fully inside the room"
-  },
-  {
-   "rule": "overlap",
-   "level": "main",
-   "item": "flamp",
-   "msg": "flamp (floorLamp at -5.70, 2.85) overlaps plant-living (plantPot at -5.75, 2.55)"
-  }
- ],
+ "desert-694": [],
  "desert-1118": [
-  {
-   "rule": "covers-opening",
-   "level": "main",
-   "item": "b3-art",
-   "msg": "b3-art (art at 4.20, 4.04) hangs behind b3-bed (bed at 4.20, 2.41) (art bottom 1.25 m, furniture top 1.16 m); raise the art or move one of them"
-  },
-  {
-   "rule": "in-wall",
-   "level": "main",
-   "item": "b2-bed",
-   "wall": "i-div-bed2",
-   "msg": "b2-bed (bed at 0.20, -3.35) sticks into wall 'i-div-bed2'; move it fully inside the room"
-  },
-  {
-   "rule": "in-wall",
-   "level": "main",
-   "item": "p-urn1",
-   "wall": "w-front-bed3",
-   "msg": "p-urn1 (planterUrn at 5.85, 4.85) sticks into wall 'w-front-bed3'; move it fully inside the room"
-  },
   {
    "rule": "overlap",
    "level": "main",
@@ -172,42 +60,17 @@
    "msg": "ens-vanity (vanity at 4.40, 0.26) overlaps ens-shower (shower at 4.16, 0.00)"
   },
   {
-   "rule": "overlap",
-   "level": "main",
-   "item": "b3-bed",
-   "msg": "b3-bed (bed at 4.20, 2.41) overlaps b3-desk (desk at 5.40, 1.30)"
-  },
-  {
-   "rule": "overlap",
-   "level": "main",
-   "item": "pri-ns1",
-   "msg": "pri-ns1 (nightstand at 2.95, -4.88) overlaps pri-plant (plantPot at 2.70, -4.85)"
-  },
-  {
-   "rule": "blocks-window",
-   "level": "main",
-   "item": "b3-desk",
-   "wall": "w-east-bed3",
-   "msg": "b3-desk (desk at 5.40, 1.30) (top 1.13 m above the floor) stands against window 'b3-east' (sill 0.80 m) on wall 'w-east-bed3'; move it to a solid stretch of wall"
-  },
-  {
    "rule": "blocks-door",
    "level": "main",
    "item": "b2-shower",
    "wall": "i-fm-bath",
-   "msg": "b2-shower (shower at 1.20, 1.15) stands in the 0.85 m clearance of door 'd-bath2' on wall 'i-fm-bath' (opening centre at 1.70, 0.60, 0.70 m wide); move it away from the doorway"
+   "msg": "b2-shower (shower at 1.20, 1.11) stands in the 0.85 m clearance of door 'd-bath2' on wall 'i-fm-bath' (opening centre at 1.70, 0.60, 0.70 m wide); move it away from the doorway"
   },
   {
    "rule": "circulation",
    "level": "main",
    "wall": "i-fm-bath",
    "msg": "door 'd-bath2' on wall 'i-fm-bath' cannot be walked to from the Bath side; clear a path (keep ~0.6 m free walkways)"
-  },
-  {
-   "rule": "circulation",
-   "level": "main",
-   "item": "b2-vanity",
-   "msg": "b2-vanity (vanity at 1.85, 3.30): its front (local +z side, rot 90°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door"
   },
   {
    "rule": "circulation",
@@ -220,12 +83,6 @@
    "level": "main",
    "item": "ens-toilet",
    "msg": "ens-toilet (toilet at 5.74, 0.00): its front (local +z side, rot -90°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door"
-  },
-  {
-   "rule": "circulation",
-   "level": "main",
-   "item": "pri-dresser",
-   "msg": "pri-dresser (dresser at 2.70, -2.90): its front (local +z side, rot 90°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door"
   }
  ]
 }

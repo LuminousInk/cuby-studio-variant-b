@@ -1,5 +1,6 @@
 import './domStub'
 import * as THREE from 'three'
+import { existsSync, readFileSync } from 'node:fs'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 import { lintHome, type ItemBounds, type Violation } from '../model/lint'
 import { MaterialLibrary } from '../engine/materials'
@@ -10,7 +11,7 @@ import { makeGround } from './fixtures/ground'
 import type { FurnMats, Generator, Params } from '../furniture/kit'
 import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
-import { footprintOf } from '../editor/footprints'
+import { modelPlacement } from '../furniture/modelPlacement'
 
 // Runs the layout lint against the real builder (floor heights) and the real furniture generators (item bounds).
 // generators are discovered directly (not via furniture/catalog.ts) so this harness stays independent of catalog edits
@@ -19,7 +20,63 @@ for (const mod of Object.values(import.meta.glob('../furniture/procedural/*.ts',
   for (const [name, fn] of Object.entries(mod)) if (name.startsWith('make') && typeof fn === 'function') GENERATORS.set(name.slice(4, 5).toLowerCase() + name.slice(5), fn as Generator)
 export const makeItem = (type: string, p: Params, m: FurnMats): THREE.Group | null => { const g = GENERATORS.get(type); return g ? g(p, m) : null }
 export const furnitureTypes = (): string[] => [...GENERATORS.keys()].sort()
-const MODEL_HEIGHT: Record<string, number> = { 'model:lounge_chair': 0.8, 'model:aircon': 0.95 }
+const modelBoxes = new Map<string, THREE.Box3 | null>()
+type ModelNode = {
+  children?: number[]
+  mesh?: number
+  matrix?: number[]
+  translation?: [number, number, number]
+  rotation?: [number, number, number, number]
+  scale?: [number, number, number]
+}
+const NORMALIZED_DIVISORS: Record<number, number> = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }
+type ModelGeometry = {
+  scene?: number
+  scenes: { nodes: number[] }[]
+  nodes: ModelNode[]
+  meshes: { primitives: { attributes: { POSITION: number } }[] }[]
+  accessors: { min: [number, number, number]; max: [number, number, number]; normalized?: boolean; componentType: number }[]
+}
+
+/** Real local bounds for directly placed glTF models, using position extrema and node transforms. */
+export function modelBox(type: string, params?: FurnitureItem['p']): THREE.Box3 | null {
+  const source = sourceModelBox(type)
+  if (!source) return null
+  const transform = modelPlacement({ id: '', type, x: 0, z: 0, p: params }, source)
+  return transform ? source.clone().applyMatrix4(transform) : source
+}
+
+function sourceModelBox(type: string): THREE.Box3 | null {
+  if (modelBoxes.has(type)) return modelBoxes.get(type) ?? null
+  const name = type.slice('model:'.length)
+  if (!/^[a-z0-9_-]+$/i.test(name)) return null
+  const file = new URL(`../../public/assets/models/${name}.json`, import.meta.url)
+  if (!existsSync(file)) return null
+  const gltf = JSON.parse(readFileSync(file, 'utf8')) as ModelGeometry
+  const bounds = new THREE.Box3()
+  const visit = (id: number, parent: THREE.Matrix4) => {
+    const node = gltf.nodes[id]
+    const local = node.matrix ? new THREE.Matrix4().fromArray(node.matrix) : new THREE.Matrix4().compose(
+      new THREE.Vector3(...(node.translation ?? [0, 0, 0])),
+      new THREE.Quaternion(...(node.rotation ?? [0, 0, 0, 1])),
+      new THREE.Vector3(...(node.scale ?? [1, 1, 1])),
+    )
+    const world = local.premultiply(parent)
+    if (node.mesh !== undefined) for (const { attributes } of gltf.meshes[node.mesh].primitives) {
+      const { min, max, normalized, componentType } = gltf.accessors[attributes.POSITION]
+      const divisor = normalized ? NORMALIZED_DIVISORS[componentType] ?? 1 : 1
+      const point = ([x, y, z]: [number, number, number]) => normalized
+        ? new THREE.Vector3(Math.max(-1, x / divisor), Math.max(-1, y / divisor), Math.max(-1, z / divisor))
+        : new THREE.Vector3(x, y, z)
+      bounds.union(new THREE.Box3(point(min), point(max)).applyMatrix4(world))
+    }
+    for (const child of node.children ?? []) visit(child, world)
+  }
+  for (const id of gltf.scenes[gltf.scene ?? 0].nodes) visit(id, new THREE.Matrix4())
+  const result = bounds.isEmpty() ? null : bounds
+  modelBoxes.set(type, result)
+  return result
+}
 
 export function lintSpec(authored: HomeSpec): Violation[] {
   return lintContext(authored).lint()
@@ -47,14 +104,9 @@ export function lintContext(authored: HomeSpec): LintContextFor {
   const bounds = (it: FurnitureItem): ItemBounds | null => {
     const key = it.type + JSON.stringify(it.p ?? {})
     if (cache.has(key)) return cache.get(key) ?? null
-    let b: ItemBounds | null = null
-    if (it.type.startsWith('model:')) {
-      const [w, d] = footprintOf(it.type, it.p ?? {})
-      b = { min: [-w / 2, 0, -d / 2], max: [w / 2, MODEL_HEIGHT[it.type] ?? 0.8, d / 2] }
-    } else {
-      const obj = makeItem(it.type, (it.p ?? {}) as Params, mats)
-      if (obj) { const box = new THREE.Box3().setFromObject(obj); b = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] } }
-    }
+    const obj = it.type.startsWith('model:') ? null : makeItem(it.type, (it.p ?? {}) as Params, mats)
+    const box = it.type.startsWith('model:') ? modelBox(it.type, it.p) : obj && new THREE.Box3().setFromObject(obj)
+    const b: ItemBounds | null = box ? { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] } : null
     cache.set(key, b)
     return b
   }

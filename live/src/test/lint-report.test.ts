@@ -8,4 +8,4 @@ it('writes the layout lint report', () => {
   const out: Record<string, unknown> = {}
   for (const h of HOMES) out[h.id] = lintSpec(h)
   writeFileSync(new URL('./lint-report.json', import.meta.url), JSON.stringify(out, null, 1))
-})
+}, 60000)

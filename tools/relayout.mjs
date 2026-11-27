@@ -1,82 +1,120 @@
-// Re-lays-out the furniture of chosen rooms of one home with the floor-object layout solver
-// (live/src/layout: a TypeScript port of Holodeck's DFS solver + per-room-kind interior-design templates) and writes the
-// result back into the home's spec file — its `furniture` array only.
-//
-//   node tools/relayout.mjs <homeId> [--rooms great,master|all] [--seeds 1,2,3] [--ms 2500] [--dry] [--force room,...]
-//
-// The solving and ranking run inside vitest (src/test/relayout.test.ts) because they need the real furniture
-// generators for item bounds and the real layout lint for ranking; a room's new layout is accepted only when the
-// home's lint count does not get worse (--force accepts the named rooms anyway, for review). The report with
-// before/after ASCII room maps goes to tools/logs/relayout-<homeId>.json / .md. The spec file is re-read right before
-// it is written and only its furniture array is replaced (other tools edit other parts of the same file), then the
-// home's brief test refreshes docs/layout/<id>.md, src/test/lint-<id>.json and src/test/furniture-<id>.json.
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+// Preview a room layout with node tools/relayout.mjs <home> --rooms <id,...> --dry.
+// Read the printed report's before/after plans before writing the selected rooms.
+import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { mkdtemp, readFile, rename, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { parseArgs } from 'node:util'
 
-const ROOT = new URL('../live/', import.meta.url).pathname
-const LOGS = new URL('./logs/', import.meta.url).pathname
-const FILES = { 'woodland-modern': 'woodland', 'la-rebuild': 'laRebuild', 'desert-694': 'desertOne', 'desert-1118': 'desertThree' }
-const args = process.argv.slice(2)
-const home = args[0]
-const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1] }
-const flag = (k) => args.includes('--' + k)
-if (!home || !FILES[home]) { console.error(`usage: node tools/relayout.mjs <${Object.keys(FILES).join('|')}> [--rooms a,b|all] [--dry]`); process.exit(2) }
-const specPath = join(ROOT, 'src/model/homes', `${FILES[home]}.ts`)
-
-// ---- spec file editing (same format as tools/layoutfix.mjs) ------------------------------------------------
-function furnitureSpan(src) {
-  const k = src.indexOf('furniture: [')
-  if (k < 0) throw new Error('no furniture array in spec')
-  const start = src.indexOf('[', k)
-  let depth = 0, quote = null
-  for (let i = start; i < src.length; i++) {
-    const ch = src[i]
-    if (quote) { if (ch === '\\') { i++; continue } if (ch === quote) quote = null; continue }
-    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue }
-    if (ch === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); continue }
-    if (ch === '[') depth++
-    else if (ch === ']' && --depth === 0) return [start, i + 1]
-  }
-  throw new Error('unbalanced furniture array')
-}
-const key = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`)
-const lit = (v) => typeof v === 'string' ? `'${v.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
-  : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : typeof v === 'boolean' ? String(v)
-  : Array.isArray(v) ? `[${v.map(lit).join(', ')}]`
-  : `{ ${Object.entries(v).filter(([, x]) => x !== undefined && x !== null).map(([k, x]) => `${key(k)}: ${lit(x)}`).join(', ')} }`
-const ORDER = ['id', 'type', 'x', 'z', 'y', 'rot', 'level', 'p']
-const tidy = (it) => Object.fromEntries([...ORDER.filter((k) => k in it && it[k] !== undefined).map((k) => [k, it[k]]), ...Object.entries(it).filter(([k]) => !ORDER.includes(k))])
-const formatItems = (items, indent) => '[\n' + items.map((it) => `${indent}  ${lit(tidy(it))},`).join('\n') + `\n${indent}]`
-async function writeFurniture(items) {
-  const src = await readFile(specPath, 'utf8') // re-read right before writing: other tools edit the same file
-  const [a, b] = furnitureSpan(src)
-  const indent = src.slice(src.lastIndexOf('\n', a) + 1).match(/^\s*/)[0]
-  await writeFile(specPath, src.slice(0, a) + formatItems(items, indent) + src.slice(b))
+const root = fileURLToPath(new URL('../live/', import.meta.url))
+const require = createRequire(join(root, 'package.json'))
+const { parseSync } = require('rolldown/utils')
+const files = { 'woodland-modern': 'woodland', 'la-rebuild': 'laRebuild', 'desert-694': 'desertOne', 'desert-1118': 'desertThree' }
+const { values, positionals: [home] } = parseArgs({ allowPositionals: true, options: {
+  rooms: { type: 'string', default: 'all' },
+  seeds: { type: 'string', default: '1,2,3' },
+  ms: { type: 'string', default: '2500' },
+  dry: { type: 'boolean' },
+  apply: { type: 'string' },
+  'allow-drop': { type: 'boolean' },
+} })
+if (!Object.hasOwn(files, home) || !values.rooms.trim() || !values.seeds.split(',').every((s) => /^-?\d+$/.test(s) && Number.isSafeInteger(Number(s)))
+  || (values.apply && values.dry) || !Number.isFinite(Number(values.ms)) || Number(values.ms) < 1) {
+  console.error(`Usage: node tools/relayout.mjs <${Object.keys(files).join('|')}> [--rooms id,level/id|all] [--seeds 1,2,3] [--ms 2500] [--dry] [--allow-drop] [--apply report.json]`)
+  process.exit(2)
 }
 
-const run = (cmd, a, env = {}) => new Promise((res) => execFile(cmd, a, { cwd: ROOT, maxBuffer: 1 << 26, timeout: 900000, env: { ...process.env, ...env } }, (e, so, se) => res({ code: e ? e.code ?? 1 : 0, out: (so || '') + (se || '') })))
-
-await mkdir(LOGS, { recursive: true })
-const out = join(LOGS, `relayout-${home}.json`)
-const r = await run('npx', ['vitest', 'run', 'src/test/relayout.test.ts'], {
-  RELAYOUT_HOME: home, RELAYOUT_ROOMS: opt('rooms', 'all'), RELAYOUT_OUT: out,
-  RELAYOUT_SEEDS: opt('seeds', '1,2,3'), RELAYOUT_MS: opt('ms', '2500'), RELAYOUT_FORCE: opt('force', ''),
+const specPath = join(root, 'src/model/homes', `${files[home]}.ts`)
+const source = await readFile(specPath, 'utf8')
+const reportDir = await mkdtemp(join(tmpdir(), `cuby-relayout-${home}-`))
+const reportPath = values.apply ?? join(reportDir, 'report.json')
+const sourceHash = createHash('sha256').update(source).digest('hex')
+const run = (args, env = {}) => promisify(execFile)('npx', ['vitest', 'run', ...args], {
+  cwd: root, env: { ...process.env, ...env }, timeout: 900000, maxBuffer: 1 << 22,
 })
-if (r.code !== 0) { console.error(r.out.slice(-4000)); process.exit(1) }
-const rep = JSON.parse(await readFile(out, 'utf8'))
-const md = [`# Relayout ${home}: lint ${rep.before} → ${rep.after}`, '']
-for (const room of rep.rooms) {
-  md.push(`## ${room.name} (${room.kind}) — ${room.accepted ? 'ACCEPTED' : 'kept as it was'}`, '',
-    `lint (home) ${room.before.home} → ${room.after?.home ?? '-'}; this room ${room.before.room.length} → ${room.after?.room.length ?? '-'}; walkable ${room.before.walk} → ${room.after?.walk ?? '-'}; ${room.candidates} candidates in ${room.ms} ms`, '',
-    ...room.notes.map((n) => `- ${n}`), ...(room.after?.room ?? []).map((v) => `- remaining: ${v}`), '', 'Before:', room.mapBefore, '', 'After:', room.mapAfter, '')
-  console.log(`[${home}] ${room.room}: ${room.accepted ? 'accepted' : 'kept'} (home ${room.before.home} → ${room.after?.home ?? '-'}, room ${room.before.room.length} → ${room.after?.room.length ?? '-'})${room.notes.length ? '\n    ' + room.notes.join('\n    ') : ''}`)
+
+function literal(value) {
+  if (typeof value === 'string') return `'${value.replace(/['\\]/g, '\\$&').replace(/\r/g, '\\r').replace(/\n/g, '\\n')}'`
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(literal).join(', ')}]`
+  return `{ ${Object.entries(value).map(([k, v]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : literal(k)}: ${literal(v)}`).join(', ')} }`
 }
-await writeFile(join(LOGS, `relayout-${home}.md`), md.join('\n'))
-if (flag('dry')) { console.log(`[${home}] dry run: lint ${rep.before} → ${rep.after}; spec not written (report in ${out})`); process.exit(0) }
-if (!rep.rooms.some((x) => x.accepted)) { console.log(`[${home}] nothing accepted; spec unchanged`); process.exit(0) }
-await writeFurniture(rep.furniture)
-const b = await run('npx', ['vitest', 'run', `src/test/brief-${home}.test.ts`])
-if (b.code !== 0) { console.error(b.out.slice(-3000)); process.exit(1) }
-const v = JSON.parse(await readFile(join(ROOT, `src/test/lint-${home}.json`), 'utf8'))
-console.log(`[${home}] wrote ${rep.furniture.length} items to ${specPath}; lint ${rep.before} → ${v.length}`)
+
+function rewriteFurniture(result, original) {
+  const { program, errors } = parseSync(specPath, source)
+  if (errors.length) throw new Error(errors.map((error) => error.message).join('\n'))
+  const spec = program.body.flatMap((node) => node.declaration?.declarations ?? [])
+    .find((decl) => decl.id.name === files[home])?.init
+  const property = (object, key) => object?.type === 'ObjectExpression'
+    ? object.properties.find((node) => node.type === 'Property' && (node.key.name ?? node.key.value) === key)?.value
+    : undefined
+  const array = property(spec, 'furniture')
+  if (array?.type !== 'ArrayExpression') throw new Error('Expected a literal furniture array in the home spec')
+  const before = new Map(original.map((item) => [item.id, item]))
+  const after = new Map(result.map((item) => [item.id, item]))
+  const edits = []
+  for (const element of array.elements) {
+    const id = property(element, 'id')?.value
+    if (typeof id !== 'string' || !before.has(id)) throw new Error('Expected a literal furniture item with a unique id')
+    const next = after.get(id)
+    const a = element.start
+    const b = !next && source[element.end] === ',' ? element.end + 1 : element.end
+    if (JSON.stringify(next) !== JSON.stringify(before.get(id))) edits.push({ a, b, text: next ? literal(next) : '' })
+    before.delete(id)
+    after.delete(id)
+  }
+  if (before.size || after.size) throw new Error('Furniture ids in the source changed during layout')
+  return edits.reduceRight((text, { a, b, text: value }) => text.slice(0, a) + value + text.slice(b), source)
+}
+
+async function save(text) {
+  const staged = `${specPath}.relayout-${process.pid}`
+  await writeFile(staged, text)
+  await rename(staged, specPath)
+}
+
+try {
+  if (!values.apply) await run(['src/test/relayout.test.ts'], {
+    RELAYOUT_HOME: home, RELAYOUT_ROOMS: values.rooms, RELAYOUT_OUT: reportPath,
+    RELAYOUT_SEEDS: values.seeds, RELAYOUT_MS: values.ms, RELAYOUT_ALLOW_DROP: values['allow-drop'] ? '1' : '0',
+  })
+  const rep = JSON.parse(await readFile(reportPath, 'utf8'))
+  if (values.apply && (rep.home !== home || rep.sourceHash !== sourceHash)) throw new Error('Spec changed since the report was generated. Run a new preview.')
+  if (!values.apply) await writeFile(reportPath, JSON.stringify({ ...rep, sourceHash }, null, 1))
+  const md = [`# Relayout ${home} · lint ${rep.before} → ${rep.after}`, '']
+  for (const room of rep.rooms) {
+    const decision = room.accepted ? 'Selected' : 'Kept original'
+    md.push(`## ${room.name} · ${decision}`, '',
+      `Lint ${room.before.room.length} → ${room.after?.room.length ?? '—'} · Walkable ${room.before.walk} → ${room.after?.walk ?? '—'} · Design gain ${room.after?.designGain ?? '—'}`, '',
+      ...room.notes.map((n) => `- ${n}`), '', '### Before', room.mapBefore, '', '### Candidate', room.mapAfter, '')
+    console.log(`[${home}] ${room.room}: ${decision.toLowerCase()}. Room lint ${room.before.room.length} → ${room.after?.room.length ?? '—'}`)
+  }
+  const maps = join(reportDir, 'rooms.md')
+  await writeFile(maps, md.join('\n'))
+  console.log(`[${home}] lint ${rep.before} → ${rep.after}. Review ${maps} (JSON ${reportPath})`)
+  if (!values.dry && rep.rooms.some((room) => room.accepted)) {
+    const next = rewriteFurniture(rep.furniture, rep.original)
+    if (await readFile(specPath, 'utf8') !== source) throw new Error('Spec changed during layout. Run the tool again.')
+    const brief = [`src/test/brief-${home}.test.ts`]
+    await save(next)
+    try {
+      await run(brief)
+      const violations = JSON.parse(await readFile(join(root, `src/test/lint-${home}.json`), 'utf8'))
+      if (violations.length !== rep.after) throw new Error(`Written spec linted at ${violations.length}; expected ${rep.after}`)
+    } catch (err) {
+      if (await readFile(specPath, 'utf8') === next) {
+        await save(source)
+        await run(brief)
+      }
+      throw err
+    }
+    console.log(`[${home}] updated ${specPath}`)
+  }
+} catch (err) {
+  console.error((err.stdout ?? '') + (err.stderr ?? '') || err.message)
+  process.exitCode = 1
+}
