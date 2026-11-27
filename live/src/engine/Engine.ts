@@ -18,6 +18,7 @@ import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
 import { roomCeilingAt } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
+import { pathSides } from '../landscape/groundMaterial'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
@@ -413,8 +414,14 @@ export class Engine {
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     const mobile = this.mobileRenderer ? { renderer: this.mobileRenderer, low: this.quality.tier === 'low' } : undefined
     try {
+      const platforms = spec.platforms ?? []
+      const circulation = platforms.flatMap((p) => (p.stairs ?? []).map(({ from, to, width }) => {
+        const [left, right] = pathSides([from, to], width / 2)
+        return [...left, ...right.reverse()]
+      }))
       const planting = {
-        ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest,
+        ground: this.ground, lawnAt: this.terrain.lawnAt, clear: [...this.home.rooms.map((r) => r.poly), ...platforms.map((p) => p.poly)],
+        circulation, roofHeight: this.home.bounds.max.y, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
         exteriorViews: spec.views.filter((v) => v.mode === 'orbit'),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),

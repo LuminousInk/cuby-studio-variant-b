@@ -1,5 +1,6 @@
 import '../test/domStub'
 import { readFileSync } from 'node:fs'
+import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildHome } from '../builder/buildHome'
 import { placeFurniture } from '../furniture/catalog'
@@ -11,6 +12,9 @@ import type { LightmapMesh } from './lightmapFormat'
 import { MaterialLibrary } from './materials'
 
 const path = new URL('../../public/assets/lightmaps/', import.meta.url)
+const renderer = {
+  getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
+} as unknown as WebGLRenderer
 
 describe('shipped daylight atlases', () => {
   beforeEach(() => {
@@ -28,6 +32,7 @@ describe('shipped daylight atlases', () => {
     it.each([
       { mode: 'baking fixtures', options: { bakeOnly: true } },
       { mode: 'loading staged furniture', options: { lightmaps: true } },
+      { mode: 'loading compact furniture', options: { lightmaps: true, tier: 'low' as const, renderer } },
     ])(`matches every indexed triangle of ${spec.id} when $mode`, async ({ options }) => {
       const signal = new AbortController().signal
       const manifest = await fetchLightmapManifest(spec, signal)
@@ -37,9 +42,10 @@ describe('shipped daylight atlases', () => {
       expect(size).toBeLessThanOrEqual(1_500_000)
       const ground = makeGround(spec.site)
       const lib = new MaterialLibrary()
+      lib.furn(true)
       lib.applyFinishes(spec.finishes)
       const home = buildHome(spec, lib, ground, true)
-      const furniture = await placeFurniture(spec, lib, home, ground, options)
+      const furniture = await placeFurniture(spec, lib, home, ground, { ...options, configurableKitchen: true })
       const receivers = [...home.lightmapMeshes,
         ...furniture.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
       for (const mesh of home.lightmapMeshes) mesh.geometry.computeBoundsTree({ indirect: true })

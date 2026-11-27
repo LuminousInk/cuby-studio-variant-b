@@ -31,15 +31,24 @@ export const woodland: HomeSpec = {
       { x: 0.5, z: -1, rx: 19, rz: 9.5, h: 0.42 }, // house pad
       { x: -1.6, z: 6.9, rx: 5.6, rz: 3.0, h: 0.62 }, // rock garden berm in front of the terrace
       { x: -10, z: 6.4, rx: 4.2, rz: 2.0, h: 0.28 },
+      { x: 12.8, z: 13.3, rx: 10.5, rz: 5.3, h: 0.51, rot: 18 },
+      { x: -20.5, z: 18.5, rx: 8.8, rz: 5.1, h: 0.65, rot: -18 },
+      { x: -19, z: -20, rx: 12.8, rz: 6.9, h: 1.35, rot: -34 },
+    ],
+    turf: [
+      [[-19, 6], [-17, -2], [-10, -7], [7, -8.5], [17, -5], [21.5, 0.8], [19, 9],
+        [13, 15.6], [6, 19], [-3, 19.4], [-11, 16.4], [-19.5, 12.2], [-24, 11.6]],
     ],
     beds: [
       { id: 'rock-garden', poly: [[-6.4, 6.6], [2.6, 6.6], [3.4, 8.4], [1.6, 10.2], [-2.2, 10.9], [-5.6, 10.2], [-7.2, 8.4]], ground: 'mulch', density: 0.85, plants: ['agave', 'aloe', 'grassPlume', 'lavender', 'succulent', 'rosemary', 'grass', 'birdOfParadise'], rocks: 11 },
       { id: 'porch-bed', poly: [[-13.6, 5.7], [-5.3, 5.7], [-5.3, 6.6], [-7.2, 7.2], [-12.4, 7.0], [-13.6, 6.6]], ground: 'mulch', density: 0.6, plants: ['birdOfParadise', 'aloe', 'grassPlume', 'lavender', 'agave'], rocks: 4 },
-      { id: 'east-bed', poly: [[2.7, 3.5], [8.4, 3.5], [8.4, 4.4], [2.7, 4.4]], ground: 'pebbles', density: 0.45, plants: ['rosemary', 'lavender', 'grassPlume', 'succulent'], rocks: 2 },
-      { id: 'wing-bed', poly: [[8.5, 2.7], [15.1, 2.7], [15.1, 3.6], [8.5, 3.6]], ground: 'mulch', density: 0.5, plants: ['agave', 'succulent', 'grassPlume', 'rosemary'], rocks: 2 },
+      { id: 'east-bed', poly: [[2.7, 3.5], [8.4, 3.5], [8.4, 4.6], [6.2, 5.1], [2.7, 5.0]], ground: 'pebbles', density: 0.54, plants: ['rosemary', 'lavender', 'grassPlume', 'succulent'], rocks: 2 },
+      { id: 'wing-bed', poly: [[8.5, 2.7], [15.1, 2.7], [15.1, 4.0], [12.0, 4.4], [8.5, 4.4]], ground: 'mulch', density: 0.54, plants: ['agave', 'succulent', 'grassPlume', 'rosemary'], rocks: 2 },
     ],
     paths: [
-      { id: 'stepping', pts: [[-14.9, 4.4], [-15.6, 6.8], [-14.6, 9.4], [-12.2, 11.6], [-9, 13.2]], width: 0.75, kind: 'stepping' },
+      { id: 'porch-walk', pts: [[-15.05, 4.35], [-15.9, 4.35], [-15.65, 6.65], [-14.9, 8.9], [-15, 11.6], [-17, 14.25],
+        [-20, 16.1], [-21.8, 17.8], [-23.6, 17.8]], width: 1.25, kind: 'gravel' },
+      { id: 'porch-arrival', pts: [[-25.05, 16], [-25.05, 17.8], [-25.05, 20], [-28.8, 21.6], [-34, 22]], width: 2.9, kind: 'gravel' },
     ],
     trees: [
       { species: 'olive', x: -12.5, z: 19.5, scale: 1.05, rot: 40 },
@@ -49,7 +58,7 @@ export const woodland: HomeSpec = {
       { species: 'palm', x: -19.6, z: 11.4, scale: 0.8, rot: 20 },
       { species: 'eucalyptus', x: -19, z: -6, scale: 0.95 },
       { species: 'stonePine', x: -9, z: -13, scale: 0.92, rot: 90 },
-      { species: 'oak', x: 3, z: -14, scale: 0.95, rot: 33 },
+      { species: 'oak', x: 3, z: -15.6, scale: 0.95, rot: 33 },
       { species: 'eucalyptus', x: 14, z: -12, scale: 1.0, rot: 200 },
       { species: 'stonePine', x: 22, z: -4, scale: 0.9, rot: 270 },
       { species: 'kingPalm', x: 19.5, z: 6.5, scale: 1.0, rot: 10 },

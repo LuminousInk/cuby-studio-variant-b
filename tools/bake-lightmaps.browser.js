@@ -33,6 +33,7 @@ window.bakeLightmaps = async (ids, options) => {
   const skyScene = new THREE.Scene()
   const sky = new Atmosphere(renderer, skyScene, null, 64)
   const lib = new MaterialLibrary()
+  lib.furn(true)
   await sky.ready
   try {
     for (const spec of homes) await bakeHome(renderer, sky, skyScene, lib, spec, options)
@@ -47,7 +48,7 @@ async function bakeHome(renderer, atmosphere, skyScene, lib, spec, { samples, de
   lib.applyFinishes(spec.finishes)
   const ground = makeGround(spec.site)
   const home = buildHome(spec, lib, ground, true)
-  const fixtures = await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true })
+  const fixtures = await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
   const receivers = [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)]
   atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
   atmosphere.setHour(12)

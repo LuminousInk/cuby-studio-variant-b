@@ -90,7 +90,7 @@ export function instanceScrub(list: ScrubClump[], msaa: boolean, compact: boolea
     scale.set(p.scale * (0.7 + rnd() * 0.65), p.scale * (0.75 + rnd() * 0.62), p.scale)
     mesh.setMatrixAt(i, matrix.compose(position.set(p.x, p.y, p.z), rotation, scale))
     const value = 0.61 + rnd() * 0.55
-    mesh.setColorAt(i, colour.setRGB(value * (0.91 + rnd() * 0.19), value, value * (0.79 + rnd() * 0.26)))
+    mesh.setColorAt(i, colour.setRGB(value * (0.67 + rnd() * 0.15), value * 0.81, value * (0.53 + rnd() * 0.23)))
   }
   mesh.computeBoundingSphere()
   return mesh

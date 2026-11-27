@@ -4,7 +4,7 @@ import type { GradeArea, PathSpec, PlantBed, SiteSpec, V2, ViewSpec } from '../m
 import { pbr, type MaterialLibrary } from '../engine/materials'
 import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import { OceanMaterial } from './ocean'
-import { coastalHeight, makeCoast } from './coastalSite'
+import { coastalHeight, coastalShoulder, makeCoast } from './coastalSite'
 import { buildNeighbours } from './siteContext'
 import { coastalGround, colorPhotoGround, makeGroundMask, pathSides, segmentDistance } from './groundMaterial'
 import type { GroundContact } from './groundMaterial'
@@ -39,7 +39,7 @@ export function makeGround(site: SiteSpec): GroundFn {
     }
     const d = Math.hypot(x, z)
     const far = THREE.MathUtils.smoothstep(d, 22, 60)
-    const natural = h + vnoise(x, z) * (0.12 + far * 0.9) + hillside(site, x, z)
+    const natural = h + vnoise(x, z) * (0.12 + far * 0.9) + hillside(site, x, z) + (coast ? coastalShoulder(coast, x, z) : 0)
     const shaped = grading ? graded(grading, natural, x, z) : natural
     return coast ? coastalHeight(coast, x, z, shaped, sea) : shaped
   }

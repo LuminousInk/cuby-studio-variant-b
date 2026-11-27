@@ -3,6 +3,7 @@ import { Billboard, Tree, TreePreset } from '@dgreenheck/ez-tree'
 import { mulberry } from '../builder/geo'
 import { windUniforms } from './lawn'
 import { LEAF_ALPHA } from './treeTextures'
+import type { ClearsPlanting } from './plantingClearance'
 
 type BranchOptions = Tree['options']['branch']
 type LeafOptions = Tree['options']['leaves']
@@ -284,7 +285,8 @@ function styleLeaves(geo: THREE.BufferGeometry, height: number, seed: number, bi
 
 interface Placement { x: number; y: number; z: number; rot: number; scale: number }
 
-export function instanceSpecimenTrees(species: Species, placements: Placement[], detail: Detail, alphaToCoverage: boolean, tintRng?: () => number): THREE.Group {
+export function instanceSpecimenTrees(species: Species, placements: Placement[], detail: Detail, alphaToCoverage: boolean,
+  tintRng?: () => number, clears?: ClearsPlanting): THREE.Group {
   const { variants, bark, foliage } = treeBatch(species, detail, alphaToCoverage)
   const group = new THREE.Group()
   group.name = `trees:${species}:${detail}`
@@ -300,19 +302,23 @@ export function instanceSpecimenTrees(species: Species, placements: Placement[],
     const leaves = new THREE.InstancedMesh(geometry.leaves, foliage, list.length)
     branches.name = `${species}:branches:${variant}`
     leaves.name = `${species}:leaves:${variant}`
-    list.forEach((placement, i) => {
+    let count = 0
+    for (const placement of list) {
       transform.position.set(placement.x, placement.y, placement.z)
       transform.rotation.y = placement.rot
       transform.scale.setScalar(placement.scale)
       transform.updateMatrix()
-      branches.setMatrixAt(i, transform.matrix)
-      leaves.setMatrixAt(i, transform.matrix)
       const brightness = 0.92 + random() * 0.16
       color.setRGB(brightness * (0.96 + random() * 0.08), brightness, brightness * (0.96 + random() * 0.08))
-      leaves.setColorAt(i, color)
-    })
+      if (clears && (!clears(geometry.branches, transform.matrix) || !clears(geometry.leaves, transform.matrix, 0.35))) continue
+      branches.setMatrixAt(count, transform.matrix)
+      leaves.setMatrixAt(count, transform.matrix)
+      leaves.setColorAt(count++, color)
+    }
+    if (!count) { branches.dispose(); leaves.dispose(); return }
     leaves.instanceColor!.needsUpdate = true
     for (const mesh of [branches, leaves]) {
+      mesh.count = count
       mesh.instanceMatrix.needsUpdate = true
       mesh.castShadow = true
       mesh.receiveShadow = true

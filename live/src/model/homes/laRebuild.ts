@@ -40,15 +40,16 @@ export const laRebuild: HomeSpec = {
       { id: 'bed-front-left', poly: [[-2.6, 3.4], [-2.6, 8.0], [-0.2, 8.0], [-0.2, 3.4]], ground: 'pebbles', density: 0.5, plants: ['agave', 'succulent', 'grassPlume', 'lavender', 'aloe'], rocks: 3 },
       { id: 'bed-front-entry', poly: [[3.6, 3.4], [3.6, 5.4], [8.1, 5.4], [8.1, 3.4]], ground: 'pebbles', density: 0.55, plants: ['birdOfParadise', 'succulent', 'grassPlume', 'rosemary'], rocks: 4 },
       { id: 'bed-front-right', poly: [[10.2, 3.4], [10.2, 6.6], [16.8, 6.6], [16.8, 3.4]], ground: 'pebbles', density: 0.55, plants: ['agave', 'aloe', 'succulent', 'grassPlume', 'lavender', 'rosemary'], rocks: 5 },
-      { id: 'bed-east-side', poly: [[15.95, 3.4], [15.95, -2.8], [18.3, -2.8], [18.3, 3.4]], ground: 'gravel', density: 0.4, plants: ['succulent', 'rosemary', 'grassPlume'], rocks: 2 },
+      { id: 'bed-east-side', poly: [[15.95, 3.4], [15.95, -2.8], [17.8, -3.0], [18.6, -1.8], [18.45, 2.1], [17.9, 3.4]],
+        ground: 'gravel', density: 0.56, plants: ['succulent', 'rosemary', 'grassPlume', 'aloe'], rocks: 2 },
       { id: 'bed-back', poly: [[4.5, -7.8], [4.5, -9.8], [13.5, -9.8], [13.5, -7.8]], ground: 'pebbles', density: 0.5, plants: ['aloe', 'agave', 'grassPlume', 'rosemary'], rocks: 4 },
     ],
     paths: [
       { id: 'drive', pts: [[1.7, 3.3], [1.7, 14]], width: 3.4, kind: 'drive' },
-      { id: 'walk', pts: [[8.95, 5.2], [8.95, 6.8], [10.0, 9.5], [10.8, 12.5]], width: 0.9, kind: 'pavers' },
+      { id: 'walk', pts: [[8.95, 5.15], [8.95, 6.8], [10.0, 9.5], [10.8, 12.5]], width: 0.9, kind: 'pavers' },
     ],
     trees: [
-      { species: 'olive', x: 17.8, z: 7.2, scale: 1.0, rot: 30 },
+      { species: 'olive', x: 19.5, z: 8.6, scale: 1.0, rot: 30 },
       { species: 'palm', x: -6.4, z: 6.4, scale: 0.95, rot: 120 },
       { species: 'oak', x: 26.2, z: -7.1, scale: 1.0, rot: 60 },
       { species: 'eucalyptus', x: -9, z: -11, scale: 0.9, rot: 140 },
@@ -57,7 +58,7 @@ export const laRebuild: HomeSpec = {
     forest: { inner: 28, outer: 110, count: 40, species: ['oak', 'olive', 'stonePine', 'eucalyptus', 'chaparral', 'chaparral', 'chaparral', 'chaparral', 'chaparral'] },
     rocks: [
       { x: -3.5, z: 8.0, r: 1.2, n: 4 },
-      { x: 17.0, z: 0.0, r: 1.0, n: 3 },
+      { x: 17.8, z: -0.4, r: 0.64, n: 3 },
       { x: 2.0, z: -10.5, r: 1.4, n: 4 },
     ],
   },

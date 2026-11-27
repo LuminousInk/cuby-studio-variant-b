@@ -66,6 +66,16 @@ export const aspen: HomeSpec = {
       ],
     },
     ocean: true,
+    mounds: [
+      { x: -19, z: -24, rx: 11, rz: 6.5, h: 0.88, rot: 19 },
+      { x: 20, z: -25, rx: 8.5, rz: 7.2, h: 1.02, rot: -19 },
+    ],
+    turf: [
+      [[-28, -15], [-20, -17.4], [-10, -15.7], [-4, -20.2], [6, -22.7], [15, -18.2], [24, -13],
+        [26, -4], [23, 3], [15, 8.6], [4, 9], [-15, 7], [-26, 7.3]],
+      [[-25.5, 9.1], [-16, 9], [-7, 6.5], [8.1, 9.9], [18.4, 12.5], [18, 19.5],
+        [13.1, 26.1], [3.5, 30.4], [-7.4, 28.5], [-17, 23.8], [-25, 17.6]],
+    ],
     beds: [
       { id: 'court', poly: [[-13.25, -3.2], [-12.45, -3.2], [-12.45, 1.9], [-14.7, 1.9]], ground: 'mulch', density: 0.55, plants: ['grassPlume', 'searsia', 'succulent', 'othonna'], rocks: 3 },
       { id: 'entry', poly: [[-2.8, -10.0], [-0.3, -10.0], [-0.3, -11.9], [-2.8, -11.9]], ground: 'pebbles', density: 0.55, plants: ['succulent', 'grassPlume', 'othonna'], rocks: 2 },
@@ -76,17 +86,17 @@ export const aspen: HomeSpec = {
     ],
     paths: [
       { id: 'apron', pts: [[13.83, -10.15], [13.83, -15.2]], width: 15.2, kind: 'concrete' },
-      { id: 'drive', pts: [[13.0, -15.2], [11.5, -22], [8.5, -34]], width: 4.6, kind: 'drive' },
-      { id: 'walk', pts: [[1.02, -10.45], [1.02, -12.6], [5.9, -14.4]], width: 1.4, kind: 'pavers' },
+      { id: 'drive', pts: [[13.0, -15.2], [13.0, -16.5], [11.5, -22], [8.5, -34]], width: 4.6, kind: 'drive' },
+      { id: 'walk', pts: [[1.02, -10.45], [1.02, -12.6], [4.7, -14.35], [6.23, -14.35]], width: 1.4, kind: 'pavers' },
       { id: 'adu-walk', pts: [aduPoint([-18.2, -9.05]), [-13.2, -10.35], [-8.5, -11.75], [-4.0, -12.7], [0.3, -12.7]], width: 1.1, kind: 'stepping' },
       { id: 'lower-garden-walk', pts: [[-5.58, 17.06], [-7.0, 17.06], [-8.65, 11.99]], width: 1.42, kind: 'pavers' },
     ],
     trees: [
-      { species: 'olive', x: -24.5, z: 3.5, scale: 1.1, rot: 40 },
+      { species: 'olive', x: -26.4, z: 4.7, scale: 1.1, rot: 40 },
       { species: 'oak', x: -25.0, z: -15.8, scale: 1.08, rot: 110 },
       { species: 'stonePine', x: -11.6, z: -18.7, scale: 0.86, rot: 120 },
       { species: 'stonePine', x: 24.5, z: -10.1, scale: 1.03, rot: 60 },
-      { species: 'olive', x: 16.6, z: 10.5, scale: 0.91, rot: 200 },
+      { species: 'olive', x: 18.6, z: 11.7, scale: 0.91, rot: 200 },
       { species: 'oak', x: 27.3, z: 18.5, scale: 0.95, rot: 300 },
     ],
     forest: { inner: 37, outer: 100, count: 36, species: ['chaparral', 'chaparral', 'oak', 'olive', 'stonePine'] },

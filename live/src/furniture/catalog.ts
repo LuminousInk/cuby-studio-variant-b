@@ -201,7 +201,13 @@ export async function placeFurniture(
     }
   }
   for (const [level, group] of fixed) {
-    const fixtures = batchByCluster(group, () => `${level}/fixtures`)
+    // Configurable kitchen clones share names with the other fixtures but need their own receiver IDs.
+    const fixtures = batchByCluster(group, (_, mesh) => {
+      const material = mesh.material
+      const inKitchen = opts.configurableKitchen &&
+        (material === kitchen.cabinet || material === kitchen.counter || material === kitchen.tile)
+      return inKitchen ? `${level}/fixtures/kitchen` : `${level}/fixtures`
+    })
     for (const object of [...fixtures.children]) {
       const mesh = object as THREE.Mesh
       const mat = mesh.material as THREE.Material

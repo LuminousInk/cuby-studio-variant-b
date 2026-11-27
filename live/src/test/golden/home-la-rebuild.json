@@ -195,13 +195,13 @@
  ],
  "terrain": {
   "meshes": 12,
-  "instances": 62,
+  "instances": 54,
   "byMat": {
    "MeshStandardMaterial": {
     "meshes": 9,
-    "tris": 11632,
-    "verts": 16622,
-    "checksum": 1764.547
+    "tris": 11648,
+    "verts": 17438,
+    "checksum": 42312.251000000004
    },
    "concrete": {
     "meshes": 1,
@@ -219,7 +219,7 @@
     "meshes": 1,
     "tris": 232,
     "verts": 153,
-    "checksum": 3834.513
+    "checksum": 3832.2180000000003
    }
   },
   "bounds": [
