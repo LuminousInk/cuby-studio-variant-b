@@ -15,6 +15,7 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (ar
 const DIST = path.resolve(opt('dist', path.join(__dirname, '../live/dist')));
 const home = opt('home', 'woodland-modern'), view = opt('view', '_'), q = opt('q', null);
 const qs = opt('qs', ''); // extra query string, e.g. --qs 'tm=neutral&exp=1.2'
+const [width, height] = opt('size', '1280x760').split('x').map(Number);
 const phone = !!opt('phone', false), framed = !opt('noframe', false);
 const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps', 4000), jsonOut = opt('json', null);
 // --actions '[{"click":".sel"},{"eval":"js"},{"wait":ms},{"shot":"out.png"}]' run in the app frame after loading
@@ -24,7 +25,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 (async () => {
   const browser = await chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-gpu-watchdog'] }); // software GPU: no watchdog resets on slow frames
-  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 760 } };
+  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width, height } };
   const context = await browser.newContext(ctxOpts);
   const page = await context.newPage();
   const log = [], missing = [];

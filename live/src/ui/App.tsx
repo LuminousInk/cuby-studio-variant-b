@@ -142,7 +142,8 @@ export function App() {
   const interiorViews = home.views.filter((v) => v.mode === 'walk')
 
   return (
-    <div className={`app mode-${mode} ${panel === 'edit' ? 'mode-edit' : ''} ${isTouch ? 'touch' : 'mouse'}`}>
+    <div className={`app mode-${mode} ${panel === 'edit' ? 'mode-edit' : ''} ${isTouch ? 'touch' : 'mouse'}`}
+      data-ui={new URLSearchParams(location.search).get('ui') === '0' ? 'hidden' : undefined}>
       <canvas ref={canvasRef} className="stage" />
 
       {/* ---------------- top bar ---------------- */}

@@ -248,7 +248,13 @@ export function PlanCanvas(props: PlanCanvasProps) {
       ctx.setLineDash([6, 5])
       ctx.strokeStyle = 'rgba(255,255,255,0.12)'
       ctx.lineWidth = 1
-      for (const r of spec.roofs) ctx.strokeRect(X(r.x - r.w / 2), Y(r.z - r.d / 2), r.w * S, r.d * S)
+      for (const r of spec.roofs) {
+        ctx.save()
+        ctx.translate(X(r.x), Y(r.z))
+        ctx.rotate(-(r.rot ?? 0) * Math.PI / 180)
+        ctx.strokeRect(-r.w * S / 2, -r.d * S / 2, r.w * S, r.d * S)
+        ctx.restore()
+      }
       ctx.setLineDash([])
     }
 

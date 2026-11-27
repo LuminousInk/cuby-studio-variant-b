@@ -36,6 +36,7 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
 .stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .stage:active { cursor: grabbing; }
 .mode-walk .stage { cursor: crosshair; }
+.app[data-ui="hidden"] > :not(.stage, .loading) { display: none; }
 
 .glass {
   background: var(--glass);

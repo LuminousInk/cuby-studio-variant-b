@@ -29,8 +29,15 @@ export interface RoofPlane {
 export function roofPlanes(r: RoofSpec): RoofPlane[] {
   const x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2
   const o = r.overhang
-  const mk = (origin: V2, c: V2, t: V2, c0: number, c1: number, span: number, hi: number, lo: number, ohHigh: number, ohLow: number, ohC0: number, ohC1: number, ridgeEdge = false): RoofPlane =>
-    ({ roof: r, origin, c, t, c0, c1, span, hi, lo, ohHigh, ohLow, ohC0, ohC1, ridgeEdge })
+  const angle = THREE.MathUtils.degToRad(r.rot ?? 0)
+  const mk = (origin: V2, c: V2, t: V2, c0: number, c1: number, span: number, hi: number, lo: number, ohHigh: number, ohLow: number, ohC0: number, ohC1: number, ridgeEdge = false): RoofPlane => {
+    if (angle) {
+      origin = rotateAroundRoof(r, origin, angle)
+      c = rotateXZ(c, angle)
+      t = rotateXZ(t, angle)
+    }
+    return { roof: r, origin, c, t, c0, c1, span, hi, lo, ohHigh, ohLow, ohC0, ohC1, ridgeEdge }
+  }
   switch (r.kind) {
     case 'flat':
       // treat as a shed falling to the south with zero slope
@@ -60,6 +67,16 @@ export function roofPlanes(r: RoofSpec): RoofPlane[] {
   }
 }
 
+function rotateXZ([x, z]: V2, angle: number): V2 {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  return [x * c + z * s, z * c - x * s]
+}
+
+function rotateAroundRoof(r: RoofSpec, [x, z]: V2, angle: number): V2 {
+  const [dx, dz] = rotateXZ([x - r.x, z - r.z], angle)
+  return [r.x + dx, r.z + dz]
+}
+
 /** local (c, t) of a plan point for a plane */
 function localCT(p: RoofPlane, x: number, z: number): [number, number] {
   const dx = x - p.origin[0], dz = z - p.origin[1]
@@ -72,7 +89,7 @@ function planToWorld(p: RoofPlane, c: number, t: number, y: number): THREE.Vecto
 
 /** underside height of a roof at plan point (x,z) if the point lies within the building rectangle */
 export function undersideAt(r: RoofSpec, x: number, z: number, eps = 0.02): number | null {
-  if (x < r.x - r.w / 2 - eps || x > r.x + r.w / 2 + eps || z < r.z - r.d / 2 - eps || z > r.z + r.d / 2 + eps) return null
+  if (!r.rot && (x < r.x - r.w / 2 - eps || x > r.x + r.w / 2 + eps || z < r.z - r.d / 2 - eps || z > r.z + r.d / 2 + eps)) return null
   let best: number | null = null
   for (const p of roofPlanes(r)) {
     const [c, t] = localCT(p, x, z)
@@ -96,21 +113,24 @@ export function wallTopAt(roofs: RoofSpec[], x: number, z: number): number | nul
 /** plan x/z points along a segment where the roof height function has kinks (gable ridges) */
 export function ridgeCrossings(roofs: RoofSpec[], a: V2, b: V2): number[] {
   const out: number[] = []
-  const dx = b[0] - a[0], dz = b[1] - a[1]
   for (const r of roofs) {
     if (r.kind !== 'gable') continue
+    const angle = -THREE.MathUtils.degToRad(r.rot ?? 0)
+    const p = angle ? rotateAroundRoof(r, a, angle) : a
+    const q = angle ? rotateAroundRoof(r, b, angle) : b
+    const dx = q[0] - p[0], dz = q[1] - p[1]
     const f = r.ridgeAt ?? 0.5
     if (r.dir === 'ew') {
       const zr = r.z - r.d / 2 + r.d * f
-      if (Math.abs(dz) > 1e-6) { const s = (zr - a[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
+      if (Math.abs(dz) > 1e-6) { const s = (zr - p[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
     } else {
       const xr = r.x - r.w / 2 + r.w * f
-      if (Math.abs(dx) > 1e-6) { const s = (xr - a[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
+      if (Math.abs(dx) > 1e-6) { const s = (xr - p[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
     }
     // rectangle boundaries of roofs also create kinks when walls run across two roofs
     const xs = [r.x - r.w / 2, r.x + r.w / 2], zs = [r.z - r.d / 2, r.z + r.d / 2]
-    for (const xb of xs) if (Math.abs(dx) > 1e-6) { const s = (xb - a[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
-    for (const zb of zs) if (Math.abs(dz) > 1e-6) { const s = (zb - a[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
+    for (const xb of xs) if (Math.abs(dx) > 1e-6) { const s = (xb - p[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
+    for (const zb of zs) if (Math.abs(dz) > 1e-6) { const s = (zb - p[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
   }
   return out.sort((p, q) => p - q)
 }

@@ -11,6 +11,7 @@ import type { FurnMats, Generator, Params } from '../furniture/kit'
 import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
 import { footprintOf } from '../editor/footprints'
+import { baseHeight } from '../furniture/catalog'
 
 // Runs the layout lint against the real builder (floor heights) and the real furniture generators (item bounds).
 // generators are discovered directly (not via furniture/catalog.ts) so this harness stays independent of catalog edits
@@ -58,12 +59,7 @@ export function lintContext(authored: HomeSpec): LintContextFor {
     cache.set(key, b)
     return b
   }
-  const floorAt = (levelId: string, x: number, z: number): number => {
-    for (const r of home.rooms) if (r.level === levelId && pointInPoly(x, z, r.poly)) return r.floorY
-    let best: number | null = null
-    for (const p of spec.platforms ?? []) if (pointInPoly(x, z, p.poly)) best = Math.max(best ?? -1e9, p.top)
-    return best ?? ground(x, z)
-  }
+  const floorAt = (levelId: string, x: number, z: number): number => baseHeight(spec, home, ground, x, z, levelId)
   const baseY = (it: FurnitureItem): number => {
     const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
     if (it.y === 'ceiling') {
