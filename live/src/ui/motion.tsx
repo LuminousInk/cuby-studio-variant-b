@@ -13,11 +13,12 @@ export function Selection({ id }: { id: string }) {
   return <motion.span className="selection" aria-hidden layoutId={reduced ? undefined : id} transition={spring} />
 }
 
-export function PanelSurface({ id, label, className, side = 'right', children }: {
+export function PanelSurface({ id, label, className, side = 'right', modal, children }: {
   id: string
   label: string
   className: string
   side?: 'left' | 'right' | 'bottom'
+  modal?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLElement>(null)
@@ -31,7 +32,18 @@ export function PanelSurface({ id, label, className, side = 'right', children }:
   }, [])
 
   return (
-    <motion.aside ref={ref} id={id} role="dialog" aria-label={label} className={className} inert={!present}
+    <motion.aside ref={ref} id={id} role="dialog" aria-label={label} aria-modal={modal} className={className} inert={!present}
+      onKeyDown={modal ? (event) => {
+        if (event.key !== 'Tab') return
+        const controls = event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]')
+        const first = controls[0] as HTMLElement | undefined
+        const last = controls[controls.length - 1] as HTMLElement | undefined
+        const edge = event.shiftKey ? first : last
+        if (document.activeElement !== edge) return
+        event.preventDefault()
+        const next = event.shiftKey ? last : first
+        next?.focus()
+      } : undefined}
       initial={reduced ? false : { opacity: 0, ...offset }}
       animate={{ opacity: 1, x: 0, y: 0 }}
       exit={{ opacity: 0, ...offset, transition: reduced ? { duration: 0 } : fade }}

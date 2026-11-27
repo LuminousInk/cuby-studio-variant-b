@@ -46,6 +46,7 @@ export interface EngineEvents {
   onProgress?: (p: number, label: string) => void
   onModeChange?: (m: NavMode) => void
   onRoomChange?: (room: string | null) => void
+  onViewChange?: (viewId: string | null) => void
   /** time of day changed (hours) */
   onHour?: (hour: number) => void
   onTourChange?: (status: TourStatus | null, finalView?: ViewSpec) => void
@@ -156,6 +157,9 @@ export class Engine {
       this.setIndoors(r !== null)
       this.trackRoom(r)
       if (!this.capturing) this.events.onRoomChange?.(r)
+    }
+    this.nav.onViewChange = (id) => {
+      if (!this.capturing && !this.tour) this.events.onViewChange?.(id)
     }
     this.resize()
     window.addEventListener('resize', this.resize)
