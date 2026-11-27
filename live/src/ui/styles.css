@@ -63,6 +63,9 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
 .sw-title { font-size: 15px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; }
 .actions { justify-self: end; display: flex; gap: 8px; }
 .act { width: 44px; height: 44px; display: grid; place-items: center; }
+.act:disabled { opacity: 0.55; cursor: default; }
+.brochure-btn[aria-busy='true'] svg { animation: brochure-pulse 1.1s ease-in-out infinite; }
+@keyframes brochure-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
 /* ------------------------------------------------------------------ facts card */
 .card { position: absolute; left: 12px; top: calc(var(--safe-t) + 56px); width: 300px; padding: 14px 16px 13px; z-index: 4; }
@@ -259,10 +262,9 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .sw-name { min-width: 0; flex: 1; padding: 0 6px; }
   .sw-title { font-size: 13px; letter-spacing: 0.1em; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
   .actions { gap: 6px; }
-  /* Keep info, time, edit and share visible on phones. */
-  .actions .act:not(:last-child):not(:first-child):not(.time-btn):not(.edit-btn) { display: none; }
+  .actions .act:not(:last-child):not(:first-child):not(.time-btn):not(.edit-btn):not(.brochure-btn) { display: none; }
   .act { width: 44px; height: 48px; }
-  .card { left: 8px; right: 8px; width: auto; top: calc(var(--safe-t) + 58px); bottom: auto; padding: 10px 14px; }
+  .card { left: 8px; right: 8px; width: auto; top: calc(var(--safe-t) + 58px + var(--mobile-action-row, 0px)); bottom: auto; padding: 10px 14px; }
   .card-title { font-size: 17px; margin: 3px 0 6px; }
   .facts { padding-top: 6px; font-size: 11px; }
   .card:not(.open) .card-kicker { display: none; }
@@ -283,7 +285,7 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .thumb { aspect-ratio: auto; min-height: 104px; }
   .hc-title { font-size: 15px; }
   .joystick { bottom: calc(var(--safe-b) + 120px); }
-  .room-label { top: calc(var(--safe-t) + 58px); }
+  .room-label { top: calc(var(--safe-t) + 58px + var(--mobile-action-row, 0px)); }
 }
 
 /* narrow phones: the title must clip inside its own slot, never run under the arrows */
@@ -292,6 +294,14 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .sw-title { max-width: 100%; font-size: 12.5px; letter-spacing: 0.08em; }
   .sw-count { font-size: 9.5px; letter-spacing: 0.24em; }
   .sw-arrow { width: 30px; flex: none; }
+}
+@media (max-width: 460px) {
+  .app { --mobile-action-row: 44px; }
+  .top { grid-template-columns: auto minmax(0, 1fr); }
+  .actions { grid-column: 1 / -1; }
+  .act { height: 38px; }
+  .scrim { top: calc(var(--safe-t) + 56px + var(--mobile-action-row)); }
+  .toast { top: calc(var(--safe-t) + 70px + var(--mobile-action-row)); }
 }
 @media (max-width: 400px) {
   .top { gap: 5px; }
@@ -341,7 +351,7 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .mode-edit .bottom { left: 8px; align-items: stretch; }
   .mode-edit .plan-labels { left: 0; }
   .mode-edit.edit-plan :is(.stage, .bottom, .room-label, .joystick, .plan-labels, .hint) { display: none; }
-  .editor { left: 8px; right: 8px; top: calc(var(--safe-t) + 56px); bottom: var(--safe-b); width: auto; border-radius: 14px; }
+  .editor { left: 8px; right: 8px; top: calc(var(--safe-t) + 56px + var(--mobile-action-row, 0px)); bottom: var(--safe-b); width: auto; border-radius: 14px; }
   .editor.editor-model { bottom: auto; }
   .editor-model :is(.ed-tabs, .ed-tools, .ed-canvas, .ed-body) { display: none; }
   .editor .drawer-head { gap: 4px; padding-inline: 9px; }
