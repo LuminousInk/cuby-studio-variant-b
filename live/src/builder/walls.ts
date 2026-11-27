@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { LevelSpec, OpeningSpec, RoofSpec, V2, WallSpec } from '../model/spec'
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 import { GeoBuilder, clipHalfPlane, lineIntersect, pointInPoly, v3 } from './geo'
+import { EXTERIOR_FRAME_INSET } from './openings'
 import { ridgeCrossings, wallTopAt } from './roofs'
 
 export interface WallFrame {
@@ -144,7 +145,7 @@ function pointInPolyEps(x: number, z: number, poly: V2[], eps: number): boolean 
 }
 
 const CLADDING_KEY: Record<string, string> = {
-  siding: 'siding', metal: 'metal', stucco: 'stucco', stone: 'stone', panel: 'panel', board: 'siding', concrete: 'concrete',
+  siding: 'siding', metal: 'metal', stucco: 'stucco', stone: 'stone', panel: 'panel', board: 'board', concrete: 'boardConcrete',
 }
 
 export interface WallBuildOpts {
@@ -196,40 +197,22 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
     // frame for this face: u along +dir for the right face, -dir for the left face so that u x up = outward normal
     const uAxis = side === 'left' ? v3(-f.dir[0], 0, -f.dir[1]) : v3(f.dir[0], 0, f.dir[1])
     const frame = { origin: P(0, 0), u: uAxis, v: v3(0, 1, 0) }
+    const claddingBase = Math.max(yb, w.claddingFrom ?? yb)
+    const wallEdge = (p: THREE.Vector3): V2 => {
+      const s = Math.min(f.len, Math.max(0, sOf(f, [p.x, p.z])))
+      return [p.y - claddingBase, f.topAt(s) - p.y]
+    }
     for (const pc of pieces) {
       if (pc.poly.length < 3) continue
       const holes3 = realHoles
         .filter((h) => polyContainsRect(pc.poly, h))
         .map((h) => h.map(([s, y]) => P(s, y)))
-      gb.polygon(pc.key, pc.poly.map(([s, y]) => P(s, y)), frame, holes3)
-    }
-    // standing seam ribs on metal cladding
-    if (isOut && (w.cladding === 'metal')) {
-      const spacing = 0.42
-      const n0 = Math.ceil((sS + 0.12) / spacing), n1 = Math.floor((sE - 0.12) / spacing)
-      const rot = Math.atan2(f.dir[0], f.dir[1]) // box local z along wall? we build with x along wall
-      for (let k = n0; k <= n1; k++) {
-        const s = k * spacing
-        const top = f.topAt(Math.min(Math.max(s, 0), f.len)) - 0.01
-        // ribs only where the metal cladding is (claddingFrom keeps the lower face an interior wall)
-        let spans: [number, number][] = [[Math.max(yb, w.claddingFrom ?? -Infinity), top]]
-        for (const h of ops) if (s > h.s0 - 0.04 && s < h.s1 + 0.04) {
-          const y0 = h.op.sill <= 0.001 ? yb - 1 : elev + h.op.sill - 0.03, y1 = elev + h.op.head + 0.05
-          spans = spans.flatMap(([a, b]) => {
-            const r: [number, number][] = []
-            if (y0 > a) r.push([a, Math.min(b, y0)])
-            if (y1 < b) r.push([Math.max(a, y1), b])
-            return r
-          })
-        }
-        for (const [a, b] of spans) {
-          if (b - a < 0.05) continue
-          const c = P(s, (a + b) / 2)
-          const outN = v3(f.nl[0] * sgn, 0, f.nl[1] * sgn)
-          c.addScaledVector(outN, 0.012)
-          gb.box('metalSeam', c, v3(0.022, b - a, 0.024), rot + Math.PI / 2)
-        }
-      }
+      // Keep the panel grid and timber joints continuous through every opening.
+      const cladding = pc.key !== 'wallInt'
+      const uvFrame = cladding
+        ? { ...frame, origin: frame.origin.clone().addScaledVector(uAxis, -frame.origin.dot(uAxis)), wallEdge }
+        : frame
+      gb.polygon(pc.key, pc.poly.map(([s, y]) => P(s, y)), uvFrame, holes3)
     }
     // baseboard on interior faces
     if (!isOut) {
@@ -255,12 +238,20 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
   const R = (s: number, y: number) => v3(f.a[0] + f.dir[0] * s - f.nl[0] * f.t / 2, y, f.a[1] + f.dir[1] * s - f.nl[1] * f.t / 2)
   for (const h of ops) {
     const y0 = h.op.sill <= 0.001 ? elev : elev + h.op.sill, y1 = elev + h.op.head
-    const key = 'wallInt'
-    // winding: (p1 - p0) x (p3 - p0) must point into the opening / outward
-    gb.quad(key, R(h.s0, y0), L(h.s0, y0), L(h.s0, y1), R(h.s0, y1), [0, y0, f.t, y0, f.t, y1, 0, y1]) // jamb at s0, faces +dir
-    gb.quad(key, L(h.s1, y0), R(h.s1, y0), R(h.s1, y1), L(h.s1, y1), [0, y0, f.t, y0, f.t, y1, 0, y1]) // jamb at s1, faces -dir
-    gb.quad(key, L(h.s0, y1), L(h.s1, y1), R(h.s1, y1), R(h.s0, y1)) // head, faces down
-    if (h.op.sill > 0.001) gb.quad(key, L(h.s1, y0), L(h.s0, y0), R(h.s0, y0), R(h.s1, y0)) // sill, faces up
+    const reveal = (key: string, left: typeof L, right: typeof R, depth: number) => {
+      gb.quad(key, right(h.s0, y0), left(h.s0, y0), left(h.s0, y1), right(h.s0, y1), [0, y0, depth, y0, depth, y1, 0, y1])
+      gb.quad(key, left(h.s1, y0), right(h.s1, y0), right(h.s1, y1), left(h.s1, y1), [0, y0, depth, y0, depth, y1, 0, y1])
+      gb.quad(key, left(h.s0, y1), left(h.s1, y1), right(h.s1, y1), right(h.s0, y1))
+      if (h.op.sill > 0.001) gb.quad(key, left(h.s1, y0), left(h.s0, y0), right(h.s0, y0), right(h.s1, y0))
+    }
+    if (f.exterior && h.op.kind !== 'opening') {
+      const left = w.outside === 'left'
+      const inset = Math.min(EXTERIOR_FRAME_INSET, f.t * 0.24)
+      const setback = left ? inset : f.t - inset
+      const F = (s: number, y: number) => L(s, y).lerp(R(s, y), setback / f.t)
+      reveal(left ? 'trim' : 'wallInt', L, F, setback)
+      reveal(left ? 'wallInt' : 'trim', F, R, f.t - setback)
+    } else reveal('wallInt', L, R, f.t)
   }
   // top cap (visible on walls that end below a roof, e.g. interior partitions under vaults)
   if (!f.exterior) {

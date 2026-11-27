@@ -13,7 +13,7 @@
 // relative constraint — "in front of the sofa, 0.45 m away" — are generated directly instead of hoping a grid point
 // lands there); angled poses for chairs that face a target; objects that cannot be placed are skipped instead of
 // ending the path; and the hard filters are the layout lint's own rules (in-wall, overlap, door clearance, window
-// zone) through the helpers src/model/lint.ts exports, so a pose the solver accepts is one the lint accepts.
+// zone) through the helpers src/model/lint.ts exports, with full-home lint applied to finished candidates.
 import type { FurnitureItem } from '../model/spec'
 import { blocksWindow, inPoly, inWallHits, mayOverlap, overlap, rect, rot as rotVec, unrot, type ItemBounds, type OpeningZone, type P } from '../model/lint'
 import { TYPE_WEIGHT, type Constraint, type LocalBox, type SolverObject } from './constraints'
@@ -35,8 +35,8 @@ export interface Placement {
   virtual?: boolean
   /** the wall face its back is on */
   face?: Face | null
-  /** index into the object's `alts` when a smaller size was used */
-  alt?: number
+  /** access area kept free when later furniture is placed */
+  access?: P[]
 }
 export interface Solution { placed: Map<string, Placement>; score: number; missing: string[] }
 export interface SolveOptions {
@@ -100,17 +100,17 @@ export class FloorSolver {
   readonly G: RoomGeom
   private readonly opt: Required<SolveOptions>
   private rnd: () => number
+  private readonly solid: ReturnType<typeof solidRuns>
   private start = 0
   private solutions: Solution[] = []
   private staticCache = new Map<string, Cand[]>()
   /** the 0.9 m lane kept open in front of each wide opening (the clearest one given the fixed items) */
   doorKeep: P[][] = []
   private fixedFp: P[][] = []
-  /** per-object timing lines when set (debugging) */
-  profile: string[] | null = null
 
   constructor(G: RoomGeom, opt: SolveOptions = {}) {
     this.G = G
+    this.solid = solidRuns(G)
     const span = Math.max(G.bbox[2] - G.bbox[0], G.bbox[3] - G.bbox[1])
     this.opt = { grid: opt.grid ?? Math.max(0.1, Math.min(0.25, span / 30)), branch: opt.branch ?? [30, 2, 1], maxMs: opt.maxMs ?? 4000, seed: opt.seed ?? 1 }
     this.rnd = mulberry32(this.opt.seed)
@@ -120,39 +120,31 @@ export class FloorSolver {
   solve(objects: SolverObject[], initial: Placement[]): Solution[] {
     this.start = Date.now()
     this.solutions = []
+    this.rnd = mulberry32(this.opt.seed)
     this.staticCache.clear()
     const fixed = initial.filter((p) => !p.virtual && !p.soft)
     this.fixedFp = fixed.map((p) => p.fp)
-    // stricter than the lint (which needs one 0.9 m lane of a wide opening clear): nothing stands against any part
-    // of a door or a glass slider; a lane is used only where fixed items already stand in the opening
-    const pick = [0.5, 0, 1][(this.opt.seed - 1) % 3]
+    // Each seed keeps a different lint-approved path through the wider openings.
+    const pick = [0.5, 0, 1][((this.opt.seed - 1) % 3 + 3) % 3]
     this.doorKeep = this.G.doors.map((Z) => {
-      if (!Z.lanes || !fixed.some((p) => overlap(p.fp, Z.full))) return Z.full
+      if (!Z.lanes) return Z.full
       const free = Z.lanes.filter((l) => !fixed.some((p) => overlap(p.fp, l)))
       const pool = free.length ? free : Z.lanes
       return pool[Math.round(pick * (pool.length - 1))]
     })
     const placed = new Map(initial.map((p) => [p.name, p]))
     try { this.dfs(objects, 0, placed, []) } catch (e) { if (!(e instanceof TimeUp)) throw e }
-    return this.solutions.sort((a, b) => b.score - a.score)
+    return this.solutions.sort((a, b) => a.missing.length - b.missing.length || b.score - a.score)
   }
 
   private dfs(objects: SolverObject[], i: number, placed: Map<string, Placement>, missing: string[]): void {
     if (i === objects.length) {
-      let score = 0
-      for (const o of objects) score += placed.get(o.name)?.score ?? 0
-      this.solutions.push({ placed, score: score - missing.length * 2, missing })
+      this.solutions.push({ placed, score: this.layoutScore(objects, placed), missing })
       return
     }
     if (Date.now() - this.start > this.opt.maxMs && this.solutions.length) throw new TimeUp()
     const O = objects[i]
-    const t0 = Date.now()
-    let cands = this.possiblePlacements(O, placed)
-    for (let k = 0; !cands.length && k < (O.alts?.length ?? 0); k++) {
-      const A = (O.alts as NonNullable<SolverObject['alts']>)[k]
-      cands = this.possiblePlacements({ ...O, name: O.name, box: A.box, height: A.height, alts: undefined }, placed).map((p) => ({ ...p, alt: k }))
-    }
-    if (this.profile) this.profile.push(`${O.name}: ${cands.length} poses in ${Date.now() - t0} ms`)
+    const cands = this.possiblePlacements(O, placed)
     if (!cands.length) { this.dfs(objects, i + 1, placed, [...missing, O.name]); return }
     const B = this.opt.branch[i] ?? this.opt.branch[this.opt.branch.length - 1]
     let pick: Placement[]
@@ -161,8 +153,9 @@ export class FloorSolver {
       // are both good and different
       const pool = dedupe(cands).slice(0, Math.max(B * 2, 8))
       for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(this.rnd() * (k + 1)); [pool[k], pool[j]] = [pool[j], pool[k]] }
-      pick = pool.slice(0, B).sort((a, b) => b.score - a.score)
-      if (!pick.includes(cands[0])) pick[pick.length - 1] = cands[0]
+      const authored = O.preferred && pool.find((p) => p.x === O.preferred?.x && p.z === O.preferred.z && p.rot === (O.preferred.rot ?? 0))
+      const first = authored && authored !== cands[0] ? [cands[0], authored] : [cands[0]]
+      pick = [...first, ...pool.filter((p) => !first.includes(p)).slice(0, B - first.length)]
     } else pick = [cands[0]]
     for (const p of pick) {
       const next = new Map(placed)
@@ -179,7 +172,7 @@ export class FloorSolver {
     const out: Placement[] = []
     for (const c of cands) {
       if (!this.freeOf(O, c, others)) continue
-      const p: Placement = { name: O.name, type: O.type, x: c.x, z: c.z, rot: c.rot, box: O.box, height: O.height, fp: c.fp, score: 0, soft: O.soft, face: c.face }
+      const p: Placement = { name: O.name, type: O.type, x: c.x, z: c.z, rot: c.rot, box: O.box, height: O.height, fp: c.fp, score: 0, soft: O.soft, face: c.face, access: this.access(O, c) }
       const sc = this.score(O, p, placed)
       if (sc === null) continue
       p.score = sc
@@ -190,15 +183,25 @@ export class FloorSolver {
 
   // ---- candidate poses ------------------------------------------------------------------------------
   private staticCandidates(O: SolverObject, glob: string): Cand[] {
-    const key = `${O.name}|${glob}`
+    const key = `${O.name}|${glob}|${Object.values(O.box)}|${O.height}|${O.front}|${O.back}|${O.soft}`
     const hit = this.staticCache.get(key)
     if (hit) return hit
     const out: Cand[] = []
+    if (O.preferred) {
+      const { x, z, rot = 0 } = O.preferred
+      const face = faceBehind(this.G, x, z, rot, O.box.minZ)
+      if (face || glob === 'middle') out.push({ x, z, rot, face, fp: footprint(x, z, rot, O.box) })
+    }
     const flank = O.constraints.find((c) => c.type === 'design' && c.constraint === 'flank-room')
     const fl = flank && flank.type === 'design' ? (flank.depth ?? 0.5) + 0.02 : 0
     for (const F of this.G.faces) for (const s of this.faceStops(F, O.box, fl)) out.push(this.edgePose(F, s, O.box))
     if (glob === 'middle') {
       const g = this.opt.grid, [x0, z0, x1, z1] = this.G.bbox
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
+      for (const r of [0, 90, 180, -90]) {
+        const [dx, dz] = rotVec((O.box.minX + O.box.maxX) / 2, (O.box.minZ + O.box.maxZ) / 2, r)
+        out.push({ x: cx - dx, z: cz - dz, rot: r, fp: footprint(cx - dx, cz - dz, r, O.box), face: null })
+      }
       for (let x = x0 + g / 2; x < x1; x += g) for (let z = z0 + g / 2; z < z1; z += g) {
         if (!inPoly(x, z, this.G.poly)) continue
         for (const r of [0, 90, 180, -90]) out.push({ x, z, rot: r, fp: footprint(x, z, r, O.box), face: null })
@@ -260,7 +263,7 @@ export class FloorSolver {
       const [tx0, tx1, tz0, tz1] = [T.box.minX, T.box.maxX, T.box.minZ, T.box.maxZ]
       const tcx = (tx0 + tx1) / 2, tcz = (tz0 + tz1) / 2
       if (c.type === 'relative') {
-        const gaps = c.gap ? [c.gap[0], (c.gap[0] + c.gap[1]) / 2, c.gap[1]] : [0.05, 0.3]
+        const gaps = c.gap ? [(c.gap[0] + c.gap[1]) / 2, c.gap[1], c.gap[0]] : [0.05, 0.3]
         for (const dr of [0, 180, 90, -90]) {
           const r = T.rot + dr
           const [ex0, ex1, ez0, ez1] = extentIn(O.box, r, T.rot)
@@ -284,6 +287,13 @@ export class FloorSolver {
           add(x, z, deg(Math.atan2(cx - x, cz - z)))
         }
       }
+      if (c.type === 'alignment' && c.constraint === 'same center' && glob === 'middle') {
+        const [cx, cz] = centroid(T.fp)
+        for (const r of [0, 90, 180, -90]) {
+          const [dx, dz] = rotVec((O.box.minX + O.box.maxX) / 2, (O.box.minZ + O.box.maxZ) / 2, r)
+          add(cx - dx, cz - dz, r)
+        }
+      }
       if (c.type === 'alignment' && c.constraint === 'center aligned' && glob === 'middle') {
         for (let d = -4; d <= 4; d += this.opt.grid) for (const dr of [0, 180, 90, -90]) { const [x, z] = toWorld(T, tcx, tcz + d); add(x, z, T.rot + dr) }
       }
@@ -305,42 +315,46 @@ export class FloorSolver {
       const fp = rect(it, b, 0.02)
       if (this.doorKeep.some((z) => overlap(fp, z))) return false
       if (this.G.windows.some((Z: OpeningZone) => blocksWindow(it, b, O.height, Z))) return false
-      // Holodeck filter_facing_wall: the front centre keeps a clear depth to the walls
-      const fr = O.front ?? 0.3
-      const [fx, fz] = facing(c.rot)
-      const ex = extentIn(O.box, c.rot, c.rot)
-      const [mx, mz] = rotVec((ex[0] + ex[1]) / 2, ex[3], c.rot)
-      for (const k of [0.5, 1]) {
-        const px = c.x + mx + fx * fr * k, pz = c.z + mz + fz * fr * k
-        if (!inPoly(px, pz, this.G.poly) || this.G.W.some((X) => inPoly(px, pz, X.band))) return false
-      }
+      const access = this.access(O, c)
+      if (access && (access.some(([x, z]) => !inPoly(x, z, this.G.poly))
+        || this.G.W.some((X) => overlap(access, X.band)))) return false
     }
     return true
   }
-  /** Holodeck filter_collision against everything placed so far (the lint's overlap rule, with a 1 cm margin) */
+  private access(O: SolverObject, c: Cand): P[] | undefined {
+    const depth = O.back ?? O.front
+    if (!depth) return undefined
+    const { minX, maxX, minZ, maxZ } = O.box
+    const inset = Math.min(0.05, (maxX - minX) / 4)
+    return footprint(c.x, c.z, c.rot, {
+      minX: minX + inset, maxX: maxX - inset,
+      minZ: O.back ? minZ - depth : maxZ + 0.005,
+      maxZ: O.back ? minZ - 0.005 : maxZ + depth,
+    })
+  }
+
+  /** Keep furniture footprints and previously reserved approach space clear. */
   freeOf(O: SolverObject, c: Cand, others: Placement[]): boolean {
-    const grown = footprint(c.x, c.z, c.rot, O.box, 0.01)
-    for (const p of others) {
-      if (!!p.soft !== !!O.soft) continue
-      if (mayOverlap(p.type, O.type)) continue
-      if (overlap(grown, p.fp)) return false
-    }
-    if (!O.soft && O.front) {
-      // the pull-out space in front stays clear of placed furniture too
-      const [ex0, ex1, , ez1] = extentIn(O.box, c.rot, c.rot)
-      const strip = footprint(c.x, c.z, c.rot, { minX: ex0 + 0.05, maxX: ex1 - 0.05, minZ: ez1 + 0.02, maxZ: ez1 + O.front })
-      for (const p of others) if (!p.soft && !mayOverlap(p.type, O.type) && overlap(strip, p.fp)) return false
-    }
-    return true
+    const fp = footprint(c.x, c.z, c.rot, O.box, 0.005)
+    const access = this.access(O, c)
+    return others.every((p) => !!p.soft !== !!O.soft || mayOverlap(p.type, O.type)
+      || (!overlap(fp, p.fp) && (!p.access || !overlap(fp, p.access)) && (!access || !overlap(access, p.fp))))
+  }
+
+  layoutScore(objects: SolverObject[], placed: Map<string, Placement>): number {
+    return objects.reduce((total, object) => {
+      const p = placed.get(object.name)
+      return total + (p ? this.score(object, p, placed, false)! : 0)
+    }, 0)
   }
 
   // ---- soft constraints -----------------------------------------------------------------------------
   /** Holodeck's score: 1 + the weighted constraint bonuses, normalized by the constraint count; null = a required one fails */
-  private score(O: SolverObject, p: Placement, placed: Map<string, Placement>): number | null {
+  private score(O: SolverObject, p: Placement, placed: Map<string, Placement>, enforceRequired = true): number | null {
     let total = 1
     for (const c of O.constraints) {
       const v = this.satisfaction(c, O, p, placed)
-      if (c.required && v < 0.5) return null
+      if (enforceRequired && c.required && v < 0.5) return null
       total += (c.weight ?? TYPE_WEIGHT[c.type]) * v
     }
     return total / Math.max(O.constraints.length, 1)
@@ -352,11 +366,17 @@ export class FloorSolver {
     const [pcx, pcz] = centroid(p.fp)
     switch (c.type) {
       case 'global': {
-        if (c.constraint === 'middle') return 1
+        if (c.constraint === 'middle') return p.face ? 0.25 : 1
         if (!p.face) return 0
         if (c.constraint === 'edge') return 1
         // corner: a side of the footprint also touches another wall face
-        const side = this.G.faces.some((F) => F !== p.face && Math.abs(F.n[0] * fx + F.n[1] * fz) < 0.1 && Math.min(...p.fp.map(([x, z]) => faceDist(F, x, z))) < 0.08)
+        const side = this.G.faces.some((F) => {
+          if (F === p.face || Math.abs(F.n[0] * fx + F.n[1] * fz) >= 0.1) return false
+          return p.fp.some(([x, z]) => {
+            const s = faceParam(F, x, z)
+            return s >= F.s0 && s <= F.s1 && Math.abs(faceDist(F, x, z)) < 0.08
+          })
+        })
         return side ? 1 : 0.2
       }
       case 'design': return this.design(c, O, p, placed)
@@ -380,7 +400,7 @@ export class FloorSolver {
         if (c.constraint === 'side of') { ok = sideL || sideR; gap = sideL ? b.minX - lx1 : lx0 - b.maxX }
         if (c.constraint === 'flanking') {
           const half = (b.maxX - b.minX) / 2
-          ok = lz > b.minZ && Math.abs(lx - tcxl) > half - 0.25 && Math.abs(lx - tcxl) < half + 1.6
+          ok = lz > b.maxZ && Math.abs(lx - tcxl) > half - 0.25 && Math.abs(lx - tcxl) < half + 1.6
           gap = 0
         }
         if (!ok) return 0
@@ -397,6 +417,7 @@ export class FloorSolver {
         return rayHits(pcx, pcz, [fx, fz], T.fp) ? 0.6 + 0.4 * Math.max(0, cos) : 0.3 * Math.max(0, cos) ** 4
       }
       case 'alignment': {
+        if (c.constraint === 'same center') return Math.max(0, 1 - Math.hypot(tcx - pcx, tcz - pcz) / 1.5)
         if (c.constraint === 'back aligned') {
           if (Math.abs(normRot(p.rot - T.rot)) > 1) return 0
           const d = Math.abs(toLocal(T, ...toWorld(p, 0, p.box.minZ))[1] - T.box.minZ)
@@ -419,7 +440,7 @@ export class FloorSolver {
     const G = this.G
     const [fx, fz] = facing(p.rot)
     const [pcx, pcz] = centroid(p.fp)
-    const obstacles = [...placed.values()].filter((q) => !q.virtual && !q.soft && q.name !== p.name)
+    const obstacles = () => [...placed.values()].filter((q) => !q.virtual && !q.soft && q.name !== p.name)
     const along = (F: Face) => { const s = p.fp.map(([x, z]) => faceParam(F, x, z)); return [Math.min(...s), Math.max(...s)] }
     switch (c.constraint) {
       case 'solid-back': {
@@ -429,55 +450,60 @@ export class FloorSolver {
       }
       case 'long-wall': {
         if (!p.face) return 0
-        const runs = solidRuns(G), best = runs[0]?.len ?? 1
+        const runs = this.solid, best = runs[0]?.len ?? 1
         const [a, b] = along(p.face)
         const run = runs.find((r) => r.F === p.face && r.s0 <= a + 0.02 && r.s1 >= b - 0.02)
         if (!run) return 0
         const mid = (a + b) / 2, rc = (run.s0 + run.s1) / 2
         const centred = 1 - Math.min(1, Math.abs(mid - rc) / Math.max(0.3, run.len / 2))
-        return 0.55 * (run.len / best) + 0.45 * centred
+        return 0.68 * (run.len / best) + 0.32 * centred
       }
       case 'not-facing-door': {
         // interior doors only: facing a glass slider to the garden is a view, not the "coffin position"
         const doors = G.doors.filter((Z) => Z.o.kind === 'door' || Z.o.kind === 'pivot' || Z.o.kind === 'opening')
         const hit = doors.some((Z) => rayHits(pcx, pcz, [fx, fz], Z.full))
         const near = doors.some((Z) => { const [zx, zz] = centroid(Z.full); const dx = zx - pcx, dz = zz - pcz; const L = Math.hypot(dx, dz) || 1; return (dx * fx + dz * fz) / L > 0.94 })
-        return hit ? 0 : near ? 0.4 : 1
+        return hit ? 0 : near ? 0.55 : 1
       }
       case 'flank-room': {
-        // room for a nightstand (depth = its width) flush beside each side of the bed, against the same wall; a side
-        // that only takes the slimmest (0.34 m) nightstand counts half
+        // Room for a nightstand flush beside each side of the bed, against the same wall.
         const fits = (w: number) => [[O.box.minX - 0.02 - w, O.box.minX - 0.02], [O.box.maxX + 0.02, O.box.maxX + 0.02 + w]].map(([x0, x1]) => {
           // shrunk by 2 cm like the lint's own footprints, so a nightstand flush with a door clearance still counts
           const fp = footprint(p.x, p.z, p.rot, { minX: x0 + 0.02, maxX: x1 - 0.02, minZ: O.box.minZ + 0.02, maxZ: O.box.minZ + 0.38 })
           if (!fp.every(([x, z]) => inPoly(x, z, G.poly) && G.usable(x, z))) return 0
           if (G.W.some((X) => overlap(X.band, fp)) || this.doorKeep.some((z) => overlap(z, fp))) return 0
-          return obstacles.some((q) => overlap(q.fp, fp)) ? 0 : 1
+          return obstacles().some((q) => overlap(q.fp, fp)) ? 0 : 1
         })
-        const full = fits(c.depth ?? 0.5), slim = fits(Math.min(0.34, c.depth ?? 0.5))
-        return (Math.max(full[0], slim[0] * 0.5) + Math.max(full[1], slim[1] * 0.5)) / 2
+        const sides = fits(c.depth ?? 0.5)
+        return (sides[0] + sides[1]) / 2
       }
-      case 'face-door': {
-        let best = 0
-        for (const Z of G.doors) { const [zx, zz] = centroid(Z.full); const dx = zx - pcx, dz = zz - pcz; const L = Math.hypot(dx, dz) || 1; best = Math.max(best, (dx * fx + dz * fz) / L) }
-        return Math.max(0, best)
+      case 'face-room': {
+        const [x0, z0, x1, z1] = G.bbox
+        const dx = (x0 + x1) / 2 - pcx, dz = (z0 + z1) / 2 - pcz
+        return Math.max(0, (dx * fx + dz * fz) / Math.max(0.3, Math.hypot(dx, dz)))
+      }
+      case 'room-center': {
+        const [x0, z0, x1, z1] = G.bbox
+        return Math.max(0, 1 - Math.hypot((x0 + x1) / 2 - pcx, (z0 + z1) / 2 - pcz) / (Math.min(x1 - x0, z1 - z0) / 2))
       }
       case 'window-side': {
         let best = 0.3
-        for (const Z of G.windows) {
+        for (const Z of [...G.windows, ...G.doors.filter(({ o }) => o.kind === 'slider')]) {
           const n = Z.X.n, side = Z.side
           const wn: P = [n[0] * side, n[1] * side]
           const dot = Math.abs(wn[0] * fx + wn[1] * fz)
           const [zx, zz] = centroid(Z.full)
           const d = Math.hypot(zx - pcx, zz - pcz)
           if (d > 3) continue
-          best = Math.max(best, dot < 0.2 ? 1 : (wn[0] * fx + wn[1] * fz) < -0.8 ? 0.6 : 0.2)
+          best = Math.max(best, dot < 0.2 ? 1 : 0.2)
         }
         return best
       }
       case 'clear-front': case 'clear-around': {
         const D = c.depth ?? 0.6
-        const ex = extentIn(O.box, p.rot, p.rot)
+        const { minX, maxX, minZ, maxZ } = O.clearanceBox ?? O.box
+        const ex = [minX, maxX, minZ, maxZ]
+        const pieces = obstacles().filter((q) => !mayOverlap(q.type, O.type))
         const zone: LocalBox = c.constraint === 'clear-front' ? { minX: ex[0], maxX: ex[1], minZ: ex[3], maxZ: ex[3] + D } : { minX: ex[0] - D, maxX: ex[1] + D, minZ: ex[2] - D, maxZ: ex[3] + D }
         let n = 0, free = 0
         const step = 0.1
@@ -486,8 +512,8 @@ export class FloorSolver {
           n++
           const [wx, wz] = rotVec(lx, lz, p.rot)
           const x = p.x + wx, z = p.z + wz
-          if (!inPoly(x, z, G.poly) || G.W.some((X) => inPoly(x, z, X.band))) continue
-          if (obstacles.some((q) => !mayOverlap(q.type, O.type) && inPoly(x, z, q.fp))) continue
+          if (!G.usable(x, z)) continue
+          if (pieces.some((q) => inPoly(x, z, q.fp))) continue
           free++
         }
         return n ? free / n : 1
@@ -499,7 +525,7 @@ export class FloorSolver {
       }
       case 'no-slivers': {
         let bad = 0
-        for (const q of obstacles) { if (mayOverlap(q.type, O.type)) continue; const d = polyDist(p.fp, q.fp); if (d > 0.08 && d < 0.5) bad++ }
+        for (const q of obstacles()) { if (mayOverlap(q.type, O.type)) continue; const d = polyDist(p.fp, q.fp); if (d > 0.08 && d < 0.5) bad++ }
         for (const F of G.faces) {
           if (F === p.face) continue
           const d = Math.min(...p.fp.map(([x, z]) => faceDist(F, x, z)))

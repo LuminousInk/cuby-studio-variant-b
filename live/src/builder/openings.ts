@@ -1,10 +1,12 @@
 import * as THREE from 'three'
-import type { OpeningSpec } from '../model/spec'
+import type { OpeningSpec, V2 } from '../model/spec'
 import { GeoBuilder, v3 } from './geo'
 import type { WallFrame } from './walls'
 
 // Windows, sliders, doors and garage doors placed in wall openings.
 // Local opening frame: X along the wall (a->b), Y up, Z toward the outside (or wall left for partitions).
+
+export const EXTERIOR_FRAME_INSET = 0.045
 
 interface OFrame {
   o: THREE.Vector3
@@ -32,6 +34,21 @@ function member(gb: GeoBuilder, key: string, F: OFrame, cx: number, cy: number, 
   gb.box(key, P(F, cx, cy, cz), v3(sx, sy, sz), F.rotY)
 }
 
+function frameMember(gb: GeoBuilder, F: OFrame, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): void {
+  const horizontal = sx >= sy
+  const axis = horizontal ? F.x : v3(0, 1, 0)
+  const across = new THREE.Vector3().crossVectors(F.z, axis)
+  const halfLength = (horizontal ? sx : sy) / 2, halfFace = (horizontal ? sy : sx) / 2, halfDepth = sz / 2
+  const bevel = Math.min(0.0025, halfFace / 3, halfDepth / 3)
+  const a = halfFace, b = halfDepth
+  const section: V2[] = [
+    [-a + bevel, -b], [a - bevel, -b], [a, -b + bevel], [a, b - bevel],
+    [a - bevel, b], [-a + bevel, b], [-a, b - bevel], [-a, -b + bevel],
+  ]
+  const c = P(F, cx, cy, cz)
+  gb.profile('frame', c.clone().addScaledVector(axis, -halfLength), c.clone().addScaledVector(axis, halfLength), across, F.z, section)
+}
+
 function glassPane(gb: GeoBuilder, F: OFrame, x0: number, x1: number, y0: number, y1: number, z: number): void {
   gb.quad('glass', P(F, x0, y0, z), P(F, x1, y0, z), P(F, x1, y1, z), P(F, x0, y1, z), [x0, y0, x1, y0, x1, y1, x0, y1])
 }
@@ -41,51 +58,60 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
   const w = op.width, y0 = op.sill, y1 = op.head, h = y1 - y0
   const hw = w / 2
   const t = f.t
-  // frame plane: recessed 4 cm from the outside face on exterior walls, centred on partitions
-  const zOuter = exterior ? t / 2 - 0.035 : 0.05
-  const fd = exterior ? 0.11 : 0.1 // frame depth
+  const zOuter = exterior ? t / 2 - Math.min(EXTERIOR_FRAME_INSET, t * 0.24) : 0.05
+  const fd = exterior ? Math.min(t * 0.72, op.kind === 'slider' ? 0.15 : 0.115) : 0.1
   const zc = zOuter - fd / 2
-  const fw = op.kind === 'garage' ? 0.08 : 0.06 // frame face width
+  const fw = Math.min(op.kind === 'garage' ? 0.08 : exterior ? 0.053 : 0.06, h / 5, w / 5)
   const kind = op.kind
+  const frame = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number) => {
+    if (exterior) frameMember(gb, F, cx, cy, cz, sx, sy, sz)
+    else member(gb, 'frame', F, cx, cy, cz, sx, sy, sz)
+  }
 
   if (kind === 'opening') return
 
   if (kind === 'window' || kind === 'slider') {
     // outer frame
-    member(gb, 'frame', F, 0, y1 - fw / 2, zc, w, fw, fd)
-    member(gb, 'frame', F, 0, y0 + fw / 2, zc, w, fw, fd)
-    member(gb, 'frame', F, -hw + fw / 2, (y0 + y1) / 2, zc, fw, h, fd)
-    member(gb, 'frame', F, hw - fw / 2, (y0 + y1) / 2, zc, fw, h, fd)
+    frame(0, y1 - fw / 2, zc, w, fw, fd)
+    frame(0, y0 + fw / 2, zc, w, fw, fd)
+    frame(-hw + fw / 2, (y0 + y1) / 2, zc, fw, h - 2 * fw, fd)
+    frame(hw - fw / 2, (y0 + y1) / 2, zc, fw, h - 2 * fw, fd)
     const panes = Math.max(1, op.panes ?? (kind === 'slider' ? 2 : 1))
     const innerW = w - 2 * fw
     if (kind === 'slider') {
       // panels slide in two tracks; each panel has its own frame
       const pw = innerW / panes + 0.03
+      const trackOffset = Math.min(0.034, fd * 0.24)
+      if (exterior) for (const z of [zc - trackOffset, zc + trackOffset]) {
+        member(gb, 'trim', F, 0, y0 + fw + 0.006, z, innerW, 0.012, 0.012)
+        member(gb, 'trim', F, 0, y1 - fw - 0.006, z, innerW, 0.012, 0.012)
+      }
       for (let i = 0; i < panes; i++) {
         const cx = -innerW / 2 + innerW * (i + 0.5) / panes
-        const zt = zc + (i % 2 === 0 ? 0.025 : -0.025)
-        const pfw = 0.05
-        const py0 = y0 + fw, py1 = y1 - fw
-        member(gb, 'frame', F, cx, py1 - pfw / 2, zt, pw, pfw, 0.04)
-        member(gb, 'frame', F, cx, py0 + pfw / 2 + 0.03, zt, pw, pfw + 0.06, 0.04)
-        member(gb, 'frame', F, cx - pw / 2 + pfw / 2, (py0 + py1) / 2, zt, pfw, py1 - py0, 0.04)
-        member(gb, 'frame', F, cx + pw / 2 - pfw / 2, (py0 + py1) / 2, zt, pfw, py1 - py0, 0.04)
-        glassPane(gb, F, cx - pw / 2 + pfw, cx + pw / 2 - pfw, py0 + pfw + 0.06, py1 - pfw, zt)
+        const zt = zc + (i % 2 === 0 ? trackOffset : -trackOffset)
+        const pfw = Math.min(0.042, pw * 0.2, h * 0.1)
+        const py0 = y0 + fw + (exterior ? 0.008 : 0), py1 = y1 - fw - (exterior ? 0.008 : 0)
+        const bottomRail = pfw + Math.min(0.028, h * 0.05)
+        frame(cx, py1 - pfw / 2, zt, pw, pfw, 0.04)
+        frame(cx, py0 + bottomRail / 2, zt, pw, bottomRail, 0.04)
+        frame(cx - pw / 2 + pfw / 2, (py0 + bottomRail + py1 - pfw) / 2, zt, pfw, py1 - pfw - py0 - bottomRail, 0.04)
+        frame(cx + pw / 2 - pfw / 2, (py0 + bottomRail + py1 - pfw) / 2, zt, pfw, py1 - pfw - py0 - bottomRail, 0.04)
+        glassPane(gb, F, cx - pw / 2 + pfw, cx + pw / 2 - pfw, py0 + bottomRail, py1 - pfw, zt)
         // pull handle on the inner panel edge
         const hx = i % 2 === 0 ? cx + pw / 2 - pfw - 0.02 : cx - pw / 2 + pfw + 0.02
         member(gb, 'blackMetal', F, hx, y0 + 1.0, zt - 0.035, 0.018, 0.32, 0.02)
       }
       // threshold
-      member(gb, 'frame', F, 0, y0 + 0.01, zc, w, 0.02, fd + 0.04)
+      frame(0, y0 + 0.01, zc, w, 0.02, fd + 0.04)
     } else {
       for (let i = 1; i < panes; i++) {
         const mx = -innerW / 2 + innerW * i / panes
-        member(gb, 'frame', F, mx, (y0 + y1) / 2, zc, 0.045, h - 2 * fw, fd * 0.8)
+        frame(mx, (y0 + y1) / 2, zc, 0.045, h - 2 * fw, fd * 0.72)
       }
       let ySplit = -1
       if (op.transom && op.transom > 0.2 && op.transom < h - 0.2) {
         ySplit = y0 + op.transom
-        member(gb, 'frame', F, 0, ySplit, zc, innerW, 0.045, fd * 0.8)
+        frame(0, ySplit, zc, innerW, 0.045, fd * 0.72)
       }
       for (let i = 0; i < panes; i++) {
         const gx0 = -innerW / 2 + innerW * i / panes + (i > 0 ? 0.0225 : 0)
@@ -96,8 +122,17 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
         } else glassPane(gb, F, gx0, gx1, y0 + fw, y1 - fw, zc)
       }
       if (exterior && y0 > 0.05) {
-        // exterior sill flashing + interior stool
-        member(gb, 'frame', F, 0, y0 - 0.012, t / 2 + 0.005, w + 0.05, 0.024, 0.09)
+        // Sloped sill flashing with a folded drip edge, and an interior stool.
+        const sill = t / 2
+        const a = P(F, -hw - 0.022, y0, sill), b = P(F, hw + 0.022, y0, sill)
+        const across = new THREE.Vector3().crossVectors(F.z, F.x)
+        const sy = across.y
+        const section: V2[] = [
+          [0.004 * sy, zOuter - sill - 0.008], [0.015 * sy, zOuter - sill - 0.008],
+          [-0.010 * sy, 0.044], [-0.022 * sy, 0.044],
+        ]
+        if (sy < 0) section.reverse()
+        gb.profile('trim', a, b, across, F.z, section)
         member(gb, 'baseboard', F, 0, y0 - 0.012, -t / 2 + 0.01, w + 0.08, 0.024, 0.07)
       }
     }
@@ -106,15 +141,38 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
 
   if (kind === 'door' || kind === 'pivot') {
     // casing frame
-    member(gb, exterior ? 'frame' : 'baseboard', F, 0, y1 - 0.03, zc, w, 0.06, fd)
-    member(gb, exterior ? 'frame' : 'baseboard', F, -hw + 0.03, (y0 + y1) / 2, zc, 0.06, h, fd)
-    member(gb, exterior ? 'frame' : 'baseboard', F, hw - 0.03, (y0 + y1) / 2, zc, 0.06, h, fd)
-    const lw = w - 0.12, lh = h - 0.07
+    const casing = (cx: number, cy: number, sx: number, sy: number) => {
+      if (exterior) frame(cx, cy, zc, sx, sy, fd)
+      else member(gb, 'baseboard', F, cx, cy, zc, sx, sy, fd)
+    }
+    casing(0, y1 - fw / 2, w, fw)
+    const jamb = exterior ? h - fw : h
+    casing(-hw + fw / 2, y0 + jamb / 2, fw, jamb)
+    casing(hw - fw / 2, y0 + jamb / 2, fw, jamb)
+    const lw = w - 2 * fw, lh = h - fw - 0.01
     if (exterior) {
-      // closed exterior door with a tall pull bar, lite strip beside the bar
-      member(gb, 'door', F, 0, y0 + lh / 2 + 0.01, zc, lw, lh, 0.05)
-      glassPane(gb, F, -lw / 2 + 0.12, -lw / 2 + 0.28, y0 + 0.25, y0 + lh - 0.2, zc + 0.026)
-      glassPane(gb, F, -lw / 2 + 0.12, -lw / 2 + 0.28, y0 + 0.25, y0 + lh - 0.2, zc - 0.026)
+      if (op.glazed) {
+        const stile = Math.min(0.09, lw * 0.22), rail = Math.min(0.10, lh * 0.2), base = y0 + 0.01
+        for (const x of [-lw / 2 + stile / 2, lw / 2 - stile / 2]) {
+          frame(x, base + lh / 2, zc, stile, lh, 0.055)
+        }
+        for (const y of [base + rail / 2, base + lh - rail / 2]) {
+          frame(0, y, zc, lw - stile * 2, rail, 0.055)
+        }
+        glassPane(gb, F, -lw / 2 + stile, lw / 2 - stile, base + rail, base + lh - rail, zc)
+      } else if (lw < 0.60 || lh < 0.9) {
+        member(gb, 'door', F, 0, y0 + lh / 2 + 0.01, zc, lw, lh, 0.05)
+      } else {
+        const xb = -lw / 2 + 0.12, xe = xb + 0.16
+        const base = y0 + 0.01, top = base + lh, botGlass = base + 0.24, topGlass = top - 0.20
+        const leaf = (x0: number, x1: number, y0: number, y1: number) =>
+          member(gb, 'door', F, (x0 + x1) / 2, (y0 + y1) / 2, zc, x1 - x0, y1 - y0, 0.05)
+        leaf(-lw / 2, xb, base, top)
+        leaf(xe, lw / 2, base, top)
+        leaf(xb, xe, base, botGlass)
+        leaf(xb, xe, topGlass, top)
+        glassPane(gb, F, xb, xe, botGlass, topGlass, zc)
+      }
       const bx = lw / 2 - 0.12
       member(gb, 'blackMetal', F, bx, y0 + 1.05, zc + 0.075, 0.03, 0.9, 0.03)
       member(gb, 'blackMetal', F, bx, y0 + 0.65, zc + 0.045, 0.02, 0.02, 0.05)
@@ -135,16 +193,27 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
   }
 
   if (kind === 'garage') {
-    member(gb, 'frame', F, 0, y1 - fw / 2, zc + 0.02, w + 0.1, fw, 0.06)
-    member(gb, 'frame', F, -hw - 0.02, (y0 + y1) / 2, zc + 0.02, fw, h, 0.06)
-    member(gb, 'frame', F, hw + 0.02, (y0 + y1) / 2, zc + 0.02, fw, h, 0.06)
+    frame(0, y1 - fw / 2, zc + 0.02, w + 0.1, fw, 0.06)
+    frame(-hw - 0.02, (y0 + y1) / 2, zc + 0.02, fw, h, 0.06)
+    frame(hw + 0.02, (y0 + y1) / 2, zc + 0.02, fw, h, 0.06)
     const n = 4
     const ph = (h - fw) / n
-    for (let i = 0; i < n; i++) {
-      member(gb, 'garage', F, 0, y0 + ph * (i + 0.5), zc - 0.02, w - 0.04, ph - 0.012, 0.045)
+    const panelW = w - 0.04, joint = Math.min(0.006, ph / 6)
+    const panel = (cx: number, cy: number, sx: number, sy: number) => member(gb, 'garage', F, cx, cy, zc - 0.02, sx, sy, 0.045)
+    for (let i = 0; i < n - 1; i++) panel(0, y0 + ph * (i + 0.5), panelW, ph - joint * 2)
+    // Glazed sectional top leaf, with narrow structural stiles between the lights.
+    const rowBottom = y0 + ph * (n - 1) + joint, rowTop = rowBottom + ph - 2 * joint
+    const rail = ph * 0.24
+    panel(0, rowBottom + rail / 2, panelW, rail)
+    panel(0, rowTop - rail / 2, panelW, rail)
+    const count = Math.max(1, Math.round(panelW / 1.05))
+    const step = panelW / count, stile = Math.min(0.085, step * 0.18)
+    for (let i = 0; i <= count; i++) {
+      const x = -panelW / 2 + i * step
+      const lo = Math.max(-panelW / 2, x - stile / 2), hi = Math.min(panelW / 2, x + stile / 2)
+      panel((lo + hi) / 2, (rowBottom + rowTop) / 2, hi - lo, rowTop - rowBottom - rail * 2)
+      if (i < count) glassPane(gb, F, hi, x + step - stile / 2, rowBottom + rail, rowTop - rail, zc - 0.02)
     }
-    // a glazed top row
-    glassPane(gb, F, -hw + 0.15, hw - 0.15, y0 + ph * (n - 1) + 0.12, y0 + ph * n - 0.12, zc + 0.004)
   }
 }
 

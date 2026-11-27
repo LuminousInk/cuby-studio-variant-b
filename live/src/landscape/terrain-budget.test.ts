@@ -9,6 +9,22 @@ import { makeGround, buildTerrain } from './terrain'
 // Acceptance test for the adaptive terrain grid: far fewer triangles, identical detail around the house.
 describe('terrain budget', () => {
   const lib = new MaterialLibrary()
+  it('extends the exposed foundation below a sloping grade', () => {
+    const ground = (x: number) => -0.9 + x * 0.02
+    const home = buildHome(HOMES[0], lib, ground)
+    const footing = home.base.getObjectByName('base:foundation') as THREE.Mesh
+    const pos = footing.geometry.getAttribute('position')
+    const gradeSamples: number[] = []
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) >= -0.55) continue
+      gradeSamples.push(pos.getY(i))
+      expect(pos.getY(i)).toBeCloseTo(ground(pos.getX(i)) - 0.11, 2)
+    }
+    expect(gradeSamples.length).toBeGreaterThan(4)
+    expect(Math.max(...gradeSamples) - Math.min(...gradeSamples)).toBeGreaterThan(0.1)
+    home.dispose()
+  })
+
   for (const spec of HOMES) {
     it(`${spec.id}: keeps near detail, follows the ground far out, uses <= 35% of the triangles`, () => {
       const ground = makeGround(spec.site)

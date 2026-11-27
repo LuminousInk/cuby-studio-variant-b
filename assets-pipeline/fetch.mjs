@@ -40,6 +40,11 @@ async function cached(url, name) {
 // key: [source, id, size, opts]
 export const TEXTURES = {
   cedar: ['ph', 'japanese_cedar_planks', 2048],
+  cedar_siding: ['ph', 'japanese_cedar_planks', 1024, { color: { saturation: 0.69 }, cedarGaps: true }],
+  board_siding: ['ph', 'weathered_plank_siding', 1024, { color: { brightness: 1.72, saturation: 0.88 } }],
+  stucco_exterior: ['ph', 'white_stucco_02', 1024],
+  stone_veneer: ['ph', 'stacked_stone_wall', 1024, { color: { brightness: 1.82, saturation: 0.45 } }],
+  board_concrete: ['ph', 'wood_textured_concrete', 1024, { color: { brightness: 1.50, saturation: 0.30 } }],
   oak_floor: ['ph', 'oak_wood_planks', 2048],
   light_oak_floor: ['ph', 'laminate_floor_02', 2048],
   walnut_veneer: ['ph', 'natural_walnut_veneer', 1024],
@@ -60,6 +65,9 @@ export const TEXTURES = {
   linen: ['ph', 'rough_linen', 1024],
   jute: ['acg', 'Carpet016', 1024],
   grass: ['acg', 'Grass004', 2048],
+  coastal_turf: ['acg', 'Grass004', 1024, { arm: false }],
+  coastal_dry: ['ph', 'grass_ground', 1024, { colorOnly: true }],
+  coastal_rock: ['ph', 'rock_06', 1024, { colorOnly: true }],
   leather: ['acg', 'Leather037', 1024],
   desert_ground: ['ph', 'dry_ground_rocks', 2048],
   sandy_gravel: ['ph', 'sandy_gravel', 1024],
@@ -114,14 +122,44 @@ async function buildArm({ arm, rough, ao, metal }, size) {
 }
 
 async function doTexture(key) {
-  const [src, id, size] = TEXTURES[key]
+  const [src, id, size, opts = {}] = TEXTURES[key]
   const maps = src === 'ph' ? await phTextureMaps(id) : await acgTextureMaps(id)
   const dir = join(OUT, 'tex', key)
   await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, 'color.webp'), await sharp(await load(maps.color)).resize(size, size).webp({ quality: 86 }).toBuffer())
-  if (maps.normal) await writeFile(join(dir, 'normal.webp'), await sharp(await load(maps.normal)).resize(size, size).webp({ quality: 92 }).toBuffer())
-  await writeFile(join(dir, 'arm.webp'), await buildArm(maps, size))
+  const color = sharp(await load(maps.color)).resize(size, size)
+  if (opts.color) color.modulate(opts.color)
+  await writeFile(join(dir, 'color.webp'), await color.webp({ quality: 86 }).toBuffer())
+  if (!opts.colorOnly) {
+    if (maps.normal) {
+      const normal = sharp(await load(maps.normal)).resize(size, size)
+      const mapped = opts.cedarGaps ? await cedarGapNormal(normal, size) : normal
+      await writeFile(join(dir, 'normal.webp'), await mapped.webp({ quality: 92 }).toBuffer())
+    }
+    if (opts.arm !== false) await writeFile(join(dir, 'arm.webp'), await buildArm(maps, size))
+  }
   console.log('tex', key, id)
+}
+
+// Reinforce the scanned board joints with a 1 mm recessed edge at their actual positions.
+async function cedarGapNormal(normal, size) {
+  const pixels = await normal.toColourspace('srgb').removeAlpha().raw().toBuffer()
+  const joints = [0, 48, 94, 141, 185, 232, 280, 326, 373, 419, 468, 514, 560, 604, 650]
+  for (let x = 0; x < size; x++) {
+    const p = 650 * (x + 0.5) / size
+    const gap = joints.reduce((near, joint) => Math.abs(p - joint) < Math.abs(near) ? p - joint : near, Infinity)
+    const slope = 1.02 * gap * Math.exp(-0.48 * gap * gap)
+    for (let y = 0; y < size; y++) {
+      const i = 3 * (y * size + x)
+      const nx = pixels[i] / 127.5 - 1 - slope
+      const ny = pixels[i + 1] / 127.5 - 1
+      const nz = Math.max(0.1, pixels[i + 2] / 127.5 - 1)
+      const length = Math.hypot(nx, ny, nz)
+      pixels[i] = Math.round(127.5 * (nx / length + 1))
+      pixels[i + 1] = Math.round(127.5 * (ny / length + 1))
+      pixels[i + 2] = Math.round(127.5 * (nz / length + 1))
+    }
+  }
+  return sharp(pixels, { raw: { width: size, height: size, channels: 3 } })
 }
 
 // ---------- models ----------
@@ -140,6 +178,8 @@ export const MODELS = {
   shrub_b: ['shrub_02', 512, 0.5],
   shrub_c: ['shrub_04', 512, 0.5],
   moss: ['moss_01', 512, 0.6],
+  coastal_boulder: ['namaqualand_boulder_03', 512, 0.025, 0.02],
+  coastal_outcrop: ['rock_face_02', 512, 0.018, 0.018],
   sofa_a: ['sofa_02', 1024, 0.7],
   sofa_b: ['sofa_03', 1024, 0.7],
   armchair_a: ['ArmChair_01', 1024, 0.7],

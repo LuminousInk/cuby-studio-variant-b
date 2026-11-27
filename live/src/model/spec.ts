@@ -40,6 +40,8 @@ export interface OpeningSpec {
   swing?: 'in' | 'out'
   /** add a small canopy above (doors) */
   canopy?: boolean
+  /** full-height glazed leaf for exterior doors */
+  glazed?: boolean
 }
 
 export interface WallSpec {
@@ -70,7 +72,8 @@ export interface RoomSpec {
   poly: string[]
   floor?: FloorZone
   /** 'flat' (default, level ceiling) or 'vault' (follows the roof underside) */
-  ceiling?: 'flat' | 'vault'
+  /** An open ceiling leaves a stairwell or other two-story space unobstructed. */
+  ceiling?: 'flat' | 'vault' | 'open'
   /** override flat ceiling height above the level floor */
   ceilingHeight?: number
   /** accent wall colour for bedrooms etc. (hex) */
@@ -104,11 +107,13 @@ export interface LevelSpec {
 export interface RoofSpec {
   id: string
   kind: 'shed' | 'gable' | 'flat'
-  /** plan rectangle of the BUILDING the roof covers (no overhang): centre x,z, width (x) and depth (z) */
+  /** plan rectangle of the BUILDING the roof covers (no overhang): centre x,z, local width and depth */
   x: number
   z: number
   w: number
   d: number
+  /** yaw in degrees about the rectangle centre (same convention as furniture) */
+  rot?: number
   /** absolute height of the roof underside at the low edge (shed) / eaves (gable) / everywhere (flat) */
   eave: number
   /** absolute height of the roof underside at the high edge (shed) / ridge (gable) */
@@ -122,6 +127,8 @@ export interface RoofSpec {
   thickness?: number
   /** fascia depth exposed at the edges */
   fascia?: number
+  /** Finish for a flat roof. Unspecified flat roofs use a welded membrane. */
+  flatSurface?: 'membrane' | 'gravel'
   soffit?: 'wood' | 'dark' | 'white'
   solar?: SolarSpec
   /** open-sided cover (porch) - no walls under it, posts carry it */
@@ -142,13 +149,17 @@ export interface SolarSpec {
 
 export interface PlatformSpec {
   id: string
+  /** level served by this surface, to disambiguate stacked outdoor floors */
+  level?: string
   /** plan polygon */
   poly: V2[]
   /** absolute top height */
   top: number
   material: 'deck' | 'concrete' | 'stone' | 'pavers'
+  /** structural depth below the platform top, for raised platforms with exposed undersides */
+  thickness?: number
   /** stairs leaving the platform */
-  stairs?: { from: V2; to: V2; width: number; railing?: boolean }[]
+  stairs?: { from: V2; to: V2; width: number; railing?: boolean | 'both' }[]
   /** edges with a railing, as index of the poly edge (i -> i+1) */
   railings?: number[]
   railingStyle?: 'horizontal' | 'vertical' | 'cable' | 'glass'

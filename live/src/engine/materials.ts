@@ -8,6 +8,7 @@ import type { Finishes, FrameColor } from '../model/spec'
 
 export type TexKey =
   | 'cedar' | 'oak_floor' | 'light_oak_floor' | 'walnut_veneer' | 'white_oak_veneer' | 'ash_veneer' | 'deck'
+  | 'cedar_siding' | 'board_siding' | 'stucco_exterior' | 'stone_veneer' | 'board_concrete'
   | 'pebbles' | 'river_pebbles' | 'forest_ground' | 'mud_leaves' | 'stone_path' | 'concrete' | 'plaster'
   | 'travertine' | 'travertine_warm' | 'marble' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather'
   | 'desert_ground' | 'sandy_gravel' | 'gravel_light' | 'bark'
@@ -15,6 +16,7 @@ export type TexKey =
 /** real-world size (m) covered by one texture tile */
 export const TEX_TILE: Record<TexKey, number> = {
   cedar: 2.4, oak_floor: 2.0, light_oak_floor: 2.0, walnut_veneer: 1.2, white_oak_veneer: 1.2, ash_veneer: 1.2,
+  cedar_siding: 1.1, board_siding: 1.6, stucco_exterior: 1.8, stone_veneer: 2, board_concrete: 1.8,
   deck: 2.0, pebbles: 1.2, river_pebbles: 1.2, forest_ground: 2.0, mud_leaves: 2.0, stone_path: 2.5,
   concrete: 2.0, plaster: 2.0, travertine: 1.6, travertine_warm: 1.6, marble: 1.4, fabric_weave: 0.5, linen: 0.6,
   jute: 0.8, grass: 2.5, leather: 0.6, desert_ground: 3, sandy_gravel: 1.5, gravel_light: 1.5, bark: 1.0,
@@ -53,13 +55,19 @@ function tex(url: string, srgb: boolean, rep: number, rot: number): THREE.Textur
   return t
 }
 
-export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0): TexSet {
+/** A standalone texture that participates in the same load and shadow-refresh tracking as PBR sets. */
+export function assetTexture(path: string, srgb = true, tile = 1): THREE.Texture {
+  return tex(assetUrl(path), srgb, 1 / tile, 0)
+}
+
+export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0, colorKey = key): TexSet {
   const rep = 1 / tile
   const u = (f: string) => assetUrl(`tex/${key}/${f}.webp`)
-  return { map: tex(u('color'), true, rep, rotate), normalMap: tex(u('normal'), false, rep, rotate), arm: tex(u('arm'), false, rep, rotate) }
+  return { map: tex(assetUrl(`tex/${colorKey}/color.webp`), true, rep, rotate), normalMap: tex(u('normal'), false, rep, rotate), arm: tex(u('arm'), false, rep, rotate) }
 }
 
 export interface PbrOpts {
+  colorTexture?: TexKey
   color?: THREE.ColorRepresentation
   roughness?: number
   metalness?: number
@@ -74,7 +82,7 @@ export interface PbrOpts {
 }
 
 export function pbr(key: TexKey, o: PbrOpts = {}): THREE.MeshStandardMaterial {
-  const ts = texSet(key, o.tile, o.rotate ?? 0)
+  const ts = texSet(key, o.tile, o.rotate, o.colorTexture)
   const params: THREE.MeshPhysicalMaterialParameters = {
     map: ts.map,
     normalMap: ts.normalMap,
@@ -117,19 +125,107 @@ function rng(seed: number): () => number {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
 }
 
-/** subtle large-scale variation for painted metal / roofing (roughness in G, used as roughnessMap) */
-function metalRoughTex(): THREE.CanvasTexture {
+/** Fine directional roughness shared by brushed brass and stainless steel. */
+function brushedMetalRoughness(): THREE.CanvasTexture {
   return canvasTex(256, 256, (g) => {
     const r = rng(7)
     g.fillStyle = 'rgb(255,150,0)'
     g.fillRect(0, 0, 256, 256)
     for (let i = 0; i < 2400; i++) {
-      const v = 120 + Math.floor(r() * 70)
-      g.fillStyle = `rgba(255,${v},0,0.10)`
+      const roughness = 120 + Math.floor(r() * 70)
+      g.fillStyle = `rgba(255,${roughness},0,0.10)`
       const x = r() * 256, y = r() * 256
       g.fillRect(x, y, 1 + r() * 3, 8 + r() * 60)
     }
   }, false)
+}
+
+const sheetCache = new Map<string, TexSet>()
+
+/** Paint, normals and packed AO/roughness for roll-formed sheet or welded membrane. */
+type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane'
+
+function sheetMaps(surface: SheetSurface): TexSet {
+  const cached = sheetCache.get(surface)
+  if (cached) return cached
+  const size = 256
+  const channels = [new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4)]
+  const r = rng(45)
+  const panWidths = surface === 'membrane' ? 2 : 4
+  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.52 }[surface]
+  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.035 }[surface]
+  const tileU = course * panWidths, tileV = surface === 'membrane' ? 5 : 6
+  const phases = Array.from({ length: panWidths }, () => r() * Math.PI * 2)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = 4 * (y * size + x)
+    const u = (x + 0.5) * panWidths / size, v = (y + 0.5) / size * Math.PI * 2
+    const panel = Math.floor(u), across = u - panel
+    const seam = across > 0.5 ? across - 1 : across
+    const fold = Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.013 : 0.027), 2))
+    const wash = Math.sin(3 * u * Math.PI + Math.sin(v) * 0.5) + Math.sin(7 * u * Math.PI - 2 * v)
+    const pan = Math.sin(phases[panel])
+    const grain = r() - 0.5
+    const relief = fold * seamDepth
+    const metalRib = surface === 'wall' || surface === 'roof'
+    const lip = metalRib ? 22 * Math.exp(-Math.pow((seam - 0.028) / 0.022, 2)) : 0
+    const tint = 241 + pan * 3 + wash * 2 + grain * 3 + lip - relief * 94
+    const nx = Math.sign(seam) * relief * 1.5 + Math.sin(across * 6.283 + v) * 0.024 + grain * 0.018
+    const length = Math.hypot(nx, 1)
+    channels[0].set([tint, tint, tint, 255], i)
+    channels[1].set([127.5 + nx * 127.5 / length, 127.5, 127.5 + 127.5 / length, 255], i)
+    channels[2].set([255 - relief * 115, 223 + pan * 8 + wash * 5 + grain * 11, 0, 255], i)
+  }
+  const [map, normalMap, arm] = channels.map((data, i) => {
+    const t = canvasTex(size, size, (g) => {
+      const pixels = g.createImageData(size, size)
+      pixels.data.set(data)
+      g.putImageData(pixels, 0, 0)
+    }, i === 0)
+    t.repeat.set(1 / tileU, 1 / tileV)
+    t.name = `${surface}-${['color', 'normal', 'arm'][i]}`
+    return t
+  })
+  const maps = { map, normalMap, arm }
+  sheetCache.set(surface, maps)
+  return maps
+}
+
+/** Break up repeated maps and add the contact occlusion that low quality has no screen-space pass for. */
+function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof'): THREE.MeshStandardMaterial {
+  const wall = surface === 'wall'
+  const position = 'varying vec3 vExteriorPosition;\n'
+  const edge = wall ? 'varying vec2 vWallEdge;\n' : ''
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = position + edge + (wall ? 'attribute vec2 uv1;\n' : '') + shader.vertexShader.replace(
+      '#include <project_vertex>', `#include <project_vertex>
+      vExteriorPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      ${wall ? 'vWallEdge = uv1;' : ''}`,
+    )
+    shader.fragmentShader = position + edge + shader.fragmentShader.replace(
+      '#include <map_fragment>', `#include <map_fragment>
+      vec3 p = vExteriorPosition;
+      float macro = sin(dot(p, vec3(0.49, 0.56, 0.61))) * sin(dot(p, vec3(-0.74, 0.29, 0.45)));
+      float mottling = sin(dot(p, vec3(1.81, -0.62, 1.13))) * sin(dot(p, vec3(1.02, 1.31, -1.29)));
+      diffuseColor.rgb *= 1.0 + 0.10 * macro + 0.032 * mottling;
+      ${wall ? `
+        float baseContact = 1.0 - smoothstep(0.0, 0.34 + 0.12 * mottling, vWallEdge.x);
+        float eaveContact = 1.0 - smoothstep(0.0, 0.21 + 0.06 * macro, vWallEdge.y);
+        float contactAO = 1.0 - (0.18 + macro * 0.055) * baseContact - 0.12 * eaveContact;
+        diffuseColor.rgb *= contactAO;
+      ` : ''}`,
+    )
+  }
+  m.customProgramCacheKey = () => `exterior-${surface}`
+  return m
+}
+
+function paintedSheet(surface: SheetSurface): THREE.MeshStandardMaterial {
+  const { map, normalMap, arm } = sheetMaps(surface)
+  const coating = { map, normalMap, roughnessMap: arm, aoMap: arm, color: '#343638', roughness: 0.49, metalness: 0.42 }
+  const m = surface === 'membrane'
+    ? new THREE.MeshStandardMaterial({ ...coating, color: '#93918a', roughness: 0.94, metalness: 0 })
+    : new THREE.MeshPhysicalMaterial({ ...coating, anisotropy: 0.19, anisotropyRotation: Math.PI / 2, clearcoat: 0.16, clearcoatRoughness: 0.42 })
+  return weathered(m, surface === 'wall' || surface === 'panel' ? 'wall' : 'roof')
 }
 
 function solarTex(): THREE.CanvasTexture {
@@ -229,8 +325,8 @@ export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bron
 // ---------------------------------------------------------------------------------------------
 
 export type ArchMat =
-  | 'siding' | 'metal' | 'metalSeam' | 'stucco' | 'stone' | 'panel' | 'concrete' | 'foundation'
-  | 'roof' | 'roofSeam' | 'fascia' | 'soffit' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
+  | 'siding' | 'board' | 'metal' | 'stucco' | 'stone' | 'panel' | 'boardConcrete' | 'concrete' | 'foundation'
+  | 'roof' | 'roofMembrane' | 'roofGravel' | 'fascia' | 'soffit' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
   | 'deck' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
   | 'wallInt' | 'ceiling' | 'floorWood' | 'floorTile' | 'floorStone' | 'floorCarpet' | 'baseboard' | 'stair'
   | 'cabinet' | 'counter' | 'tile' | 'fabric' | 'fabricAccent' | 'brass' | 'rug' | 'linen' | 'chrome' | 'blackMetal'
@@ -241,30 +337,118 @@ export type ArchMat =
 export const INTERIOR_MATS: ArchMat[] = ['wallInt', 'ceiling', 'floorWood', 'floorTile', 'floorStone', 'floorCarpet', 'baseboard', 'stair',
   'cabinet', 'counter', 'tile', 'fabric', 'fabricAccent', 'linen', 'rug', 'mattress', 'wood', 'woodDark', 'leather', 'porcelain', 'ceramic', 'lampShade']
 
+/** Use the already-rendered opaque color for a soft view through large walk-mode windows. */
+class WindowBackdrop {
+  camera: THREE.Camera | null = null
+  readonly color = new THREE.Uniform(new THREE.FramebufferTexture(1, 1))
+  readonly texel = new THREE.Uniform(new THREE.Vector2())
+  readonly enabled = new THREE.Uniform(false)
+  private frame = -1
+
+  update(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    const target = renderer.getRenderTarget()
+    this.enabled.value = camera === this.camera && target !== null && target.samples === 0
+    if (!this.enabled.value || !target || renderer.info.render.frame === this.frame) return
+    const { width, height } = target
+    const type = target.texture.type
+    const texture = this.color.value
+    if (texture.image.width !== width || texture.image.height !== height || texture.type !== type) {
+      texture.dispose()
+      texture.image = { width, height }
+      texture.type = type
+      texture.minFilter = texture.magFilter = THREE.LinearFilter
+      texture.needsUpdate = true
+      this.texel.value.set(1 / width, 1 / height)
+    }
+    renderer.copyFramebufferToTexture(texture)
+    this.frame = renderer.info.render.frame
+  }
+}
+
 export class MaterialLibrary {
   readonly m = {} as Record<ArchMat, THREE.MeshStandardMaterial>
   finishes: Finishes | null = null
+  readonly physicalGlass: THREE.MeshPhysicalMaterial
+  private readonly windowBackdrop: WindowBackdrop | null
 
-  constructor() {
+  setWindowCamera(camera: THREE.Camera | null): void {
+    if (this.windowBackdrop) this.windowBackdrop.camera = camera
+  }
+
+  disposeWindowBackdrop(): void {
+    this.windowBackdrop?.color.value.dispose()
+  }
+
+  constructor(realtimeGlass = false, softenWindows = false) {
+    this.windowBackdrop = softenWindows ? new WindowBackdrop() : null
     const m = this.m
-    m.siding = pbr('cedar', { rotate: 0, tile: 2.0, normalScale: 1.1, aoIntensity: 1 })
-    m.metal = solid('#2a2c2e', 0.48, 0.55, { roughnessMap: metalRoughTex() })
-    m.metalSeam = solid('#2a2c2e', 0.62, 0.35)
-    m.stucco = pbr('plaster', { color: '#ebe7dd', normalScale: 0.6, tile: 2.5 })
-    m.stone = pbr('travertine', { tile: 1.8 })
-    m.panel = pbr('plaster', { color: '#c4c0b8', normalScale: 0.35, tile: 3 })
+    m.siding = weathered(pbr('cedar_siding', { normalScale: 0.9, aoIntensity: 0.8 }), 'wall')
+    m.board = weathered(pbr('board_siding', { normalScale: 0.78, aoIntensity: 0.8 }), 'wall')
+    m.metal = paintedSheet('wall')
+    m.stucco = weathered(pbr('stucco_exterior', { color: '#ebe7dd', normalScale: 0.45, roughness: 0.97, aoIntensity: 0.45 }), 'wall')
+    m.stone = weathered(pbr('stone_veneer', { normalScale: 0.55, aoIntensity: 0.7 }), 'wall')
+    m.panel = paintedSheet('panel')
+    m.boardConcrete = weathered(pbr('board_concrete', { rotate: Math.PI / 2, normalScale: 0.8, aoIntensity: 0.6 }), 'wall')
     m.concrete = pbr('concrete', { color: '#bdbab3', tile: 2.5 })
     m.foundation = pbr('concrete', { color: '#8f8d88', tile: 2.5 })
-    m.roof = solid('#2a2c2e', 0.5, 0.6, { roughnessMap: metalRoughTex() })
-    m.roofSeam = solid('#2a2c2e', 0.42, 0.65)
+    m.roof = paintedSheet('roof')
+    m.roofMembrane = paintedSheet('membrane')
+    m.roofGravel = weathered(pbr('gravel_light', { color: '#d6d0c4', tile: 0.75, normalScale: 0.56, aoIntensity: 0.5 }), 'roof')
     m.fascia = solid('#1d1e20', 0.55, 0.5)
-    m.soffit = pbr('cedar', { rotate: Math.PI / 2, color: '#ffffff', normalScale: 0.8 })
+    m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
     m.trim = solid('#141516', 0.5, 0.4)
-    m.frame = solid('#121314', 0.38, 0.55)
+    m.frame = new THREE.MeshPhysicalMaterial({ color: '#121314', roughness: 0.36, metalness: 0.38, clearcoat: 0.24, clearcoatRoughness: 0.28 })
     const glass = new THREE.MeshPhysicalMaterial({
-      color: '#eef3f2', roughness: 0.015, metalness: 0, transmission: 1, thickness: 0.012, ior: 1.52,
-      envMapIntensity: 1.25, side: THREE.DoubleSide, specularIntensity: 1, attenuationColor: new THREE.Color('#cfe0dc'), attenuationDistance: 0.6,
+      color: '#f1f6f5', roughness: 0.044, metalness: 0, transmission: 1, thickness: 0.012, ior: 1.52,
+      envMapIntensity: 1.65, side: THREE.DoubleSide, specularIntensity: 1, attenuationColor: new THREE.Color('#e4eeeb'), attenuationDistance: 0.45,
     })
+    this.physicalGlass = glass.clone()
+    if (realtimeGlass) {
+      // For thin architectural panes, composite the foreground reflection directly over
+      // the opaque scene. This avoids three.js' second render of every opaque object.
+      glass.transmission = 0
+      glass.transparent = true
+      glass.depthWrite = false
+      glass.forceSinglePass = true
+      glass.premultipliedAlpha = true
+      const backdrop = this.windowBackdrop
+      if (backdrop) glass.onBeforeRender = (renderer, _scene, camera) => backdrop.update(renderer, camera)
+      glass.onBeforeCompile = (shader) => {
+        if (backdrop) {
+          shader.uniforms.uWindowColor = backdrop.color
+          shader.uniforms.uWindowTexel = backdrop.texel
+          shader.uniforms.uWindowBackdrop = backdrop.enabled
+          shader.fragmentShader = `
+            uniform sampler2D uWindowColor;
+            uniform vec2 uWindowTexel;
+            uniform bool uWindowBackdrop;
+          ` + shader.fragmentShader
+        }
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <opaque_fragment>', `
+            float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
+            // Two interfaces in an insulated pane. The reflection is already Fresnel-weighted by the BRDF.
+            outgoingLight = totalSpecular * 1.48;
+            diffuseColor.a = 0.075 + 0.85 * grazing;
+            ${backdrop ? `
+              if (uWindowBackdrop) {
+                vec2 uv = gl_FragCoord.xy * uWindowTexel;
+                vec2 d = uWindowTexel * 1.3;
+                vec3 throughGlass = (
+                  texture2D(uWindowColor, uv + d).rgb +
+                  texture2D(uWindowColor, uv - d).rgb +
+                  texture2D(uWindowColor, uv + vec2(d.x, -d.y)).rgb +
+                  texture2D(uWindowColor, uv + vec2(-d.x, d.y)).rgb
+                ) * 0.25;
+                outgoingLight += throughGlass * diffuseColor.rgb * (1.0 - diffuseColor.a);
+                diffuseColor.a = 1.0;
+              }
+            ` : ''}
+            #include <opaque_fragment>`)
+          .replace('#include <premultiplied_alpha_fragment>', '')
+      }
+      glass.customProgramCacheKey = () => backdrop ? 'soft-thin-window' : 'thin-window'
+    }
     m.glass = glass
     m.door = solid('#1a1b1c', 0.45, 0.2)
     m.garage = solid('#2a2c2e', 0.45, 0.5)
@@ -284,34 +468,38 @@ export class MaterialLibrary {
     // interior
     m.wallInt = pbr('plaster', { color: '#efebe3', normalScale: 0.25, tile: 3, aoIntensity: 0.4 })
     m.ceiling = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
-    m.floorWood = pbr('light_oak_floor', { tile: 2.0, roughness: 0.9 })
-    m.floorTile = pbr('travertine', { tile: 1.6 })
-    m.floorStone = pbr('travertine_warm', { tile: 1.6 })
+    m.floorWood = pbr('light_oak_floor', { tile: 2.0, roughness: 0.57, normalScale: 0.35, aoIntensity: 0.4 })
+    m.floorTile = pbr('travertine', { tile: 1.6, roughness: 0.75, normalScale: 0.55 })
+    m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
     m.floorCarpet = pbr('jute', { tile: 0.8 })
     m.baseboard = solid('#eeeae2', 0.6)
     m.stair = pbr('white_oak_veneer', { tile: 1.2 })
     m.cabinet = pbr('white_oak_veneer', { tile: 1.2, color: '#f2e6d6' })
-    m.counter = pbr('marble', { tile: 1.4, roughness: 0.6 })
+    m.counter = pbr('marble', { tile: 1.4, roughness: 0.51, normalScale: 0.55 })
     m.tile = pbr('travertine', { tile: 1.2 })
-    m.fabric = pbr('fabric_weave', { color: '#e9e3d8', tile: 0.5, roughness: 1 })
-    m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.45, roughness: 1 })
-    m.linen = pbr('fabric_weave', { color: '#f6f3ee', tile: 0.7, roughness: 1, normalScale: 0.6 })
-    m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.8 })
-    m.brass = solid('#b08d57', 0.32, 1)
+    m.fabric = pbr('fabric_weave', { color: '#e9e3d8', tile: 0.36, roughness: 1, normalScale: 0.55, aoIntensity: 0.28 })
+    m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.32, roughness: 1, normalScale: 0.6, aoIntensity: 0.3 })
+    // Pair neutral woven albedo with the linen's finer physical surface maps.
+    m.linen = pbr('linen', { colorTexture: 'fabric_weave', color: '#f6f3ee', tile: 0.35, roughness: 1, normalScale: 0.32, aoIntensity: 0.22 })
+    m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.62, normalScale: 0.66, aoIntensity: 0.55 })
+    const brushedRoughness = brushedMetalRoughness()
+    m.brass = solid('#b08d57', 0.4, 1, { roughnessMap: brushedRoughness })
     m.chrome = solid('#d8dadc', 0.12, 1)
     m.blackMetal = solid('#151515', 0.45, 0.7)
     m.porcelain = solid('#f4f3ef', 0.18, 0, { envMapIntensity: 1.2 })
     m.mirror = solid('#ffffff', 0.02, 1)
     m.glow = solid('#000000', 1, 0, { emissive: new THREE.Color('#ffd9a8'), emissiveIntensity: 2.5 })
-    m.lampShade = solid('#f1e9dc', 0.9, 0, { emissive: new THREE.Color('#ffcf94'), emissiveIntensity: 0.0, side: THREE.DoubleSide })
-    m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.5 })
-    m.wood = pbr('white_oak_veneer', { tile: 1.2 })
-    m.woodDark = pbr('walnut_veneer', { tile: 1.2 })
+    m.lampShade = pbr('linen', { colorTexture: 'fabric_weave', color: '#f1e9dc', tile: 0.35, normalScale: 0.25, aoIntensity: 0.2, side: THREE.DoubleSide })
+    m.lampShade.emissive.set('#ffcf94')
+    m.lampShade.emissiveIntensity = 0
+    m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.3, normalScale: 0.45, aoIntensity: 0.25 })
+    m.wood = pbr('white_oak_veneer', { tile: 0.85, roughness: 0.66, normalScale: 0.45 })
+    m.woodDark = pbr('walnut_veneer', { tile: 0.85, roughness: 0.7, normalScale: 0.5 })
     m.leaf = solid('#4f6b3a', 0.7, 0, { side: THREE.DoubleSide })
     m.soil = pbr('mud_leaves', { tile: 1.5, color: '#7a6a5a' })
     m.ceramic = solid('#e8e2d6', 0.55, 0)
-    m.leather = pbr('leather', { color: '#8a5a3a', tile: 0.6 })
-    m.stainless = solid('#c9ccce', 0.28, 1)
+    m.leather = pbr('leather', { color: '#ae7854', tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
+    m.stainless = solid('#c9ccce', 0.52, 1, { roughnessMap: brushedRoughness })
     for (const [k, mat] of Object.entries(m)) mat.name = k
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }
@@ -331,15 +519,20 @@ export class MaterialLibrary {
     this.finishes = f
     const m = this.m
     const sd = SIDING_FINISHES[f.siding] ?? SIDING_FINISHES['natural-cedar']
-    m.siding.color.set(sd.tint)
-    m.soffit.color.set(sd.tint)
-    const mt = METAL_FINISHES[f.metal] ?? METAL_FINISHES.charcoal
-    for (const k of ['metal', 'metalSeam', 'garage'] as const) {
-      m[k].color.set(mt.color); m[k].metalness = k === 'metalSeam' ? mt.metal * 0.6 : mt.metal; m[k].roughness = k === 'metalSeam' ? Math.min(0.75, mt.rough * 1.3) : mt.rough
+    for (const k of ['siding', 'board', 'soffit'] as const) {
+      m[k].color.set(sd.tint)
+      m[k].roughness = sd.rough
     }
-    m.metalSeam.color.multiplyScalar(1.12)
+    const mt = METAL_FINISHES[f.metal] ?? METAL_FINISHES.charcoal
+    for (const k of ['metal', 'panel', 'garage'] as const) {
+      m[k].color.set(mt.color); m[k].metalness = mt.metal * 0.78; m[k].roughness = mt.rough
+    }
     const rf = METAL_FINISHES[f.roof] ?? METAL_FINISHES.charcoal
-    for (const k of ['roof', 'roofSeam'] as const) { m[k].color.set(rf.color); m[k].metalness = rf.metal; m[k].roughness = rf.rough }
+    m.roof.color.set(rf.color)
+    m.roof.metalness = rf.metal * 0.86
+    m.roof.roughness = rf.rough
+    m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
+    m.roofGravel.color.set('#d6d0c4').lerp(m.roof.color, 0.22)
     m.fascia.color.set(rf.color).multiplyScalar(0.8)
     m.gutter.color.set(rf.color).multiplyScalar(0.85)
     const st = STUCCO_FINISHES[f.stucco] ?? STUCCO_FINISHES.chalk
@@ -348,9 +541,16 @@ export class MaterialLibrary {
     m.trim.color.set(tr.color)
     m.post.color.set(tr.color)
     m.railing.color.set(tr.color)
-    m.frame.color.set(FRAME_COLORS[f.frames] ?? FRAME_COLORS.black)
+    const woodFrame = f.frames === 'wood'
+    m.frame.color.set(woodFrame ? '#ead5b9' : FRAME_COLORS[f.frames] ?? FRAME_COLORS.black)
+    m.frame.metalness = woodFrame ? 0 : 0.38
+    m.frame.roughness = woodFrame ? 0.67 : 0.36
+    swapTex(m.frame, woodFrame ? 'white_oak_veneer' : null)
     const dr = DOOR_FINISHES[f.door] ?? DOOR_FINISHES.black
     m.door.color.set(dr.color)
+    m.door.metalness = dr.wood ? 0 : 0.2
+    m.door.roughness = dr.wood ? 0.73 : 0.45
+    swapTex(m.door, dr.wood ? 'white_oak_veneer' : null)
     this.applyInterior(f.interior)
   }
 
@@ -377,13 +577,13 @@ export class MaterialLibrary {
   }
 }
 
-function swapTex(mat: THREE.MeshStandardMaterial, key: TexKey): void {
-  if ((mat.userData.tex as string | undefined) === key) return
-  const ts = texSet(key, TEX_TILE[key])
-  mat.map = ts.map
-  mat.normalMap = ts.normalMap
-  mat.aoMap = ts.arm
-  mat.roughnessMap = ts.arm
+function swapTex(mat: THREE.MeshStandardMaterial, key: TexKey | null): void {
+  if ((mat.userData.tex ?? null) === key) return
+  const ts = key ? texSet(key) : null
+  mat.map = ts?.map ?? null
+  mat.normalMap = ts?.normalMap ?? null
+  mat.aoMap = ts?.arm ?? null
+  mat.roughnessMap = ts?.arm ?? null
   mat.userData.tex = key
   mat.needsUpdate = true
 }

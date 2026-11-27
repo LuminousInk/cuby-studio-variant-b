@@ -69,9 +69,9 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 
 ### Garage (level main) — map x -0.40..3.80, z -3.80..3.60; column ticks at whole metres (last digit of x shown)
 ```
-        0    1    2    3   
-        |    |    |    |   
- -3.7                      
+        0    1    2    3
+        |    |    |    |
+ -3.7
  -3.5  #######WWWWW########
  -3.3  #######WWWWW########
  -3.1  ##...............##b
@@ -96,201 +96,201 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
   0.7  ##...............##b
   0.9  WW...............##b
   1.1  WW...............##b
-  1.3  WW...............## 
-  1.5  WW...............## 
-  1.7  ##...............DD 
-  1.9  ##...............DD 
-  2.1  ##...............DD 
-  2.3  ##...............DD 
-  2.5  ##...............## 
-  2.7  ##...............## 
-  2.9  ##...............## 
+  1.3  WW...............##
+  1.5  WW...............##
+  1.7  ##...............DD
+  1.9  ##...............DD
+  2.1  ##...............DD
+  2.3  ##...............DD
+  2.5  ##...............##
+  2.7  ##...............##
+  2.9  ##...............##
   3.1  ###DDDDDDDDDDDDD####
   3.3  ###DDDDDDDDDDDDD####
-  3.5                      
+  3.5
 ```
 legend: a=gshelves(shelving), b=krun(kitchenRun)
 
 ### Great Room (level main) — map x 3.00..10.35, z -3.80..3.60; column ticks at whole metres (last digit of x shown)
 ```
-      3    4    5    6    7    8    9    0 
-      |    |    |    |    |    |    |    | 
- -3.7                                      
+      3    4    5    6    7    8    9    0
+      |    |    |    |    |    |    |    |
+ -3.7
  -3.5 ###############DDDDDDDDDD####WWWW####
  -3.3 ###############DDDDDDDDDD####WWWW####
- -3.1  ##aaa.....................#  uuuu#qq
- -2.9  ##aaa.....................#  uuuu#qq
- -2.7  ##aaa.....................#  uuuu#qq
- -2.5  ##aaa.....................#      #qq
- -2.3  ##aaa.....................#   ttt#qq
- -2.1  ##aaa.....................#      #qq
- -1.9  ##aaa...bbbbb.............#      #  
- -1.7  ##aaa...bbbbb.............#      D  
- -1.5  ##aaa...bbbbb.............#      D  
- -1.3  ##aaa...bbbbb.cc........oo#ssssssD  
- -1.1  ##aaa...bbbbb.cc........oo#ssssssD  
- -0.9  ##aaa...bbbbb.dd........oo########  
- -0.7  ##aaa...bbbbb.dd.................#  
- -0.5  ##aaa...bbbbb.ee.................#  
- -0.3  ##aaa...bbbbb.ee.................#  
- -0.1  ##aaa...bbbbb.......jjjjjjjjjj...#  
-  0.1  ##aaa...bbbbb....kkkkkjjjjjjjj.mm#  
-  0.3  ##aaa...bbbbb....kkkkkjjjjjjjj.mm#  
-  0.5  ##aaa............kkkkkjjjjjjjj.mm#  
-  0.7  ##aaa............kkkkkjjjjjjjj.mm#  
-  0.9  ##aaa............kkkkkjjllljjj.mm#  
-  1.1  ##aaa....ii.gg...kkkkkjjllljjj.mm#  
-  1.3  ##.......ii.gg...kkkkkjjllljjj.mm#  
-  1.5  ##......ppppppp..kkkkkjjllljjj.mm#  
-  1.7  DD......ppppppp..kkkkkjjllljjj.mm#  
-  1.9  DD......ppppppp..kkkkkjjllljjj.mm#  
-  2.1  DD......ppppppp..kkkkkjjjjjjjj...#  
-  2.3  DD.......hh.ff...kkkkk...........#  
-  2.5  ##.......hh.ff...kkkkk...........#rr
-  2.7  ##..............nn...............#rr
-  2.9  ##..............nn...............#  
+ -3.1  ##bbb.....................#  wwww#tt
+ -2.9  ##bbb.....................#  wwww#tt
+ -2.7  ##bbb.....................#  wwww#
+ -2.5  ##bbb.....................#      #
+ -2.3  ##bbb.....................#   vvv#
+ -2.1  ##bbb.....................#      #
+ -1.9  ##bbb...ccccc.............#      #
+ -1.7  ##bbb...ccccc.............#      D
+ -1.5  ##bbb...ccccc..........mm.#      D
+ -1.3  ##bbb...ccccc.dd....mmmmm.#uuuuuuD
+ -1.1  ##bbb...ccccc.dd.....mmmm.#uuuuuuD
+ -0.9  ##bbb...ccccc.ee.....mmmm.########
+ -0.7  ##bbb...ccccc.ee.....mmmm......pp#
+ -0.5  ##bbb...ccccc.ff....aaaaaaaaaa.pp#
+ -0.3  ##bbb...ccccc.ff....aaaaaaaaaa.pp#
+ -0.1  ##bbb...ccccc....kkkkaaaaaaaaa...#
+  0.1  ##bbb...ccccc....kkkkaaaaaaaaa.nn#
+  0.3  ##bbb...ccccc....kkkkaaaaaaaaa.nn#
+  0.5  ##bbb............kkkkaaalllaaa.nn#
+  0.7  ##bbb............kkkkaaalllaaa.nn#
+  0.9  ##bbb............kkkkaaalllaaa.nn#
+  1.1  ##bbb....jj.hh...kkkkaaalllaaa.nn#
+  1.3  ##.......jj.hh...kkkkaaalllaaa.nn#rr
+  1.5  ##......qqqqqqq..kkkkaaalllaaa.nn#rr
+  1.7  DD......qqqqqqq..kkkkaaaaaaaaa.nn#rr
+  1.9  DD......qqqqqqq..kkkkaaaaaaaaa.nn#rr
+  2.1  DD......qqqqqqq..kkkkaaaaaaaaa...#rr
+  2.3  DD.......ii.gg......aaaaaaaaaa...#rr
+  2.5  ##.......ii.gg..oo..aaaaaaaaaa...#
+  2.7  ##..............oo...............#ss
+  2.9  ##...............................#ss
   3.1 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####
   3.3 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####
-  3.5                     vvvvvvv          
+  3.5                     xxxxxxx
 ```
-legend: a=krun(kitchenRun), b=kisl(island), c=ks1(barStool), d=ks2(barStool), e=ks3(barStool), f=dc1(diningChair), g=dc2(diningChair), h=dc3(diningChair), i=dc4(diningChair), j=lrug(rug), k=lsofa(sofa), l=lct(coffeeTable), m=lfire(fireplace), n=flamp(floorLamp), o=lplant(plantPot), p=dtable2(diningTable), q=hdesk(desk), r=hplant(plantPot), s=bvan(vanity), t=btoilet(toilet), u=bshower(shower), v=furn1(planterUrn)
+legend: a=lrug(rug), b=krun(kitchenRun), c=kisl(island), d=ks1(barStool), e=ks2(barStool), f=ks3(barStool), g=dc1(diningChair), h=dc2(diningChair), i=dc3(diningChair), j=dc4(diningChair), k=lsofa(sofa), l=lct(coffeeTable), m=llounge(model:lounge_chair), n=lfire(fireplace), o=flamp(floorLamp), p=lplant(plantPot), q=dtable2(diningTable), r=hdesk(desk), s=hchair(diningChair), t=hplant(plantPot), u=bvan(vanity), v=btoilet(toilet), w=bshower(shower), x=furn1(planterUrn)
 
 ### Hall + Dining Nook (level main) — map x 9.55..12.81, z -3.80..3.60; column ticks at whole metres (last digit of x shown)
 ```
-        0    1    2    
-        |    |    |    
- -3.7              ##  
- -3.5 ######WWWWW####  
- -3.3 ######WWWWW####  
- -3.1 l##bbbbbb....DD  
- -2.9 l##bbccbb....DD  
- -2.7 l##bbccbb....DD  
- -2.5  ##bbbbbb....DD  
- -2.3 k##bbbbbb....##  
- -2.1  ##bbbbbb..######
- -1.9  ##........#.## f
- -1.7  DD........#.## g
- -1.5  DD........#.##  
- -1.3 jDD........#.##  
- -1.1 jDD........#.##  
- -0.9 ###........#### i
- -0.7  ##........# ## i
- -0.5  ##........#    i
- -0.3  ##........#    i
- -0.1  ##........D    i
-  0.1 a##........D    i
-  0.3 a##........D    i
-  0.5 a##........D    i
-  0.7 a##........#    i
-  0.9 a##........#    i
-  1.1 a##........#     
-  1.3 a##.....dd.#     
-  1.5 a##.....dd.#     
-  1.7 a##.....dd.#hh   
-  1.9 a##.....dd.#hh   
-  2.1  ##.....dd.#hh   
-  2.3  ##.....dd.#hh   
-  2.5  ##e....dd.#hh   
-  2.7  ##e.......#hh   
-  2.9  ##........#hh   
+        0    1    2
+        |    |    |
+ -3.7              ##
+ -3.5 ######WWWWW####
+ -3.3 ######WWWWW####
+ -3.1 m##gg........DD
+ -2.9 m##gg........DD
+ -2.7 m##..........DD
+ -2.5  ##..........DD
+ -2.3 l##..........##
+ -2.1  ##........######
+ -1.9  ##......ff#.## h
+ -1.7  DD......ff#.## i
+ -1.5  DD......ff#.##
+ -1.3 kDD......ff#.##
+ -1.1 kDD......ff#.##
+ -0.9 ###......ff#### a
+ -0.7 c##......ff# ## a
+ -0.5 c##........#    a
+ -0.3 c##........#    a
+ -0.1  ##........D    a
+  0.1 b##........D    a
+  0.3 b##........D    a
+  0.5 b##........D    a
+  0.7 b##........#    a
+  0.9 b##........#    a
+  1.1 b##........#
+  1.3 b##dddddd..#
+  1.5 b##dddddd..#
+  1.7 b##dddddd..#jj
+  1.9 b##dddddd..#jj
+  2.1  ##dddddd..#jj
+  2.3  ##dddddd..#jj
+  2.5  ##........#jj
+  2.7  ##ee......#jj
+  2.9  ##ee......#jj
   3.1 #####WWW#######WW
   3.3 #####WWW#######WW
-  3.5                  
+  3.5
 ```
-legend: a=lfire(fireplace), b=hdesk(desk), c=hchair(diningChair), d=hbench(bench), e=hplant(plantPot), f=bns1(nightstand), g=blamp1(tableLamp), h=bdresser(dresser), i=brug(rug), j=bvan(vanity), k=btoilet(toilet), l=bshower(shower)
+legend: a=brug(rug), b=lfire(fireplace), c=lplant(plantPot), d=hdesk(desk), e=hchair(diningChair), f=hbench(bench), g=hplant(plantPot), h=bns1(nightstand), i=blamp1(tableLamp), j=bdresser(dresser), k=bvan(vanity), l=btoilet(toilet), m=bshower(shower)
 
 ### Bath (level main) — map x 8.15..10.35, z -3.80..-0.41; column ticks at whole metres (last digit of x shown)
 ```
-          9    0 
-          |    | 
- -3.7            
+          9    0
+          |    |
+ -3.7
  -3.5 ####WWW####
  -3.3 ####WWW####
- -3.1  ##.eeee# b
- -2.9  ##.eeee# b
- -2.7  ##.eeee# b
- -2.5  ##.....# b
- -2.3  ##..ddd# b
- -2.1  ##.....# b
- -1.9  ##.....#  
- -1.7  ##.....D  
- -1.5  ##.....D  
- -1.3 a##cccccD  
- -1.1 a##cccccD  
- -0.9 a########  
- -0.7         #  
- -0.5         #  
+ -3.1  ##.gggg#dd
+ -2.9  ##.gggg#dd
+ -2.7  ##.gggg#
+ -2.5  ##.....#
+ -2.3  ##..fff#
+ -2.1  ##.....#
+ -1.9  ##.....#
+ -1.7  ##.....D
+ -1.5  ##.....D
+ -1.3  ##eeeeeD
+ -1.1  ##eeeeeD
+ -0.9 b########
+ -0.7       cc#
+ -0.5 aaaaa cc#
 ```
-legend: a=lplant(plantPot), b=hdesk(desk), c=bvan(vanity), d=btoilet(toilet), e=bshower(shower)
+legend: a=lrug(rug), b=llounge(model:lounge_chair), c=lplant(plantPot), d=hplant(plantPot), e=bvan(vanity), f=btoilet(toilet), g=bshower(shower)
 
 ### Bedroom (level main) — map x 11.35..16.14, z -2.40..3.60; column ticks at whole metres (last digit of x shown)
 ```
          2    3    4    5    6
          |    |    |    |    |
- -2.3     ##    kkkkkkkkklm## 
- -2.1  ###################### 
- -1.9  ##.##.ccbbbbbbbbbdd.## 
- -1.7  ##.##.ecbbbbbbbbbdf.## 
- -1.5  ##.##...bbbbbbbbb...## 
- -1.3  ##.##...bbbbbbbbb...## 
- -1.1  ##.##...bbbbbbbbb...## 
- -0.9  #####.hhhhhhhhhhhhh.## 
- -0.7  ##.##.hhhhhhhhhhhhh.## 
- -0.5  ##....hhhhhhhhhhhhh.## 
- -0.3  ##....hhhhhhhhhhhhh.## 
- -0.1  DD....hhhhhhhhhhhhh.## 
-  0.1  DD....hhhhhhhhhhhhh.## 
-  0.3  DD....hhhhhhhhhhhhh.WW 
-  0.5  DD....hhhhhhhhhhhhh.WW 
-  0.7  ##....hhhhhhhhhhhhh.WW 
-  0.9  ##....hhhiiiiiiihhh.WW 
-  1.1  ##.......iiiiiii....WW 
-  1.3 a##..................WW 
-  1.5 a##..................## 
-  1.7 a##gg................## 
-  1.9 a##gg................## 
-  2.1 a##gg................## 
-  2.3 a##gg................## 
-  2.5 a##gg................## 
-  2.7  ##gg..............jj## 
-  2.9  ##gg..............jj## 
-  3.1 ######WWWWWWWWWWWW##### 
-  3.3 ######WWWWWWWWWWWW##### 
-  3.5                         
+ -2.3     ##    kkkkkkkkklm##
+ -2.1  ######################
+ -1.9 b##.##.ddcccccccccee.##
+ -1.7 b##.##.fdccccccccceg.##
+ -1.5 b##.##...ccccccccc...##
+ -1.3 b##.##...ccccccccc...##
+ -1.1 b##.##...ccccccccc...##
+ -0.9 b#####.aacccccccccaa.##
+ -0.7 b##.##.aacccccccccaa.##
+ -0.5  ##....aacccccccccaa.##
+ -0.3  ##....aacccccccccaa.##
+ -0.1  DD....aacccccccccaa.##
+  0.1  DD....aacccccccccaa.##
+  0.3  DD....aacccccccccaa.WW
+  0.5  DD....aacccccccccaa.WW
+  0.7  ##....aacccccccccaa.WW
+  0.9  ##....aaaiiiiiiiaaa.WW
+  1.1  ##.......iiiiiii....WW
+  1.3  ##..................WW
+  1.5  ##..................##
+  1.7  ##hh................##
+  1.9  ##hh................##
+  2.1  ##hh................##
+  2.3  ##hh................##
+  2.5  ##hh................##
+  2.7  ##hh..............jj##
+  2.9  ##hh..............jj##
+  3.1 ######WWWWWWWWWWWW#####
+  3.3 ######WWWWWWWWWWWW#####
+  3.5
 ```
-legend: a=hbench(bench), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blamp1(tableLamp), f=blamp2(tableLamp), g=bdresser(dresser), h=brug(rug), i=bbench(bench), j=bplant(plantPot), k=mbed(bed), l=mns1(nightstand), m=mlamp1(tableLamp)
+legend: a=brug(rug), b=hbench(bench), c=bbed(bed), d=bns1(nightstand), e=bns2(nightstand), f=blamp1(tableLamp), g=blamp2(tableLamp), h=bdresser(dresser), i=bbench(bench), j=bplant(plantPot), k=mbed(bed), l=mns1(nightstand), m=mlamp1(tableLamp)
 
 ### Master Bedroom (level main) — map x 12.01..16.14, z -6.55..-1.60; column ticks at whole metres (last digit of x shown)
 ```
       2    3    4    5    6
       |    |    |    |    |
- -6.5                      
- -6.3  ########WWWWWWW#### 
- -6.1  ########WWWWWWW#### 
- -5.9  ##.......jjjjjjjj## 
- -5.7  DD.......jjjjjjjj## 
- -5.5  DD...............## 
- -5.3  DD....kkkkkkkkkkk## 
- -5.1  DD....kkkkkkkkkll## 
- -4.9  DD....kkkkkkkkkkk## 
- -4.7  DD....kkkkkkkkkkkWW 
- -4.5  DD....kkkkkkkkkkkWW 
- -4.3  DD....kkkkkkkkkkkWW 
- -4.1  DD....kkkkkkkkkkkWW 
- -3.9  ##....kkkkkkkkkkkWW 
- -3.7  ##....kkkkkkkkkkkWW 
- -3.5 ###....kkkkkkkkkkkWW 
- -3.3 ###....kkkkkkkkkkkWW 
- -3.1  DD....kkkkkkkkkkk## 
- -2.9  DD....fffffffff..## 
- -2.7  DD....fffffffff..## 
- -2.5  DD....fffffffffgg## 
- -2.3  ##....fffffffffhg## 
- -2.1 #################### 
- -1.9  ##bdbaaaaaaaaaec ## 
- -1.7  ##bbbaaaaaaaaacc ## 
+ -6.5
+ -6.3  ########WWWWWWW####
+ -6.1  ########WWWWWWW####
+ -5.9  ##ll.....kkkkkkkk##
+ -5.7  DDll.....kkkkkkkk##
+ -5.5  DD...............##
+ -5.3  DD...............##
+ -5.1  DD.aaaaaaaaaaaaaa##
+ -4.9  DD.aaaaaaaaaaaaaa##
+ -4.7  DD.aaagggggggggaaWW
+ -4.5  DD.aaagggggggggaaWW
+ -4.3  DD.aaagggggggggaaWW
+ -4.1  DD.aaagggggggggaaWW
+ -3.9  ##.aaagggggggggaaWW
+ -3.7  ##.aaagggggggggaaWW
+ -3.5 ###.aaagggggggggaaWW
+ -3.3 ###.aaagggggggggaaWW
+ -3.1  DD.aaagggggggggaa##
+ -2.9  DD....ggggggggg..##
+ -2.7  DD....ggggggggg..##
+ -2.5  DD....ggggggggghh##
+ -2.3  ##....gggggggggih##
+ -2.1 ####################
+ -1.9  ##cecbbbbbbbbbfd ##
+ -1.7  ##cccbbbbbbbbbdd ##
 ```
-legend: a=bbed(bed), b=bns1(nightstand), c=bns2(nightstand), d=blamp1(tableLamp), e=blamp2(tableLamp), f=mbed(bed), g=mns1(nightstand), h=mlamp1(tableLamp), i=mlamp2(tableLamp), j=mdresser(dresser), k=mrug(rug), l=mplant(plantPot)
+legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blamp1(tableLamp), f=blamp2(tableLamp), g=mbed(bed), h=mns1(nightstand), i=mlamp1(tableLamp), j=mlamp2(tableLamp), k=mdresser(dresser), l=mplant(plantPot)
 
 ## Furniture now (world footprint corners and height)
 - gshelves shelving at (0.34, 0.00) rot 90 p {"len":1.4} → footprint (0.17, 0.70) (0.17, -0.70) (0.51, -0.70) (0.51, 0.70), height 2.24
@@ -306,19 +306,19 @@ legend: a=bbed(bed), b=bns1(nightstand), c=bns2(nightstand), d=blamp1(tableLamp)
 - dc3 diningChair at (5.14, 2.33) rot 180 → footprint (5.36, 2.61) (4.92, 2.61) (4.92, 2.12) (5.36, 2.12), height 0.78
 - dc4 diningChair at (5.14, 1.21) rot 0 → footprint (4.92, 0.93) (5.36, 0.93) (5.36, 1.42) (4.92, 1.42), height 0.78
 - dpend pendant at (5.49, 1.77) rot 0 y ceiling p {"style":"globe","drop":1.55,"dia":0.4} → footprint (5.29, 1.57) (5.69, 1.57) (5.69, 1.97) (5.29, 1.97), height 1.95
-- lrug rug at (8.21, 0.98) rot 90 p {"len":2.4,"wid":2} → footprint (7.21, 2.18) (7.21, -0.22) (9.21, -0.22) (9.21, 2.18), height 0.01
-- lsofa sofa at (7.03, 1.33) rot 90 p {"len":2.6} → footprint (6.54, 2.63) (6.54, 0.03) (7.52, 0.03) (7.52, 2.63), height 0.84
-- lct coffeeTable at (8.35, 1.33) rot 90 → footprint (8.00, 1.96) (8.00, 0.71) (8.70, 0.71) (8.70, 1.96), height 0.42
-- llounge model:lounge_chair at (7.92, -0.29) rot 15
+- lrug rug at (8.18, 1.00) rot 90 p {"len":3,"wid":2} → footprint (7.18, 2.50) (7.18, -0.50) (9.18, -0.50) (9.18, 2.50), height 0.01
+- lsofa sofa at (6.99, 1.00) rot 90 p {"len":2.6} → footprint (6.50, 2.30) (6.50, -0.30) (7.48, -0.30) (7.48, 2.30), height 0.84
+- lct coffeeTable at (8.33, 1.00) rot 90 → footprint (7.98, 1.63) (7.98, 0.38) (8.68, 0.38) (8.68, 1.63), height 0.42
+- llounge model:lounge_chair at (7.78, -1.05) rot 15 → footprint (7.26, -1.37) (8.08, -1.59) (8.31, -0.72) (7.49, -0.50), height 0.88
 - lfire fireplace at (9.70, 1.00) rot -90 p {"len":2,"h":2.7} → footprint (9.89, 0.00) (9.89, 2.00) (9.30, 2.00) (9.30, 0.00), height 2.70
-- lart art at (8.49, -1.99) rot -90 y 1.50 p {"w":1.2,"h":0.9,"seed":5} → footprint (8.48, -2.59) (8.48, -1.39) (8.46, -1.39) (8.46, -2.59), height 0.90
-- flamp floorLamp at (6.59, 2.87) rot 90 → footprint (6.40, 3.06) (6.40, 2.68) (6.78, 2.68) (6.78, 3.06), height 1.60
-- lplant plantPot at (8.18, -1.05) rot -90 p {"h":1.6} → footprint (8.48, -1.32) (8.48, -0.85) (7.96, -0.85) (7.96, -1.32), height 1.36
+- lart art at (8.49, -1.99) rot -90 y 1.82 p {"w":1.2,"h":0.9,"seed":5} → footprint (8.48, -2.59) (8.48, -1.39) (8.46, -1.39) (8.46, -2.59), height 0.90
+- flamp floorLamp at (6.59, 2.65) rot 0 → footprint (6.40, 2.46) (6.78, 2.46) (6.78, 2.84) (6.40, 2.84), height 1.60
+- lplant plantPot at (9.58, -0.47) rot -90 p {"h":1.6} → footprint (9.88, -0.74) (9.88, -0.27) (9.36, -0.27) (9.36, -0.74), height 1.36
 - dtable2 diningTable at (5.49, 1.77) rot 180 p {"len":1.4,"wid":0.9} → footprint (6.19, 2.22) (4.79, 2.22) (4.79, 1.32) (6.19, 1.32), height 0.75
-- hdesk desk at (10.70, -2.30) rot 0 → footprint (10.05, -3.14) (11.35, -3.14) (11.35, -2.00) (10.05, -2.00), height 1.13
-- hchair diningChair at (10.70, -2.72) rot 0 → footprint (10.48, -3.00) (10.92, -3.00) (10.92, -2.51) (10.48, -2.51), height 0.78
-- hbench bench at (11.40, 1.90) rot -90 → footprint (11.59, 1.27) (11.59, 2.53) (11.21, 2.53) (11.21, 1.27), height 0.45
-- hplant plantPot at (10.25, 2.65) rot 0 p {"h":1.4} → footprint (10.01, 2.37) (10.43, 2.37) (10.43, 2.87) (10.01, 2.87), height 1.20
+- hdesk desk at (10.72, 1.55) rot 180 → footprint (11.37, 2.39) (10.07, 2.39) (10.07, 1.25) (11.37, 1.25), height 1.13
+- hchair diningChair at (10.23, 2.75) rot 180 → footprint (10.45, 3.03) (10.01, 3.03) (10.01, 2.54) (10.45, 2.54), height 0.78
+- hbench bench at (11.49, -1.31) rot -90 → footprint (11.68, -1.95) (11.68, -0.68) (11.30, -0.68) (11.30, -1.95), height 0.45
+- hplant plantPot at (10.27, -2.96) rot 0 p {"h":1.4} → footprint (10.03, -3.23) (10.46, -3.23) (10.46, -2.74) (10.03, -2.74), height 1.20
 - bbed bed at (14.07, -0.31) rot 0 p {"size":"queen"} → footprint (13.19, -1.93) (14.95, -1.93) (14.95, 0.77) (13.19, 0.77), height 1.16
 - bns1 nightstand at (12.90, -1.73) rot 0 p {"w":0.45} → footprint (12.67, -1.94) (13.12, -1.94) (13.12, -1.53) (12.67, -1.53), height 0.52
 - bns2 nightstand at (15.20, -1.73) rot 0 p {"w":0.45} → footprint (14.97, -1.94) (15.42, -1.94) (15.42, -1.53) (14.97, -1.53), height 0.52
@@ -329,13 +329,13 @@ legend: a=bbed(bed), b=bns1(nightstand), c=bns2(nightstand), d=blamp1(tableLamp)
 - bbench bench at (14.07, 0.99) rot 0 → footprint (13.44, 0.79) (14.70, 0.79) (14.70, 1.18) (13.44, 1.18), height 0.45
 - bart art at (14.07, -1.93) rot 0 y 1.81 p {"w":1.4,"h":0.7,"seed":3} → footprint (13.37, -1.93) (14.77, -1.93) (14.77, -1.91) (13.37, -1.91), height 0.70
 - bplant plantPot at (15.32, 2.75) rot 180 p {"h":1.5} → footprint (15.57, 3.04) (15.12, 3.04) (15.12, 2.53) (15.57, 2.53), height 1.28
-- mbed bed at (14.33, -3.69) rot 180 p {"size":"queen"} → footprint (15.20, -2.07) (13.45, -2.07) (13.45, -4.77) (15.20, -4.77), height 1.16
+- mbed bed at (14.30, -3.69) rot 180 p {"size":"queen"} → footprint (15.17, -2.07) (13.42, -2.07) (13.42, -4.77) (15.17, -4.77), height 1.16
 - mns1 nightstand at (15.41, -2.26) rot 180 p {"w":0.36} → footprint (15.59, -2.06) (15.22, -2.06) (15.22, -2.47) (15.59, -2.47), height 0.52
 - mlamp1 tableLamp at (15.41, -2.26) rot 0 y 0.97 → footprint (15.30, -2.37) (15.51, -2.37) (15.51, -2.16) (15.30, -2.16), height 0.55
-- mlamp2 tableLamp at (14.81, -5.74) rot 0 y 1.23 → footprint (14.71, -5.85) (14.91, -5.85) (14.91, -5.64) (14.71, -5.64), height 0.55
-- mdresser dresser at (14.81, -5.74) rot 0 → footprint (14.06, -5.98) (15.56, -5.98) (15.56, -5.50) (14.06, -5.50), height 0.78
-- mrug rug at (14.53, -4.17) rot 180 p {"len":2.15,"wid":2.4} → footprint (15.60, -2.96) (13.45, -2.96) (13.45, -5.37) (15.60, -5.37), height 0.01
-- mart art at (14.33, -2.06) rot 180 y 1.81 p {"w":1.5,"h":0.7,"seed":8} → footprint (15.08, -2.07) (13.58, -2.07) (13.58, -2.09) (15.08, -2.09), height 0.70
+- mlamp2 tableLamp at (14.80, -5.74) rot 0 y 1.23 → footprint (14.69, -5.85) (14.90, -5.85) (14.90, -5.64) (14.69, -5.64), height 0.55
+- mdresser dresser at (14.80, -5.74) rot 0 → footprint (14.05, -5.98) (15.55, -5.98) (15.55, -5.50) (14.05, -5.50), height 0.78
+- mrug rug at (14.20, -4.04) rot 180 p {"len":2.65,"wid":2.15} → footprint (15.52, -2.96) (12.87, -2.96) (12.87, -5.12) (15.52, -5.12), height 0.01
+- mart art at (14.30, -2.06) rot 180 y 1.81 p {"w":1.5,"h":0.7,"seed":8} → footprint (15.05, -2.07) (13.55, -2.07) (13.55, -2.09) (15.05, -2.09), height 0.70
 - bvan vanity at (9.25, -1.05) rot 180 p {"len":1.2,"sinks":1} → footprint (9.85, -0.78) (8.65, -0.78) (8.65, -1.31) (9.85, -1.31), height 1.63
 - btoilet toilet at (9.50, -2.30) rot -90 → footprint (9.85, -2.49) (9.85, -2.11) (9.19, -2.11) (9.19, -2.49), height 0.95
 - bshower shower at (9.35, -2.95) rot 180 p {"w":0.9,"d":0.9} → footprint (9.80, -2.50) (8.90, -2.50) (8.90, -3.41) (9.80, -3.41), height 2.13
@@ -347,8 +347,8 @@ legend: a=bbed(bed), b=bns1(nightstand), c=bns2(nightstand), d=blamp1(tableLamp)
 - dlow lowPlanter at (6.40, -4.30) rot 0 → footprint (6.10, -4.60) (6.70, -4.60) (6.70, -4.00) (6.10, -4.00), height 0.57
 - furn1 planterUrn at (7.70, 4.00) rot 0 p {"h":0.75,"seed":2} → footprint (7.03, 3.34) (8.30, 3.34) (8.30, 4.68) (7.03, 4.68), height 1.72
 - fpot1 plantPot at (10.15, 4.00) rot 0 p {"h":1.2} → footprint (9.92, 3.75) (10.31, 3.75) (10.31, 4.21) (9.92, 4.21), height 1.03
-- fac model:aircon at (-1.05, -0.90) rot 90
-- mplant plantPot at (15.34, -5.00) rot -90 p {"h":1.1} → footprint (15.57, -5.22) (15.57, -4.85) (15.13, -4.85) (15.13, -5.22), height 0.95
+- fac model:aircon at (-1.05, -0.90) rot 90 → footprint (-1.27, -0.01) (-1.27, -1.81) (-0.89, -1.81) (-0.89, -0.01), height 0.93
+- mplant plantPot at (12.80, -5.75) rot 0 p {"h":1.1} → footprint (12.58, -5.98) (12.95, -5.98) (12.95, -5.54) (12.58, -5.54), height 0.95
 
 ## Lint violations now (5)
 - [in-wall] bshower (shower at 9.35, -2.95) sticks into wall 'w-back-bath'; move it fully inside the room

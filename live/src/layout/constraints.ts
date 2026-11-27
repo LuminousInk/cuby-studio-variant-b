@@ -24,16 +24,16 @@ export interface RelativeConstraint {
 /** Holodeck "direction": face to = the facing ray hits the target; same / opposite = parallel orientations */
 export interface DirectionConstraint { type: 'direction'; constraint: 'face to' | 'face same as' | 'face opposite to'; target: string }
 /** Holodeck "alignment": centres on one line (in the target's frame: same local x); `back aligned` (ours): backs flush */
-export interface AlignmentConstraint { type: 'alignment'; constraint: 'center aligned' | 'back aligned'; target: string }
+export interface AlignmentConstraint { type: 'alignment'; constraint: 'center aligned' | 'back aligned' | 'same center'; target: string }
 /** Holodeck "distance": near scores 1 → 0 over 0..0.8 m, far rises with distance; `range` (ours) = ideal [min, max] */
 export interface DistanceConstraint { type: 'distance'; constraint: 'near' | 'far'; target: string; range?: [number, number] }
 /**
  * Design rules (ours), scored per placement:
  *  - solid-back: the back is on a stretch of wall without windows or doors (headboards, sofas, shelving)
  *  - long-wall: prefer the longest solid stretch of wall, centred on it
- *  - not-facing-door: the facing ray must not run straight out of a door (bed foot, desk user's back to the door is
- *    handled by face-door)
- *  - face-door: faces the room's door (desk facing into the room)
+ *  - not-facing-door: the facing ray avoids the interior door
+ *  - face-room: faces the centre of the room
+ *  - room-center: prefers the centre of the room
  *  - window-side: a window to the side (desk perpendicular to the window wall)
  *  - clear-front: `depth` metres of open floor in front (pull-out space for chairs, drawers)
  *  - clear-around: `depth` metres of open floor all round (dining table)
@@ -43,7 +43,7 @@ export interface DistanceConstraint { type: 'distance'; constraint: 'near' | 'fa
  */
 export interface DesignConstraint {
   type: 'design'
-  constraint: 'solid-back' | 'long-wall' | 'not-facing-door' | 'face-door' | 'window-side' | 'clear-front' | 'clear-around' | 'away-from-doors' | 'no-slivers' | 'flank-room'
+  constraint: 'solid-back' | 'long-wall' | 'not-facing-door' | 'face-room' | 'room-center' | 'window-side' | 'clear-front' | 'clear-around' | 'away-from-doors' | 'no-slivers' | 'flank-room'
   depth?: number
 }
 
@@ -82,6 +82,9 @@ export interface SolverObject {
   angled?: boolean
   /** extra pull-out depth kept free in front of the object (FRONT_ACCESS items) */
   front?: number
-  /** smaller sizes to try, in order, when the object has no legal pose (a slimmer nightstand); `p` patches the item */
-  alts?: { box: LocalBox; height: number; p: Record<string, number | string> }[]
+  /** the approach is behind the integrated desk chair */
+  back?: number
+  /** table top bounds when the footprint includes integrated chairs */
+  clearanceBox?: LocalBox
+  preferred?: { x: number; z: number; rot?: number }
 }

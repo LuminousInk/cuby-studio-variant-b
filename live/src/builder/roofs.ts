@@ -29,8 +29,15 @@ export interface RoofPlane {
 export function roofPlanes(r: RoofSpec): RoofPlane[] {
   const x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2
   const o = r.overhang
-  const mk = (origin: V2, c: V2, t: V2, c0: number, c1: number, span: number, hi: number, lo: number, ohHigh: number, ohLow: number, ohC0: number, ohC1: number, ridgeEdge = false): RoofPlane =>
-    ({ roof: r, origin, c, t, c0, c1, span, hi, lo, ohHigh, ohLow, ohC0, ohC1, ridgeEdge })
+  const angle = THREE.MathUtils.degToRad(r.rot ?? 0)
+  const mk = (origin: V2, c: V2, t: V2, c0: number, c1: number, span: number, hi: number, lo: number, ohHigh: number, ohLow: number, ohC0: number, ohC1: number, ridgeEdge = false): RoofPlane => {
+    if (angle) {
+      origin = rotateAroundRoof(r, origin, angle)
+      c = rotateXZ(c, angle)
+      t = rotateXZ(t, angle)
+    }
+    return { roof: r, origin, c, t, c0, c1, span, hi, lo, ohHigh, ohLow, ohC0, ohC1, ridgeEdge }
+  }
   switch (r.kind) {
     case 'flat':
       // treat as a shed falling to the south with zero slope
@@ -60,6 +67,16 @@ export function roofPlanes(r: RoofSpec): RoofPlane[] {
   }
 }
 
+function rotateXZ([x, z]: V2, angle: number): V2 {
+  const c = Math.cos(angle), s = Math.sin(angle)
+  return [x * c + z * s, z * c - x * s]
+}
+
+function rotateAroundRoof(r: RoofSpec, [x, z]: V2, angle: number): V2 {
+  const [dx, dz] = rotateXZ([x - r.x, z - r.z], angle)
+  return [r.x + dx, r.z + dz]
+}
+
 /** local (c, t) of a plan point for a plane */
 function localCT(p: RoofPlane, x: number, z: number): [number, number] {
   const dx = x - p.origin[0], dz = z - p.origin[1]
@@ -72,7 +89,7 @@ function planToWorld(p: RoofPlane, c: number, t: number, y: number): THREE.Vecto
 
 /** underside height of a roof at plan point (x,z) if the point lies within the building rectangle */
 export function undersideAt(r: RoofSpec, x: number, z: number, eps = 0.02): number | null {
-  if (x < r.x - r.w / 2 - eps || x > r.x + r.w / 2 + eps || z < r.z - r.d / 2 - eps || z > r.z + r.d / 2 + eps) return null
+  if (!r.rot && (x < r.x - r.w / 2 - eps || x > r.x + r.w / 2 + eps || z < r.z - r.d / 2 - eps || z > r.z + r.d / 2 + eps)) return null
   let best: number | null = null
   for (const p of roofPlanes(r)) {
     const [c, t] = localCT(p, x, z)
@@ -96,21 +113,24 @@ export function wallTopAt(roofs: RoofSpec[], x: number, z: number): number | nul
 /** plan x/z points along a segment where the roof height function has kinks (gable ridges) */
 export function ridgeCrossings(roofs: RoofSpec[], a: V2, b: V2): number[] {
   const out: number[] = []
-  const dx = b[0] - a[0], dz = b[1] - a[1]
   for (const r of roofs) {
     if (r.kind !== 'gable') continue
+    const angle = -THREE.MathUtils.degToRad(r.rot ?? 0)
+    const p = angle ? rotateAroundRoof(r, a, angle) : a
+    const q = angle ? rotateAroundRoof(r, b, angle) : b
+    const dx = q[0] - p[0], dz = q[1] - p[1]
     const f = r.ridgeAt ?? 0.5
     if (r.dir === 'ew') {
       const zr = r.z - r.d / 2 + r.d * f
-      if (Math.abs(dz) > 1e-6) { const s = (zr - a[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
+      if (Math.abs(dz) > 1e-6) { const s = (zr - p[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
     } else {
       const xr = r.x - r.w / 2 + r.w * f
-      if (Math.abs(dx) > 1e-6) { const s = (xr - a[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
+      if (Math.abs(dx) > 1e-6) { const s = (xr - p[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
     }
     // rectangle boundaries of roofs also create kinks when walls run across two roofs
     const xs = [r.x - r.w / 2, r.x + r.w / 2], zs = [r.z - r.d / 2, r.z + r.d / 2]
-    for (const xb of xs) if (Math.abs(dx) > 1e-6) { const s = (xb - a[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
-    for (const zb of zs) if (Math.abs(dz) > 1e-6) { const s = (zb - a[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
+    for (const xb of xs) if (Math.abs(dx) > 1e-6) { const s = (xb - p[0]) / dx; if (s > 0.001 && s < 0.999) out.push(s) }
+    for (const zb of zs) if (Math.abs(dz) > 1e-6) { const s = (zb - p[1]) / dz; if (s > 0.001 && s < 0.999) out.push(s) }
   }
   return out.sort((p, q) => p - q)
 }
@@ -129,6 +149,7 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
   const gb = ctx.gb
   const th = r.thickness ?? 0.28
   const fascia = r.fascia ?? 0.16
+  const flat = r.kind === 'flat'
   const soffitKey = r.soffit === 'wood' ? 'soffit' : r.soffit === 'white' ? 'ceiling' : 'fascia'
   for (const p of roofPlanes(r)) {
     const slope = (p.hi - p.lo) / p.span
@@ -145,35 +166,39 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
     // top surface
     const top = (c: number, t: number, lift = 0) => planToWorld(p, c, t, yU(t) + dTop + lift)
     const t00 = top(cA, tA), t10 = top(cB, tA), t11 = top(cB, tB), t01 = top(cA, tB)
-    gb.quad('roof', t00, t01, t11, t10, [cA, 0, cA, slopeLen, cB, slopeLen, cB, 0])
-    // edges: fascia band (dark) on the outer part, roof body above it
+    const seamSpacing = 0.46
+    const nSeams = Math.max(0, Math.floor((cB - cA - 0.15) / seamSpacing))
+    const startC = cA + ((cB - cA) - nSeams * seamSpacing) / 2
+    const uA = cA - startC, uB = cB - startC
+    const roofKey = flat ? (r.flatSurface === 'gravel' ? 'roofGravel' : 'roofMembrane') : 'roof'
+    const roofUv = flat
+      ? [t00.x, t00.z, t01.x, t01.z, t11.x, t11.z, t10.x, t10.z]
+      : [uA, 0, uA, slopeLen, uB, slopeLen, uB, 0]
+    gb.quad(roofKey, t00, t01, t11, t10, roofUv)
+    // Folded metal over the edge, with a lower return hiding the roof build-up.
     const edge = (c0: number, t0: number, c1: number, t1: number) => {
       const a0 = planToWorld(p, c0, t0, yU(t0)), a1 = planToWorld(p, c1, t1, yU(t1))
       const b0 = top(c0, t0), b1 = top(c1, t1)
       gb.quad('fascia', a0, a1, b1, b0)
+      if (flat) return
+      const along = b1.clone().sub(b0)
+      const out = new THREE.Vector3().crossVectors(along, v3(0, 1, 0)).normalize().multiplyScalar(0.012)
+      const hem = Math.min(0.038, fascia * 0.3, dTop / 3)
+      gb.quad('fascia', b0.clone().add(out).add(v3(0, -hem, 0)), b1.clone().add(out).add(v3(0, -hem, 0)), b1.clone().add(out), b0.clone().add(out))
+      gb.quad('fascia', b0.clone().add(out), b1.clone().add(out), b1, b0)
     }
     // winding: (a1 - a0) x up must point outward; c x up = t in every plane frame
     edge(cA, tB, cB, tB) // low edge (eave), faces +t
     if (!p.ridgeEdge) edge(cB, tA, cA, tA) // high edge, faces -t (a gable ridge is closed by the other half)
     edge(cA, tA, cA, tB) // side at cA, faces -c
     edge(cB, tB, cB, tA) // side at cB, faces +c
-    void fascia
-    // standing seams down the slope
-    const seamSpacing = 0.46
-    const nSeams = Math.floor((cB - cA - 0.1) / seamSpacing)
-    const startC = cA + ((cB - cA) - nSeams * seamSpacing) / 2
     const dirDown = new THREE.Vector3(p.t[0], (p.lo - p.hi) / p.span, p.t[1]).normalize()
     const up = new THREE.Vector3(0, 1, 0)
-    const nrm = new THREE.Vector3().crossVectors(new THREE.Vector3(p.c[0], 0, p.c[1]), dirDown).normalize()
+    const cross = v3(p.c[0], 0, p.c[1])
+    const nrm = new THREE.Vector3().crossVectors(cross, dirDown).normalize()
     if (nrm.dot(up) < 0) nrm.negate()
-    const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(p.c[0], 0, p.c[1]), nrm, dirDown)
-    for (let i = 0; i <= nSeams; i++) {
-      const c = startC + i * seamSpacing
-      const tm = (tA + tB) / 2
-      const center = top(c, tm, 0.022)
-      gb.box('roofSeam', center, v3(0.022, 0.04, slopeLen - 0.02), 0, basis)
-    }
-    // ridge cap for gables
+    const basis = new THREE.Matrix4().makeBasis(cross, nrm, dirDown)
+    // The standing ribs are in the filtered normal/AO maps. Ridge caps retain their raised profile.
     if (p.ridgeEdge) {
       const center = top((cA + cB) / 2, 0, 0.03)
       const along = new THREE.Vector3(p.c[0], 0, p.c[1])
@@ -181,27 +206,34 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
       gb.box('fascia', center, v3(cB - cA, 0.06, 0.3), 0, b)
     }
     // gutter + downspouts along the low edge (not for flat roofs)
-    if (r.gutters !== false && r.kind !== 'flat' && slope > 0.02) {
-      const yG = yU(tB) + dTop * 0.35
-      const g0 = planToWorld(p, cA + 0.02, tB + 0.08, yG), g1 = planToWorld(p, cB - 0.02, tB + 0.08, yG)
-      const along = new THREE.Vector3().subVectors(g1, g0)
-      const len = along.length()
-      along.normalize()
-      const gBasis = new THREE.Matrix4().makeBasis(along, up, new THREE.Vector3().crossVectors(along, up))
-      gb.box('gutter', g0.clone().add(g1).multiplyScalar(0.5), v3(len, 0.12, 0.13), 0, gBasis)
+    if (r.gutters !== false && !flat && slope > 0 && cB - cA > 0.12) {
+      const yG = yU(tB) + dTop - Math.min(0.06, dTop * 0.25)
+      const g0 = planToWorld(p, cA + 0.02, tB + 0.006, yG), g1 = planToWorld(p, cB - 0.02, tB + 0.006, yG)
+      const down = v3(p.t[0], 0, p.t[1])
+      gb.profile('gutter', g0, g1, up, down, [
+        [0, 0], [0, 0.008], [-0.086, 0.016], [-0.086, 0.110], [-0.012, 0.125],
+        [-0.012, 0.134], [-0.098, 0.118], [-0.098, 0.009],
+      ])
       // downspouts at both ends, just inside the building corners
       for (const cEnd of [p.c0 + 0.25, p.c1 - 0.25]) {
         if (r.posts && r.posts.length) continue
-        const top0 = planToWorld(p, cEnd, tB + 0.08, yG - 0.05)
-        const wallP = planToWorld(p, cEnd, p.span + 0.06, 0)
+        if (cEnd < p.c0 || cEnd > p.c1) continue
+        const top0 = planToWorld(p, cEnd, tB + 0.06, yG - 0.092)
+        const wallP = planToWorld(p, cEnd, p.span + 0.17, 0)
         const gy = ctx.groundAt(wallP.x, wallP.z)
-        // elbow back to the wall then straight down
-        gb.box('gutter', top0.clone().lerp(wallP.clone().setY(top0.y), 0.5).setY(top0.y - 0.12), v3(0.075, 0.075, Math.max(0.05, p.ohLow + 0.02)), Math.atan2(p.t[0], p.t[1]))
-        const h = top0.y - 0.15 - (gy + 0.18)
-        if (h > 0.2) gb.box('gutter', v3(wallP.x, gy + 0.18 + h / 2, wallP.z), v3(0.075, h, 0.075), Math.atan2(p.t[0], p.t[1]))
-        // kick-out at the bottom
-        const kick = planToWorld(p, cEnd, p.span + 0.2, gy + 0.12)
-        gb.box('gutter', kick, v3(0.075, 0.075, 0.3), Math.atan2(p.t[0], p.t[1]))
+        const elbow = wallP.clone().setY(top0.y - 0.27)
+        if (elbow.y < gy + 0.35) continue
+        const foot = wallP.clone().setY(gy + 0.15)
+        const outlet = foot.clone().addScaledVector(down, 0.19).setY(gy + 0.09)
+        const spout = (a: THREE.Vector3, b: THREE.Vector3) => {
+          const axis = b.clone().sub(a).normalize()
+          const side = new THREE.Vector3().crossVectors(cross, axis)
+          const tilt = new THREE.Matrix4().makeBasis(cross, axis, side)
+          gb.box('gutter', a.clone().lerp(b, 0.5), v3(0.068, a.distanceTo(b) + 0.022, 0.062), 0, tilt)
+        }
+        spout(top0, elbow)
+        spout(elbow, foot)
+        spout(foot, outlet)
       }
     }
     if (r.solar) buildSolar(gb, p, r.solar, top, cA, cB, tA, tB, basis)

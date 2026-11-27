@@ -10,13 +10,20 @@ export class Bucket {
   pos: number[] = []
   nrm: number[] = []
   uv: number[] = []
+  wallEdges?: Map<number, V2>
   idx: number[] = []
   get vcount(): number { return this.pos.length / 3 }
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3()
 
-export interface UVFrame { origin: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3 }
+export interface UVFrame {
+  origin: THREE.Vector3
+  u: THREE.Vector3
+  v: THREE.Vector3
+  /** Metres above the cladding base and below the eave. */
+  wallEdge?: (position: THREE.Vector3) => V2
+}
 
 export class GeoBuilder {
   buckets = new Map<string, Bucket>()
@@ -33,11 +40,17 @@ export class GeoBuilder {
     const to2 = (p: THREE.Vector3) => new THREE.Vector2(_a.copy(p).sub(frame.origin).dot(frame.u), _a.copy(p).sub(frame.origin).dot(frame.v))
     let c3 = pts
     let c2 = pts.map(to2)
+    // Clipping can repeat the first point. Remove the closing point from both rings before
+    // ShapeUtils mutates the projected ring, so triangulation and the source vertices stay aligned.
+    if (c2[0].equals(c2[c2.length - 1])) { c3 = c3.slice(0, -1); c2.pop() }
+    if (c2.length < 3) return
     // three/Earcut convention: contour counter-clockwise, holes clockwise -> triangles CCW in (u,v)
     if (THREE.ShapeUtils.isClockWise(c2)) { c3 = [...c3].reverse(); c2 = [...c2].reverse() }
     const h3: THREE.Vector3[][] = [], h2: THREE.Vector2[][] = []
     for (const h of holes) {
       let a3 = h, a2 = h.map(to2)
+      if (a2.length > 1 && a2[0].equals(a2[a2.length - 1])) { a3 = a3.slice(0, -1); a2.pop() }
+      if (a2.length < 3) continue
       if (!THREE.ShapeUtils.isClockWise(a2)) { a3 = [...a3].reverse(); a2 = [...a2].reverse() }
       h3.push(a3); h2.push(a2)
     }
@@ -48,15 +61,29 @@ export class GeoBuilder {
     if (flip) n.negate()
     const b = this.bucket(key)
     const base = b.vcount
+    const edges = frame.wallEdge ? (b.wallEdges ??= new Map()) : undefined
     for (let i = 0; i < all.length; i++) {
       b.pos.push(all[i].x, all[i].y, all[i].z)
       b.nrm.push(n.x, n.y, n.z)
       b.uv.push(all2[i].x, all2[i].y)
+      if (edges && frame.wallEdge) edges.set(base + i, frame.wallEdge(all[i]))
     }
     for (const t of tris) {
       if (flip) b.idx.push(base + t[0], base + t[2], base + t[1])
       else b.idx.push(base + t[0], base + t[1], base + t[2])
     }
+  }
+
+  /** Extrude a CCW section whose u × v points from start to end. */
+  profile(key: string, start: THREE.Vector3, end: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, section: V2[]): void {
+    const ring = (at: THREE.Vector3) => section.map(([x, y]) => at.clone().addScaledVector(u, x).addScaledVector(v, y))
+    const a = ring(start), b = ring(end)
+    for (let i = 0; i < a.length; i++) {
+      const j = (i + 1) % a.length
+      this.quad(key, a[i], a[j], b[j], b[i])
+    }
+    this.polygon(key, a, { origin: start, u, v }, [], true)
+    this.polygon(key, b, { origin: end, u, v })
   }
 
   /** quad p0,p1,p2,p3 (counter-clockwise seen from the front), uv from a frame or explicit */
@@ -163,6 +190,12 @@ export class GeoBuilder {
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3))
       g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3))
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2))
+      if (b.wallEdges) {
+        // Small closure faces without eaves use an unoccluded default.
+        const edges = new Float32Array(b.vcount * 2).fill(4)
+        for (const [i, uv] of b.wallEdges) edges.set(uv, i * 2)
+        g.setAttribute('uv1', new THREE.BufferAttribute(edges, 2))
+      }
       g.setIndex(b.vcount > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1))
       g.computeBoundingSphere()
       g.computeBoundingBox()
