@@ -5,27 +5,27 @@
   "byMat": {
    "blackMetal": {
     "meshes": 1,
-    "tris": 12,
-    "verts": 36,
-    "checksum": -5.1160000000000005
+    "tris": 48,
+    "verts": 144,
+    "checksum": -13.559000000000001
    },
    "brass": {
     "meshes": 1,
-    "tris": 480,
-    "verts": 1440,
-    "checksum": -21.941
+    "tris": 564,
+    "verts": 1692,
+    "checksum": 42.229
    },
    "cabinet": {
     "meshes": 1,
-    "tris": 6108,
-    "verts": 18324,
-    "checksum": 16042.04
+    "tris": 1488,
+    "verts": 4464,
+    "checksum": 2113.981
    },
    "counter": {
     "meshes": 1,
-    "tris": 36,
-    "verts": 108,
-    "checksum": 83.002
+    "tris": 340,
+    "verts": 1020,
+    "checksum": 802.9780000000001
    }
   },
   "bounds": [
@@ -38,56 +38,74 @@
   ]
  },
  "kitchenRun": {
-  "meshes": 8,
-  "instances": 8,
+  "meshes": 13,
+  "instances": 13,
   "byMat": {
    "blackMetal": {
     "meshes": 1,
-    "tris": 136,
-    "verts": 408,
-    "checksum": 507.988
+    "tris": 288,
+    "verts": 864,
+    "checksum": 1202.198
    },
    "brass": {
     "meshes": 1,
-    "tris": 1648,
-    "verts": 4944,
-    "checksum": 6061.078
+    "tris": 1224,
+    "verts": 3672,
+    "checksum": 4116.627
    },
    "cabinet": {
     "meshes": 1,
-    "tris": 1972,
-    "verts": 5916,
-    "checksum": 7556.734
+    "tris": 964,
+    "verts": 2892,
+    "checksum": 4955.009
    },
    "ceramic": {
     "meshes": 1,
-    "tris": 2880,
-    "verts": 8640,
-    "checksum": 15584.999
+    "tris": 2160,
+    "verts": 6480,
+    "checksum": 6766.613
    },
    "chrome": {
     "meshes": 1,
-    "tris": 1212,
-    "verts": 3636,
-    "checksum": 1844.107
+    "tris": 72,
+    "verts": 216,
+    "checksum": 148.046
    },
    "counter": {
     "meshes": 1,
-    "tris": 252,
-    "verts": 756,
-    "checksum": 625.217
+    "tris": 224,
+    "verts": 672,
+    "checksum": 557.929
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 24,
+    "verts": 72,
+    "checksum": 121.023
+   },
+   "porcelain": {
+    "meshes": 3,
+    "tris": 696,
+    "verts": 2088,
+    "checksum": 3864.694
+   },
+   "stainless": {
+    "meshes": 1,
+    "tris": 650,
+    "verts": 1950,
+    "checksum": 3371.917
    },
    "tile": {
     "meshes": 1,
     "tris": 12,
     "verts": 36,
-    "checksum": 19.769000000000002
+    "checksum": 19.831
    },
    "wood": {
     "meshes": 1,
-    "tris": 432,
-    "verts": 1296,
-    "checksum": 1604.189
+    "tris": 216,
+    "verts": 648,
+    "checksum": 597.974
    }
   },
   "bounds": [
@@ -100,56 +118,74 @@
   ]
  },
  "kitchenRun{\"length\":3.6}": {
-  "meshes": 8,
-  "instances": 8,
+  "meshes": 13,
+  "instances": 13,
   "byMat": {
    "blackMetal": {
     "meshes": 1,
-    "tris": 136,
-    "verts": 408,
-    "checksum": 507.988
+    "tris": 288,
+    "verts": 864,
+    "checksum": 1202.198
    },
    "brass": {
     "meshes": 1,
-    "tris": 1648,
-    "verts": 4944,
-    "checksum": 6061.078
+    "tris": 1224,
+    "verts": 3672,
+    "checksum": 4116.627
    },
    "cabinet": {
     "meshes": 1,
-    "tris": 1972,
-    "verts": 5916,
-    "checksum": 7556.734
+    "tris": 964,
+    "verts": 2892,
+    "checksum": 4955.009
    },
    "ceramic": {
     "meshes": 1,
-    "tris": 2880,
-    "verts": 8640,
-    "checksum": 15584.999
+    "tris": 2160,
+    "verts": 6480,
+    "checksum": 6766.613
    },
    "chrome": {
     "meshes": 1,
-    "tris": 1212,
-    "verts": 3636,
-    "checksum": 1844.107
+    "tris": 72,
+    "verts": 216,
+    "checksum": 148.046
    },
    "counter": {
     "meshes": 1,
-    "tris": 252,
-    "verts": 756,
-    "checksum": 625.217
+    "tris": 224,
+    "verts": 672,
+    "checksum": 557.929
+   },
+   "glow": {
+    "meshes": 1,
+    "tris": 24,
+    "verts": 72,
+    "checksum": 121.023
+   },
+   "porcelain": {
+    "meshes": 3,
+    "tris": 696,
+    "verts": 2088,
+    "checksum": 3864.694
+   },
+   "stainless": {
+    "meshes": 1,
+    "tris": 650,
+    "verts": 1950,
+    "checksum": 3371.917
    },
    "tile": {
     "meshes": 1,
     "tris": 12,
     "verts": 36,
-    "checksum": 19.769000000000002
+    "checksum": 19.831
    },
    "wood": {
     "meshes": 1,
-    "tris": 432,
-    "verts": 1296,
-    "checksum": 1604.189
+    "tris": 216,
+    "verts": 648,
+    "checksum": 597.974
    }
   },
   "bounds": [
