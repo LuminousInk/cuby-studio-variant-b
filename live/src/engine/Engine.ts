@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
 import { INTERIOR_MATS, MaterialLibrary, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
+import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
+import type { ShellLightmaps } from './lightmaps'
+import type { LightmapMesh } from './lightmapFormat'
 import { Post } from './post'
 import { pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } from './sky'
@@ -81,6 +84,9 @@ export class Engine {
   private lodEye = new THREE.Vector3(1e9, 0, 0)
   private vegObj: THREE.Object3D | null = null
   private hourChangedAt = 0
+  private lightmapLoad: AbortController | null = null
+  private lightmaps: ShellLightmaps | null = null
+  private skyBrightness = 0
 
   constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null } = {}) {
     this.canvas = canvas
@@ -174,8 +180,8 @@ export class Engine {
       this.updateSkyEnvironment()
       this.post.accum?.reset()
     }
-    // Mobile tiers capture the occupied room on demand. Plan view has cutaway geometry.
-    const currentRoomOnly = this.quality.tier !== 'high'
+    // Baked diffuse light is already available in empty rooms. Capture probes on demand for the occupied room.
+    const currentRoomOnly = this.quality.tier !== 'high' || this.lightmaps !== null
     const probes = this.probes
     const capturePending = probes && !this.hourChangedAt && pending === 0 && this.nav.mode !== 'plan' &&
       (currentRoomOnly ? probes.currentPending : probes.pending)
@@ -274,11 +280,16 @@ export class Engine {
     // clear the previous home
     this.clearWorld()
     this.spec = spec
+    const lightmapLoad = this.lightmapLoad = new AbortController()
+    const manifestRequest = new URLSearchParams(location.search).get('lightmaps') === 'off'
+      ? null : fetchLightmapManifest(spec, lightmapLoad.signal)
     this.lib.applyFinishes(finishes ?? spec.finishes)
     this.ground = makeGround(spec.site)
+    const manifest = await manifestRequest
+    if (token !== this.loadToken || this.disposed) return
     // house
     progress(0.15, 'Building the house')
-    this.home = buildHome(spec, this.lib, this.ground)
+    this.home = buildHome(spec, this.lib, this.ground, manifest !== null)
     this.world.add(this.home.root)
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
@@ -297,12 +308,27 @@ export class Engine {
     // furniture + vegetation stream in
     progress(0.45, 'Furnishing')
     const contacts: { mesh: THREE.Mesh | null } = { mesh: null }
-    const furn = await placeFurniture(spec, this.lib, this.home, this.ground, this.furnitureOptions(contacts))
-    if (token !== this.loadToken) {
+    const [furnishing, lighting] = await Promise.allSettled([
+      placeFurniture(spec, this.lib, this.home, this.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null }),
+      manifest ? fetchLightmapData(spec.id, manifest, lightmapLoad.signal) : null,
+    ])
+    const bake = lighting.status === 'fulfilled' ? lighting.value : null
+    if (furnishing.status === 'rejected') {
+      bake?.dispose()
+      this.disposeContacts(contacts.mesh)
+      throw furnishing.reason
+    }
+    const furn = furnishing.value
+    if (token !== this.loadToken || this.disposed) {
+      bake?.dispose()
       this.disposeContacts(contacts.mesh)
       this.disposeBatches(furn)
       return
     }
+    this.lightmaps = bake?.apply([
+      ...this.home.lightmapMeshes,
+      ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
+    ]) ?? null
     this.furnitureRoot = furn
     this.world.add(furn)
     this.replaceContacts(contacts.mesh)
@@ -375,6 +401,8 @@ export class Engine {
     if (!this.home || !this.terrain) return
     const token = ++this.loadToken
     const old = this.home
+    this.probes?.clear()
+    this.clearLightmaps()
     const next = buildHome(spec, this.lib, this.ground)
     this.spec = spec
     this.world.remove(old.root)
@@ -435,10 +463,12 @@ export class Engine {
   private refreshRoomLight(): void {
     if (!this.home) return
     const { floorWood, floorStone, floorTile, counter, stainless, brass } = this.lib.m
+    const reflective = [floorWood, floorStone, floorTile, counter, stainless, brass]
     this.post.reflections?.setReceivers([this.home.root, ...(this.furnitureRoot ? [this.furnitureRoot] : [])],
-      [floorWood, floorStone, floorTile, counter, stainless, brass])
+      [...reflective, ...(this.lightmaps?.variantsOf(reflective) ?? [])])
     if (!this.probes) return
-    const mats: THREE.Material[] = INTERIOR_MATS.map((k) => this.lib.m[k])
+    const interior = INTERIOR_MATS.map((k) => this.lib.m[k])
+    const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? [])]
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
     this.probes.setMaterials(mats)
     this.probes.invalidate(this.home.rooms)
@@ -471,10 +501,18 @@ export class Engine {
     })
   }
 
+  private clearLightmaps(): void {
+    this.lightmapLoad?.abort()
+    this.lightmapLoad = null
+    this.lightmaps?.dispose()
+    this.lightmaps = null
+  }
+
   private clearWorld(): void {
     this.replaceContacts(null)
     this.post.reflections?.setReceivers([], [])
     this.probes?.clear()
+    this.clearLightmaps()
     this.lawnObj = null
     this.vegObj = null
     if (this.home) {
@@ -568,6 +606,8 @@ export class Engine {
     this.baseExposure = num('exp', look.exposure)
     this.daylightContrast = THREE.MathUtils.smoothstep(elevation, -10, 8)
     this.night = look.night
+    this.skyBrightness = THREE.MathUtils.smoothstep(elevation, -3, 34)
+    this.lightmaps?.update(this.skyBrightness, this.nav.mode !== 'plan')
     this.setNightLights(look.lights, look.night)
     this.fitShadow()
     this.hourChangedAt = performance.now()
@@ -626,6 +666,7 @@ export class Engine {
 
   setFinishes(f: Finishes): void {
     this.lib.applyFinishes(f)
+    this.lightmaps?.syncFinishes()
     if (this.home) this.probes?.invalidate(this.home.rooms)
     this.post.accum?.reset()
   }
@@ -640,6 +681,7 @@ export class Engine {
     if (this.contacts) this.contacts.visible = m === 'walk'
     this.lib.setWindowCamera(m === 'walk' ? this.camera : null)
     const cut = m === 'plan'
+    this.lightmaps?.update(this.skyBrightness, !cut)
     if (this.home.roofs.visible === cut) this.shadowsDirty = true
     this.home.roofs.visible = !cut
     this.home.ceilings.visible = !cut
