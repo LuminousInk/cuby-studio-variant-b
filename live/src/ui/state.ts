@@ -1,6 +1,6 @@
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
-import { HOUR_MAX, HOUR_MIN, hourForSky } from '../engine/sky'
+import { HOUR_MAX, HOUR_MIN, hourForHome } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
 
@@ -70,8 +70,8 @@ function decodeHour(field: string, home: HomeSpec): number {
     const steps = parseInt(field.slice(1), 36)
     if (Number.isFinite(steps)) return Math.min(HOUR_MAX, Math.max(HOUR_MIN, steps / 12))
   }
-  const sky = field === 'day' || field === 'dusk' || field === 'night' ? field : field ? 'golden' : home.site.sky
-  return hourForSky(sky, home.site.sunElevation)
+  const sky = field === 'day' || field === 'dusk' || field === 'night' ? field : field ? 'golden' : undefined
+  return hourForHome(home, sky)
 }
 
 export function finishLabel(k: keyof Finishes, v: string): string {

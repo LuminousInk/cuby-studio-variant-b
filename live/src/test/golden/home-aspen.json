@@ -22,10 +22,10 @@
     "checksum": 165.56300000000002
    },
    "ceiling": {
-    "meshes": 2,
-    "tris": 103,
-    "verts": 177,
-    "checksum": 181.446
+    "meshes": 1,
+    "tris": 95,
+    "verts": 161,
+    "checksum": 34.86
    },
    "concrete": {
     "meshes": 2,
@@ -47,9 +47,9 @@
    },
    "fascia": {
     "meshes": 3,
-    "tris": 184,
-    "verts": 364,
-    "checksum": 161.168
+    "tris": 488,
+    "verts": 920,
+    "checksum": 2078.629
    },
    "floorStone": {
     "meshes": 1,
@@ -101,9 +101,9 @@
    },
    "gutter": {
     "meshes": 1,
-    "tris": 100,
-    "verts": 192,
-    "checksum": -2414.6530000000002
+    "tris": 352,
+    "verts": 600,
+    "checksum": -2438.391
    },
    "metal": {
     "meshes": 2,
@@ -153,6 +153,12 @@
     "verts": 184,
     "checksum": -1092.779
    },
+   "soffitWhite": {
+    "meshes": 1,
+    "tris": 8,
+    "verts": 16,
+    "checksum": 146.586
+   },
    "stair": {
     "meshes": 1,
     "tris": 1152,
@@ -176,8 +182,8 @@
    -21.6298,
    -3.1500000000000004,
    -10.42,
-   21.880000000000003,
-   4.76,
+   21.894000000000002,
+   5.271,
    17.78
   ]
  },

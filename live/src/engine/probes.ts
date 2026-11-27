@@ -25,7 +25,7 @@ export class RoomProbes {
 
   setDaylight(daylight: number): void {
     this.daylight = daylight
-    this.intensity = THREE.MathUtils.lerp(1.45, 2.25, daylight)
+    this.intensity = THREE.MathUtils.lerp(0.48, 2.25, daylight)
     if (this.appliedEnv) this.applyIntensity()
   }
 

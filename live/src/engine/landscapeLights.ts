@@ -43,7 +43,7 @@ export class LandscapeLights extends THREE.Group {
           paths.push({
             position: new THREE.Vector3(x, y + 0.33, z), size: new THREE.Vector3(0.09, 0.38, 0.09),
             target: new THREE.Vector3(cx, ground(cx, cz) + 0.015, cz),
-            angle: Math.PI / 3, range: 2.65, intensity: 4,
+            angle: Math.PI / 3, range: 1.9, intensity: 0.75,
           })
         }
         along -= length

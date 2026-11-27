@@ -8,7 +8,7 @@ import type { Upgrades } from '../model/configuration'
 import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
-import { hourForSky } from '../engine/sky'
+import { hourForHome } from '../engine/sky'
 import type { Look } from '../engine/looks'
 import {
   CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconMore, IconNext, IconPause,
@@ -52,7 +52,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), look: 'Natural', viewId: q.get('view') }
 }
 
 export function App() {
@@ -92,7 +92,7 @@ export function App() {
   const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
   const toolsOpen = panel === 'tools'
   const canvasCovered = useRef(false)
-  const golden = hourForSky('golden', home.site.sunElevation)
+  const golden = hourForHome(home, 'golden')
   const storageKey = `cuby.configuration.${home.id}`
   const shareCode = encodeState(state)
   const shareLink = new URL(location.href)
@@ -255,7 +255,7 @@ export function App() {
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
-      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
+      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), viewId: null }))
     }
     closePanel()
   }

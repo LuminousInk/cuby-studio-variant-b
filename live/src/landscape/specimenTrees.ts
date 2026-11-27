@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Billboard, Tree, TreePreset } from '@dgreenheck/ez-tree'
 import { mulberry } from '../builder/geo'
 import { windUniforms } from './lawn'
+import { LEAF_ALPHA } from './treeTextures'
 
 type BranchOptions = Tree['options']['branch']
 type LeafOptions = Tree['options']['leaves']
@@ -29,7 +30,7 @@ const PROFILES = {
       children: [5, 4, 3], start: { 1: 0.37, 2: 0.24, 3: 0.28 },
       angle: { 1: 53, 2: 57, 3: 44 }, gnarliness: [0.09, 0.1, 0.09, 0.05],
     },
-    leaf: { angle: 60, count: 15, start: 0.10, size: 0.81, sizeVariance: 0.36, alphaTest: 0.40 },
+    leaf: { angle: 60, count: 15, start: 0.10, size: 0.81, sizeVariance: 0.36, alphaTest: LEAF_ALPHA.oak },
   },
   olive: {
     preset: 'Ash Medium', height: 6.1, spread: 1.18, bark: 'willow', barkTint: 0xadaba0, leafTint: 0xe0eadf,
@@ -38,7 +39,7 @@ const PROFILES = {
       children: [4, 4, 3], start: { 1: 0.16, 2: 0.33, 3: 0.22 },
       angle: { 1: 41, 2: 56, 3: 47 }, gnarliness: [0.13, 0.16, 0.10, 0.07],
     },
-    leaf: { angle: 62, count: 14, start: 0.11, size: 0.60, sizeVariance: 0.35, alphaTest: 0.35 },
+    leaf: { angle: 62, count: 14, start: 0.11, size: 0.60, sizeVariance: 0.35, alphaTest: LEAF_ALPHA.olive },
   },
   stonePine: {
     preset: 'Pine Medium', height: 11, spread: 1.18, bark: 'pine', barkTint: 0xe0c8b2, leafTint: 0xd7dfca,
@@ -47,7 +48,7 @@ const PROFILES = {
       children: [6, 4, 3], start: { 1: 0.76, 2: 0.32, 3: 0.28 },
       angle: { 1: 54, 2: 57, 3: 40 }, gnarliness: [0.045, 0.07, 0.075, 0.05],
     },
-    leaf: { angle: 53, count: 12, start: 0.13, size: 1.03, sizeVariance: 0.35, alphaTest: 0.34 },
+    leaf: { angle: 53, count: 12, start: 0.13, size: 1.03, sizeVariance: 0.35, alphaTest: LEAF_ALPHA.pine },
   },
   eucalyptus: {
     preset: 'Ash Medium', height: 16.2, spread: 0.92, bark: 'gum', barkTint: 0xf2ebe1, leafTint: 0xdceae4,
@@ -56,7 +57,7 @@ const PROFILES = {
       children: [5, 3, 3], start: { 1: 0.44, 2: 0.32, 3: 0.27 },
       angle: { 1: 34, 2: 48, 3: 60 }, gnarliness: [0.065, 0.095, 0.09, 0.07],
     },
-    leaf: { angle: 68, count: 10, start: 0.17, size: 0.95, sizeVariance: 0.39, alphaTest: 0.34 },
+    leaf: { angle: 68, count: 10, start: 0.17, size: 0.95, sizeVariance: 0.39, alphaTest: LEAF_ALPHA.eucalyptus },
   },
   jacaranda: {
     preset: 'Ash Medium', height: 8.6, spread: 1.35, bark: 'willow', barkTint: 0xc3b5ab, leafTint: 0xf3e8f7,
@@ -65,7 +66,7 @@ const PROFILES = {
       children: [5, 4, 3], start: { 1: 0.53, 2: 0.27, 3: 0.26 },
       angle: { 1: 53, 2: 69, 3: 46 }, gnarliness: [0.065, 0.095, 0.09, 0.06],
     },
-    leaf: { angle: 57, count: 13, start: 0.18, size: 0.91, sizeVariance: 0.39, alphaTest: 0.38 },
+    leaf: { angle: 57, count: 13, start: 0.18, size: 0.91, sizeVariance: 0.39, alphaTest: LEAF_ALPHA.jacaranda },
   },
 } satisfies Record<string, Profile>
 
@@ -216,6 +217,7 @@ function treeBatch(species: Species, detail: Detail, alphaToCoverage: boolean): 
     side: THREE.DoubleSide, alphaTest: crown.alphaTest, alphaToCoverage,
     emissive: 0xffffff, emissiveIntensity: 0.07, emissiveMap: crown.map, vertexColors: true,
   })
+  foliage.userData.daylightEmissive = foliage.emissiveIntensity
   animateTree(bark)
   animateTree(foliage, true)
   const variants = generators.map((tree, index) => {

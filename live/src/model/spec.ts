@@ -308,8 +308,15 @@ export interface HomeSpec {
   finishOptions: (keyof Finishes)[]
   finishes: Finishes
   site: SiteSpec
+  /** Opening light preset independent of the site's sun orientation. */
+  openingLight?: { sky: SiteSpec['sky']; sunElevation: number }
   levels: LevelSpec[]
   roofs: RoofSpec[]
+  /** Exterior roof finishes and equipment. Equipment positions are offsets from the roof centre. */
+  roofDetails?: Record<string, {
+    metalProfile?: 'corrugated'
+    services?: { kind: 'vent' | 'condenser' | 'drain'; at: V2 }[]
+  }>
   platforms?: PlatformSpec[]
   furniture?: FurnitureItem[]
   lights?: LightSpec[]

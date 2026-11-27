@@ -132,7 +132,7 @@ export const woodland: HomeSpec = {
         ] },
         { id: 'i-l-mid', a: 'l_mid_w', b: 'l_div', openings: [{ id: 'd-pbath', kind: 'door', at: 0.52, width: 0.82, sill: 0, head: 2.1 }] },
         { id: 'i-l-mid2', a: 'l_div', b: 'l_mid_e' },
-        { id: 'i-l-div', a: 'l_div', b: 'l_div_b', openings: [{ id: 'd-closet', kind: 'opening', at: 2.6, width: 0.9, sill: 0, head: 2.1 }] },
+        { id: 'i-l-div', a: 'l_div', b: 'l_div_b', openings: [{ id: 'd-closet', kind: 'opening', at: 2.44, width: 0.9, sill: 0, head: 2.1 }] },
         { id: 'i-c-r', a: 'c_br', b: 'r_mid_w', thickness: 0.16, outside: 'left', cladding: 'metal', claddingFrom: 5.05, openings: [
           { id: 'd-pantry', kind: 'door', at: 1.7, width: 0.85, sill: 0, head: 2.1 },
         ] },
@@ -146,7 +146,7 @@ export const woodland: HomeSpec = {
         { id: 'i-e-mid2', a: 'e_div_m', b: 'e_bath', openings: [{ id: 'd-bed3', kind: 'door', at: 0.5, width: 0.8, sill: 0, head: 2.1 }] },
         { id: 'i-e-mid3', a: 'e_bath', b: 'e_mid_e' },
         { id: 'i-e-div', a: 'e_div_f', b: 'e_div_m' },
-        { id: 'i-e-bath', a: 'e_bath', b: 'e_bath_b', openings: [{ id: 'd-bath2', kind: 'door', at: 1.4, width: 0.8, sill: 0, head: 2.1 }] },
+        { id: 'i-e-bath', a: 'e_bath', b: 'e_bath_b', openings: [{ id: 'd-bath2', kind: 'door', at: 1.61, width: 0.8, sill: 0, head: 2.1 }] },
       ],
       rooms: [
         { id: 'great', name: 'Great Room', kind: 'living', poly: ['c_fl', 'c_fm', 'c_fr', 'r_mid_w', 'c_br', 'l_br', 'l_mid_e', 'l_fr'], ceiling: 'vault' },
@@ -163,6 +163,9 @@ export const woodland: HomeSpec = {
       ],
     },
   ],
+  roofDetails: {
+    'roof-e': { services: [{ kind: 'vent', at: [0.4, -1.2] }, { kind: 'condenser', at: [1.9, -2.1] }] },
+  },
   roofs: [
     { id: 'roof-l', kind: 'shed', x: -7.6, z: -1.0, w: 4.8, d: 8.0, eave: E + 3.0, ridge: E + 3.55, dir: 'w', overhang: { n: 0.35, s: 0.45, e: 0, w: 0.45 } },
     { id: 'roof-c', kind: 'shed', x: -1.3, z: -0.8, w: 7.8, d: 8.4, eave: E + 3.55, ridge: E + 5.15, dir: 'w', overhang: { n: 0.4, s: 0.65, e: 0.3, w: 0 },
@@ -217,8 +220,8 @@ export const woodland: HomeSpec = {
     { id: 'pns3', type: 'nightstand', x: -6.36, z: -0.735, rot: 0, p: { w: 0.34 } },
     { id: 'plamp3', type: 'tableLamp', x: -6.36, z: -0.735, y: 1.42 },
     { id: 'pvan', type: 'vanity', x: -9.57, z: -3, rot: 90, p: { len: 1.4, sinks: 2, mirror: false } },
-    { id: 'ptub', type: 'tub', x: -8.7, z: -4.2, rot: 0 },
-    { id: 'pshower', type: 'shower', x: -7.91, z: -2.5, rot: -90, p: { w: 1, d: 0.9 } },
+    { id: 'ptub', type: 'tub', x: -8.7, z: -4.43, rot: 0 },
+    { id: 'pshower', type: 'shower', x: -7.91, z: -2.33, rot: -90, p: { w: 1, d: 0.9 } },
     { id: 'ptoilet', type: 'toilet', x: -8.7, z: -1.43, rot: 180 },
     { id: 'pward', type: 'wardrobe', x: -5.67, z: -3, rot: -90, p: { len: 2.4 } },
     { id: 'b2bed', type: 'bed', x: 10.187, z: 0.925, rot: 90, p: { size: 'queen' } },

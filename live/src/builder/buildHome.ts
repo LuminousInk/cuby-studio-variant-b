@@ -28,6 +28,7 @@ export interface BuiltHome {
   foundationContacts: { a: V2; b: V2 }[]
   /** sconce light positions (world) for night lighting */
   sconces: { pos: THREE.Vector3; dir: THREE.Vector3 }[]
+  glazedOpenings: { pos: THREE.Vector3; dir: THREE.Vector3; width: number }[]
   dispose: () => void
 }
 
@@ -40,6 +41,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const footprint: V2[][] = []
   const foundationContacts: BuiltHome['foundationContacts'] = []
   const sconces: BuiltHome['sconces'] = []
+  const glazedOpenings: BuiltHome['glazedOpenings'] = []
   const skirt = 0.14
   const receivers: { level: string; walls: GeoBuilder; floors: GeoBuilder; ceilings: GeoBuilder }[] = []
 
@@ -124,11 +126,17 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       // exterior sconces either side of exterior doors and sliders
       if (f.exterior) {
         for (const op of f.wall.openings ?? []) {
+          const out = f.nOut!
+          if ((op.kind === 'slider' || op.kind === 'window') && op.width >= 1.5 && op.sill <= 0.9) {
+            const inset = f.t / 2 + 0.16
+            const pos = v3(f.a[0] + f.dir[0] * op.at + out[0] * inset,
+              level.elevation + (op.sill + op.head) / 2, f.a[1] + f.dir[1] * op.at + out[1] * inset)
+            glazedOpenings.push({ pos, dir: v3(out[0], 0, out[1]), width: op.width })
+          }
           if (op.kind !== 'door' && op.kind !== 'slider' && op.kind !== 'pivot') continue
           for (const side of [-1, 1]) {
             const s = op.at + side * (op.width / 2 + 0.38)
             if (s < 0.3 || s > f.len - 0.3) continue
-            const out = f.nOut!
             const pos = v3(f.a[0] + f.dir[0] * s + out[0] * (f.t / 2 + 0.07), level.elevation + Math.min(op.head + 0.05, 2.15), f.a[1] + f.dir[1] * s + out[1] * (f.t / 2 + 0.07))
             buildSconce(gbWalls, pos, Math.atan2(f.dir[0], f.dir[1]))
             sconces.push({ pos, dir: v3(out[0], 0, out[1]) })
@@ -162,7 +170,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       gbBase.prism('foundation', signedArea(poly) > 0 ? poly : [...poly].reverse(), level.elevation - 0.32, level.elevation - 0.005, { top: false, sides: false, bottom: true })
     }
   }
-  for (const r of spec.roofs) buildRoof(r, { gb: gbRoof, groundAt: supportAt })
+  for (const r of spec.roofs) buildRoof(r, { gb: gbRoof, groundAt: supportAt, roofs: spec.roofs, detail: spec.roofDetails?.[r.id] })
   for (const p of spec.platforms ?? []) {
     const batch = batches.get(p.level ?? spec.levels[0].id) ?? batches.get(spec.levels[0].id)!
     buildPlatform(batch.base, p, groundAt)
@@ -217,7 +225,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, rooms, bounds, footprint, foundationContacts, sconces, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, rooms, bounds, footprint, foundationContacts, sconces, glazedOpenings, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {
