@@ -32,27 +32,9 @@
   ]
  },
  "coffeeTable": {
-  "meshes": 4,
-  "instances": 4,
+  "meshes": 1,
+  "instances": 1,
   "byMat": {
-   "ceramic": {
-    "meshes": 1,
-    "tris": 720,
-    "verts": 2160,
-    "checksum": 1576.998
-   },
-   "fabricAccent": {
-    "meshes": 1,
-    "tris": 108,
-    "verts": 324,
-    "checksum": 131.05
-   },
-   "linen": {
-    "meshes": 1,
-    "tris": 108,
-    "verts": 324,
-    "checksum": 143.082
-   },
    "wood": {
     "meshes": 1,
     "tris": 2464,
@@ -65,7 +47,7 @@
    0,
    -0.35000000000000003,
    0.625,
-   0.42350000000000004,
+   0.36000000000000004,
    0.35000000000000003
   ]
  },

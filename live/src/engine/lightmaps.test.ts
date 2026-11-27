@@ -25,7 +25,10 @@ describe('shipped daylight atlases', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   for (const spec of HOMES) {
-    it(`matches every indexed triangle of ${spec.id}`, async () => {
+    it.each([
+      { mode: 'baking fixtures', options: { bakeOnly: true } },
+      { mode: 'loading staged furniture', options: { lightmaps: true } },
+    ])(`matches every indexed triangle of ${spec.id} when $mode`, async ({ options }) => {
       const signal = new AbortController().signal
       const manifest = await fetchLightmapManifest(spec, signal)
       expect(manifest).not.toBeNull()
@@ -36,9 +39,9 @@ describe('shipped daylight atlases', () => {
       const lib = new MaterialLibrary()
       lib.applyFinishes(spec.finishes)
       const home = buildHome(spec, lib, ground, true)
-      const fixtures = await placeFurniture(spec, lib, home, ground, { bakeOnly: true })
+      const furniture = await placeFurniture(spec, lib, home, ground, options)
       const receivers = [...home.lightmapMeshes,
-        ...fixtures.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
+        ...furniture.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
       for (const mesh of home.lightmapMeshes) mesh.geometry.computeBoundsTree({ indirect: true })
       const data = await fetchLightmapData(spec.id, manifest!, signal)
       const bake = data?.apply(receivers)

@@ -20,7 +20,12 @@ export class RoomProbes {
   /** Currently occupied room, if any. */
   current: string | null = null
   /** ambient strength of the captured room light */
-  intensity = 1.7
+  private intensity = 1.7
+
+  setDaylight(daylight: number): void {
+    this.intensity = THREE.MathUtils.lerp(1.45, 2.25, daylight)
+    if (this.appliedEnv) this.applyIntensity()
+  }
 
   constructor(private readonly renderer: THREE.WebGLRenderer, size: number) {
     this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false })
@@ -99,14 +104,18 @@ export class RoomProbes {
     const env = key ? this.envs.get(key)?.texture : undefined
     if (!env) { this.restore(); return }
     if (this.appliedEnv === env) return
+    for (const e of this.mats) e.m.envMap = env
+    this.applyIntensity()
+    this.applied = key
+    this.appliedEnv = env
+  }
+
+  private applyIntensity(): void {
     for (const e of this.mats) {
-      e.m.envMap = env
       const key = e.m.name
       const fill = key === 'ceiling' || key === 'wallInt' ? 1.28 : key === 'floorWood' ? 1.12 : 1
       e.m.envMapIntensity = this.intensity * fill
     }
-    this.applied = key
-    this.appliedEnv = env
   }
 
   private restore(): void {
