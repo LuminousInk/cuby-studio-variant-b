@@ -61,6 +61,7 @@ export const TEXTURES = {
   travertine: ['acg', 'Travertine009', 1024],
   travertine_warm: ['acg', 'Travertine001', 1024],
   marble: ['acg', 'Marble012', 1024],
+  glazed_tile: ['acg', 'Tiles010', 512],
   fabric_weave: ['acg', 'Fabric062', 1024],
   linen: ['ph', 'rough_linen', 1024],
   jute: ['acg', 'Carpet016', 1024],

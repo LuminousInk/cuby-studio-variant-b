@@ -226,7 +226,7 @@ async function dressSofa({ object, bounds }: StageEntry, m: FurnMats, load: Load
 const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'nightstand', 'desk'])
 
 /** Support-local dressing follows authored furniture through wall snapping, layout and editor changes. */
-export async function dressRooms(entries: StageEntry[], m: FurnMats, load: LoadProp, lamp: () => THREE.Object3D | null): Promise<void> {
+export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: FurnMats, load: LoadProp, lamp: () => THREE.Object3D | null): Promise<void> {
   const indoors = entries.filter((e) => e.room && (e.room !== 'laundry' || e.item.type !== 'kitchenRun'))
   const bedside: { stand: StageEntry; lamp: StageEntry }[] = []
   for (const e of indoors) {
@@ -272,7 +272,10 @@ export async function dressRooms(entries: StageEntry[], m: FurnMats, load: LoadP
   const dressed = [...entries, ...bedside.map((b) => b.lamp)]
   await Promise.all(indoors.map((e) => {
     if (e.item.type === 'sofa') return dressSofa(e, m, load)
-    if (SURFACES.has(e.item.type)) return dressSurface(e, dressed, m, load)
+    if (SURFACES.has(e.item.type)) {
+      const mats = e.item.type === 'island' || e.item.type === 'kitchenRun' ? kitchen : m
+      return dressSurface(e, dressed, mats, load)
+    }
   }))
   for (const { stand, lamp: light } of bedside) stand.object.add(light.object)
 }
