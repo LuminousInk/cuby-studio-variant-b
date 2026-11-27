@@ -7,13 +7,13 @@
     "meshes": 1,
     "tris": 1104,
     "verts": 2208,
-    "checksum": 6925.398
+    "checksum": 6895.088
    },
    "blackMetal": {
     "meshes": 1,
     "tris": 360,
     "verts": 720,
-    "checksum": 2029.438
+    "checksum": 2020.718
    },
    "ceiling": {
     "meshes": 1,
@@ -31,7 +31,7 @@
     "meshes": 1,
     "tris": 204,
     "verts": 408,
-    "checksum": 1066.727
+    "checksum": 1058.008
    },
    "fascia": {
     "meshes": 2,
@@ -145,7 +145,7 @@
     "meshes": 1,
     "tris": 494,
     "verts": 812,
-    "checksum": 3893.523
+    "checksum": 3891.793
    }
   },
   "bounds": [
