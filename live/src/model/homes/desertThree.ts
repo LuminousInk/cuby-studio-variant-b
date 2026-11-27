@@ -496,9 +496,9 @@ export const desertThree: HomeSpec = {
     { id: 'l-porch-down', kind: 'downlight', pos: [2.6, E + 2.25, 5.5], color: '#ffd9b0', intensity: 0.6 },
   ],
   views: [
-    { id: 'front', name: 'Front', mode: 'orbit', pos: [3.0, 2.0, 23.0], target: [0.0, 1.8, 2.0], fov: 45 },
+    { id: 'front', name: 'Front', mode: 'orbit', pos: [3.0, 2.4, 26.0], target: [0.0, 1.8, 2.0], fov: 45 },
     { id: 'terrace', name: 'Terrace', mode: 'orbit', pos: [-9.0, 2.45, 10.5], target: [-3.1, 1.45, 3.65], fov: 50 },
-    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [16.0, 15.0, 20.0], target: [0.0, 1.0, 0.0], fov: 45 },
+    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23, 52, 42], target: [0, -0.7, -1], fov: 42 },
     { id: 'great', name: 'Great Room', mode: 'walk', pos: [-5.36, E + 1.62, -0.98], target: [-3.94, E + 1.15, 2.81], fov: 61 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-2.2, E + 1.6, -0.9], target: [-3.4, E + 1.1, -4.8], fov: 60 },
     { id: 'primary', name: 'Primary', mode: 'walk', pos: [2.95, E + 1.6, -2.12], target: [4.85, E + 1.1, -3.8], fov: 62 },

@@ -195,40 +195,40 @@
  ],
  "terrain": {
   "meshes": 12,
-  "instances": 54,
+  "instances": 102,
   "byMat": {
    "MeshStandardMaterial": {
     "meshes": 9,
-    "tris": 11648,
-    "verts": 17438,
-    "checksum": 42312.251000000004
+    "tris": 12444,
+    "verts": 17459,
+    "checksum": 114552.046
    },
    "concrete": {
     "meshes": 1,
-    "tris": 512,
-    "verts": 311,
-    "checksum": 5225.752
+    "tris": 1552,
+    "verts": 883,
+    "checksum": 29391.399
    },
    "ocean": {
     "meshes": 1,
     "tris": 2304,
     "verts": 1225,
-    "checksum": -12086305.959
+    "checksum": -12050589.506000001
    },
    "pavers": {
     "meshes": 1,
-    "tris": 232,
-    "verts": 153,
-    "checksum": 3832.2180000000003
+    "tris": 408,
+    "verts": 260,
+    "checksum": 7971.787
    }
   },
   "bounds": [
-   -29874.2232,
+   -29898.234,
    -265.54400000000004,
-   -53429.3779,
-   53409.7301,
-   166.6689,
-   23305.3028
+   -53398.645500000006,
+   53385.719300000004,
+   174.1733,
+   23336.0353
   ]
  },
  "groundSamples": [

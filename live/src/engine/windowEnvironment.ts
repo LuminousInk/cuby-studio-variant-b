@@ -12,7 +12,7 @@ export class WindowEnvironment {
   private readonly tint = new THREE.Uniform(new THREE.Color())
   private readonly enabled = new THREE.Uniform(false)
 
-  constructor(private readonly glass: THREE.MeshStandardMaterial) {
+  constructor(private readonly glass: THREE.MeshStandardMaterial, private readonly roomSide: THREE.Uniform<boolean>) {
     const compile = glass.onBeforeCompile.bind(glass)
     const key = glass.customProgramCacheKey()
     glass.customProgramCacheKey = () => key + '-site-reflection'
@@ -23,6 +23,8 @@ export class WindowEnvironment {
       shader.uniforms.uWindowProbeMax = this.max
       shader.uniforms.uWindowProbeTint = this.tint
       shader.uniforms.uWindowProbeEnabled = this.enabled
+      const defineRoomSide = !shader.uniforms.uWindowRoomSide
+      shader.uniforms.uWindowRoomSide = this.roomSide
       shader.vertexShader = 'varying vec3 vPanePosition;\n' + shader.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -37,6 +39,11 @@ export class WindowEnvironment {
       )
       // Box projection adapted from drei's MIT-licensed useBoxProjectedEnv. The probe can be off-center.
       const environment = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
+        'vec3 reflectVec = reflect( - viewDir, normal );',
+        `// The probe was captured outside. Its radiance is invalid for an interior reflection.
+        if ( uWindowRoomSide || !gl_FrontFacing ) return vec3(0.0);
+        vec3 reflectVec = reflect( - viewDir, normal );`,
+      ).replace(
         'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
         `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
         if ( uWindowProbeEnabled ) {
@@ -56,6 +63,7 @@ export class WindowEnvironment {
         uniform vec3 uWindowProbeMax;
         uniform vec3 uWindowProbeTint;
         uniform bool uWindowProbeEnabled;
+        ${defineRoomSide ? 'uniform bool uWindowRoomSide;' : ''}
       ` + shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>', environment)
     }
   }
@@ -97,7 +105,7 @@ export class WindowEnvironment {
 
   setBounds(bounds: THREE.Box3): void {
     // The proxy includes the yard beyond the window and the captured foreground.
-    const volume = bounds.clone().expandByPoint(this.origin.value).expandByScalar(12)
+    const volume = bounds.clone().expandByPoint(this.origin.value).expandByScalar(20)
     this.min.value.copy(volume.min)
     this.max.value.copy(volume.max)
   }
@@ -107,7 +115,7 @@ export class WindowEnvironment {
   }
 
   setLight(daylight: number, skyIntensity: number): void {
-    this.glass.envMapIntensity = skyIntensity * (this.target ? THREE.MathUtils.lerp(0.36, 1.42, daylight) : 1.28)
+    this.glass.envMapIntensity = skyIntensity * (this.target ? THREE.MathUtils.lerp(0.30, 2.05, daylight) : 1.28)
     this.tint.value.lerpColors(NIGHT_TINT, DAY_TINT, daylight)
   }
 

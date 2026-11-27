@@ -290,8 +290,8 @@ function sheetMaps(surface: SheetSurface): TexSet {
   const channels = [new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4)]
   const r = rng(45)
   const panWidths = surface === 'membrane' ? 2 : 4
-  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.52, corrugated: 0.18 }[surface]
-  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.20, corrugated: 0.26 }[surface]
+  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.14, corrugated: 0.18 }[surface]
+  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.25, corrugated: 0.26 }[surface]
   const tileU = course * panWidths, tileV = surface === 'membrane' ? 5 : 6
   const phases = Array.from({ length: panWidths }, () => r() * Math.PI * 2)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -300,7 +300,7 @@ function sheetMaps(surface: SheetSurface): TexSet {
     const panel = Math.floor(u), across = u - panel
     const seam = across > 0.5 ? across - 1 : across
     const fold = surface === 'corrugated' ? 0.5 + 0.5 * Math.cos(2 * Math.PI * across)
-      : Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.016 : 0.027), 2))
+      : Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.028 : 0.027), 2))
     const wash = Math.sin(3 * u * Math.PI + Math.sin(v) * 0.5) + Math.sin(7 * u * Math.PI - 2 * v)
     const pan = Math.sin(phases[panel])
     const grain = r() - 0.5
@@ -331,8 +331,10 @@ function sheetMaps(surface: SheetSurface): TexSet {
 }
 
 /** Break up repeated maps and add the contact occlusion that low quality has no screen-space pass for. */
-function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof'): THREE.MeshStandardMaterial {
+function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof' | 'ballast' | 'membrane'): THREE.MeshStandardMaterial {
   const wall = surface === 'wall'
+  const ballast = surface === 'ballast'
+  const membrane = surface === 'membrane'
   const position = 'varying vec3 vExteriorPosition;\n'
   const edge = wall ? 'varying vec2 vWallEdge;\n' : ''
   m.onBeforeCompile = (shader) => {
@@ -346,7 +348,12 @@ function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof'): THR
       vec3 p = vExteriorPosition;
       float macro = sin(dot(p, vec3(0.49, 0.56, 0.61))) * sin(dot(p, vec3(-0.74, 0.29, 0.45)));
       float mottling = sin(dot(p, vec3(1.81, -0.62, 1.13))) * sin(dot(p, vec3(1.02, 1.31, -1.29)));
-      diffuseColor.rgb *= 1.0 + ${wall ? '0.10' : '0.16'} * macro + 0.032 * mottling;
+      diffuseColor.rgb *= 1.0 + ${wall ? '0.10' : ballast ? '0.25' : '0.16'} * macro + ${ballast ? '0.095' : '0.032'} * mottling;
+      ${membrane ? `
+        float runoff = sin(dot(p.xz, vec2(2.7, 0.19)) + 1.15 * sin(p.z * 0.31));
+        runoff = smoothstep(0.30, 0.96, runoff) * smoothstep(0.06, 0.92, 0.5 + macro * 0.5);
+        diffuseColor.rgb *= 1.0 - 0.17 * runoff;
+      ` : ''}
       ${wall ? `
         float baseContact = 1.0 - smoothstep(0.0, 0.34 + 0.12 * mottling, vWallEdge.x);
         float eaveContact = 1.0 - smoothstep(0.0, 0.21 + 0.06 * macro, vWallEdge.y);
@@ -354,7 +361,8 @@ function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof'): THR
         diffuseColor.rgb *= contactAO;
       ` : ''}`,
     ).replace('#include <roughnessmap_fragment>', wall ? '#include <roughnessmap_fragment>'
-      : '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.065 * macro + 0.026 * mottling, 0.10, 1.0);')
+      : '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.065 * macro + 0.026 * mottling, 0.10, 1.0);'
+        + (membrane ? '\nroughnessFactor = min(1.0, roughnessFactor + 0.11 * runoff);' : ''))
   }
   m.customProgramCacheKey = () => `exterior-${surface}`
   return m
@@ -366,7 +374,7 @@ function paintedSheet(surface: SheetSurface): THREE.MeshStandardMaterial {
   const m = surface === 'membrane'
     ? new THREE.MeshStandardMaterial({ ...coating, color: '#93918a', roughness: 0.94, metalness: 0 })
     : new THREE.MeshPhysicalMaterial({ ...coating, anisotropy: 0.19, anisotropyRotation: Math.PI / 2, clearcoat: 0.16, clearcoatRoughness: 0.42 })
-  return weathered(m, surface === 'wall' || surface === 'panel' ? 'wall' : 'roof')
+  return weathered(m, surface === 'wall' || surface === 'panel' ? 'wall' : surface === 'membrane' ? 'membrane' : 'roof')
 }
 
 function solarTex(): THREE.CanvasTexture {
@@ -503,55 +511,18 @@ function excludeRoomLights(material: THREE.MeshStandardMaterial, moonlight?: THR
   material.customProgramCacheKey = () => key + (moonlight ? '-roof-edge' : '-shell')
 }
 
-/** Use the already-rendered opaque color for a soft view through large walk-mode windows. */
-class WindowBackdrop {
-  camera: THREE.Camera | null = null
-  readonly color = new THREE.Uniform(new THREE.FramebufferTexture(1, 1))
-  readonly texel = new THREE.Uniform(new THREE.Vector2())
-  readonly enabled = new THREE.Uniform(false)
-  private frame = -1
-
-  update(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
-    const target = renderer.getRenderTarget()
-    this.enabled.value = camera === this.camera && target !== null && target.samples === 0
-    if (!this.enabled.value || !target || renderer.info.render.frame === this.frame) return
-    const { width, height } = target
-    const type = target.texture.type
-    const texture = this.color.value
-    if (texture.image.width !== width || texture.image.height !== height || texture.type !== type) {
-      texture.dispose()
-      texture.image = { width, height }
-      texture.type = type
-      texture.minFilter = texture.magFilter = THREE.LinearFilter
-      texture.needsUpdate = true
-      this.texel.value.set(1 / width, 1 / height)
-    }
-    renderer.copyFramebufferToTexture(texture)
-    this.frame = renderer.info.render.frame
-  }
-}
-
 export class MaterialLibrary {
   readonly m = {} as Record<ArchMat, THREE.MeshStandardMaterial>
   finishes: Finishes | null = null
   readonly physicalGlass: THREE.MeshPhysicalMaterial
-  private readonly windowBackdrop: WindowBackdrop | null
+  readonly windowRoomSide = new THREE.Uniform(false)
   private readonly moonlightOnRoofEdges = new THREE.Uniform(1)
-
-  setWindowCamera(camera: THREE.Camera | null): void {
-    if (this.windowBackdrop) this.windowBackdrop.camera = camera
-  }
-
-  disposeWindowBackdrop(): void {
-    this.windowBackdrop?.color.value.dispose()
-  }
 
   setRoofMoonlight(moon: boolean): void {
     this.moonlightOnRoofEdges.value = moon ? 0.42 : 1
   }
 
-  constructor(realtimeGlass = false, softenWindows = false) {
-    this.windowBackdrop = softenWindows ? new WindowBackdrop() : null
+  constructor(realtimeGlass = false) {
     const m = this.m
     m.siding = weathered(pbr('cedar_siding', { normalScale: 0.9, aoIntensity: 0.8 }), 'wall')
     m.board = weathered(pbr('board_siding', { normalScale: 0.78, aoIntensity: 0.8 }), 'wall')
@@ -564,7 +535,7 @@ export class MaterialLibrary {
     m.foundation = pbr('concrete', { color: '#8f8d88', tile: 2.5 })
     m.roof = paintedSheet('roof')
     m.roofMembrane = paintedSheet('membrane')
-    m.roofGravel = weathered(pbr('gravel_light', { color: '#d6d0c4', tile: 0.75, normalScale: 0.56, aoIntensity: 0.5 }), 'roof')
+    m.roofGravel = weathered(pbr('gravel_light', { color: '#ede8dc', tile: 1.10, normalScale: 0.75, aoIntensity: 0.6 }), 'ballast')
     m.roofCorrugated = paintedSheet('corrugated')
     m.roofCorrugated.color.set('#737570')
     m.roofCorrugated.roughness = 0.62
@@ -578,6 +549,8 @@ export class MaterialLibrary {
       envMapIntensity: 1.65, side: THREE.DoubleSide, specularIntensity: 1, attenuationColor: new THREE.Color('#e4eeeb'), attenuationDistance: 0.45,
     })
     this.physicalGlass = glass.clone()
+    glass.roughness = 0.022
+    glass.ior = 1.52
     if (realtimeGlass) {
       // For thin architectural panes, composite the foreground reflection directly over
       // the opaque scene. This avoids three.js' second render of every opaque object.
@@ -586,43 +559,21 @@ export class MaterialLibrary {
       glass.depthWrite = false
       glass.forceSinglePass = true
       glass.premultipliedAlpha = true
-      const backdrop = this.windowBackdrop
-      if (backdrop) glass.onBeforeRender = (renderer, _scene, camera) => backdrop.update(renderer, camera)
       glass.onBeforeCompile = (shader) => {
-        if (backdrop) {
-          shader.uniforms.uWindowColor = backdrop.color
-          shader.uniforms.uWindowTexel = backdrop.texel
-          shader.uniforms.uWindowBackdrop = backdrop.enabled
-          shader.fragmentShader = `
-            uniform sampler2D uWindowColor;
-            uniform vec2 uWindowTexel;
-            uniform bool uWindowBackdrop;
-          ` + shader.fragmentShader
-        }
-        shader.fragmentShader = shader.fragmentShader
+        shader.uniforms.uWindowRoomSide = this.windowRoomSide
+        shader.fragmentShader = 'uniform bool uWindowRoomSide;\n' + shader.fragmentShader
           .replace('#include <opaque_fragment>', `
             float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
-            // Two interfaces in an insulated pane. The reflection is already Fresnel-weighted by the BRDF.
-            outgoingLight = reflectedLight.indirectSpecular * 1.92;
-            diffuseColor.a = 0.13 + 0.83 * grazing;
-            ${backdrop ? `
-              if (uWindowBackdrop) {
-                vec2 uv = gl_FragCoord.xy * uWindowTexel;
-                vec2 d = uWindowTexel * 1.3;
-                vec3 throughGlass = (
-                  texture2D(uWindowColor, uv + d).rgb +
-                  texture2D(uWindowColor, uv - d).rgb +
-                  texture2D(uWindowColor, uv + vec2(d.x, -d.y)).rgb +
-                  texture2D(uWindowColor, uv + vec2(-d.x, d.y)).rgb
-                ) * 0.25;
-                outgoingLight += throughGlass * diffuseColor.rgb * (1.0 - diffuseColor.a);
-                diffuseColor.a = 1.0;
-              }
-            ` : ''}
+            // The BRDF already applies Fresnel to the reflection. Premultiplied blending
+            // attenuates the opaque backdrop by the complementary transmission.
+            bool siteSide = gl_FrontFacing && !uWindowRoomSide;
+            // The second pane contributes a weaker copy of the site-side reflection.
+            outgoingLight = reflectedLight.indirectSpecular * (siteSide ? 1.65 : 1.0);
+            diffuseColor.a = siteSide ? 0.075 + 0.92 * grazing : 0.025 + 0.45 * grazing;
             #include <opaque_fragment>`)
           .replace('#include <premultiplied_alpha_fragment>', '')
       }
-      glass.customProgramCacheKey = () => backdrop ? 'soft-thin-window' : 'thin-window'
+      glass.customProgramCacheKey = () => 'thin-window'
     }
     m.glass = glass
     m.door = solid('#1a1b1c', 0.45, 0.2)
@@ -765,7 +716,7 @@ export class MaterialLibrary {
     m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
     m.roof.roughness = rf.rough
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
-    m.roofGravel.color.set('#d6d0c4').lerp(m.roof.color, 0.22)
+    m.roofGravel.color.set('#ede8dc').lerp(m.roof.color, 0.12)
     m.fascia.color.set(rf.color).multiplyScalar(0.8)
     m.gutter.color.set(rf.color).multiplyScalar(0.85)
     const st = STUCCO_FINISHES[f.stucco] ?? STUCCO_FINISHES.chalk

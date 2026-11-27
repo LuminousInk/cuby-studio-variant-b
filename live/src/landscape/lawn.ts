@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { createInstanceBatch } from '../engine/instances'
 import { mulberry } from '../builder/geo'
 import type { GroundFn } from './terrain'
-import type { V2 } from '../model/spec'
+import type { V2, ViewSpec } from '../model/spec'
 
 // Lawn: instanced clumps of real blades with per-instance colour and a vertex-shader breeze.
 // Density is highest around the house and the hero lawn, fading toward the forest edge.
@@ -18,20 +18,23 @@ export interface LawnOpts {
   foregrounds?: [V2, V2][]
   renderer?: THREE.WebGLRenderer
   compact?: boolean
+  detailView?: ViewSpec
 }
+
+export type Lawn = THREE.Group & { setDetailView?: (view?: ViewSpec) => void }
 
 /** chunk edge in metres: small enough to cull, large enough to keep the draw-call count sane */
 const CHUNK = 8
 
-function bladeClump(blades: number): THREE.BufferGeometry {
+function bladeClump(blades: number, pointedTip = false): THREE.BufferGeometry {
   const rnd = mulberry(4242)
   const pos: number[] = [], nrm: number[] = [], h01: number[] = []
   const idx: number[] = []
   for (let b = 0; b < blades; b++) {
     const a = rnd() * Math.PI * 2
     const ox = Math.cos(a) * rnd() * 0.07, oz = Math.sin(a) * rnd() * 0.07
-    const h = 0.045 + rnd() * 0.05
-    const w = 0.004 + rnd() * 0.0025
+    const h = 0.033 + rnd() * 0.035
+    const w = 0.0055 + rnd() * 0.003
     const face = rnd() * Math.PI
     const sx = Math.cos(face), sz = Math.sin(face)
     const bend = (rnd() - 0.5) * 0.05
@@ -41,11 +44,19 @@ function bladeClump(blades: number): THREE.BufferGeometry {
       const t = i / seg
       const ww = w * (1 - t * 0.92)
       const bx = ox + bend * t * t * -sz, bz = oz + bend * t * t * sx
-      pos.push(bx - sx * ww, h * t, bz - sz * ww, bx + sx * ww, h * t, bz + sz * ww)
-      nrm.push(-sz * 0.4, 0.92, sx * 0.4, -sz * 0.4, 0.92, sx * 0.4)
-      h01.push(t, t)
+      if (pointedTip && i === seg) {
+        pos.push(bx, h, bz)
+        nrm.push(-sz * 0.18, 1, sx * 0.18)
+        h01.push(1)
+      } else {
+        pos.push(bx - sx * ww, h * t, bz - sz * ww, bx + sx * ww, h * t, bz + sz * ww)
+        nrm.push(-sz * 0.18, 1, sx * 0.18, -sz * 0.18, 1, sx * 0.18)
+        h01.push(t, t)
+      }
     }
-    for (let i = 0; i < seg; i++) { const q = base + i * 2; idx.push(q, q + 1, q + 3, q, q + 3, q + 2) }
+    idx.push(base, base + 1, base + 3, base, base + 3, base + 2)
+    if (pointedTip) idx.push(base + 2, base + 3, base + 4)
+    else idx.push(base + 2, base + 3, base + 5, base + 2, base + 5, base + 4)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -58,7 +69,7 @@ function bladeClump(blades: number): THREE.BufferGeometry {
 export const windUniforms = { uTime: { value: 0 }, uWind: { value: 1 } }
 
 /** one material for every chunk: the colour variation rides on the instance colour, the breeze on the shader */
-function bladeMaterial(mobile: boolean): THREE.MeshStandardMaterial {
+function bladeMaterial(mobile: boolean, dense = false): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82, side: THREE.DoubleSide })
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windUniforms.uTime
@@ -74,23 +85,24 @@ function bladeMaterial(mobile: boolean): THREE.MeshStandardMaterial {
         float w = sin(uTime * 1.7 + ip.x * 0.35 + ip.z * 0.21) * 0.5 + sin(uTime * 3.1 + ip.x * 1.3) * 0.25;
         transformed.x += w * 0.035 * h01 * h01 * uWind;
         transformed.z += w * 0.02 * h01 * h01 * uWind;`)
-    if (mobile) {
+    if (mobile || dense) {
       sh.vertexShader = sh.vertexShader.replace('float w =', `
-        float fade = 1.0 - smoothstep(13.0, 23.0, length(ip - cameraPosition));
+        float fade = 1.0 - smoothstep(${dense ? '7.0, 12.0' : '13.0, 23.0'}, length(ip - cameraPosition));
         transformed.y *= fade;
         float w =`)
     }
     sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= mix(vec3(0.38, 0.46, 0.2), vec3(0.78, 0.90, 0.57), vH);`)
+        diffuseColor.rgb *= mix(vec3(0.046, 0.063, 0.019), vec3(0.085, 0.121, 0.039), smoothstep(0.0, 0.95, vH));`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
   }
-  mat.customProgramCacheKey = () => mobile ? 'lawnBlades-mobile' : 'lawnBlades'
+  mat.customProgramCacheKey = () => `lawnBlades-${mobile}-${dense}`
   return mat
 }
 
 interface Chunk { m: number[]; c: number[] }
 
-export function buildLawn(o: LawnOpts): THREE.Group {
+export function buildLawn(o: LawnOpts): Lawn {
   const rnd = mulberry(77)
   const axis = new THREE.Vector3(0, 1, 0)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3()
@@ -112,12 +124,13 @@ export function buildLawn(o: LawnOpts): THREE.Group {
     if (cover <= 0 || (cover < 1 && rnd() > cover)) continue
     q.setFromAxisAngle(axis, rnd() * Math.PI * 2)
     const sc = 0.8 + rnd() * 0.7
-    s.set(sc, sc * (0.8 + rnd() * 0.6) * (0.37 + 0.63 * cover), sc)
+    s.set(sc, sc * (0.6 + rnd() * 0.8) * (0.37 + 0.63 * cover), sc)
     t.set(x, o.ground(x, z) - 0.01, z)
     m4.compose(t, q, s)
     // per-clump colour variation: lush green with occasional yellowed patches
     const k = rnd()
-    col.setHSL(0.22 + k * 0.04 - (1 - cover) * 0.09, (0.5 + rnd() * 0.18) * (0.72 + cover * 0.28), 0.3 + rnd() * 0.1)
+    const hue = rnd(), value = 0.82 + rnd() * 0.34
+    col.setRGB(value * (0.86 + hue * 0.25 + (1 - cover) * 0.24), value * (0.94 + k * 0.10), value * (0.82 + k * 0.29))
     const key = o.renderer ? 'lawn' : `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
     let chunk = chunks.get(key)
     if (!chunk) { chunk = { m: [], c: [] }; chunks.set(key, chunk) }
@@ -126,10 +139,10 @@ export function buildLawn(o: LawnOpts): THREE.Group {
     n++
   }
 
-  const group = new THREE.Group()
+  const group: Lawn = new THREE.Group()
   group.name = 'lawn'
   if (n === 0) return group
-  const geo = bladeClump(o.compact ? 4 : o.renderer ? 6 : 9)
+  const geo = bladeClump(o.compact ? 4 : o.renderer ? 6 : 9, o.compact)
   const mat = bladeMaterial(!!o.renderer)
 
   for (const chunk of chunks.values()) {
@@ -162,6 +175,48 @@ export function buildLawn(o: LawnOpts): THREE.Group {
     im.computeBoundingSphere()
     im.name = 'lawnBlades'
     group.add(im)
+  }
+  if (!o.compact && o.detailView) {
+    const detail = new THREE.InstancedMesh(bladeClump(6, true), bladeMaterial(false, true), 8200)
+    detail.name = 'near lawn blades'
+    detail.userData.ownsBatchGeometry = true
+    detail.addEventListener('dispose', () => detail.material.dispose())
+    detail.receiveShadow = true
+    detail.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    group.add(detail)
+    let station = ''
+    group.setDetailView = (view) => {
+      const enabled = view?.mode === 'orbit' && view.id !== 'aerial'
+      detail.visible = enabled
+      if (!enabled || !view) return
+      const [x, , z] = view.pos
+      const key = `${view.id}:${x}:${z}`
+      if (station === key) return
+      station = key
+      const direction = Math.atan2(view.target[2] - z, view.target[0] - x)
+      const random = mulberry(9941)
+      let n = 0
+      for (let i = 0; i < 12300 && n < 8200; i++) {
+        // Close blades are concentrated in the photographed half of the lawn.
+        const a = direction + (random() - 0.5) * Math.PI * 1.36
+        const r = 12 * Math.sqrt(random())
+        const px = x + r * Math.cos(a), pz = z + r * Math.sin(a)
+        const cover = Number(o.lawnAt(px, pz))
+        if (cover < 0.55 || random() > cover) continue
+        q.setFromAxisAngle(axis, random() * Math.PI * 2)
+        const width = 0.75 + random() * 0.54
+        s.set(width, 0.6 + random() * 0.8, width)
+        t.set(px, o.ground(px, pz) - 0.018, pz)
+        detail.setMatrixAt(n, m4.compose(t, q, s))
+        const value = 0.79 + random() * 0.30
+        detail.setColorAt(n++, col.setRGB(value * (0.88 + random() * 0.19), value, value * (0.84 + random() * 0.22)))
+      }
+      detail.count = n
+      detail.instanceMatrix.needsUpdate = true
+      if (detail.instanceColor) detail.instanceColor.needsUpdate = true
+      detail.computeBoundingSphere()
+    }
+    group.setDetailView(o.detailView)
   }
   return group
 }

@@ -5,7 +5,7 @@ import { batchByCluster } from '../engine/batch'
 import { createInstanceBatch, instanceGeometry, isInstanceBatch } from '../engine/instances'
 import { mulberry, pointInPoly } from '../builder/geo'
 import { oceanLevel } from './terrain'
-import { makeCoast, type Coast } from './coastalSite'
+import { makeCoast, isStreet, type Coast } from './coastalSite'
 import { instanceScrub } from './scrub'
 import type { GroundFn } from './terrain'
 import { pathSides, segmentDistance } from './groundMaterial'
@@ -295,7 +295,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   for (const [sp, list] of bySpecies) {
     if (stream && !await stream.pause()) return group
     const far = sp.endsWith('_lo')
-    if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !far, rnd, treeClear)); continue }
+    if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !compact || !far, rnd, treeClear)); continue }
     const base = baseSpecies(sp)
     if (isSpecimenTree(base)) {
       // Pine and gum previously used the scatter PRNG for instance tint. Keep
@@ -311,10 +311,10 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       continue
     }
     if (PROC_SPECIES[base]) {
-      group.add(instanceProc(base, list, far ? 'far' : nearDetail, !far, o.foliageMSAA, rnd, treeClear))
+      group.add(instanceProc(base, list, far ? 'far' : nearDetail, (!compact && base !== 'chaparral') || !far, o.foliageMSAA, rnd, treeClear))
       continue
     }
-    queueModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true, clearFootprint: true })
+    queueModel(sp, list, { variants: true, castShadow: !compact || !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true, clearFootprint: true })
   }
 
   // --- planting beds
@@ -376,20 +376,26 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     }
     queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE, clearFootprint: true })
   }
-  if (coast) {
+  // On low, the terrain shader supplies distant rock and chaparral cover.
+  if (coast && !compact) {
     if (stream && !await stream.pause()) return group
     const { outcrops, boulders } = hillsideRocks(site, o, coast)
-    queueModel('coastal_outcrop', outcrops.filter((_, i) => compact || i % 2 === 0), { castShadow: !compact })
-    if (!compact) {
-      queueModel('coastal_outcrop', outcrops.filter((_, i) => i % 2 === 1), { castShadow: true, mirror: true })
-      queueModel('coastal_boulder', boulders, { castShadow: true })
-    }
-    const rubble = compact ? outcrops : [...outcrops, ...boulders]
+    queueModel('coastal_outcrop', outcrops.filter((_, i) => i % 2 === 0), { castShadow: true })
+    queueModel('coastal_outcrop', outcrops.filter((_, i) => i % 2 === 1), { castShadow: true, mirror: true })
+    queueModel('coastal_boulder', boulders, { castShadow: true })
+    const rubble = [...outcrops, ...boulders]
     const scrubRng = mulberry((o.rng ?? 11) + 1281)
     const patches = scrubPatches(site, o, coast, [...scrubParents, ...rubble], scrubRng)
-    if (patches.length) group.add(instanceScrub(patches, o.foliageMSAA, compact, scrubRng))
-    const shrubs = patches.filter(({ x, z }) => Math.hypot(x, z) < 53)
-    if (rubble.length || shrubs.length) group.add(landscapeContacts(o.ground, rubble, shrubs))
+    const far: Placement[] = [], shrubs: Placement[] = []
+    for (const patch of patches) {
+      if (o.exteriorViews?.some(({ pos }) => Math.hypot(patch.x - pos[0], patch.y - pos[1], patch.z - pos[2]) < 35)) {
+        if (shrubs.length < 68) shrubs.push(patch)
+      } else far.push(patch)
+    }
+    if (far.length) group.add(instanceScrub(far, o.foliageMSAA, scrubRng))
+    if (shrubs.length) group.add(instanceProc('chaparral', shrubs, 'mobile', false, o.foliageMSAA, scrubRng, bedClear))
+    const groundedShrubs = shrubs.filter(({ x, z }) => Math.hypot(x, z) < 53)
+    if (rubble.length || groundedShrubs.length) group.add(landscapeContacts(o.ground, rubble, groundedShrubs))
   }
   // One plant that fails to load must not stop the rest of the planting.
   if (o.mobile) batchProceduralPlants(group, o.mobile.renderer)
@@ -459,17 +465,16 @@ function hillsideRocks(site: SiteSpec, o: VegetationOpts, coast: Coast) {
   const outcrops: Placement[] = [], boulders: Placement[] = []
   const rnd = mulberry((o.rng ?? 11) + 3514)
   const sea = oceanLevel(site)
-  const eyes = (o.exteriorViews ?? []).flatMap(({ pos, target, fov }) => [1, 1.37].map((pullback) => {
-    const aim = new THREE.Vector3(...target)
-    const eye = new THREE.PerspectiveCamera(pullback > 1 ? 66 : fov ?? 50, pullback > 1 ? 0.59 : 1.7, 0.05, 300)
-    eye.position.set(...pos).sub(aim).multiplyScalar(pullback).add(aim)
-    eye.lookAt(aim)
+  const eyes = (o.exteriorViews ?? []).filter(({ id }) => id !== 'aerial').map(({ pos, target, fov }) => {
+    const eye = new THREE.PerspectiveCamera(fov ?? 50, 1, 0.05, 300)
+    eye.position.set(...pos)
+    eye.lookAt(...target)
     eye.updateMatrixWorld()
     return eye
-  }))
+  })
   const projected = new THREE.Vector3()
   const safe = (x: number, y: number, z: number, radius: number) => {
-    if (y < sea + 3.5 || !outsideGarden(site, o, x, z, radius)) return false
+    if (y < sea + 3.5 || isStreet(coast, x, z, radius) || !outsideGarden(site, o, x, z, radius)) return false
     return !eyes.some((eye) => {
       if (Math.hypot(x - eye.position.x, z - eye.position.z) < 25 + radius) return true
       projected.set(x, y, z).project(eye)
@@ -544,10 +549,8 @@ function scrubPatches(site: SiteSpec, o: VegetationOpts, coast: Coast, parents: 
   const sea = oceanLevel(site)
   const groups = [...parents]
   const entry = site.slope?.grading?.length && o.exteriorViews?.find((view) => view.id === 'front')
-  // The portrait fit can put the camera well behind the authored station on a wide house.
   const approach: [V2, V2] | null = entry ? [[entry.target[0], entry.target[2]], [
-    THREE.MathUtils.lerp(entry.target[0], entry.pos[0], 2.2),
-    THREE.MathUtils.lerp(entry.target[2], entry.pos[2], 2.2),
+    entry.pos[0], entry.pos[2],
   ]] : null
   const limit = o.mobile?.low ? 149 : 185
   for (let z = -limit; z <= limit; z += 8) for (let x = -limit; x <= limit; x += 8) {
@@ -559,17 +562,15 @@ function scrubPatches(site: SiteSpec, o: VegetationOpts, coast: Coast, parents: 
   for (const parent of groups) {
     const phase = rnd() * 6.283, stretch = 0.42 + rnd() * 0.44
     const cos = Math.cos(phase), sin = Math.sin(phase)
-    const n = 2 + Math.floor(rnd() * 5)
+    const n = 3 + Math.floor(rnd() * 5)
     for (let i = 0; i < n; i++) {
       const angle = i * 2.39996 + (rnd() - 0.5) * 0.86
       const spread = i === 0 ? 0 : 0.8 + rnd() * 5.3
       const u = Math.cos(angle) * spread, v = Math.sin(angle) * spread * stretch
       const x = parent.x + u * cos - v * sin, z = parent.z + u * sin + v * cos
-      const across = coast.across(x, z)
-      if (Math.abs(across) > 35 && Math.abs(across) < 190 &&
-        Math.abs(coast.along(x, z) - coast.street(across)) < 5) continue
+      if (isStreet(coast, x, z, 1.8)) continue
       const y = o.ground(x, z)
-      const size = Math.max(0.43, parent.scale) * (0.63 + rnd() * 0.68)
+      const size = Math.max(0.52, parent.scale) * (0.50 + rnd() * 1.22)
       // Keep the uphill arrival open across the whole cut, including the banks beside the drive.
       const scale = approach ? Math.min(size, THREE.MathUtils.lerp(0.46, size, THREE.MathUtils.smoothstep(
         segmentDistance(x, z, ...approach), 13, 23))) : size

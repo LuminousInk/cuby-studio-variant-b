@@ -252,7 +252,7 @@ export const woodland: HomeSpec = {
     { id: 'hero', name: 'Terrace', mode: 'orbit', pos: [-6.2, 1.55, 15.8], target: [0.6, 2.7, 2.6], fov: 54 },
     { id: 'front', name: 'Front', mode: 'orbit', pos: [0.5, 4.5, 30], target: [0.5, 2.5, 0], fov: 45 },
     { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-19, 2.2, 14], target: [-9.5, 2.0, 3.5], fov: 50 },
-    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [18, 19, 26], target: [0, 1.5, -0.5], fov: 45 },
+    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23, 55, 46], target: [0, -0.2, -2], fov: 39 },
     { id: 'great', name: 'Great Room', mode: 'walk', pos: [1.70, E + 1.62, 2.60], target: [-2.60, E + 1.17, 1.00], fov: 64 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-3.6, E + 1.6, 2.6], target: [-3.25, E + 1.15, -3.4], fov: 62 },
     { id: 'dining', name: 'Dining', mode: 'walk', pos: [-0.25, E + 1.6, 1.5], target: [6.5, E + 1.2, 0.8], fov: 62 },

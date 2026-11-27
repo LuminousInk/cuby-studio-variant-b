@@ -1,10 +1,12 @@
 import '../test/domStub'
-import { Box3, Matrix4, Raycaster, Vector3 } from 'three'
+import { Box3, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { expect, it, vi } from 'vitest'
 import { buildHome } from '../builder/buildHome'
 import { MaterialLibrary } from '../engine/materials'
 import { makeGround } from '../landscape/terrain'
 import { HOMES } from '../model/homes'
+import type { ViewSpec } from '../model/spec'
+import { fitViewToAspect } from './Navigator'
 import { TourPlayer } from './TourPlayer'
 import { buildTour } from './tourPath'
 import type { TourPose } from './tourPath'
@@ -12,11 +14,35 @@ import type { TourPose } from './tourPath'
 const lib = new MaterialLibrary()
 const newPose = (): TourPose => ({ position: new Vector3(), fov: 50, pitch: 0, yaw: 0, mode: 'orbit' })
 
+it('fits a wide eye-level view with the lens and keeps the camera on its turf', () => {
+  const bounds = new Box3(new Vector3(-17, -3, -8), new Vector3(17, 4, 9))
+  const view: ViewSpec = {
+    id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-6, 1, 35], target: [-3, 0, 1], fov: 47, fitHouseInPortrait: true,
+  }
+  const aspect = 390 / 664
+  const fit = fitViewToAspect(view, aspect, bounds)
+  expect(fit.pos).toEqual(view.pos)
+  expect(fit.fov).toBeGreaterThan(68)
+  expect(fit.fov).toBeLessThanOrEqual(95)
+  const camera = new PerspectiveCamera(fit.fov, aspect, 0.05, 150)
+  camera.position.set(...fit.pos)
+  camera.lookAt(...fit.target)
+  camera.updateMatrixWorld()
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const y of [bounds.min.y, bounds.max.y]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        expect(Math.abs(new Vector3(x, y, z).project(camera).x)).toBeLessThan(1)
+      }
+    }
+  }
+})
+
 for (const spec of HOMES) {
-  it(`${spec.name} has seven stops with clear camera paths`, () => {
+  it.each([1.6, 390 / 664])(`${spec.name} has seven clear tour stops at aspect %f`, (aspect) => {
     const ground = makeGround(spec.site)
     const home = buildHome(spec, lib, ground)
-    const plan = buildTour(spec, home, (view) => view, ground)!
+    const bounds = new Box3().setFromObject(home.walls).expandByObject(home.roofs)
+    const plan = buildTour(spec, home, (view) => fitViewToAspect(view, aspect, bounds), ground)!
     expect(plan).not.toBeNull()
     expect(plan.shots.map((s) => s.title)).toEqual([
       spec.name, 'Entry', spec.views.find((v) => v.id === 'great' || v.id === 'living')!.name,
