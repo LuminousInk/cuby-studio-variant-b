@@ -133,7 +133,9 @@ export class Post {
     const query = new URLSearchParams(location.search)
     this.reflections = q.tier === 'high' && query.get('ssr') !== '0' ? new InteriorReflections(camera) : null
     if (this.reflections) this.composer.addPass(this.reflections)
-    this.bloom = new BloomEffect({ luminanceThreshold: 1.6, luminanceSmoothing: 0.3, intensity: 0.28, mipmapBlur: true, radius: 0.7 })
+    // Keep a small highlight glow on phones without the full eight-level blur pyramid.
+    const bloomLevels = { low: 3, medium: 4, high: 8 }[q.tier]
+    this.bloom = new BloomEffect({ luminanceThreshold: 1.6, luminanceSmoothing: 0.3, intensity: 0.28, mipmapBlur: true, radius: 0.7, levels: bloomLevels })
     const tm = query.get('tm')
     const mode = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
     this.tone = new ToneMappingEffect({ mode })

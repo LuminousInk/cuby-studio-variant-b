@@ -1,11 +1,15 @@
 import * as THREE from 'three'
 import type { SiteSpec, TreeSpec, V2 } from '../model/spec'
-import { loadModel, modelParts, variantNames } from '../engine/models'
+import { loadModelLod, modelLodKey, modelParts, variantNames } from '../engine/models'
+import { batchByCluster } from '../engine/batch'
+import { createInstanceBatch, instanceGeometry, isInstanceBatch } from '../engine/instances'
 import { mulberry, pointInPoly } from '../builder/geo'
+import { oceanLevel } from './terrain'
 import type { GroundFn } from './terrain'
 import { makeGrassClump } from './grassClump'
 import { CONIFER_SPECIES, coniferGeometry, coniferMaterials } from './conifer'
 import { PROC_SPECIES, procMaterial, procVariants } from './coastal'
+import type { CoastalDetail } from './coastal'
 import { instanceSpecimenTrees, isSpecimenTree } from './specimenTrees'
 
 // ---------------------------------------------------------------------------------------------
@@ -40,8 +44,25 @@ const baseSpecies = (sp: string) => sp.replace(/_lo$/, '')
 
 interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number }
 
-async function instanceModel(key: string, place: Placement[], opts: { variants?: boolean; castShadow?: boolean; radialNormals?: number; grade?: { sat: number; gain: number; tint?: string } } = {}): Promise<THREE.Group> {
-  const root = await loadModel(key)
+interface ModelOptions {
+  variants?: boolean
+  castShadow?: boolean
+  radialNormals?: number
+  grade?: { sat: number; gain: number; tint?: string }
+  tree?: boolean
+}
+
+async function instanceModel(key: string, place: Placement[], opts: ModelOptions, mobile?: MobileScatter): Promise<THREE.Group> {
+  const quiverLOD = mobile?.low && key === 'quiver_tree'
+  const treeLOD = mobile && opts.tree && opts.castShadow && modelLodKey(key, 50) !== modelLodKey(key, 15)
+  const level = mobile ? (mobile.low && !treeLOD ? 15 : 50) : undefined
+  const [loaded, lower] = await Promise.all([
+    loadModelLod(key, level),
+    quiverLOD ? loadModelLod(key, 5) : treeLOD ? loadModelLod(key, 15) : null,
+  ])
+  const root = mobile && !lower && !opts.variants && !opts.radialNormals
+    ? batchByCluster(loaded.clone(true), () => key, { decodeAssets: true })
+    : loaded
   const group = new THREE.Group()
   group.name = `scatter:${key}`
   const names = opts.variants ? variantNames(root) : []
@@ -51,16 +72,20 @@ async function instanceModel(key: string, place: Placement[], opts: { variants?:
   for (const b of buckets) {
     if (!b.list.length) continue
     const parts = modelParts(root, b.prefix)
+    const lowerParts = lower && lower !== loaded ? modelParts(lower, b.prefix) : []
     // variant nodes keep their original x offset inside the glb; recentre each variant on its own trunk
     const box = new THREE.Box3()
     for (const p of parts) { const gb = p.geometry.boundingBox ?? (p.geometry.computeBoundingBox(), p.geometry.boundingBox!); box.union(gb.clone().applyMatrix4(p.matrix)) }
     const centre = box.getCenter(new THREE.Vector3())
     const recentre = new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z)
-    for (const p of parts) {
+    for (const [partIndex, p] of parts.entries()) {
       let geo = p.geometry
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
-      const mat = opts.grade ? gradedMaterial(p.material as THREE.MeshStandardMaterial, opts.grade) : p.material
-      const im = new THREE.InstancedMesh(geo, mat, b.list.length)
+      const pm = p.material as THREE.MeshStandardMaterial
+      const mat = opts.grade ? gradedMaterial(pm, opts.grade) : p.material
+      const im = mobile
+        ? createInstanceBatch(geo, mat, b.list.length, mobile.renderer)
+        : new THREE.InstancedMesh(geo, mat, b.list.length)
       im.name = `${key}:${p.name}`
       im.castShadow = opts.castShadow ?? true
       im.receiveShadow = true
@@ -72,9 +97,22 @@ async function instanceModel(key: string, place: Placement[], opts: { variants?:
         m4.compose(t, q, s).multiply(recentre).multiply(p.matrix)
         im.setMatrixAt(i, m4)
       })
-      im.instanceMatrix.needsUpdate = true
+      if (isInstanceBatch(im)) {
+        const lowerPart = lowerParts[partIndex]
+        if (lowerPart?.name === p.name && lowerPart.matrix.equals(p.matrix)) {
+          const lowerGeo = instanceGeometry(opts.radialNormals && pm.alphaTest > 0
+            ? radialize(lowerPart.geometry, p.matrix, centre, opts.radialNormals)
+            : lowerPart.geometry)
+          im.addLOD(lowerGeo, mat, quiverLOD ? 25 : mobile?.low ? 32 : 48)
+          const lod = im.LODinfo.render.levels[1].object
+          lod.name = im.name + ' (distance LOD)'
+          lod.receiveShadow = true
+          // Use a fixed LOD in sun space so orbiting never invalidates the cached shadow map.
+          if (im.castShadow) im.addShadowLOD(im.geometry)
+        }
+        if (b.list.length >= 12) im.computeBVH()
+      } else im.instanceMatrix.needsUpdate = true
       im.computeBoundingSphere()
-      im.frustumCulled = true
       group.add(im)
     }
   }
@@ -124,6 +162,8 @@ function radialize(geo: THREE.BufferGeometry, mat: THREE.Matrix4, centre: THREE.
 
 // ---------------------------------------------------------------------------------------------
 
+interface MobileScatter { renderer: THREE.WebGLRenderer; low: boolean }
+
 export interface VegetationOpts {
   ground: GroundFn
   lawnAt: (x: number, z: number) => boolean
@@ -133,6 +173,7 @@ export interface VegetationOpts {
   /** Alpha-to-coverage requires a multisampled scene buffer. */
   foliageMSAA: boolean
   grassCount: number
+  mobile?: MobileScatter
   rng?: number
   /** exterior camera stations: forest trees keep a clear radius around them so no crown fills the frame */
   stations?: V2[]
@@ -142,12 +183,20 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   const group = new THREE.Group()
   group.name = 'vegetation'
   const rnd = mulberry(o.rng ?? 11)
-  const jobs: Promise<THREE.Group>[] = []
+  const models = new Map<string, { key: string; placements: Placement[]; options: ModelOptions }>()
+  const queueModel = (key: string, placements: Placement[], options: ModelOptions) => {
+    if (!placements.length) return
+    const id = o.mobile ? key + JSON.stringify(options) : String(models.size)
+    const entry = models.get(id)
+    if (entry) entry.placements.push(...placements)
+    else models.set(id, { key, placements, options })
+  }
 
   // --- specimen trees + forest ring
   const bySpecies = new Map<TreeSpec['species'], Placement[]>()
   const add = (sp: TreeSpec['species'], p: Placement) => { const l = bySpecies.get(sp) ?? []; l.push(p); bySpecies.set(sp, l) }
   const lite = o.forestScale < 1
+  const nearDetail = lite ? 'mobile' : 'near'
   const hasLo = (sp: string) => sp === 'fir_big' || sp === 'pine_big' || sp === 'tree_small'
   const liteOf = (sp: TreeSpec['species']) => (lite && hasLo(sp) ? (`${sp}_lo` as TreeSpec['species']) : sp)
   for (const t of site.trees ?? []) add(liteOf(t.species), { x: t.x, y: o.ground(t.x, t.z) - 0.05, z: t.z, rot: THREE.MathUtils.degToRad(t.rot ?? rnd() * 360), scale: t.scale ?? 1 })
@@ -178,8 +227,20 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       group.add(instanceSpecimenTrees(base, list, far ? 'forest' : lite ? 'mobile' : 'specimen', o.foliageMSAA, tintRng))
       continue
     }
-    if (PROC_SPECIES[base]) { group.add(instanceProc(base, list, far, !far, rnd)); continue }
-    jobs.push(instanceModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62 }))
+    if (PROC_SPECIES[base]) {
+      group.add(instanceProc(base, list, far ? 'far' : nearDetail, !far, o.foliageMSAA, rnd))
+      if (base === 'chaparral' && far) {
+        const scrubRng = mulberry((o.rng ?? 11) + 1281)
+        const patches = scrubPatches(site, o, list, scrubRng)
+        if (patches.length) {
+          const scrub = instanceProc(base, patches, 'far', false, o.foliageMSAA, scrubRng)
+          scrub.name = 'proc:chaparral-patches'
+          group.add(scrub)
+        }
+      }
+      continue
+    }
+    queueModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true })
   }
 
   // --- planting beds
@@ -194,15 +255,19 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       const l = plants.get(kind) ?? []; l.push(pl); plants.set(kind, l)
     }
     for (const [kind, list] of plants) {
-      if (kind === 'grassPlume') { group.add(makeGrassClumps(list, rnd)); continue }
+      if (kind === 'grassPlume') { group.add(makeGrassClumps(list, rnd, o.mobile?.low)); continue }
       const def = PLANTS[kind]
       if (!def) continue
-      if (def.proc) { group.add(instanceProc(def.proc, list.map((pl) => ({ ...pl, scale: pl.scale * def.scale, y: pl.y + (def.sink ?? 0) })), false, def.shadow ?? true, rnd)); continue }
+      if (def.proc) {
+        const plants = list.map((pl) => ({ ...pl, scale: pl.scale * def.scale, y: pl.y + (def.sink ?? 0) }))
+        group.add(instanceProc(def.proc, plants, nearDetail, def.shadow ?? true, o.foliageMSAA, rnd))
+        continue
+      }
       const keyOf = () => def.keys[Math.floor(rnd() * def.keys.length)]
       // split the list over the variants of the plant palette so beds are not repetitive
       const byKey = new Map<string, Placement[]>()
       for (const pl of list) { const k = keyOf(); const l = byKey.get(k) ?? []; l.push({ ...pl, scale: pl.scale * def.scale, y: pl.y + (def.sink ?? 0) }); byKey.set(k, l) }
-      for (const [k, l] of byKey) jobs.push(instanceModel(k, l, { variants: def.variants, castShadow: def.shadow ?? true, radialNormals: def.radial }))
+      for (const [k, l] of byKey) queueModel(k, l, { variants: def.variants, castShadow: def.shadow ?? true, radialNormals: def.radial })
     }
     // rocks: half-buried boulders, bigger ones toward the bed's centre
     if (bed.rocks) {
@@ -214,7 +279,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
         const sc = (k.startsWith('rock_moss') ? 0.34 : 0.8) * (0.6 + rnd() * 0.6)
         const l = byKey.get(k) ?? []; l.push({ x, y: o.ground(x, z) - 0.08 * sc * 3, z, rot: rnd() * Math.PI * 2, scale: sc, tilt: (rnd() - 0.5) * 0.25 }); byKey.set(k, l)
       })
-      for (const [k, list] of byKey) jobs.push(instanceModel(k, list, { castShadow: true, grade: ROCK_GRADE }))
+      for (const [k, list] of byKey) queueModel(k, list, { castShadow: true, grade: ROCK_GRADE })
     }
   }
   // loose rock clusters on the lawn
@@ -226,10 +291,12 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       if (o.clear.some((poly) => nearPoly(x, z, poly, 0.35))) continue
       list.push({ x, y: o.ground(x, z) - 0.06, z, rot: rnd() * 6.28, scale: 0.35 + rnd() * 0.35 })
     }
-    jobs.push(instanceModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { grade: ROCK_GRADE }))
+    queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE })
   }
   // one plant that fails to load (network, decoder) must not stop the rest of the planting
-  const settled = await Promise.allSettled(jobs)
+  if (o.mobile) batchProceduralPlants(group, o.mobile.renderer)
+  const settled = await Promise.allSettled([...models.values()].map(({ key, placements, options }) =>
+    instanceModel(key, placements, options, o.mobile)))
   for (const r of settled) {
     if (r.status === 'fulfilled') group.add(r.value)
     else console.warn('planting: skipped a plant group', r.reason)
@@ -237,31 +304,105 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   return group
 }
 
-/** procedural coastal plants/trees (coastal.ts): a few seeded geometry variants per species, one instanced draw each */
-function instanceProc(sp: string, list: Placement[], far: boolean, castShadow: boolean, rnd: () => number): THREE.Group {
-  const variants = procVariants(sp, far)
+/** Coalesce identical seeded variants across beds before building per-instance culling trees. */
+function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer): void {
+  const variants = new Map<string, THREE.InstancedMesh[]>()
+  group.traverse((o) => {
+    const mesh = o as THREE.InstancedMesh
+    if (!mesh.isInstancedMesh) return
+    const mat = mesh.material as THREE.Material
+    const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}`
+    const list = variants.get(key) ?? []
+    list.push(mesh)
+    variants.set(key, list)
+  })
+  const matrix = new THREE.Matrix4(), color = new THREE.Color()
+  for (const list of variants.values()) {
+    const first = list[0]
+    const count = list.reduce((sum, mesh) => sum + mesh.count, 0)
+    const batch = createInstanceBatch(first.geometry, first.material as THREE.Material, count, renderer)
+    batch.name = first.name || first.parent?.name || 'plants'
+    batch.castShadow = first.castShadow
+    batch.receiveShadow = first.receiveShadow
+    let index = 0
+    for (const mesh of list) {
+      for (let i = 0; i < mesh.count; i++, index++) {
+        mesh.getMatrixAt(i, matrix)
+        batch.setMatrixAt(index, matrix)
+        if (mesh.instanceColor) {
+          mesh.getColorAt(i, color)
+          batch.setColorAt(index, color)
+        }
+      }
+      mesh.removeFromParent()
+    }
+    batch.computeBoundingSphere()
+    if (count >= 12) batch.computeBVH()
+    group.add(batch)
+  }
+}
+
+/** Expand the original scrub placements into irregular patches separated by open ground. */
+function scrubPatches(site: SiteSpec, o: VegetationOpts, parents: Placement[], rnd: () => number): Placement[] {
+  const patches: Placement[] = []
+  const sea = site.ocean && site.slope ? oceanLevel(site) : -Infinity
+  const nearby = [...parents]
+  for (const parent of parents) {
+    const phase = rnd() * Math.PI * 2
+    const stretch = 0.58 + rnd() * 0.35
+    const cos = Math.cos(phase), sin = Math.sin(phase)
+    let added = 0
+    // Four satellites and their parent fit inside the old solid shrub's triangle budget.
+    for (let attempt = 0; added < 4 && attempt < 12; attempt++) {
+      const angle = attempt * 2.39996 + (rnd() - 0.5) * 0.85
+      const spread = 1.35 + rnd() ** 1.35 * 7.5
+      const u = Math.cos(angle) * spread, v = Math.sin(angle) * spread * stretch
+      const x = parent.x + u * cos - v * sin, z = parent.z + u * sin + v * cos
+      const y = o.ground(x, z)
+      if (y < sea + 0.65 || o.lawnAt(x, z) || o.clear.some((poly) => nearPoly(x, z, poly, 1.2))) continue
+      if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 4 ** 2)) continue
+      if (nearby.some((plant) => (x - plant.x) ** 2 + (z - plant.z) ** 2 < 1.02 ** 2)) continue
+      const scale = parent.scale * (0.40 + rnd() * 0.49)
+      const plant = { x, y: y - 0.055, z, rot: rnd() * Math.PI * 2, scale }
+      patches.push(plant)
+      nearby.push(plant)
+      added++
+    }
+  }
+  return patches
+}
+
+/** Each cached coastal variant shares its instance transforms across bark and foliage. */
+function instanceProc(sp: string, list: Placement[], detail: CoastalDetail, castShadow: boolean,
+  multisample: boolean, rnd: () => number): THREE.Group {
+  const variants = procVariants(sp, detail)
   const g = new THREE.Group()
-  g.name = `proc:${sp}${far ? '_lo' : ''}`
+  g.name = `proc:${sp}${detail === 'far' ? '_lo' : ''}`
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color(), yAxis = new THREE.Vector3(0, 1, 0)
-  variants.forEach((geo, vi) => {
+  variants.forEach((parts, vi) => {
     const mine = list.filter((_, i) => i % variants.length === vi)
     if (!mine.length) return
-    const im = new THREE.InstancedMesh(geo, procMaterial(), mine.length)
+    const meshes = parts.map(({ geometry, texture }) => new THREE.InstancedMesh(geometry, procMaterial(texture, multisample), mine.length))
     mine.forEach((pl, i) => {
       q.setFromAxisAngle(yAxis, pl.rot)
       s.setScalar(pl.scale)
       t.set(pl.x, pl.y, pl.z)
       m4.compose(t, q, s)
-      im.setMatrixAt(i, m4)
       const k = 0.82 + rnd() * 0.28
       c.setRGB(k * (0.97 + rnd() * 0.06), k, k * (0.95 + rnd() * 0.08))
-      im.setColorAt(i, c)
+      for (const mesh of meshes) {
+        mesh.setMatrixAt(i, m4)
+        mesh.setColorAt(i, c)
+      }
     })
-    im.castShadow = castShadow; im.receiveShadow = true
-    im.instanceMatrix.needsUpdate = true
-    if (im.instanceColor) im.instanceColor.needsUpdate = true
-    im.computeBoundingSphere()
-    g.add(im)
+    for (const mesh of meshes) {
+      mesh.castShadow = castShadow
+      mesh.receiveShadow = true
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.computeBoundingSphere()
+      g.add(mesh)
+    }
   })
   return g
 }
@@ -317,8 +458,8 @@ function scatterInPoly(poly: V2[], density: number, rnd: () => number): V2[] {
   return out
 }
 
-function makeGrassClumps(list: Placement[], rnd: () => number): THREE.Object3D {
-  const geo = makeGrassClump(Math.floor(rnd() * 1000))
+function makeGrassClumps(list: Placement[], rnd: () => number, low?: boolean): THREE.Object3D {
+  const geo = makeGrassClump(Math.floor(rnd() * 1000), low ? { blades: 18, plumes: 7 } : {})
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })
   const im = new THREE.InstancedMesh(geo, mat, list.length)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion()

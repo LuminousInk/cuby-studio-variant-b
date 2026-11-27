@@ -1,0 +1,159 @@
+{
+  "aircon": [
+    50,
+    15
+  ],
+  "didelta": [
+    50,
+    15
+  ],
+  "f_armchair": [
+    50,
+    15
+  ],
+  "f_barStool": [
+    50,
+    15
+  ],
+  "f_books": [
+    50,
+    15
+  ],
+  "f_coffeeTable": [
+    50,
+    15
+  ],
+  "f_diningChair": [
+    50,
+    15
+  ],
+  "f_diningTable": [
+    50,
+    15
+  ],
+  "f_dresser": [
+    50,
+    15
+  ],
+  "f_nightstand": [
+    50,
+    15
+  ],
+  "f_outdoorChair": [
+    50,
+    15
+  ],
+  "f_plantPot": [
+    50,
+    15
+  ],
+  "f_plantPot_2": [
+    50,
+    15
+  ],
+  "f_sofa": [
+    50,
+    15
+  ],
+  "f_tableLamp": [
+    50,
+    15
+  ],
+  "f_vase": [
+    50,
+    15
+  ],
+  "f_vase_2": [
+    50,
+    15
+  ],
+  "fern": [
+    50,
+    15
+  ],
+  "grass_clump_a": [
+    50,
+    15
+  ],
+  "grass_clump_b": [
+    50,
+    15
+  ],
+  "jacaranda": [
+    50,
+    15
+  ],
+  "lounge_chair": [
+    50,
+    15
+  ],
+  "oak": [
+    50,
+    15
+  ],
+  "oak_lo": [
+    50,
+    15
+  ],
+  "olive": [
+    50,
+    15
+  ],
+  "olive_lo": [
+    50,
+    15
+  ],
+  "othonna": [
+    50,
+    15
+  ],
+  "pine_small": [
+    50,
+    15
+  ],
+  "quiver_tree": [
+    50,
+    15,
+    5
+  ],
+  "rock_moss_1": [
+    50,
+    15
+  ],
+  "rock_moss_2": [
+    50,
+    15
+  ],
+  "rooibos": [
+    50,
+    15
+  ],
+  "searsia": [
+    50,
+    15
+  ],
+  "shrub_b": [
+    50,
+    15
+  ],
+  "shrub_c": [
+    50,
+    15
+  ],
+  "stone": [
+    50,
+    15
+  ],
+  "succulent": [
+    50,
+    15
+  ],
+  "tree_small": [
+    50,
+    15
+  ],
+  "tree_small_lo": [
+    50,
+    15
+  ]
+}

@@ -24,9 +24,15 @@ export const snap = (v: number, step = 0.05) => Math.round(v / step) * step
 // ---------------------------------------------------------------------------------------------
 
 export function moveCorner(spec: HomeSpec, levelId: string, cornerId: string, p: V2): HomeSpec {
+  return moveCorners(spec, levelId, { [cornerId]: p })
+}
+
+export function moveCorners(spec: HomeSpec, levelId: string, corners: Record<string, V2>): HomeSpec {
   return edit(spec, (s) => {
     const L = level(s, levelId)
-    if (L.corners[cornerId]) L.corners[cornerId] = [p[0], p[1]]
+    for (const [id, p] of Object.entries(corners)) {
+      if (L.corners[id]) L.corners[id] = [p[0], p[1]]
+    }
   })
 }
 
@@ -36,7 +42,7 @@ export function wallLength(L: LevelSpec, w: WallSpec): number {
 }
 
 /** split a wall at fraction t (0..1); openings stay where they were; rooms get the new corner inserted */
-export function splitWall(spec: HomeSpec, levelId: string, wallId: string, t: number): { spec: HomeSpec; corner: string | null } {
+export function splitWall(spec: HomeSpec, levelId: string, wallId: string, t: number, existingCorner?: string): { spec: HomeSpec; corner: string | null } {
   let corner: string | null = null
   const next = edit(spec, (s) => {
     const L = level(s, levelId)
@@ -46,17 +52,18 @@ export function splitWall(spec: HomeSpec, levelId: string, wallId: string, t: nu
     const a = L.corners[w.a], b = L.corners[w.b]
     if (!a || !b) return
     const len = wallLength(L, w)
+    if (len < 0.2) return
     const cut = Math.max(0.1, Math.min(len - 0.1, len * t))
-    const id = uid('c')
+    const id = existingCorner ?? uid('c')
     corner = id
-    L.corners[id] = [a[0] + (b[0] - a[0]) * (cut / len), a[1] + (b[1] - a[1]) * (cut / len)]
+    L.corners[id] ??= [a[0] + (b[0] - a[0]) * (cut / len), a[1] + (b[1] - a[1]) * (cut / len)]
     const w1: WallSpec = { ...clone(w), id: uid('w'), b: id, openings: (w.openings ?? []).filter((o) => o.at < cut) }
     const w2: WallSpec = { ...clone(w), id: uid('w'), a: id, openings: (w.openings ?? []).filter((o) => o.at >= cut).map((o) => ({ ...o, at: o.at - cut })) }
     L.walls.splice(i, 1, w1, w2)
     for (const r of L.rooms) {
       for (let k = 0; k < r.poly.length; k++) {
         const p = r.poly[k], q = r.poly[(k + 1) % r.poly.length]
-        if ((p === w.a && q === w.b) || (p === w.b && q === w.a)) { r.poly.splice(k + 1, 0, id); break }
+        if (!r.poly.includes(id) && ((p === w.a && q === w.b) || (p === w.b && q === w.a))) { r.poly.splice(k + 1, 0, id); break }
       }
     }
   })

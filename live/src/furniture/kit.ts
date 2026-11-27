@@ -45,6 +45,16 @@ export interface FurnMats {
 export type Params = Record<string, number | string | boolean | undefined>
 export type Generator = (p: Params, m: FurnMats) => THREE.Group
 
+type Detail = 'low' | 'medium' | 'high'
+let detail: Detail = 'high'
+
+/** Procedural generators are synchronous. Scope tessellation to one generator invocation. */
+export function generateFurniture(generator: Generator, p: Params, m: FurnMats, tier: Detail): THREE.Group {
+  const previous = detail
+  detail = tier
+  try { return generator(p, m) } finally { detail = previous }
+}
+
 export function num(p: Params, k: string, d: number): number { const v = p[k]; return typeof v === 'number' ? v : d }
 export function str(p: Params, k: string, d: string): string { const v = p[k]; return typeof v === 'string' ? v : d }
 export function bool(p: Params, k: string, d: boolean): boolean { const v = p[k]; return typeof v === 'boolean' ? v : d }
@@ -77,7 +87,7 @@ export interface Part { geo: THREE.BufferGeometry; mat: THREE.Material }
 /** rounded box positioned by its centre; r = edge radius */
 export function rbox(w: number, h: number, d: number, r: number, x: number, y: number, z: number, mat: THREE.Material, rotY = 0): Part {
   const rr = Math.max(0.0005, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4))
-  const g = new RoundedBoxGeometry(w, h, d, rr > 0.004 ? 3 : 1, rr)
+  const g = new RoundedBoxGeometry(w, h, d, rr > 0.004 ? { low: 1, medium: 2, high: 3 }[detail] : 1, rr)
   if (rotY) g.rotateY(rotY)
   g.translate(x, y, z)
   return { geo: metreUV(g), mat }
@@ -103,7 +113,8 @@ export function cyl(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, 
 
 /** lathe (vases, lamp bases, basins): profile points (radius, height) */
 export function lathe(profile: [number, number][], x: number, y: number, z: number, mat: THREE.Material, seg = 32): Part {
-  const g = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg)
+  const segments = detail === 'low' ? Math.max(12, Math.ceil(seg * 0.65)) : seg
+  const g = new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), segments)
   g.translate(x, y, z)
   return { geo: metreUV(g), mat }
 }
@@ -111,14 +122,15 @@ export function lathe(profile: [number, number][], x: number, y: number, z: numb
 /** tube along a curve (faucet spouts, handles, cables) */
 export function tube(points: THREE.Vector3[], r: number, mat: THREE.Material, seg = 32): Part {
   const curve = new THREE.CatmullRomCurve3(points)
-  const g = new THREE.TubeGeometry(curve, seg, r, 10, false)
+  const segments = detail === 'low' ? Math.max(6, Math.ceil(seg * 0.6)) : seg
+  const g = new THREE.TubeGeometry(curve, segments, r, detail === 'low' ? 7 : 10, false)
   return { geo: metreUV(g), mat }
 }
 
 /** soft cushion: rounded box with a slight crown on top (pillows, seat cushions, mattresses) */
 export function cushion(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, crown = 0.25, rotY = 0): Part {
   const r = Math.min(h * 0.45, 0.06)
-  const g = new RoundedBoxGeometry(w, h, d, 4, r)
+  const g = new RoundedBoxGeometry(w, h, d, { low: 2, medium: 3, high: 4 }[detail], r)
   const pos = g.getAttribute('position')
   const normal = g.getAttribute('normal')
   const n = new THREE.Vector3()

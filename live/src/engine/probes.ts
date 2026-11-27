@@ -5,7 +5,7 @@ import type { RoomInfo } from '../builder/buildHome'
  * Per-room light capture. A small cube render at each room's centre, prefiltered with PMREM, becomes that room's
  * environment map: three's IBL uses it for both the diffuse ambient term and reflections, so a room is lit by its
  * own windows and sunlit floor (light falls off away from the glass, floors reflect the room) instead of by the
- * open sky. Capture a room when it is visited and refresh it after the time of day changes.
+ * open sky. Prioritize the occupied room, with background captures on high quality.
  */
 export class RoomProbes {
   private readonly rt: THREE.WebGLCubeRenderTarget
@@ -48,38 +48,50 @@ export class RoomProbes {
     }
   }
 
-  get pending(): boolean { return this.mats.length > 0 && this.current !== null && this.stale.has(this.current) }
+  get pending(): boolean { return this.mats.length > 0 && this.stale.size > 0 }
+  get currentPending(): boolean { return this.pending && this.current !== null && this.stale.has(this.current) }
   get active(): boolean { return this.appliedEnv !== null }
 
-  /** Capture the occupied room with sky lighting and without recursive probe lighting. */
-  step(scene: THREE.Scene, hide: THREE.Object3D[]): void {
-    const key = this.current
-    if (key === null || !this.stale.has(key)) return
-    const room = this.rooms.get(key)
-    if (!room) return
+  /** Capture up to `budget` rooms using the scene environment, with the occupied room first. */
+  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
+    if (!this.pending || budget < 1) return false
+    const keys: string[] = []
+    if (this.current !== null && this.stale.has(this.current)) keys.push(this.current)
+    if (!currentOnly) {
+      for (const key of this.stale) {
+        if (keys.length >= budget) break
+        if (key !== this.current) keys.push(key)
+      }
+    }
+    if (!keys.length) return false
     const r = this.renderer
     const vis = hide.map((o) => o.visible)
     const prev = { target: r.getRenderTarget(), tone: r.toneMapping, auto: r.shadowMap.autoUpdate, needs: r.shadowMap.needsUpdate }
+    const applied = this.applied
     this.restore()
     hide.forEach((o) => { o.visible = false })
     r.toneMapping = THREE.NoToneMapping
     r.shadowMap.autoUpdate = false
     r.shadowMap.needsUpdate = false
     try {
-      this.cam.position.set(room.center[0], room.floorY + 1.3, room.center[1])
-      this.cam.update(r, scene)
-      const env = this.pmrem.fromCubemap(this.rt.texture)
-      this.envs.get(key)?.dispose()
-      this.envs.set(key, env)
-      this.stale.delete(key)
+      for (const key of keys) {
+        const room = this.rooms.get(key)!
+        this.cam.position.set(room.center[0], room.floorY + 1.3, room.center[1])
+        this.cam.update(r, scene)
+        const env = this.pmrem.fromCubemap(this.rt.texture)
+        this.envs.get(key)?.dispose()
+        this.envs.set(key, env)
+        this.stale.delete(key)
+      }
     } finally {
       r.setRenderTarget(prev.target)
       r.toneMapping = prev.tone
       r.shadowMap.autoUpdate = prev.auto
       r.shadowMap.needsUpdate = prev.needs
       hide.forEach((o, i) => { o.visible = vis[i] })
-      this.apply(key)
+      this.apply(this.current ?? applied)
     }
+    return true
   }
 
   /** light interior materials with a room's capture (null = back to the scene environment) */

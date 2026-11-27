@@ -5,7 +5,9 @@ import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { FurnMats, Generator, Params } from './kit'
-import { loadModel } from '../engine/models'
+import { generateFurniture } from './kit'
+import type { Quality } from '../engine/quality'
+import { loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
 import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
@@ -47,10 +49,10 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'floorLamp', label: 'Floor lamp', group: 'Lighting' }, { type: 'tableLamp', label: 'Table lamp', group: 'Lighting' }, { type: 'pendant', label: 'Pendant', group: 'Lighting' },
 ]
 
-export function makeItem(type: string, p: Params, m: FurnMats): THREE.Group | null {
+export function makeItem(type: string, p: Params, m: FurnMats, tier: Quality['tier'] = 'high'): THREE.Group | null {
   const g = generators.get(type)
   if (!g) return null
-  try { return g(p, m) } catch (e) { console.warn('furniture generator failed', type, e); return null }
+  try { return generateFurniture(g, p, m, tier) } catch (e) { console.warn('furniture generator failed', type, e); return null }
 }
 
 /** floor height for an item: room floor, platform top or terrain */
@@ -66,14 +68,19 @@ export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, groun
 
 export async function placeFurniture(
   spec: HomeSpec, lib: MaterialLibrary, home: BuiltHome, ground: GroundFn,
-  opts: { batch?: boolean; onFloorFurniture?: (items: FloorFurniture[]) => void } = {},
+  opts: {
+    batch?: boolean
+    renderer?: THREE.WebGLRenderer
+    tier?: Quality['tier']
+    onFloorFurniture?: (items: FloorFurniture[]) => void
+  } = {},
 ): Promise<THREE.Group> {
   const root = new THREE.Group()
   root.name = 'furniture'
   const m = lib.furn()
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
   const items = spec.furniture ?? []
-  const objs = await Promise.all(items.map((it) => makeObject(it, m)))
+  const objs = await Promise.all(items.map((it) => makeObject(it, m, opts.tier)))
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
   items.forEach((it, i) => {
@@ -101,7 +108,7 @@ export async function placeFurniture(
   const batched = batchByCluster(root, (p) => {
     for (const r of home.rooms) if (pointInPoly(p.x, p.z, r.poly)) return `in:${r.level}`
     return `out:${Math.floor(p.x / 24)},${Math.floor(p.z / 24)}`
-  })
+  }, { decodeAssets: !!opts.renderer, renderer: opts.renderer })
   batched.name = 'furniture'
   return batched
 }
@@ -119,6 +126,7 @@ const assetsOn = typeof location === 'undefined' || !new URLSearchParams(locatio
 // These scans support other objects authored at the procedural tabletop height.
 const TABLETOP_MODELS = new Set(['nightstand', 'coffeeTable', 'diningTable'])
 const FIT_BY_HEIGHT = new Set(['plantPot', 'vase', 'tableLamp', 'floorLamp', 'books'])
+const SMALL_LOD = new Set([...FIT_BY_HEIGHT, 'diningChair', 'barStool', 'model:aircon'])
 const FRONT_TURN: Record<string, number> = { '+z': 0, '-z': Math.PI, '+x': -Math.PI / 2, '-x': Math.PI / 2 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
@@ -158,20 +166,21 @@ function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, fro
   return wrap
 }
 
-async function makeObject(it: FurnitureItem, m: FurnMats): Promise<THREE.Object3D | null> {
+async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']): Promise<THREE.Object3D | null> {
+  const lod = tier === 'low' && SMALL_LOD.has(it.type) ? 15 : tier === 'low' || tier === 'medium' ? 50 : undefined
   if (it.type.startsWith('model:')) {
     try {
-      const model = (await loadModel(it.type.slice(6))).clone(true)
+      const model = (await loadModelLod(it.type.slice(6), lod)).clone(true)
       const transform = modelPlacement(it, new THREE.Box3().setFromObject(model))
       if (transform) model.applyMatrix4(transform)
       return model
     } catch { return null }
   }
-  const proc = makeItem(it.type, it.p ?? {}, m)
+  const proc = makeItem(it.type, it.p ?? {}, m, tier)
   const options = assetsOn ? ASSET_MODELS[it.type] : undefined
   if (!proc || !options?.length) return proc
   const pick = options[hashId(it.id) % options.length]
-  try { return fitModel((await loadModel(pick.key)).clone(true), proc, it.type, pick.front) } catch { return proc }
+  try { return fitModel((await loadModelLod(pick.key, lod)).clone(true), proc, it.type, pick.front) } catch { return proc }
 }
 
 /** one item, snapped on its own (editor drops); whole layouts go through placeFurniture */
