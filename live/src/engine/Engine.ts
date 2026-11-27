@@ -13,6 +13,7 @@ import { WindowEnvironment } from './windowEnvironment'
 import type { Look } from './looks'
 import { isTouchDevice, pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForHome, hourForSky, lookFor, type TimeKey } from './sky'
+import type { SkyMode } from './weather'
 import { buildHome, type BuiltHome } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
@@ -158,7 +159,7 @@ export class Engine {
     this.sun.shadow.normalBias = 0.025
     this.scene.add(this.sun, this.sun.target)
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
-    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe)
+    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
@@ -197,6 +198,7 @@ export class Engine {
   private onContextRestored = (): void => {
     this.contextLost = false
     this.shadowsDirty = true
+    this.post.clouds?.restoreContext()
     const spec = this.spec
     const hour = this.hour
     if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, undefined, this.upgrades).then(() => {
@@ -396,7 +398,7 @@ export class Engine {
       throw error
     })
     if (token !== this.loadToken || this.disposed) return
-    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
+    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
     this.setTime(spec.openingLight?.sky ?? spec.site.sky, true)
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
@@ -670,7 +672,7 @@ export class Engine {
     this.applyModeVisibility(this.nav.mode)
     this.buildLightPool()
     this.refreshRoomLight()
-    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
+    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
     this.applyHour(this.hour)
     if (this.moonActive) this.fitShadow()
   }
@@ -882,6 +884,16 @@ export class Engine {
     if (hour !== this.hour) this.applyHour(hour)
   }
 
+  setSkyMode(mode: SkyMode): void {
+    const weather = this.post.weather
+    if (!weather || weather.mode === mode) return
+    weather.mode = mode
+    this.atmosphere.setHour(this.hour)
+    this.updateOceanAtmosphere()
+    this.post.accum?.reset()
+    this.hourChangedAt = performance.now()
+  }
+
   private applyHour(hour: number): void {
     this.hour = hour
     const elevation = this.atmosphere.setHour(hour)
@@ -900,7 +912,7 @@ export class Engine {
       this.sun.color.copy(irradiance).multiplyScalar(peak > 0 ? 1 / peak : 0)
       this.sun.intensity = num('sun', peak)
     }
-    this.terrain?.ocean?.setAtmosphere(this.atmosphere.reflection, this.atmosphere.sunDirection, irradiance, !!this.distanceFog)
+    this.updateOceanAtmosphere()
     if (this.distanceFog) {
       const daylight = THREE.MathUtils.smoothstep(elevation, -10, 18)
       this.distanceFog.color.setRGB(0.005 + 0.26 * daylight, 0.008 + 0.34 * daylight, 0.016 + 0.45 * daylight)
@@ -925,6 +937,14 @@ export class Engine {
 
   private updateFoliageLight(): void {
     for (const [material, base] of this.foliageMaterials) material.emissiveIntensity = base * this.daylight
+  }
+
+  private updateOceanAtmosphere(): void {
+    // Medium uses the ocean's existing distance fog with the weather already in its sky probe.
+    const marine = this.quality.tier === 'medium' ? this.post.weather?.uniforms.weatherMarine.value : 0
+    this.terrain?.ocean?.setAtmosphere(
+      this.atmosphere.reflection, this.atmosphere.sunDirection, this.atmosphere.sunIrradiance, !!this.distanceFog, marine,
+    )
   }
 
   private updateSkyEnvironment(refreshProbes = true): void {

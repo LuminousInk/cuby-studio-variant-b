@@ -128,11 +128,11 @@ export class OceanMaterial extends THREE.ShaderMaterial {
     this.uniforms.swell.value = this.normals
   }
 
-  setAtmosphere(sky: THREE.CubeTexture, direction: THREE.Vector3, irradiance: THREE.Color, low: boolean): void {
+  setAtmosphere(sky: THREE.CubeTexture, direction: THREE.Vector3, irradiance: THREE.Color, low: boolean, marine = 0): void {
     this.uniforms.sky.value = sky
     this.uniforms.sunDirection.value.copy(direction)
     this.uniforms.sunIrradiance.value.copy(irradiance)
-    this.uniforms.marineHaze.value = low ? 0.00045 : 0.00019
+    this.uniforms.marineHaze.value = low ? 0.00045 : 0.00019 + marine * 0.00052
   }
 
   advance(dt: number): void { this.uniforms.time.value += dt }

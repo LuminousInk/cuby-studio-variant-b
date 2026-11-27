@@ -10,14 +10,48 @@ import { N8AOPostPass } from 'n8ao'
 import { createLookLut, LOOKS, type Look } from './looks'
 import { InteriorReflections } from './reflections'
 import type { Quality } from './quality'
+import { SkyWeather, weatherGLSL } from './weather'
+import { VolumetricClouds } from './volumetricClouds'
 
 const NEUTRAL_SHAFT_COLOR = new THREE.Color(1, 1, 1)
 
 /** Keep the atmospheric lookup on the terrain beyond the house. */
 class TerrainAerialPerspective extends AerialPerspectiveEffect {
-  constructor(camera: THREE.PerspectiveCamera) {
+  readonly weatherVisible = new THREE.Uniform(1)
+  readonly weatherSheet = new THREE.Uniform(1)
+
+  constructor(camera: THREE.PerspectiveCamera, weather: SkyWeather, marineOnTerrain: boolean) {
     super(camera, { correctGeometricError: false, moon: false })
-    this.setFragmentShader(this.getFragmentShader().replace(
+    if (marineOnTerrain) this.defines.set('MARINE_ON_TERRAIN', '1')
+    const uniforms = this.uniforms as Map<string, THREE.Uniform>
+    for (const [key, uniform] of Object.entries(weather.uniforms)) uniforms.set(key, uniform)
+    uniforms.set('weatherVisible', this.weatherVisible)
+    uniforms.set('weatherSheet', this.weatherSheet)
+    this.setFragmentShader(this.getFragmentShader().replace('void mainImage(', `
+      ${weatherGLSL}
+      uniform float weatherVisible;
+      uniform float weatherSheet;
+      void mainImage(`,
+    ).replace(
+      'if (overlay.a == 1.0) {',
+      'if (overlay.a == 1.0 && weatherMarine == 0.0) {',
+    ).replace(
+      '    #ifdef HAS_OVERLAY\n    outputColor.rgb',
+      `    if (weatherVisible > 0.0 && weatherSheet > 0.0 && weatherFair > 0.0) {
+        vec3 eye = inverseViewMatrix[3].xyz;
+        vec3 ray = weatherToWorld * rayDirection;
+        outputColor.rgb = fairClouds(outputColor.rgb, eye, ray);
+      }
+      #ifdef HAS_OVERLAY
+      outputColor.rgb`,
+    ).replace(
+      '    #endif // HAS_OVERLAY\n    return;',
+      `    #endif // HAS_OVERLAY
+      if (weatherVisible > 0.0 && weatherMarine > 0.0) {
+        outputColor.rgb = marineClouds(outputColor.rgb, inverseViewMatrix[3].xyz, weatherToWorld * rayDirection, 45000.0);
+      }
+      return;`,
+    ).replace(
       'depth = reverseLogDepth(depth, cameraNear, cameraFar);',
       `depth = reverseLogDepth(depth, cameraNear, cameraFar);
         float viewDistance = -getViewZ(depth);
@@ -26,8 +60,27 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
           return;
         }`,
     ).replace(
+      '  applyTransmittanceInscatter(positionECEF, shadowLength, radiance);',
+      `  #ifdef HAS_SHADOW
+      // The input is already shaded. Keep diffuse bounce when the clouds cut direct sun.
+      float shadowWeight = 0.38 * smoothstep(0.02, 0.24, weatherSun.y)
+        * smoothstep(30.0, 85.0, viewDistance) * (1.0 - smoothstep(0.75, 1.0, viewDistance / shadowFar));
+      radiance *= mix(1.0, sunTransmittance, shadowWeight);
+      #endif
+      applyTransmittanceInscatter(positionECEF, shadowLength, radiance);`,
+    ).replace(
       'outputColor = vec4(radiance, inputColor.a);',
       'outputColor = vec4(mix(inputColor.rgb, radiance, smoothstep(30.0, 85.0, viewDistance)), inputColor.a);',
+    ).replace(
+      '  #endif // HAS_OVERLAY\n}',
+      `  #endif // HAS_OVERLAY
+      #ifdef MARINE_ON_TERRAIN
+      if (weatherVisible > 0.0 && weatherMarine > 0.0) {
+        vec3 eye = inverseViewMatrix[3].xyz;
+        outputColor.rgb = marineClouds(outputColor.rgb, eye, weatherToWorld * rayDirection, length(worldPosition - eye));
+      }
+      #endif
+    }`,
     ))
   }
 }
@@ -160,7 +213,9 @@ class AccumulatePass extends Pass {
 
 export class Post {
   readonly exposure: ExposureEffect
-  readonly aerial: AerialPerspectiveEffect | null
+  readonly aerial: TerrainAerialPerspective | null
+  readonly weather: SkyWeather | null
+  readonly clouds: VolumetricClouds | null
   composer: EffectComposer
   ao: N8AOPostPass | null = null
   readonly reflections: InteriorReflections | null
@@ -220,13 +275,16 @@ export class Post {
     this.exposure = new ExposureEffect(q.tier !== 'low' && !query.has('exp'))
     this.grade = new LUT3DEffect(this.looks[0])
     this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.32, offset: 0.32 })
-    this.aerial = q.aerialPerspective ? new TerrainAerialPerspective(camera) : null
+    this.weather = q.aerialPerspective ? new SkyWeather() : null
+    this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather, q.tier === 'high') : null
+    this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial) : null
     const effects: Effect[] = []
     if (this.bloom) effects.push(this.bloom)
     effects.push(this.exposure, new ToneMappingEffect({ mode }), this.grade)
     if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
     if (this.aerial) effects.unshift(this.aerial)
+    if (this.clouds) effects.unshift(this.clouds)
     this.effectPass = new EffectPass(camera, ...effects)
     this.composer.addPass(this.effectPass)
     if (q.smaa && samples > 0) this.composer.addPass(new EffectPass(camera, new FXAAEffect()))
@@ -349,11 +407,20 @@ export class Post {
 
   render(dt: number, plan = false): void {
     this.updateShafts(plan)
+    if (this.weather && this.aerial) {
+      this.weather.advance(dt)
+      this.aerial.weatherVisible.value = Number(!plan)
+      if (this.clouds) {
+        this.clouds.active = !plan && this.weather.uniforms.weatherFair.value > 0
+        this.aerial.weatherSheet.value = Number(!this.clouds.rendering)
+      }
+    }
     this.composer.render(dt)
   }
 
   dispose(): void {
     this.composer.dispose()
+    this.weather?.dispose()
     this.looks.forEach((lut) => lut.dispose())
   }
 }

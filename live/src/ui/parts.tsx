@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { HOMES } from '../model/homes'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
+import { SKY_MODES, type SkyMode } from '../engine/weather'
 import { CubyMark, IconClose, IconNext, IconPlay } from './icons'
 import { homePoster, posterLayout } from './LoadingScene'
 import { fade, Selection, spring } from './motion'
@@ -35,6 +36,23 @@ export function TimeControl({ hour, golden, onHour }: { hour: number; golden: nu
             {selected && <Selection id={selectionId} />}<span>{label}</span>
           </button>
         })}
+      </div>
+    </div>
+  )
+}
+
+export function SkyControl({ sky, onSky }: { sky: SkyMode; onSky: (sky: SkyMode) => void }) {
+  const labelId = useId()
+  const selectionId = useId()
+  return (
+    <div className="sky-control">
+      <h3 className="group-title" id={labelId}>Sky</h3>
+      <div className="tod-chips look-chips" role="group" aria-labelledby={labelId}>
+        {SKY_MODES.map((mode) => (
+          <button key={mode} aria-pressed={mode === sky} onClick={() => onSky(mode)}>
+            {mode === sky && <Selection id={selectionId} />}<span>{mode}</span>
+          </button>
+        ))}
       </div>
     </div>
   )

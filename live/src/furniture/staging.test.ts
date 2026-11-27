@@ -16,7 +16,7 @@ it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
   const ground = makeGround(spec.site)
   const home = buildHome(spec, lib, ground)
   const before = JSON.stringify(spec.furniture)
-  const root = await placeFurniture(spec, lib, home, ground, { batch: false, tier: 'low' })
+  const root = await placeFurniture(spec, lib, home, ground, { batch: false, configurableKitchen: true, tier: 'low' })
   expect(JSON.stringify(spec.furniture)).toBe(before)
   root.updateMatrixWorld(true)
 

@@ -11,7 +11,7 @@ export type TexKey =
   | 'cedar' | 'oak_floor' | 'light_oak_floor' | 'walnut_veneer' | 'white_oak_veneer' | 'ash_veneer' | 'deck'
   | 'cedar_siding' | 'board_siding' | 'stucco_exterior' | 'stone_veneer' | 'board_concrete'
   | 'pebbles' | 'river_pebbles' | 'forest_ground' | 'mud_leaves' | 'stone_path' | 'concrete' | 'plaster'
-  | 'travertine' | 'travertine_warm' | 'marble' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather'
+  | 'travertine' | 'travertine_warm' | 'marble' | 'glazed_tile' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather'
   | 'desert_ground' | 'sandy_gravel' | 'gravel_light' | 'bark'
 
 /** real-world size (m) covered by one texture tile */
@@ -19,7 +19,7 @@ export const TEX_TILE: Record<TexKey, number> = {
   cedar: 2.4, oak_floor: 2.0, light_oak_floor: 2.0, walnut_veneer: 1.2, white_oak_veneer: 1.2, ash_veneer: 1.2,
   cedar_siding: 1.1, board_siding: 1.6, stucco_exterior: 1.8, stone_veneer: 2, board_concrete: 1.8,
   deck: 2.0, pebbles: 1.2, river_pebbles: 1.2, forest_ground: 2.0, mud_leaves: 2.0, stone_path: 2.5,
-  concrete: 2.0, plaster: 2.0, travertine: 1.6, travertine_warm: 1.6, marble: 1.4, fabric_weave: 0.5, linen: 0.6,
+  concrete: 2.0, plaster: 2.0, travertine: 1.6, travertine_warm: 1.6, marble: 1.4, glazed_tile: 0.72, fabric_weave: 0.5, linen: 0.6,
   jute: 0.8, grass: 2.5, leather: 0.6, desert_ground: 3, sandy_gravel: 1.5, gravel_light: 1.5, bark: 1.0,
 }
 
@@ -672,19 +672,27 @@ export class MaterialLibrary {
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }
 
+  private backsplash: THREE.MeshStandardMaterial | null = null
   private kitchenMaterials: Record<'cabinet' | 'counter' | 'tile', THREE.MeshStandardMaterial> | null = null
 
   get kitchenCounter(): THREE.MeshStandardMaterial { return this.kitchenMaterials?.counter ?? this.m.counter }
 
   /** the material set handed to furniture generators */
-  furn(kitchen = false): import('../furniture/kit').FurnMats {
+  furn(kitchen = false, tiled = false): import('../furniture/kit').FurnMats {
     const m = this.m
+    if ((tiled || kitchen) && !this.backsplash) {
+      this.backsplash = pbr('glazed_tile', { roughness: 0.68, normalScale: 0.38, aoIntensity: 0.46, envMapIntensity: 0.32 })
+      this.backsplash.name = 'tile'
+      this.backsplash.color.copy(m.tile.color)
+    }
     if (kitchen && !this.kitchenMaterials) {
-      this.kitchenMaterials = { cabinet: m.cabinet.clone(), counter: m.counter.clone(), tile: m.tile.clone() }
+      const counter = m.counter.clone()
+      counter.roughness = 0.45
+      this.kitchenMaterials = { cabinet: m.cabinet.clone(), counter, tile: this.backsplash!.clone() }
     }
     return {
       fabric: m.fabric, fabricAccent: m.fabricAccent, linen: m.linen, mattress: m.mattress, leather: m.leather,
-      wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: m.tile, brass: m.brass,
+      wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: tiled ? this.backsplash! : m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
       ceramic: m.ceramic, rug: m.rug, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
       ...(kitchen ? this.kitchenMaterials : null),
@@ -756,7 +764,6 @@ export class MaterialLibrary {
       cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
       swapTex(counter, dark ? 'concrete' : kitchen.counter)
       counter.color.set(dark ? '#57534e' : kitchen.counterTint)
-      swapTex(tile, dark ? 'concrete' : kitchen.tile)
       tile.color.set(dark ? '#68625b' : kitchen.tileTint)
     }
   }
@@ -775,6 +782,7 @@ export class MaterialLibrary {
     m.counter.color.set(p.counterTint)
     swapTex(m.tile, p.tile)
     m.tile.color.set(p.tileTint)
+    this.backsplash?.color.set(p.tileTint)
     m.fabric.color.set(p.fabric)
     m.fabricAccent.color.set(p.fabricAccent)
     m.brass.color.set(p.metal)
