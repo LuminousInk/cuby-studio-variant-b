@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {
   AdaptiveLuminanceMaterial, AdaptiveLuminancePass, BloomEffect, Effect, EffectComposer, EffectPass, FXAAEffect,
-  LuminancePass, LUT3DEffect, Pass, RenderPass, SMAAEffect, SMAAPreset,
+  LuminanceMaterial, LuminancePass, LUT3DEffect, Pass, RenderPass, SMAAEffect, SMAAPreset,
   ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
 import { GodraysPass, GodraysUpsampleQuality } from 'three-good-godrays'
@@ -36,18 +36,24 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
 class ExposureEffect extends Effect {
   private readonly luminance: LuminancePass | null = null
   private readonly adapted: AdaptiveLuminancePass | null = null
+  private snap = false
 
   constructor(meter: boolean) {
     super('Exposure', `uniform float exposure;
       #ifdef METER
       uniform highp sampler2D meterTexture;
       uniform float metering;
+      uniform float interiorMeter;
       #endif
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         float gain = exposure;
         #ifdef METER
         float sceneLuminance = unpackRGBAToDepth(texture2D(meterTexture, vec2(0.5)));
         float correction = clamp(pow(0.20 / max(sceneLuminance, 0.02), 0.32), 0.78, 1.29);
+        if (interiorMeter > 0.5) {
+          float roomLuminance = exp2(sceneLuminance * 8.0 - 8.0);
+          correction = clamp(pow(0.18 / max(roomLuminance, 0.025), 0.58), 0.62, 1.9);
+        }
         gain *= mix(1.0, correction, metering);
         #endif
         outputColor = vec4(inputColor.rgb * gain, inputColor.a);
@@ -60,24 +66,40 @@ class ExposureEffect extends Effect {
       })
       target.texture.name = 'Exposure.Meter'
       this.luminance = new LuminancePass({ renderTarget: target, resolutionX: size, resolutionY: size })
+      const material = this.luminance.fullscreenMaterial as LuminanceMaterial
+      const interior = new THREE.Uniform(0)
+      material.uniforms.interiorMeter = interior
+      material.fragmentShader = 'uniform float interiorMeter;\n' + material.fragmentShader.replace(
+        'float l=luminance(texel.rgb);',
+        // Average in stops and cap the samples so high-luminance windows cannot dominate the room midtones.
+        'float l=luminance(texel.rgb); if(interiorMeter>0.5) l=(log2(clamp(l,0.016,0.52))+8.0)/8.0;',
+      )
       this.adapted = new AdaptiveLuminancePass(target.texture, { minLuminance: 0.02, adaptationRate: 2.5 })
       ;(this.adapted.fullscreenMaterial as AdaptiveLuminanceMaterial).mipLevel1x1 = Math.log2(size)
       this.defines.set('METER', '1')
       this.uniforms.set('meterTexture', new THREE.Uniform(this.adapted.texture))
       this.uniforms.set('metering', new THREE.Uniform(1))
+      this.uniforms.set('interiorMeter', interior)
     }
   }
 
   set exposure(v: number) { this.uniforms.get('exposure')!.value = v }
+  set interior(v: boolean) {
+    const uniform = this.uniforms.get('interiorMeter')
+    if (uniform && uniform.value !== Number(v)) { uniform.value = Number(v); this.settle() }
+  }
   set metering(v: number) {
     const uniform = this.uniforms.get('metering')
     if (uniform) uniform.value = v
   }
 
+  settle(): void { this.snap = true }
+
   override update(renderer: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, dt: number): void {
     if (!this.uniforms.get('metering')?.value) return
     this.luminance?.render(renderer, input, null)
-    this.adapted?.render(renderer, null, null, dt)
+    this.adapted?.render(renderer, null, null, this.snap ? 10 : dt)
+    this.snap = false
   }
 }
 
@@ -144,6 +166,7 @@ export class Post {
   readonly reflections: InteriorReflections | null
   private readonly vignette: VignetteEffect | null
   private indoors = false
+  private readonly exteriorMeter: boolean
   private readonly bloom: BloomEffect | null
   private readonly looks = LOOKS.map(createLookLut)
   private readonly grade: LUT3DEffect
@@ -193,7 +216,8 @@ export class Post {
     })
     const tm = query.get('tm')
     const mode = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
-    this.exposure = new ExposureEffect(q.tier === 'high' && !query.has('exp'))
+    this.exteriorMeter = q.tier === 'high'
+    this.exposure = new ExposureEffect(q.tier !== 'low' && !query.has('exp'))
     this.grade = new LUT3DEffect(this.looks[0])
     this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.32, offset: 0.32 })
     this.aerial = q.aerialPerspective ? new TerrainAerialPerspective(camera) : null
@@ -252,8 +276,23 @@ export class Post {
       this.bloom.intensity = THREE.MathUtils.lerp(0.16, 0.30, practicals)
     }
     // Preserve the night adaptation set by the sky instead of exposing moonless scenes as daylight.
-    this.exposure.metering = THREE.MathUtils.smoothstep(elevation, -8, 7)
+    this.updateMeter()
+    this.updateAoIntensity()
     this.accum?.reset()
+  }
+
+  private updateMeter(): void {
+    this.exposure.interior = this.indoors
+    this.exposure.metering = this.indoors
+      ? THREE.MathUtils.smoothstep(this.elevation, 3, 26)
+      : this.exteriorMeter ? THREE.MathUtils.smoothstep(this.elevation, -8, 7) : 0
+  }
+
+  private updateAoIntensity(): void {
+    if (this.ao) {
+      this.ao.configuration.intensity = this.indoors
+        ? THREE.MathUtils.lerp(3.0, 1.85, THREE.MathUtils.smoothstep(this.elevation, 3, 26)) : 2.2
+    }
   }
 
   private createShafts(): GodraysPass {
@@ -291,12 +330,13 @@ export class Post {
   setInterior(active: boolean): void {
     if (active === this.indoors) return
     this.indoors = active
+    this.updateMeter()
+    this.updateAoIntensity()
     this.shaftStrength = -1
     if (this.reflections) this.reflections.enabled = active
     if (this.ao) {
       this.ao.configuration.aoRadius = active ? 0.48 : 1.1
       this.ao.configuration.distanceFalloff = active ? 0.55 : 0.9
-      this.ao.configuration.intensity = active ? 3.0 : 2.2
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }
     if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.32

@@ -623,7 +623,7 @@ export const aspen: HomeSpec = {
     { id: 'front', name: 'Entry', mode: 'orbit', pos: [7.5, 4.2, -40], target: [2.0, 1.75, -8.2], fov: 51 },
     { id: 'deckview', name: 'Deck', mode: 'orbit', pos: [19, 5.8, 29], target: [-0.9, 0.5, 5.0], fov: 48 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23.5, 30, -36], target: [-0.8, 0.5, 9.0], fov: 57 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-1.25, 1.62, 1.75], target: [3.6, 1.2, -0.8], fov: 70 },
+    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-0.65, 1.55, -4.8], target: [3.55, 1.10, -4.03], fov: 75 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-0.75, 1.62, 0.7], target: [-3.65, 1.55, -4.7], fov: 68 },
     { id: 'master', name: 'Master Bedroom', mode: 'walk', pos: [-10.15, 1.62, 5.42], target: [-8.12, 1.18, 3.62], fov: 63 },
     { id: 'suite', name: 'Lower Suite', mode: 'walk', pos: [3.0, L + 1.62, 10.5], target: [4.5, L + 1.0, 7.2], fov: 64 },

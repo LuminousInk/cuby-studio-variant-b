@@ -145,6 +145,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   const hasFridge = bool(p, 'fridge', true)
   const hasRange = bool(p, 'range', true)
   const parts: Part[] = []
+  let chimney: { x: number; z: number; width: number; depth: number; bottom: number } | undefined
 
   // layout: toe kick, counter, door face plane (counter overhangs it 20 mm)
   const toeH = 0.1, counterTop = 0.91, counterT = 0.03
@@ -233,8 +234,10 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
     for (const [bx, bz, r] of burners) parts.push(burnerRing(rangeX + bx, slabTop + 0.0008, cookZ + bz, r, m.chrome))
     // plaster box hood, bottom at 1.55
     const hoodD = Math.min(0.5, depth - 0.06), hz = backZ + hoodD / 2
+    const capDepth = Math.max(0.24, hoodD - 0.18)
     parts.push(rbox(0.9, 0.05, hoodD, 0.006, rangeX, 1.575, hz, m.cabinet))
-    parts.push(frustum(0.888, hoodD - 0.012, 0.46, Math.max(0.24, hoodD - 0.18), 1.594, 2.3, rangeX, hz, m.cabinet))
+    parts.push(frustum(0.888, hoodD - 0.012, 0.46, capDepth, 1.594, 2.3, rangeX, hz, m.cabinet))
+    if (uppers !== 'cabinets') chimney = { x: rangeX, z: hz, width: 0.46, depth: capDepth, bottom: 2.299 }
   }
 
   if (backsplashH > 0.02) parts.push(box(baseLen, backsplashH, 0.012, runCx, counterTop + backsplashH / 2, backZ + 0.006, m.tile))
@@ -287,11 +290,18 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
     for (const [a, b] of [[0.103, 0.7], [0.706, 2.2], [2.206, 2.294]] as Array<[number, number]>) {
       parts.push(rbox(fw - gap, b - a, panelT, 0.0025, fcx, (a + b) / 2, doorZ, m.cabinet))
     }
-    parts.push(...barPull(baseX1 + 0.09, 1.2, frontZ, 0.7, m.brass, true))
-    parts.push(...barPull(baseX1 + 0.09, 0.42, frontZ, 0.42, m.brass, true))
+    // Dark recessed gaskets sit behind the 6 mm door reveals.
+    for (const y of [0.703, 2.203]) {
+      parts.push(box(fw - gap, 0.008, 0.004, fcx, y, carcFrontZ + 0.003, m.blackMetal))
+    }
+    const pullX = baseX1 + Math.min(0.15, fw * 0.24)
+    parts.push(...barPull(pullX, 1.33, frontZ + 0.006, 0.58, m.brass, true))
+    parts.push(...barPull(pullX, 0.42, frontZ + 0.006, 0.32, m.brass, true))
   }
 
-  return mergeByMaterial(parts, 'kitchen-run')
+  const run = mergeByMaterial(parts, 'kitchen-run')
+  run.userData.chimney = chimney
+  return run
 }
 
 // ---------------------------------------------------------------------------------------------

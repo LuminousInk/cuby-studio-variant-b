@@ -782,7 +782,7 @@ legend: a=chairR(armchair), b=cward(wardrobe), c=osofa(sofa), d=oplant(plantPot)
  -4.7  ##.bbbbbbbbbbbba..........hhh...WW  ##
  -4.5  #####bbbbbbbbbb...........hh....##  ##
  -4.3 ##nnn####bbbbbb.................##   ##
- -4.1 ##nnnnn ####bbb..............ee.##   ##
+ -4.1 ##nnnnn ####bbb.............eee.##   ##
  -3.9 ##nnnnn    ###b.............eee###   ##
  -3.7 #nnnnn        ###...........eee##    ##
  -3.5 #   nn          #..........eeee##    ##
@@ -1177,7 +1177,7 @@ legend: a=e6ward(wardrobe), b=e6shower(shower), c=e6van(vanity), d=e6tub(tub), e
 legend: a=e6ward(wardrobe), b=e6toilet(toilet)
 
 ## Furniture now (world footprint corners and height)
-- krun kitchenRun at (-3.55, -5.63) rot 0 p {"len":4.5,"sinkAt":0.4,"rangeAt":-1.3,"uppers":"cabinets"} → footprint (-5.80, -5.95) (-1.30, -5.95) (-1.30, -5.30) (-5.80, -5.30), height 2.30
+- krun kitchenRun at (-3.55, -5.63) rot 0 p {"len":4.5,"sinkAt":0.4,"rangeAt":-1.3,"uppers":"cabinets"} → footprint (-5.80, -5.95) (-1.30, -5.95) (-1.30, -5.29) (-5.80, -5.29), height 2.30
 - pantry wardrobe at (-5.56, -3.90) rot 90 p {"len":2} → footprint (-5.87, -2.90) (-5.87, -4.90) (-5.24, -4.90) (-5.24, -2.90), height 2.40
 - island island at (-3.55, -2.75) rot 90 p {"len":2.8,"seats":4} → footprint (-4.09, -1.35) (-4.09, -4.15) (-3.03, -4.15) (-3.03, -1.35), height 0.91
 - stool1 barStool at (-2.70, -3.80) rot -90 → footprint (-2.53, -3.97) (-2.53, -3.63) (-2.87, -3.63) (-2.87, -3.97), height 0.65
@@ -1264,7 +1264,7 @@ legend: a=e6ward(wardrobe), b=e6toilet(toilet)
 - atable coffeeTable at (-17.25, -5.99) rot -20 → footprint (-17.72, -6.53) (-16.54, -6.10) (-16.78, -5.44) (-17.96, -5.87), height 0.36
 - atv mediaConsole at (-16.78, -7.28) rot -20 p {"tv":true,"len":1.8} → footprint (-17.55, -7.79) (-15.86, -7.17) (-16.00, -6.78) (-17.69, -7.40), height 1.66
 - arug rug at (-17.28, -5.89) rot -20 p {"len":2.4,"wid":1.8} → footprint (-18.10, -7.15) (-15.85, -6.33) (-16.46, -4.64) (-18.72, -5.46), height 0.01
-- akitchen kitchenRun at (-14.14, -2.94) rot -110 p {"len":2.4,"uppers":"cabinets"} → footprint (-13.41, -4.02) (-14.25, -1.70) (-14.87, -1.93) (-14.02, -4.24), height 2.30
+- akitchen kitchenRun at (-14.14, -2.94) rot -110 p {"len":2.4,"uppers":"cabinets"} → footprint (-13.41, -4.02) (-14.25, -1.70) (-14.87, -1.93) (-14.03, -4.24), height 2.30
 - adtable diningTable at (-13.80, -5.37) rot 70 p {"len":0.9,"wid":0.8} → footprint (-14.33, -5.09) (-14.02, -5.93) (-13.27, -5.66) (-13.58, -4.81), height 0.75
 - adchair1 diningChair at (-13.56, -6.03) rot -20 → footprint (-13.67, -6.37) (-13.26, -6.22) (-13.43, -5.76) (-13.84, -5.91), height 0.78
 - adchair2 diningChair at (-14.06, -4.67) rot 160 → footprint (-13.95, -4.32) (-14.37, -4.48) (-14.20, -4.94) (-13.78, -4.79), height 0.78

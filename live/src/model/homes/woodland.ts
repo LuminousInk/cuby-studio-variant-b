@@ -198,7 +198,7 @@ export const woodland: HomeSpec = {
     { id: 'ctable', type: 'coffeeTable', x: -2.083, z: 1.35, rot: -90, p: { shape: 'oval' } },
     { id: 'living-art', type: 'art', x: 1.12, z: 3.28, y: E + 1.09, rot: 180, p: { w: 1.14, h: 0.82, frame: 'oak' } },
     { id: 'chair2', type: 'armchair', x: -1.643, z: -0.292, rot: -15 },
-    { id: 'flamp', type: 'floorLamp', x: -0.443, z: -0.255, rot: -90 },
+    { id: 'flamp', type: 'floorLamp', x: -1.78, z: -1.30, rot: -90 },
     { id: 'fire', type: 'fireplace', x: -4.86, z: 1.35, rot: 90, p: { len: 2.4, h: 2.9 } },
     { id: 'krun', type: 'kitchenRun', x: -4.72, z: -3, rot: 90, p: { len: 3.6, sinkAt: 0.5, rangeAt: -1.1, uppers: 'none' } },
     { id: 'island', type: 'island', x: -2.85, z: -3, rot: 90, p: { len: 3, seats: 3 } },
