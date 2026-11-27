@@ -1,4 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
@@ -14,9 +16,14 @@ import {
 import { Joystick } from './Joystick'
 import { framed } from './save'
 import { Collection, DesignDrawer, TimeControl } from './parts'
+import { GestureHints, useGestureHints } from './GestureHints'
+import { LoadingScene } from './LoadingScene'
+import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
 import './styles.css'
 
-const isTouch = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches
+const isTouch = matchMedia('(pointer: coarse)').matches
+const hideUi = new URLSearchParams(location.search).get('ui') === '0'
+const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
 
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
 const EditorPanel = lazy(() => import('../editor/EditorPanel').then((m) => ({ default: m.EditorPanel })))
@@ -33,14 +40,19 @@ function initialState(): AppState {
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
+  const brandRef = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const reduced = useReducedMotion()
+  const { used: gestures, markUsed } = useGestureHints()
   const [state, setState] = useState<AppState>(initialState)
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
+  const [requestedMode, setRequestedMode] = useState<NavMode | null>(null)
+  const [handoffHome, setHandoffHome] = useState<string | null>(null)
   const [room, setRoom] = useState<string | null>(null)
-  const [progress, setProgress] = useState({ p: 0, label: 'Loading' })
+  const [progress, setProgress] = useState({ p: 0, label: 'Preparing scene' })
   const [toast, setToast] = useState<string | null>(null)
-  const [hint, setHint] = useState(false)
   const [timeOpen, setTimeOpen] = useState(false)
   const [brochureBusy, setBrochureBusy] = useState(false)
   const [tour, setTour] = useState<TourStatus | null>(null)
@@ -50,15 +62,27 @@ export function App() {
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
+  const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
+  const showingPoster = !collectionOpen && (!ready || handoffHome === home.id)
+  const selectedMode = requestedMode ?? mode
+  const selectedView = home.views.find((v) => v.mode === selectedMode && v.id === state.viewId)
+    ?? home.views.find((v) => v.mode === selectedMode)
+  const canvasCovered = useRef(false)
   const golden = hourForSky('golden', home.site.sunElevation)
+
+  useLayoutEffect(() => {
+    canvasCovered.current = collectionOpen && ready
+    const engine = engineRef.current
+    if (engine) engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
+  }, [collectionOpen, ready])
 
   // ---- engine lifecycle
   useEffect(() => {
     if (!canvasRef.current) return
     const q = new URLSearchParams(location.search)
     const engine = new Engine(canvasRef.current, { quality: q.get('q') })
-    engine.events.onProgress = (p, label) => setProgress({ p, label })
-    engine.events.onModeChange = (m) => setMode(m)
+    engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
+    engine.nav.onGesture = markUsed
     engine.events.onRoomChange = (r) => setRoom(r)
     engine.events.onTourChange = (status, view) => {
       setTour(status)
@@ -66,41 +90,55 @@ export function App() {
     }
     engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
     const resize = new ResizeObserver(() => {
-      engine.renderPaused = engine.canvas.clientWidth === 0
+      engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
       if (!engine.renderPaused) engine.resize()
     })
     resize.observe(engine.canvas)
     engineRef.current = engine
     ;(window as unknown as { engine: Engine }).engine = engine
     return () => { resize.disconnect(); engine.dispose(); engineRef.current = null }
-  }, [])
+  }, [markUsed])
 
   useEffect(() => { engineRef.current?.setLook(state.look) }, [state.look])
 
-  // ---- load a home whenever the home changes
-  const loadedHome = useRef<string | null>(null)
+  // Hold the poster until the updated lighting and camera have reached the canvas.
   useEffect(() => {
     const engine = engineRef.current
-    if (!engine || loadedHome.current === state.homeId) return
-    loadedHome.current = state.homeId
-    setProgress({ p: 0.01, label: 'Loading' })
-    const h = homeById(state.homeId)
-    engine.loadHome(h, state.finishes, state.viewId ?? undefined).then(async () => {
-      await engine.setHour(state.hour)
-      const cam = new URLSearchParams(location.search).get('cam')
-      if (cam) {
-        const v = cam.split(',').map(Number)
-        engine.nav.jumpTo({ id: 'dbg', name: 'dbg', mode: (new URLSearchParams(location.search).get('mode') as 'orbit' | 'walk') ?? 'orbit', pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], fov: v[6] || 50 })
-      }
+    if (!engine) return
+    let current = true
+    let frame = 0
+    const afterPaint = (callback: () => void) => {
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(callback) })
+    }
+    const finish = () => {
+      if (!current) return
       document.body.dataset.ready = '1'
-    }).catch((e) => {
-      // never leave the loading screen up: show whatever was built and say so
-      console.error('loading failed', e)
       setProgress({ p: 1, label: 'Ready' })
-      setToast('Part of this scene could not load')
-      setTimeout(() => setToast(null), 4000)
-      document.body.dataset.ready = '1'
+    }
+
+    afterPaint(() => {
+      engine.events.onProgress = (p, label) => {
+        if (current && p < 1) setProgress({ p, label })
+      }
+      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined).then(() => {
+        if (!current) return
+        engine.setHour(state.hour)
+        const q = new URLSearchParams(location.search)
+        const cam = q.get('cam')
+        if (cam) {
+          const v = cam.split(',').map(Number)
+          engine.nav.jumpTo({ id: 'dbg', name: 'dbg', mode: (q.get('mode') as 'orbit' | 'walk') ?? 'orbit', pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], fov: v[6] || 50 })
+        }
+        afterPaint(finish)
+      }).catch((e) => {
+        if (!current) return
+        console.error('loading failed', e)
+        setToast('Part of this scene could not load')
+        setTimeout(() => setToast(null), 4000)
+        finish()
+      })
     })
+    return () => { current = false; cancelAnimationFrame(frame) }
   }, [state.homeId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- keep the share code in the address bar
@@ -111,13 +149,53 @@ export function App() {
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
 
-  const goHome = useCallback((id: string) => {
-    const h = homeById(id)
-    document.body.dataset.ready = '0'
-    setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
+  const closePanel = () => {
+    if (collectionOpen && !opener.current) opener.current = brandRef.current
     setPanel(null)
-  }, [])
-  const step = (d: number) => goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
+    setTimeOpen(false)
+  }
+
+  const togglePanel = (next: Panel, trigger: HTMLElement) => {
+    if (panel === next) { closePanel(); return }
+    opener.current = trigger
+    setTimeOpen(false)
+    setPanel(next)
+  }
+
+  const toggleTime = (trigger: HTMLElement) => {
+    if (timeOpen) { closePanel(); return }
+    opener.current = trigger
+    setPanel(null)
+    setTimeOpen(true)
+  }
+
+  useLayoutEffect(() => {
+    if (panel || timeOpen || showingPoster || touring) return
+    opener.current?.focus({ preventScroll: true })
+    opener.current = null
+  }, [panel, timeOpen, showingPoster, touring])
+
+  useEffect(() => {
+    if (!handoffHome) return
+    const timer = setTimeout(() => setHandoffHome(null), handoffMs)
+    return () => clearTimeout(timer)
+  }, [handoffHome])
+
+  const goHome = (id: string, fromCollection = false) => {
+    const h = homeById(id)
+    if (fromCollection && !reduced) setHandoffHome(h.id)
+    if (h.id !== home.id) {
+      document.body.dataset.ready = '0'
+      setRequestedMode(null)
+      setProgress({ p: 0, label: 'Preparing scene' })
+      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
+    }
+    closePanel()
+  }
+  const step = (d: number, trigger: HTMLButtonElement) => {
+    opener.current = trigger
+    goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
+  }
 
   const setFinish = (k: keyof Finishes, v: string) => {
     const f = { ...state.finishes, [k]: v } as Finishes
@@ -150,27 +228,48 @@ export function App() {
     })
   }, [])
 
-  const goView = (v: ViewSpec) => { engineRef.current?.flyTo(v); setState((s) => ({ ...s, viewId: v.id })); if (v.mode === 'walk') showWalkHint() }
-  const goMode = (m: NavMode) => { engineRef.current?.setMode(m); if (m === 'walk') showWalkHint() }
-  const showWalkHint = () => { setHint(true); setTimeout(() => setHint(false), 4200) }
+  const goView = (v: ViewSpec) => {
+    const engine = engineRef.current
+    engine?.flyTo(v)
+    setRequestedMode(engine?.nav.mode === v.mode ? null : v.mode)
+    setState((s) => ({ ...s, viewId: v.id }))
+  }
+
+  const goMode = (m: NavMode) => {
+    if (m === selectedMode) return
+    const engine = engineRef.current
+    engine?.setMode(m)
+    setRequestedMode(engine?.nav.mode === m ? null : m)
+    const first = home.views.find((v) => v.mode === m)
+    if (first) setState((s) => ({ ...s, viewId: first.id }))
+  }
+
+  const onModeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const i = modes.findIndex(([m]) => m === selectedMode)
+    const offsets: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
+    const offset = offsets[event.key]
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? modes.length - 1
+      : offset ? (i + offset + modes.length) % modes.length : null
+    if (next === null) return
+    event.preventDefault()
+    goMode(modes[next][0])
+    event.currentTarget.querySelectorAll('button')[next]?.focus()
+  }
 
   const startTour = () => {
     pendingHour.current = null
     if (!engineRef.current?.startTour()) { flash('A tour is unavailable for this layout'); return }
-    setPanel(null)
-    setTimeOpen(false)
-    setHint(false)
+    opener.current = tourLaunch.current
+    setRequestedMode(null)
+    closePanel()
   }
 
   useEffect(() => {
     if (!touring) return
-    tourPause.current?.focus()
-    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') engineRef.current?.stopTour() }
+    tourPause.current?.focus({ preventScroll: true })
+    const close = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') engineRef.current?.stopTour() }
     window.addEventListener('keydown', close)
-    return () => {
-      window.removeEventListener('keydown', close)
-      tourLaunch.current?.focus()
-    }
+    return () => window.removeEventListener('keydown', close)
   }, [touring])
 
   const share = async () => {
@@ -183,7 +282,7 @@ export function App() {
   const brochure = async () => {
     const engine = engineRef.current
     if (!engine || brochureBusy) return
-    setPanel(null)
+    closePanel()
     engine.stopPhoto()
     setBrochureBusy(true)
     try {
@@ -202,152 +301,153 @@ export function App() {
   const interiorViews = home.views.filter((v) => v.mode === 'walk')
 
   return (
-    <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
-      data-ui={new URLSearchParams(location.search).get('ui') === '0' ? 'hidden' : undefined}>
-      <canvas ref={canvasRef} className="stage" />
+    <MotionConfig reducedMotion="user">
+      <LayoutGroup>
+        <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
+          data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
+          <div className="viewer-ui" inert={collectionOpen || showingPoster || touring} onKeyDown={(event) => {
+            if (event.key === 'Escape' && (panel || timeOpen)) {
+              event.preventDefault()
+              closePanel()
+            }
+          }}>
+            <canvas ref={canvasRef} className="stage" />
 
-      {/* ---------------- top bar ---------------- */}
-      <header className="top">
-        <button className="brand glass" onClick={() => setPanel(panel === 'homes' ? null : 'homes')} aria-label="All homes">
-          <CubyMark size={20} />
-          <span className="brand-word">CUBY</span>
-          <span className="brand-sep" />
-          <span className="brand-sub">Homes</span>
-        </button>
-        <div className="switcher glass" role="group" aria-label="Switch home plan">
-          <button className="sw-arrow" onClick={() => step(-1)} aria-label="Previous home"><IconPrev /></button>
-          <button className="sw-name" onClick={() => setPanel(panel === 'homes' ? null : 'homes')}>
-            <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(HOMES.length).padStart(2, '0')}</span>
-            <span className="sw-title">{home.name}</span>
-          </button>
-          <button className="sw-arrow" onClick={() => step(1)} aria-label="Next home"><IconNext /></button>
-        </div>
-        <div className="actions">
-          <button className="act glass" onClick={() => setPanel(panel === 'info' ? null : 'info')} aria-label="About this home"><IconInfo /></button>
-          <button className="act glass time-btn" onClick={() => setTimeOpen((o) => !o)} aria-label="Time of day">
-            {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
-          </button>
-          <button className="act glass" onClick={() => setPanel(panel === 'photo' ? null : 'photo')} aria-label="Ray-traced photo"><IconCamera /></button>
-          <button className="act glass edit-btn" onClick={() => { setEditorModel(false); setPanel(panel === 'edit' ? null : 'edit') }} aria-label="Edit"><IconEdit /></button>
-          <button className="act glass brochure-btn" onClick={brochure} disabled={brochureBusy} aria-label="Download the brochure" aria-busy={brochureBusy}><IconBrochure /></button>
-          <button className="act glass" onClick={share} aria-label="Share"><IconShare /></button>
-        </div>
-      </header>
-
-      {/* ---------------- facts card ---------------- */}
-      <section className={`card glass ${panel === 'info' ? 'open' : ''}`} aria-label="Home details">
-        <div className="card-kicker">{home.collection} · {home.tagline}</div>
-        <h1 className="card-title">{home.name}</h1>
-        <div className="facts">
-          <span><b>{home.facts.beds}</b> bed</span>
-          <span><b>{home.facts.baths}</b> bath</span>
-          <span><b>{home.facts.sqft.toLocaleString()}</b> sf</span>
-          <span><b>{home.facts.width}</b>×<b>{home.facts.depth}</b></span>
-        </div>
-        {panel === 'info' && (
-          <div className="card-more">
-            <p>{home.description}</p>
-            <ul>{(home.facts.extra ?? []).map((e) => <li key={e}>{e}</li>)}</ul>
-            <button className="link" onClick={() => { goMode('plan'); setPanel(null) }}>See the floor plan →</button>
-          </div>
-        )}
-      </section>
-
-      {/* ---------------- bottom: modes + views ---------------- */}
-      <nav className="bottom">
-        <div className="views" aria-label="Viewpoints">
-          {(mode === 'walk' ? interiorViews : exteriorViews).concat(mode === 'walk' ? exteriorViews.slice(0, 1) : interiorViews.slice(0, 2)).map((v) => (
-            <button key={v.id} className={`chip glass ${state.viewId === v.id ? 'on' : ''}`} onClick={() => goView(v)}>
-              {v.mode === 'walk' ? <IconWalk size={14} /> : <IconExterior size={14} />}<span>{v.name}</span>
-            </button>
-          ))}
-        </div>
-        <div className="dock glass">
-          <div className="modes" role="tablist">
-            {([['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const).map(([m, label, Ico]) => (
-              <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => goMode(m)}>
-                <Ico size={18} /><span>{label}</span>
+            {/* ---------------- top bar ---------------- */}
+            <header className="top">
+              <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog">
+                <CubyMark size={20} />
+                <span className="brand-word">CUBY</span>
               </button>
-            ))}
+              <div className="switcher glass" role="group" aria-label="Switch home plan">
+                <button className="sw-arrow" onClick={(e) => step(-1, e.currentTarget)} aria-label="Previous home"><IconPrev /></button>
+                <button className="sw-name" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-haspopup="dialog">
+                  <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(HOMES.length).padStart(2, '0')}</span>
+                  <span className="sw-title">{home.name}</span>
+                </button>
+                <button className="sw-arrow" onClick={(e) => step(1, e.currentTarget)} aria-label="Next home"><IconNext /></button>
+              </div>
+              <div className="actions glass" role="group" aria-label="Home tools">
+                <button className="act" onClick={(e) => togglePanel('info', e.currentTarget)} aria-expanded={panel === 'info'} aria-controls="home-details" aria-label="About this home"><IconInfo /></button>
+                <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day">
+                  {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
+                </button>
+                <button className="act" onClick={(e) => togglePanel('photo', e.currentTarget)} aria-expanded={panel === 'photo'} aria-haspopup="dialog" aria-label="Ray-traced photo"><IconCamera /></button>
+                <button className="act edit-btn" onClick={(e) => { setEditorModel(false); togglePanel('edit', e.currentTarget) }} aria-expanded={panel === 'edit'} aria-haspopup="dialog" aria-label="Edit"><IconEdit /></button>
+                <button className="act brochure-btn" onClick={brochure} disabled={brochureBusy} aria-label="Download the brochure" aria-busy={brochureBusy}><IconBrochure /></button>
+                <button className="act" onClick={share} aria-label="Share"><IconShare /></button>
+              </div>
+            </header>
+
+            <AnimatePresence>
+              {panel === 'info' && (
+                <motion.section key="details" id="home-details" className="card glass" aria-label="Home details"
+                  initial={reduced ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: reduced ? 0 : -8, transition: reduced ? { duration: 0 } : fade }}
+                  transition={spring}>
+                  <div className="card-kicker">{home.collection} · {home.tagline}</div>
+                  <h1 className="card-title">{home.name}</h1>
+                  <div className="facts">
+                    <span><b>{home.facts.beds}</b> bed</span>
+                    <span><b>{home.facts.baths}</b> bath</span>
+                    <span><b>{home.facts.sqft.toLocaleString()}</b> sq ft</span>
+                    <span><b>{home.facts.width}</b>×<b>{home.facts.depth}</b></span>
+                  </div>
+                  <div className="card-more">
+                    <p>{home.description}</p>
+                    <ul>{(home.facts.extra ?? []).map((e) => <li key={e}>{e}</li>)}</ul>
+                    <button className="link" onClick={() => { goMode('plan'); closePanel() }}>See the floor plan →</button>
+                  </div>
+                </motion.section>
+              )}
+            </AnimatePresence>
+
+            {/* ---------------- bottom: modes + views ---------------- */}
+            <nav className="bottom" aria-label="Scene controls">
+              <motion.div className="views glass" layoutScroll role="group" aria-label="Viewpoints">
+                {(selectedMode === 'walk' ? interiorViews : exteriorViews).concat(selectedMode === 'walk' ? exteriorViews.slice(0, 1) : interiorViews.slice(0, 2)).map((v, i) => (
+                  <motion.button key={v.id} className="chip" aria-pressed={selectedView?.id === v.id} onClick={() => goView(v)}
+                    initial={reduced ? false : { opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }} transition={{ ...fade, delay: reduced ? 0 : i * 0.028 }}>
+                    {selectedView?.id === v.id && <Selection id="view-selection" />}
+                    <span>{v.name}</span>
+                  </motion.button>
+                ))}
+              </motion.div>
+              <div className="dock glass">
+                <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
+                  {modes.map(([m, label, Ico]) => (
+                    <button key={m} role="radio" aria-checked={selectedMode === m} tabIndex={selectedMode === m ? 0 : -1} onClick={() => goMode(m)}>
+                      {selectedMode === m && <Selection id="mode-selection" />}
+                      <Ico size={18} /><span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+                <span className="dock-sep" />
+                <button className="design-btn" aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
+                  <IconDesign size={18} /><span>Design</span>
+                </button>
+                <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
+                  disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}>
+                  <IconPlay size={16} /><span>Tour</span>
+                </button>
+              </div>
+            </nav>
+
+            {/* ---------------- walk HUD ---------------- */}
+            {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
+            {!touring && mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
+            <GestureHints mode={mode} touch={isTouch} visible={ready && !panel && !timeOpen && !touring} used={gestures} />
+            {!touring && mode === 'plan' && <PlanLabels engine={engineRef.current} />}
+
+            <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
+              <AnimatePresence>
+                {panel === 'design' && (
+                  <DesignDrawer key="design" home={home} finishes={state.finishes} hour={state.hour} golden={golden} look={state.look}
+                    onSetFinish={setFinish} onHour={setHour} onLook={setLook} onClose={closePanel} />
+                )}
+                {panel === 'photo' && engineRef.current && <PhotoPanel key="photo" engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
+                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} />}
+                {timeOpen && (
+                  <PanelSurface key="time" id="time-panel" className="timecard glass" label="Time of day" side="bottom">
+                    <TimeControl hour={state.hour} golden={golden} onHour={setHour} />
+                  </PanelSurface>
+                )}
+              </AnimatePresence>
+            </Suspense>
+            {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
-          <span className="dock-sep" />
-          <button className={`design-btn ${panel === 'design' ? 'on' : ''}`} onClick={() => setPanel(panel === 'design' ? null : 'design')}>
-            <IconDesign size={18} /><span>Design</span>
-          </button>
-          <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
-            disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}>
-            <IconPlay size={16} /><span>Tour</span>
-          </button>
+
+          {!hideUi && tour && (
+            <section className="tour-card glass" aria-label="Guided tour">
+              <progress className="tour-progress" value={tour.index + 1} max={tour.count} aria-label="Tour stops" />
+              <div className="tour-caption" aria-live="polite">
+                <h2>{tour.title}</h2>
+                <p>{tour.caption}</p>
+              </div>
+              <div className="tour-controls">
+                <button ref={tourPause} onClick={() => engineRef.current?.toggleTourPause()}>
+                  {tour.paused ? <><IconPlay /> Play</> : <><IconPause /> Pause</>}
+                </button>
+                <button onClick={() => engineRef.current?.skipTour()}>
+                  <IconSkip /> {tour.index + 1 === tour.count ? 'Finish' : 'Skip'}
+                </button>
+                <button className="tour-close" onClick={() => engineRef.current?.stopTour()} aria-label="Exit guided tour">
+                  <IconClose />
+                </button>
+              </div>
+            </section>
+          )}
+
+          <AnimatePresence>
+            {collectionOpen && <Collection key="collection" current={home.id} intro={panel === 'intro'}
+              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready ? startTour : undefined} />}
+            {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
+          </AnimatePresence>
+          {!hideUi && toast && <div className="toast glass" role="status">{toast}</div>}
         </div>
-      </nav>
-
-      {tour && (
-        <section className="tour-card glass" aria-label="Guided tour">
-          <progress className="tour-progress" value={tour.index + 1} max={tour.count} aria-label="Tour stops" />
-          <div className="tour-caption" aria-live="polite">
-            <h2>{tour.title}</h2>
-            <p>{tour.caption}</p>
-          </div>
-          <div className="tour-controls">
-            <button ref={tourPause} onClick={() => engineRef.current?.toggleTourPause()}>
-              {tour.paused ? <><IconPlay /> Play</> : <><IconPause /> Pause</>}
-            </button>
-            <button onClick={() => engineRef.current?.skipTour()}>
-              <IconSkip /> {tour.index + 1 === tour.count ? 'Finish' : 'Skip'}
-            </button>
-            <button className="tour-close" onClick={() => engineRef.current?.stopTour()} aria-label="Exit guided tour">
-              <IconClose />
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* ---------------- walk HUD ---------------- */}
-      {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
-      {!touring && mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
-      {hint && (
-        <div className="hint glass" onClick={() => setHint(false)}>
-          {isTouch ? <><b>Drag</b> to look around · <b>Tap</b> the floor to walk · <b>Stick</b> to move</> : <><b>Drag</b> to look · <b>Click</b> the floor to walk · <b>WASD</b> to move</>}
-        </div>
-      )}
-      {mode === 'plan' && <PlanLabels engine={engineRef.current} />}
-
-      {/* ---------------- design drawer (parts.tsx) ---------------- */}
-      {panel === 'design' && (
-        <DesignDrawer home={home} finishes={state.finishes} hour={state.hour} golden={golden} look={state.look}
-          onSetFinish={setFinish} onHour={setHour} onLook={setLook} onClose={() => setPanel(null)} />
-      )}
-
-      {/* ---------------- collection (parts.tsx) ---------------- */}
-      {(panel === 'homes' || panel === 'intro') && (
-        <Collection current={home.id} intro={panel === 'intro'} onPick={(id) => (id === home.id ? setPanel(null) : goHome(id))}
-          onClose={() => setPanel(null)} onTour={ready ? startTour : undefined} />
-      )}
-
-      {/* ---------------- heavy panels, loaded on demand ---------------- */}
-      <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
-        {panel === 'photo' && engineRef.current && <PhotoPanel engine={engineRef.current} home={home} onClose={() => setPanel(null)} onToast={flash} />}
-        {panel === 'edit' && ready && engineRef.current && <EditorPanel engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={() => setPanel(null)} onToast={flash} />}
-      </Suspense>
-
-      {/* ---------------- time-of-day card ---------------- */}
-      {timeOpen && (
-        <>
-          <div className="scrim" onPointerDown={() => setTimeOpen(false)} />
-          <div className="timecard glass" role="dialog" aria-label="Time of day">
-            <TimeControl hour={state.hour} golden={golden} onHour={setHour} />
-          </div>
-        </>
-      )}
-
-      {/* ---------------- loading ---------------- */}
-      <div className={`loading ${ready ? 'done' : ''}`} aria-hidden={ready}>
-        <div className="loading-name">{home.name}</div>
-        <div className="loading-bar"><i style={{ width: `${Math.round(progress.p * 100)}%` }} /></div>
-        <div className="loading-label">{progress.label}</div>
-      </div>
-      {toast && <div className="toast glass">{toast}</div>}
-    </div>
+      </LayoutGroup>
+    </MotionConfig>
   )
 }
 
