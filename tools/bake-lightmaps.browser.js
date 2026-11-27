@@ -58,10 +58,11 @@ async function bakeHome(renderer, atmosphere, skyScene, lib, spec, { samples, de
   scene.environmentIntensity = skyScene.environmentIntensity
   const terrain = buildTerrain(spec.site, ground, lib, [...home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)], true, home.foundationContacts)
   const proxies = new Map()
-  for (const root of [home.root, fixtures, terrain.group]) {
+  // Compact rendering batches the ground separately from this near terrain proxy.
+  for (const root of [home.root, fixtures, terrain.mesh]) {
     root.updateMatrixWorld(true)
     root.traverse((source) => {
-      if (!source.isMesh || (root === terrain.group && source !== terrain.mesh)) return
+      if (!source.isMesh) return
       const original = source.material
       // Window apertures transmit the sky. Frames, reveals and roofs still occlude it.
       if (original === lib.m.glass || original === lib.m.glow || original.transparent) return

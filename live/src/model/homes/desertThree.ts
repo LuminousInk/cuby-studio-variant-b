@@ -104,7 +104,8 @@ export const desertThree: HomeSpec = {
       },
     ],
     paths: [
-      { id: 'entry-path', pts: [[1.5, 14.0], [1.5, 10.5], [1.5, 7.6]], width: 1.4, kind: 'gravel' },
+      { id: 'entry-path', pts: [[2.9, 23.8], [2.3, 20.1], [1.5, 14.0], [1.5, 10.5], [1.5, 7.6]], width: 1.4, kind: 'gravel' },
+      { id: 'arrival-drive', pts: [[-4.6, 24.3], [3.1, 23.8], [11.2, 24.6], [17.0, 27.0]], width: 3.7, kind: 'gravel' },
       { id: 'back-path', pts: [[-3.9, -8.6], [-3.9, -10.6], [-6.4, -12.4]], width: 1.0, kind: 'stepping' },
     ],
     trees: [
@@ -492,7 +493,7 @@ export const desertThree: HomeSpec = {
   ],
   views: [
     { id: 'front', name: 'Front', mode: 'orbit', pos: [3.0, 2.0, 23.0], target: [0.0, 1.8, 2.0], fov: 45 },
-    { id: 'terrace', name: 'Terrace', mode: 'orbit', pos: [-12.0, 2.4, 11.0], target: [-3.5, 1.6, 3.5], fov: 50 },
+    { id: 'terrace', name: 'Terrace', mode: 'orbit', pos: [-9.0, 2.45, 10.5], target: [-3.1, 1.45, 3.65], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [16.0, 15.0, 20.0], target: [0.0, 1.0, 0.0], fov: 45 },
     { id: 'great', name: 'Great Room', mode: 'walk', pos: [-5.73, E + 1.6, -0.63], target: [-4.15, E + 1.05, 2.4], fov: 65 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-2.2, E + 1.6, -0.9], target: [-3.4, E + 1.1, -4.8], fov: 60 },

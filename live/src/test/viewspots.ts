@@ -79,7 +79,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
     'woodland-modern': { great: 'fire', kitchen: 'krun' },
     aspen: { great: 'fire', kitchen: 'krun' },
     'la-rebuild': { great: 'lfire', kitchen: 'krun' },
-    'desert-694': { living: 'sofa', kitchen: 'krun' },
+    'desert-694': { living: 'sofa', kitchen: 'krun', bedroom: 'bed' },
     'desert-1118': { great: 'living-sofa', kitchen: 'k-run' },
   }
   const opaque: THREE.Mesh[] = []

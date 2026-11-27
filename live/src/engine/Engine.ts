@@ -15,6 +15,7 @@ import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } fro
 import { buildHome, type BuiltHome } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
+import { exteriorForegrounds } from '../landscape/coastalSite'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
@@ -34,6 +35,7 @@ export interface EngineEvents {
   onProgress?: (p: number, label: string) => void
   onModeChange?: (m: NavMode) => void
   onRoomChange?: (room: string | null) => void
+  onViewChange?: (viewId: string | null) => void
   /** time of day changed (hours) */
   onHour?: (hour: number) => void
   onTourChange?: (status: TourStatus | null, finalView?: ViewSpec) => void
@@ -83,7 +85,7 @@ export class Engine {
   private readonly interiorLights = new THREE.Group()
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
   private readonly floorBounce = new THREE.HemisphereLight('#423d35', '#fff1e2', 0)
-  private timer = new THREE.Clock()
+  private readonly timer = new THREE.Timer()
   private raf = 0
   private loadToken = 0
   private dprScale = 1
@@ -146,11 +148,16 @@ export class Engine {
       this.trackRoom(r)
       if (!this.capturing) this.events.onRoomChange?.(r)
     }
+    this.nav.onViewChange = (id) => {
+      if (!this.capturing && !this.tour) this.events.onViewChange?.(id)
+    }
     this.resize()
     window.addEventListener('resize', this.resize)
     // phones drop WebGL contexts under memory pressure / backgrounding: pause, then rebuild everything on restore
     canvas.addEventListener('webglcontextlost', this.onContextLost)
     canvas.addEventListener('webglcontextrestored', this.onContextRestored)
+    this.timer.connect(document)
+    this.timer.reset()
     this.loop()
   }
 
@@ -189,6 +196,7 @@ export class Engine {
   private loop = (): void => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
+    this.timer.update()
     const dt = Math.min(0.1, this.timer.getDelta())
     if (this.contextLost || (this.renderPaused && !this.capturing)) return
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
@@ -334,7 +342,7 @@ export class Engine {
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts)
+    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts, spec.views)
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
@@ -378,7 +386,12 @@ export class Engine {
     progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
-      const lawn = buildLawn({ ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius: 30, renderer: this.mobileRenderer })
+      const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(spec.views) : []
+      const radius = Math.max(30, ...foregrounds.map(([, b]) => Math.hypot(b[0] - centre[0], b[1] - centre[1]) + 9))
+      const lawn = buildLawn({
+        ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
+        renderer: this.mobileRenderer, compact: this.quality.tier === 'low',
+      })
       this.world.add(lawn)
       this.lawnObj = lawn
       this.lodEye.set(1e9, 0, 0)
@@ -390,6 +403,7 @@ export class Engine {
       const planting = {
         ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
+        exteriorViews: spec.views.filter((v) => v.mode === 'orbit'),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
       }
       const veg = await buildVegetation(spec.site, planting)
@@ -581,7 +595,10 @@ export class Engine {
   private disposeBatches(root: THREE.Object3D): void {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
-      if (mesh.isMesh && mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
+      if (mesh.isMesh && mesh.userData.ownsBatchGeometry) {
+        mesh.geometry.dispose()
+        if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
+      }
       if (!isInstanceBatch(o)) return
       if (!o.parent || !isInstanceBatch(o.parent)) o.dispose()
       o.geometry.dispose()
@@ -1123,6 +1140,7 @@ export class Engine {
     this.disposed = true
     this.loadToken++
     cancelAnimationFrame(this.raf)
+    this.timer.dispose()
     window.removeEventListener('resize', this.resize)
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)

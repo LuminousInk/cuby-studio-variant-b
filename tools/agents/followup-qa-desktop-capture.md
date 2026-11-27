@@ -1,0 +1,7 @@
+# Complete desktop-high image capture on a hardware WebGL runner
+
+The matrix in `qa-sweep.md` requires 120 desktop-high viewpoint images. In this worktree's headed software-GL runner, Canyon Modern reached `ready` and submitted the high-tier noon Hero frame. Playwright timed out obtaining the page image after fonts loaded, and the Xvfb-root fallback still showed the loading poster. The native-run frame reported 682 draw calls and 3,009,170 triangles across all passes. Keep this transient count separate from a settled frame and from hardware FPS.
+
+- Reproduce with the production baseline build from `30cd048`, the sandboxed iframe in `tools/view.cjs`, `--q high`, and a hardware WebGL display. Compare with `/tmp/cuby-shots/qa-sweep/before-high-compact.log` and `before-high-native.log` in that directory.
+- Record the first successful visual frame, the shadow/probe pass totals and settled frame time separately. Verify that an action changing the named view or time produces a corresponding fresh image. Capture the matrix and panel states before using it for coverage claims.
+- During photo mode on the same software runner, `three-gpu-pathtracer` emitted WebGLPathTracer and internal Clock deprecation warnings, an older iridescence property warning and an unsupported parallel shader compilation warning. See `/tmp/cuby-shots/qa-sweep/photo-low-verified.log`. Recheck against the photo-mode branch and its pinned Three.js version. Keep the artifact's WebGL/CSP compatibility and verify that rendering and saving a PNG work on a supported phone and desktop.

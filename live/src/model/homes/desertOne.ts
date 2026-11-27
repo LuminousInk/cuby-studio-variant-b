@@ -99,8 +99,9 @@ export const desertOne: HomeSpec = {
       },
     ],
     paths: [
-      { id: 'front-path', pts: [[3.5, 6.14], [3.6, 8.2], [2.9, 10.4], [2.2, 13.2]], width: 1.15, kind: 'gravel' },
-      { id: 'west-path', pts: [[-7.6, 4.04], [-8.4, 6.4], [-9.0, 9.0], [-9.4, 12.0]], width: 0.95, kind: 'gravel' },
+      { id: 'front-path', pts: [[3.5, 6.14], [3.6, 8.2], [2.9, 10.4], [2.2, 13.2], [1.4, 16.1], [1.0, 18.6]], width: 1.15, kind: 'gravel' },
+      { id: 'west-path', pts: [[-7.6, 4.04], [-8.4, 6.4], [-9.0, 9.0], [-9.4, 12.0], [-9.1, 15.8], [-8.3, 18.6]], width: 0.95, kind: 'gravel' },
+      { id: 'arrival-drive', pts: [[-11.5, 18.65], [-5.0, 18.25], [2.9, 18.8], [9.5, 20.1]], width: 3.7, kind: 'gravel' },
     ],
     trees: [
       { species: 'olive', x: -14.5, z: 9.5, scale: 1.0, rot: 40 },
@@ -426,10 +427,10 @@ export const desertOne: HomeSpec = {
   ],
   views: [
     { id: 'front', name: 'Front', mode: 'orbit', pos: [-11.5, 1.65, 15.5], target: [-1.2, 1.9, 1.5], fov: 50 },
-    { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-14.0, 2.1, 8.0], target: [-7.2, 1.5, 1.8], fov: 50 },
+    { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-12.5, 2.45, -2.4], target: [-7.6, 1.45, 1.15], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [15, 15, 21], target: [0, 0.8, 0], fov: 45 },
     { id: 'living', name: 'Living', mode: 'walk', pos: [-0.22, E + 1.6, 1.70], target: [-2.65, E + 1.05, -0.55], fov: 65 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-4.95, E + 1.6, 0.85], target: [-3.4, E + 0.7, -2.9], fov: 62 },
-    { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [2.85, E + 1.6, 1.83], target: [4.7, E + 0.75, -2.4], fov: 62 },
+    { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [3.55, E + 1.6, 0.05], target: [4.09, E + 0.99, -1.58], fov: 62 },
   ],
 }

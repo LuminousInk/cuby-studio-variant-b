@@ -38,7 +38,7 @@ export function GestureHints({ mode, touch, visible, used }: {
   const reduced = useReducedMotion()
   const hints = mode === 'orbit'
     ? [{ id: 'orbit', label: 'Drag to orbit', Icon: IconOrbit }, { id: 'zoom', label: touch ? 'Pinch to zoom' : 'Scroll to zoom', Icon: IconZoom }] as const
-    : mode === 'walk' ? [{ id: 'walk', label: touch ? 'Tap the floor to walk' : 'Click the floor to walk', Icon: IconWalk }] as const : []
+    : mode === 'walk' ? [{ id: 'walk', label: touch ? 'Tap to walk · Drag from lower left' : 'Click the floor to walk', Icon: IconWalk }] as const : []
   return (
     <div className="hint" aria-live="polite">
       <AnimatePresence>

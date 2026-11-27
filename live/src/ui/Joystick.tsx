@@ -1,35 +1,80 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { RefObject } from 'react'
 
-/** Thumb stick for walking on touch screens. Reports x (strafe) and y (forward) in -1..1. */
-export function Joystick({ onChange }: { onChange: (x: number, y: number) => void }) {
-  const base = useRef<HTMLDivElement>(null)
-  const [knob, setKnob] = useState({ x: 0, y: 0, on: false })
-  const id = useRef<number | null>(null)
-  const R = 46
+const radius = 31
+const deadZone = 7
 
-  useEffect(() => () => onChange(0, 0), [onChange])
+interface Stick {
+  x: number
+  y: number
+  dx: number
+  dy: number
+}
 
-  const move = (cx: number, cy: number) => {
-    const r = base.current!.getBoundingClientRect()
-    let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2)
-    const d = Math.hypot(dx, dy)
-    if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R }
-    setKnob({ x: dx, y: dy, on: true })
-    // gentle response curve: precise near the centre, fast at the rim
-    const k = (v: number) => Math.sign(v) * Math.pow(Math.abs(v) / R, 1.4)
-    onChange(k(dx), -k(dy))
-  }
+/** A lower-left touch arms the stick. A quick tap there still goes to the walk navigator. */
+export function Joystick({ canvas, onChange }: {
+  canvas: RefObject<HTMLCanvasElement | null>
+  onChange: (x: number, y: number) => void
+}) {
+  const [stick, setStick] = useState<Stick | null>(null)
+
+  useEffect(() => {
+    const stage = canvas.current
+    if (!stage) return
+    let active: { id: number; x: number; y: number } | null = null
+
+    const release = () => {
+      active = null
+      setStick(null)
+      onChange(0, 0)
+    }
+    const down = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      if (!event.isPrimary) {
+        if (active) release()
+        return
+      }
+      const rect = stage.getBoundingClientRect()
+      const { clientX: x, clientY: y } = event
+      if (x > rect.left + rect.width * 0.42 || y < rect.top + rect.height * 0.6) return
+      active = { id: event.pointerId, x, y }
+      setStick({ x, y, dx: 0, dy: 0 })
+    }
+    const move = (event: PointerEvent) => {
+      if (active?.id !== event.pointerId) return
+      event.preventDefault()
+      const dx = event.clientX - active.x
+      const dy = event.clientY - active.y
+      const distance = Math.hypot(dx, dy)
+      const travel = Math.min(radius, Math.max(0, distance - deadZone))
+      const scale = distance > 0 ? travel / distance : 0
+      const strength = Math.pow(travel / radius, 1.4)
+      setStick({ x: active.x, y: active.y, dx: dx * scale, dy: dy * scale })
+      onChange(distance ? dx / distance * strength : 0, distance ? -dy / distance * strength : 0)
+    }
+    const up = (event: PointerEvent) => {
+      if (active?.id === event.pointerId) release()
+    }
+
+    stage.addEventListener('pointerdown', down, true)
+    stage.addEventListener('pointermove', move, true)
+    stage.addEventListener('pointerup', up, true)
+    stage.addEventListener('pointercancel', up, true)
+    stage.addEventListener('lostpointercapture', up, true)
+    return () => {
+      stage.removeEventListener('pointerdown', down, true)
+      stage.removeEventListener('pointermove', move, true)
+      stage.removeEventListener('pointerup', up, true)
+      stage.removeEventListener('pointercancel', up, true)
+      stage.removeEventListener('lostpointercapture', up, true)
+      onChange(0, 0)
+    }
+  }, [canvas, onChange])
+
+  if (!stick) return null
   return (
-    <div
-      ref={base}
-      className={`joystick ${knob.on ? 'on' : ''}`}
-      onPointerDown={(e) => { e.stopPropagation(); id.current = e.pointerId; (e.target as HTMLElement).setPointerCapture(e.pointerId); move(e.clientX, e.clientY) }}
-      onPointerMove={(e) => { if (id.current === e.pointerId) move(e.clientX, e.clientY) }}
-      onPointerUp={(e) => { if (id.current === e.pointerId) { id.current = null; setKnob({ x: 0, y: 0, on: false }); onChange(0, 0) } }}
-      onPointerCancel={() => { id.current = null; setKnob({ x: 0, y: 0, on: false }); onChange(0, 0) }}
-      aria-label="Move"
-    >
-      <i style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+    <div className="joystick" style={{ left: stick.x, top: stick.y }} aria-hidden>
+      <i style={{ transform: `translate(${stick.dx}px, ${stick.dy}px)` }} />
     </div>
   )
 }

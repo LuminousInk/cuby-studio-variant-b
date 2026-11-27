@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { HomeSpec } from '../model/spec'
+import { segmentDistance } from '../landscape/groundMaterial'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from './quality'
 
@@ -32,10 +33,12 @@ export class LandscapeLights extends THREE.Group {
         const [ax, az] = path.pts[i - 1]
         const dx = path.pts[i][0] - ax, dz = path.pts[i][1] - az
         const length = Math.hypot(dx, dz)
-        const edge = path.width * 0.5 + 0.17
+        const edge = path.width * 0.5 + 0.25
         for (; along < length; along += 3.1) {
           const cx = ax + dx * along / length, cz = az + dz * along / length
           const x = cx - dz / length * edge, z = cz + dx / length * edge
+          if (spec.site.paths?.some((p) => p.pts.some((b, j) =>
+            j > 0 && segmentDistance(x, z, p.pts[j - 1], b) < p.width * 0.5 + 0.14))) continue
           const y = ground(x, z)
           paths.push({
             position: new THREE.Vector3(x, y + 0.33, z), size: new THREE.Vector3(0.09, 0.38, 0.09),

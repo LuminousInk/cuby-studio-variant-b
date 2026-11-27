@@ -615,7 +615,7 @@ export const aspen: HomeSpec = {
     { id: 'dl-entry', kind: 'downlight', pos: [1.02, 4.4, -9.8] },
   ],
   views: [
-    { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-13, 2.2, 36], target: [-4.2, 0.45, 4.2], fov: 47 },
+    { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-13, 2.2, 36], target: [-4.2, 0.45, 4.2], fov: 47, fitHouseInPortrait: true },
     { id: 'front', name: 'Entry', mode: 'orbit', pos: [7.5, 4.2, -40], target: [2.0, 1.75, -8.2], fov: 51 },
     { id: 'deckview', name: 'Deck', mode: 'orbit', pos: [19, 5.8, 29], target: [-0.9, 0.5, 5.0], fov: 48 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23.5, 30, -36], target: [-0.8, 0.5, 9.0], fov: 57 },
