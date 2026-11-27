@@ -336,9 +336,9 @@
    },
    "concrete": {
     "meshes": 2,
-    "tris": 18432,
-    "verts": 55296,
-    "checksum": -1061006.2210000001
+    "tris": 1986,
+    "verts": 1184,
+    "checksum": -23734.54
    },
    "ocean": {
     "meshes": 1,
@@ -348,9 +348,9 @@
    },
    "pavers": {
     "meshes": 3,
-    "tris": 3412,
-    "verts": 10236,
-    "checksum": -194617.237
+    "tris": 2730,
+    "verts": 7012,
+    "checksum": -185628.317
    }
   },
   "bounds": [

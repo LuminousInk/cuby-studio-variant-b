@@ -223,9 +223,9 @@
   "byMat": {
    "MeshStandardMaterial": {
     "meshes": 8,
-    "tris": 12544,
-    "verts": 30041,
-    "checksum": 47820.835
+    "tris": 12134,
+    "verts": 28273,
+    "checksum": 11801.177
    },
    "ocean": {
     "meshes": 1,

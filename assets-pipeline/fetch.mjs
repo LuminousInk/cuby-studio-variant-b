@@ -60,6 +60,9 @@ export const TEXTURES = {
   linen: ['ph', 'rough_linen', 1024],
   jute: ['acg', 'Carpet016', 1024],
   grass: ['acg', 'Grass004', 2048],
+  coastal_turf: ['acg', 'Grass004', 1024, { arm: false }],
+  coastal_dry: ['ph', 'grass_ground', 1024, { colorOnly: true }],
+  coastal_rock: ['ph', 'rock_06', 1024, { colorOnly: true }],
   leather: ['acg', 'Leather037', 1024],
   desert_ground: ['ph', 'dry_ground_rocks', 2048],
   sandy_gravel: ['ph', 'sandy_gravel', 1024],
@@ -114,13 +117,15 @@ async function buildArm({ arm, rough, ao, metal }, size) {
 }
 
 async function doTexture(key) {
-  const [src, id, size] = TEXTURES[key]
+  const [src, id, size, opts] = TEXTURES[key]
   const maps = src === 'ph' ? await phTextureMaps(id) : await acgTextureMaps(id)
   const dir = join(OUT, 'tex', key)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'color.webp'), await sharp(await load(maps.color)).resize(size, size).webp({ quality: 86 }).toBuffer())
-  if (maps.normal) await writeFile(join(dir, 'normal.webp'), await sharp(await load(maps.normal)).resize(size, size).webp({ quality: 92 }).toBuffer())
-  await writeFile(join(dir, 'arm.webp'), await buildArm(maps, size))
+  if (!opts?.colorOnly) {
+    if (maps.normal) await writeFile(join(dir, 'normal.webp'), await sharp(await load(maps.normal)).resize(size, size).webp({ quality: 92 }).toBuffer())
+    if (opts?.arm !== false) await writeFile(join(dir, 'arm.webp'), await buildArm(maps, size))
+  }
   console.log('tex', key, id)
 }
 
@@ -140,6 +145,8 @@ export const MODELS = {
   shrub_b: ['shrub_02', 512, 0.5],
   shrub_c: ['shrub_04', 512, 0.5],
   moss: ['moss_01', 512, 0.6],
+  coastal_boulder: ['namaqualand_boulder_03', 512, 0.025, 0.02],
+  coastal_outcrop: ['rock_face_02', 512, 0.018, 0.018],
   sofa_a: ['sofa_02', 1024, 0.7],
   sofa_b: ['sofa_03', 1024, 0.7],
   armchair_a: ['ArmChair_01', 1024, 0.7],
