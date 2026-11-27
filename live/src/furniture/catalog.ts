@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { FloorFurniture } from './contactShadows'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
+import { INTERIOR_PALETTES, METAL_FINISHES, pbr } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
@@ -33,7 +34,8 @@ for (const mod of Object.values(modules)) {
 
 export function furnitureTypes(): string[] { return [...generators.keys()].sort() }
 
-export interface CatalogEntry { type: string; label: string; group: 'Living' | 'Kitchen' | 'Dining' | 'Bedroom' | 'Bath' | 'Outdoor' | 'Decor' | 'Lighting'; p?: Params }
+export const CATALOG_GROUPS = ['Living', 'Dining', 'Bedroom', 'Office', 'Kitchen', 'Bath', 'Outdoor', 'Decor'] as const
+export interface CatalogEntry { type: string; label: string; group: typeof CATALOG_GROUPS[number]; p?: Params }
 
 /** what the editor offers in its "add furniture" palette */
 export const CATALOG: CatalogEntry[] = [
@@ -44,13 +46,93 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'kitchenRun', label: 'Kitchen run', group: 'Kitchen' }, { type: 'island', label: 'Island', group: 'Kitchen' }, { type: 'barStool', label: 'Counter stool', group: 'Kitchen' },
   { type: 'diningSet', label: 'Dining set', group: 'Dining' }, { type: 'diningTable', label: 'Dining table', group: 'Dining' }, { type: 'diningChair', label: 'Dining chair', group: 'Dining' },
   { type: 'bed', label: 'Bed', group: 'Bedroom', p: { size: 'queen' } }, { type: 'nightstand', label: 'Nightstand', group: 'Bedroom' }, { type: 'dresser', label: 'Dresser', group: 'Bedroom' },
-  { type: 'bench', label: 'Bench', group: 'Bedroom' }, { type: 'desk', label: 'Desk', group: 'Bedroom' }, { type: 'wardrobe', label: 'Wardrobe', group: 'Bedroom' },
+  { type: 'bench', label: 'Bench', group: 'Bedroom' }, { type: 'wardrobe', label: 'Wardrobe', group: 'Bedroom' },
+  { type: 'desk', label: 'Writing desk', group: 'Office' },
   { type: 'vanity', label: 'Vanity', group: 'Bath' }, { type: 'toilet', label: 'Toilet', group: 'Bath' }, { type: 'tub', label: 'Freestanding tub', group: 'Bath' }, { type: 'shower', label: 'Shower', group: 'Bath' },
   { type: 'outdoorSofa', label: 'Outdoor sofa', group: 'Outdoor' }, { type: 'outdoorChair', label: 'Outdoor chair', group: 'Outdoor' },
   { type: 'outdoorCoffeeTable', label: 'Outdoor table', group: 'Outdoor' }, { type: 'planterUrn', label: 'Planter', group: 'Outdoor' },
   { type: 'plantPot', label: 'Indoor plant', group: 'Decor' }, { type: 'art', label: 'Artwork', group: 'Decor' }, { type: 'vase', label: 'Vase', group: 'Decor' },
-  { type: 'floorLamp', label: 'Floor lamp', group: 'Lighting' }, { type: 'tableLamp', label: 'Table lamp', group: 'Lighting' }, { type: 'pendant', label: 'Pendant', group: 'Lighting' },
+  { type: 'floorLamp', label: 'Floor lamp', group: 'Decor' }, { type: 'tableLamp', label: 'Table lamp', group: 'Decor' }, { type: 'pendant', label: 'Pendant', group: 'Decor' },
 ]
+
+export type FinishKind = 'fabric' | 'wood' | 'metal'
+export const ITEM_FINISHES: Record<FinishKind, Record<string, { label: string; color: string }>> = {
+  fabric: {
+    linen: { label: 'Linen', color: INTERIOR_PALETTES['light-oak'].fabric },
+    olive: { label: 'Olive', color: INTERIOR_PALETTES['light-oak'].fabricAccent },
+    clay: { label: 'Clay', color: INTERIOR_PALETTES.walnut.fabricAccent },
+    slate: { label: 'Slate', color: INTERIOR_PALETTES.ash.fabricAccent },
+  },
+  wood: Object.fromEntries(Object.entries(INTERIOR_PALETTES).map(([key, palette]) =>
+    [key, { label: key === 'light-oak' ? 'Light Oak' : key === 'walnut' ? 'Walnut' : 'Ash', color: palette.cabinetTint }])),
+  metal: METAL_FINISHES,
+}
+const finishKeys = {
+  fabric: ['fabric', 'fabricAccent', 'linen', 'leather', 'rug', 'lampShade'],
+  wood: ['wood', 'woodDark', 'cabinet'],
+  metal: ['brass', 'blackMetal', 'chrome', 'stainless'],
+} satisfies Record<FinishKind, (keyof FurnMats)[]>
+const finishKinds = Object.keys(finishKeys) as FinishKind[]
+
+// The scanned materials use their own UVs. Map the known furniture surfaces by model and material.
+const scannedFinishes: Record<string, Record<string, FinishKind>> = {
+  f_sofa: { sofa_02: 'fabric' },
+  f_armchair: { modern_arm_chair_01_legs: 'wood', modern_arm_chair_01_pillow: 'fabric' },
+  f_coffeeTable: { modern_coffee_table_01: 'wood' },
+  f_diningChair: { dining_chair_02: 'wood' },
+  f_diningTable: { round_wooden_table_01: 'wood' },
+  f_nightstand: { side_table_01: 'wood' },
+  f_barStool: { metal_stool_01: 'metal' },
+  f_outdoorChair: { outdoor_table_chair_set_01_chair: 'metal' },
+}
+
+export function itemFinishKinds(it: FurnitureItem, proceduralNames: ReadonlySet<string>): FinishKind[] {
+  const scan = assetsOn ? ASSET_MODELS[it.type]?.[0] : undefined
+  if (scan) return [...new Set(Object.values(scannedFinishes[scan.key] ?? {}))]
+  return finishKinds.filter((kind) => finishKeys[kind].some((name) => proceduralNames.has(name)))
+}
+
+const materialVariants = new WeakMap<THREE.Material, Map<string, THREE.MeshStandardMaterial>>()
+function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, scanned = false): THREE.Material {
+  if (!(source instanceof THREE.MeshStandardMaterial) || typeof key !== 'string' || !Object.hasOwn(ITEM_FINISHES[kind], key)) return source
+  const option = ITEM_FINISHES[kind][key]
+  let variants = materialVariants.get(source)
+  if (!variants) materialVariants.set(source, variants = new Map())
+  const id = `${kind}:${key}:${scanned}`
+  let mat = variants.get(id)
+  if (mat) return mat
+  mat = source.clone()
+  mat.color.set(option.color)
+  if (kind === 'wood' && !scanned) {
+    const maps = pbr(INTERIOR_PALETTES[key].cabinet)
+    mat.map = maps.map
+    mat.normalMap = maps.normalMap
+    mat.aoMap = maps.aoMap
+    mat.roughnessMap = maps.roughnessMap
+    maps.dispose()
+  }
+  if (scanned) {
+    // Keep the scan's normal and occlusion detail with the new surface colour.
+    mat.map = null
+    mat.aoMap ??= source.roughnessMap
+  }
+  if (kind === 'metal') {
+    mat.roughnessMap = mat.metalnessMap = null
+    mat.roughness = METAL_FINISHES[key].rough
+    mat.metalness = METAL_FINISHES[key].metal
+  }
+  variants.set(id, mat)
+  return mat
+}
+
+function furnitureMaterials(it: FurnitureItem, base: FurnMats): FurnMats {
+  if (!finishKinds.some((kind) => it.p?.[`${kind}Finish`])) return base
+  const mats = { ...base }
+  for (const kind of finishKinds) for (const key of finishKeys[kind]) {
+    mats[key] = itemMaterial(base[key], kind, it.p?.[`${kind}Finish`])
+  }
+  return mats
+}
 
 export function makeItem(type: string, p: Params, m: FurnMats, tier: Quality['tier'] = 'high'): THREE.Group | null {
   const g = generators.get(type)
@@ -326,7 +408,7 @@ function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, fro
   return wrap
 }
 
-async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']): Promise<THREE.Object3D | null> {
+export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']): Promise<THREE.Object3D | null> {
   const lod = tier === 'low' && SMALL_LOD.has(it.type) ? 15 : tier === 'low' || tier === 'medium' ? 50 : undefined
   if (it.type.startsWith('model:')) {
     try {
@@ -337,7 +419,7 @@ async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']
     } catch { return null }
   }
   const p = it.type === 'art' ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`) } : it.p ?? {}
-  const proc = makeItem(it.type, p, m, tier)
+  const proc = makeItem(it.type, p, furnitureMaterials(it, m), tier)
   const options = assetsOn ? ASSET_MODELS[it.type] : undefined
   if (!proc || !options?.length) return proc
   const pick = options[hashId(it.id) % options.length]
@@ -351,7 +433,18 @@ async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']
         }
       })
     }
-    return fitModel(model, proc, it.type, pick.front)
+    const surfaces = scannedFinishes[pick.key]
+    if (surfaces && it.p) model.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      const finish = (material: THREE.Material) => {
+        const kind = surfaces[material.name]
+        return kind ? itemMaterial(material, kind, it.p?.[`${kind}Finish`], true) : material
+      }
+      node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material)
+    })
+    const fitted = fitModel(model, proc, it.type, pick.front)
+    if (fitted !== proc) proc.traverse((node) => { if (node instanceof THREE.Mesh) node.geometry.dispose() })
+    return fitted
   } catch { return proc }
 }
 

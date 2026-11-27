@@ -2,6 +2,7 @@ import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, V2 } from '../mod
 import type { WallFrame } from '../builder/walls'
 import type { ItemBounds } from '../model/lint'
 import { pointInPoly } from '../builder/geo'
+import { ITEM_FINISHES } from '../furniture/catalog'
 import { authoredWallId, distance, feetInches, lerp, offset, roomGeometry, visibleOpenings } from './planGeometry'
 import type { facadeDimensions } from './planGeometry'
 
@@ -75,7 +76,11 @@ function drawFurniture(ctx: Ctx, { item, box }: PlanItem, u: number, selected: b
   ctx.translate(item.x, item.z)
   ctx.rotate(-(item.rot ?? 0) * Math.PI / 180)
   ctx.translate(box.min[0], box.min[2])
-  ctx.fillStyle = collision ? '#ffab852e' : selected ? '#f5cf922c' : '#bccbd319'
+  const finish = (['fabric', 'wood', 'metal'] as const).flatMap((kind) => {
+    const key = item.p?.[`${kind}Finish`]
+    return typeof key === 'string' && Object.hasOwn(ITEM_FINISHES[kind], key) ? [ITEM_FINISHES[kind][key].color] : []
+  })[0]
+  ctx.fillStyle = collision ? '#ffab852e' : finish ? `${finish}${selected ? '80' : '54'}` : selected ? '#f5cf922c' : '#bccbd319'
   ctx.strokeStyle = collision ? warning : selected ? accent : '#c7d5d9a1'
   ctx.lineWidth = (selected ? 1.5 : 0.78) * u
   const type = item.type.toLowerCase()
@@ -230,11 +235,12 @@ export interface Drawing {
   end: V2 | null
   opening: { wallId: string; at: number; width: number } | null
   collision: boolean
+  ghosts: (PlanItem & { warning: boolean })[]
   roof: boolean
 }
 
 export function drawPlan(ctx: Ctx, data: Drawing) {
-  const { spec, level, rooms, items, frames, dimensions, wallIds, selection, hover, view, width, height, chain, end, opening, collision, roof } = data
+  const { spec, level, rooms, items, frames, dimensions, wallIds, selection, hover, view, width, height, chain, end, opening, collision, roof, ghosts } = data
   const { x, y, scale } = view
   const u = 1 / scale
   const selected = (kind: Selection['kind'], id: string) => selection?.kind === kind && selection.id === id
@@ -278,6 +284,7 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     ctx.fill()
   }
   for (const f of items) drawFurniture(ctx, f, u, selected('furniture', f.item.id), collision && selected('furniture', f.item.id))
+  for (const ghost of ghosts) drawFurniture(ctx, ghost, u, true, ghost.warning)
   for (const s of spec.levels[index - 1]?.stairs ?? []) {
     stair(ctx, s.to, s.from, s.width, Math.max(1, Math.round((level.elevation - spec.levels[index - 1].elevation) / 0.175)), u, true)
   }

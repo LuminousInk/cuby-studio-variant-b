@@ -1,12 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useIsPresent } from 'motion/react'
 import type { Engine } from '../engine/Engine'
-import type { CladdingZone, FloorZone, HomeSpec, OpeningSpec, RoomKind } from '../model/spec'
-import { CATALOG } from '../furniture/catalog'
+import { assetUrl, INTERIOR_PALETTES } from '../engine/materials'
+import type { CladdingZone, FloorZone, FurnitureItem, HomeSpec, OpeningSpec, RoomKind, V2 } from '../model/spec'
+import { ITEM_FINISHES, itemFinishKinds } from '../furniture/catalog'
+import type { CatalogEntry } from '../furniture/catalog'
+import { SURFACE_ITEMS } from '../model/lint'
+import { roomOfPoint } from '../layout/room'
+import { WALL_HUNG } from '../furniture/snap'
 import { IconClose, IconEdit } from '../ui/icons'
 import { PlanCanvas, type Selection, type Tool } from './PlanCanvas'
 import { furnitureBounds } from './furnitureBounds'
+import { FurnitureCatalog } from './FurnitureCatalog'
+import { ModelFurnitureControls } from './ModelFurnitureControls'
+import { catalogName, floorHit, focusModel, furnishRoom, pickFurniture, placementContext, stageRay } from './furnitureEditing'
+import type { FurniturePreview, FurnitureTarget, PlanTarget } from './furnitureEditing'
 import { feetInches } from './planGeometry'
 import {
   History, addFurniture, clone, deleteFurniture, deleteOpening, deleteWall, level, splitWall, updateFurniture, updateOpening, updateRoof, updateRoom, updateWall, wallLength,
@@ -23,8 +32,8 @@ const CLADDINGS: CladdingZone[] = ['siding', 'board', 'metal', 'stucco', 'stone'
 const FLOORS: FloorZone[] = ['wood', 'tile', 'stone', 'concrete', 'carpet']
 const ROOM_KINDS: RoomKind[] = ['living', 'kitchen', 'dining', 'bed', 'bath', 'hall', 'closet', 'garage', 'office', 'laundry', 'gym', 'entry']
 const OPENING_KINDS: OpeningSpec['kind'][] = ['window', 'slider', 'door', 'pivot', 'garage', 'opening']
-const FURNITURE_GROUPS = ['Living', 'Kitchen', 'Dining', 'Bedroom', 'Bath', 'Outdoor', 'Decor', 'Lighting'] as const
 const ROOF_DIR_LABEL: Record<string, string> = { n: 'back', s: 'front', e: 'right', w: 'left', ns: 'ridge front–back', ew: 'ridge side–side' }
+const NO_FURNITURE: FurnitureItem[] = []
 
 export function EditorPanel({ engine, home, showModel, onToggleView, onClose, onToast }: {
   engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void
@@ -36,9 +45,16 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   const [levelId, setLevelId] = useState(initial.levels[0].id)
   const present = useIsPresent()
   const [tool, setTool] = useState<Tool>('select')
-  const [ftype, setFtype] = useState<string>('sofa')
+  const [armed, setArmed] = useState<CatalogEntry | null>(null)
+  const [ghost, setGhost] = useState<FurniturePreview | null>(null)
+  const planTarget = useRef<PlanTarget>(null)
+  const planFocus = useRef<(roomId: string) => void>(null)
+  const editorTop = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<Selection | null>(null)
   const [tab, setTab] = useState<Tab>('layout')
+  const [canvasExpanded, setCanvasExpanded] = useState(false)
+  const [proposal, setProposal] = useState<{ spec: HomeSpec; added: FurnitureItem[]; requested: number } | null>(null)
+  const [furnishMessage, setFurnishMessage] = useState('')
   const rebuildTimer = useRef(0)
   const enginePreview = useRef<HomeSpec | null>(null)
   const bounds = useMemo(() => furnitureBounds(engine.lib.furn()), [engine])
@@ -54,6 +70,8 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
 
   const apply = useCallback((next: HomeSpec) => {
     enginePreview.current = null
+    setProposal(null)
+    setFurnishMessage('')
     history.current.push(next)
     setSpec(next)
     rebuild(next, true)
@@ -67,6 +85,10 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
 
   const restore = useCallback((s: HomeSpec) => {
     enginePreview.current = null
+    setProposal(null)
+    setFurnishMessage('')
+    setArmed(null)
+    setGhost(null)
     setSpec(s)
     setLevelId((id) => s.levels.some((l) => l.id === id) ? id : s.levels[0].id)
     setTool('select')
@@ -100,6 +122,145 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   }, [engine, home.id, rebuild, present])
 
   const L = level(spec, levelId)
+  const ctx = useMemo(() => placementContext(spec, L, bounds, engine), [spec, L, bounds, engine])
+  const selectedRoom = sel?.kind === 'room' ? L.rooms.find((room) => room.id === sel.id) : undefined
+  const selectedPiece = sel?.kind === 'furniture' ? ctx.items.find(({ item }) => item.id === sel.id) : undefined
+  const selectedHint = selectedPiece && showModel ? ctx.inspect(selectedPiece.item) : undefined
+  const activeEntry = tool === 'furniture' ? armed : null
+
+  useLayoutEffect(() => {
+    const top = editorTop.current
+    const viewer = engine.canvas.parentElement
+    if (!showModel || !present || !top || !viewer) return
+    const fitStage = () => viewer.style.setProperty('--editor-model-top', `calc(var(--safe-t) + ${56 + top.offsetHeight + 6}px)`)
+    const observer = new ResizeObserver(fitStage)
+    fitStage()
+    observer.observe(top)
+    return () => {
+      observer.disconnect()
+      viewer.style.removeProperty('--editor-model-top')
+    }
+  }, [engine, present, showModel])
+
+  useLayoutEffect(() => {
+    if (!showModel || !present) return
+    const snapshot = engine.nav.snapshot()
+    const planLevel = engine.activePlanLevel
+    const editingPlan = engine.nav.editingPlan
+    engine.setEditingPlan(true)
+    const frame = requestAnimationFrame(() => {
+      engine.resize()
+      const current = history.current.current
+      const floor = level(current, levelId)
+      const room = selectedRoom ?? (selectedPiece && roomOfPoint(floor, selectedPiece.item.x, selectedPiece.item.z, selectedPiece.item.type))
+      focusModel(engine, floor, room)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      engine.setEditingPlan(editingPlan)
+      if (planLevel) engine.setPlanLevel(planLevel)
+      engine.nav.restore(snapshot)
+    }
+    // Entering or leaving the 3D workspace owns the camera. Changing selections doesn't reset the user's view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engine, showModel, present])
+
+  const cancelProposal = useCallback(() => {
+    if (proposal) preview(null)
+    setProposal(null)
+    setFurnishMessage('')
+  }, [preview, proposal])
+
+  const select = (selection: Selection | null) => {
+    if (selection?.id !== sel?.id || selection?.kind !== sel?.kind) {
+      cancelProposal()
+      setRoomName(null)
+    }
+    if (selection) setCanvasExpanded(false)
+    if (selection?.kind === 'room' && tab === 'furniture') setTab('layout')
+    setSel(selection)
+  }
+
+  const changeTool = (next: Tool) => {
+    setTool(next)
+    if (next !== 'furniture') { setArmed(null); setGhost(null) }
+  }
+
+  useEffect(() => {
+    if (!present || (!activeEntry && !proposal)) return
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      cancelProposal()
+      setTool('select')
+      setArmed(null)
+      setGhost(null)
+    }
+    window.addEventListener('keydown', escape, true)
+    return () => window.removeEventListener('keydown', escape, true)
+  }, [activeEntry, cancelProposal, present, proposal])
+
+  const chooseRoom = (id: string) => {
+    const room = L.rooms.find((r) => r.id === id)
+    select(room ? { kind: 'room', id } : null)
+    changeTool('select')
+    setTab('layout')
+    if (room) {
+      if (showModel) focusModel(engine, L, room)
+      else requestAnimationFrame(() => requestAnimationFrame(() => planFocus.current?.(id)))
+    }
+  }
+
+  const furnish = () => {
+    if (!selectedRoom) return
+    const result = furnishRoom(spec, L, selectedRoom, bounds, engine)
+    if (!result.spec) { setFurnishMessage(result.message); return }
+    setFurnishMessage('')
+    setProposal(result)
+    preview(result.spec)
+  }
+
+  const place = (entry: CatalogEntry, target: FurnitureTarget | null, commit: boolean) => {
+    const candidate = target ? ctx.place(entry, target) : null
+    if (!commit) { setGhost(candidate); return }
+    setGhost(null)
+    if (!candidate) return
+    if (!candidate.valid) { onToast(candidate.hint); return }
+    const next = addFurniture(spec, candidate.item)
+    apply(next.spec)
+    setCanvasExpanded(false)
+    setSel({ kind: 'furniture', id: next.id })
+    setTool('select')
+    setArmed(null)
+  }
+
+  const modelTarget = (entry: CatalogEntry | null, x: number, y: number) => {
+    const ray = stageRay(engine, x, y)
+    if (entry && SURFACE_ITEMS.has(entry.type)) {
+      const support = pickFurniture(ray, ctx)
+      if (support) return { point: [support.point.x, support.point.z] as V2 }
+    }
+    return floorHit(ray, spec, L)
+  }
+
+  const catalogPoint = (entry: CatalogEntry, x: number, y: number, commit: boolean) => {
+    const target = showModel
+      ? document.elementFromPoint(x, y) === engine.canvas ? modelTarget(entry, x, y) : null
+      : planTarget.current?.(x, y) ?? null
+    place(entry, target, commit)
+  }
+
+  const modelTap = (x: number, y: number) => {
+    if (activeEntry) { place(activeEntry, modelTarget(activeEntry, x, y), true); return }
+    const ray = stageRay(engine, x, y)
+    const picked = pickFurniture(ray, ctx)
+    if (picked) { select({ kind: 'furniture', id: picked.item.id }); setTab('furniture'); return }
+    const floor = floorHit(ray, spec, L)
+    const room = floor && roomOfPoint(L, ...floor.point, '')
+    select(room ? { kind: 'room', id: room.id } : null)
+    if (room) setTab('layout')
+  }
 
   const del = useCallback(() => {
     if (!sel) return
@@ -110,8 +271,8 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   }, [sel, spec, levelId, apply])
 
   const rotate = (degrees: number) => {
-    const f = sel?.kind === 'furniture' ? spec.furniture?.find(({ id }) => id === sel.id) : undefined
-    if (f) apply(updateFurniture(spec, f.id, { rot: (((f.rot ?? 0) + degrees) % 360 + 360) % 360 }))
+    const f = selectedPiece?.item
+    if (f) apply(updateFurniture(spec, f.id, { x: f.x, z: f.z, rot: (((f.rot ?? 0) + degrees) % 360 + 360) % 360 }))
   }
 
   const save = () => { setOverride(spec); onToast('Saved on this device — reopening this home shows your version') }
@@ -202,7 +363,17 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
       if (!r) return null
       return (
         <div className="ed-props">
-          <div className="ed-title">Room</div>
+          <div className="ed-room-heading">
+            <div className="ed-title">{r.name}</div>
+            {!proposal && <button className="ed-primary" onClick={furnish}>Furnish room</button>}
+          </div>
+          {proposal && <div className="ed-proposal" aria-label="Room furnishing preview">
+            <p role="status"><strong>Layout preview</strong><span>{proposal.added.length === proposal.requested
+              ? `${proposal.added.length} suggested pieces` : `${proposal.added.length} of ${proposal.requested} suggested pieces fit`}</span></p>
+            <button onClick={cancelProposal}>Cancel</button>
+            <button className="ed-primary" onClick={() => apply(proposal.spec)}>Apply layout</button>
+          </div>}
+          {furnishMessage && <p className="ed-hint" role="status">{furnishMessage}</p>}
           <Row label="Name"><input value={roomName ?? r.name} onChange={(e) => setRoomName(e.target.value)} onBlur={() => { if (roomName !== null && roomName !== r.name) apply(updateRoom(spec, levelId, r.id, { name: roomName })); setRoomName(null) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /></Row>
           <Row label="Use"><select value={r.kind} onChange={(e) => apply(updateRoom(spec, levelId, r.id, { kind: e.target.value as RoomKind }))}>{ROOM_KINDS.map((k) => <option key={k}>{k}</option>)}</select></Row>
           <Row label="Floor"><select value={r.floor ?? 'wood'} onChange={(e) => apply(updateRoom(spec, levelId, r.id, { floor: e.target.value as FloorZone }))}>{FLOORS.map((k) => <option key={k}>{k}</option>)}</select></Row>
@@ -216,19 +387,39 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
       const len = typeof f.p?.len === 'number' ? f.p.len : null
       return (
         <div className="ed-props">
-          <div className="ed-title">{CATALOG.find((c) => c.type === f.type)?.label ?? f.type}</div>
-          <div className="ed-buttons">
-            <button onClick={() => rotate(-90)}>⟲ 90°</button><button onClick={() => rotate(-15)}>⟲ 15°</button>
-            <button onClick={() => rotate(15)}>15° ⟳</button><button onClick={() => rotate(90)}>90° ⟳</button>
+          <div className="ed-piece-heading">
+            <div className="ed-title">{catalogName(f.type)}</div>
+            <button onClick={() => { select(null); setTab('furniture'); changeTool('select') }}>Browse catalog</button>
+          </div>
+          <div className="ed-finishes" aria-label="Furniture finishes">
+            {itemFinishKinds(f, bounds.surfaces(f)).map((kind) => <div className="ed-finish" key={kind} role="group" aria-label={kind + ' finish'}>
+              <span>{kind}</span>
+              <div>
+                <button aria-pressed={!f.p?.[`${kind}Finish`]} onClick={() => apply(updateFurniture(spec, f.id, { p: { [`${kind}Finish`]: '' } }))}>Original</button>
+                {Object.entries(ITEM_FINISHES[kind]).map(([key, option]) => {
+                  const tex = kind === 'fabric' ? 'fabric_weave' : kind === 'wood' ? INTERIOR_PALETTES[key].cabinet : null
+                  return <button key={key} aria-pressed={f.p?.[`${kind}Finish`] === key} onClick={() => apply(updateFurniture(spec, f.id, { p: { [`${kind}Finish`]: key } }))}>
+                    <i style={{ backgroundColor: option.color, backgroundImage: tex ? `url("${assetUrl(`tex/${tex}/color.webp`)}")` : undefined }} />{option.label}
+                  </button>
+                })}
+              </div>
+            </div>)}
+          </div>
+          {selectedHint?.warning && <p className="ed-hint ed-clearance" role="status">{selectedHint.hint}</p>}
+          <div className="ed-buttons ed-piece-actions">
+            {!WALL_HUNG.has(f.type) && <>
+              <button aria-label="Rotate counterclockwise 90 degrees" onClick={() => rotate(-90)}>↶ 90°</button>
+              <button aria-label="Rotate counterclockwise 15 degrees" onClick={() => rotate(-15)}>↶ 15°</button>
+              <button aria-label="Rotate clockwise 15 degrees" onClick={() => rotate(15)}>15° ↷</button>
+              <button aria-label="Rotate clockwise 90 degrees" onClick={() => rotate(90)}>90° ↷</button>
+            </>}
+            <button onClick={() => { const r = addFurniture(spec, { ...f, x: f.x + 0.5, z: f.z + 0.5 }); apply(r.spec); setSel({ kind: 'furniture', id: r.id }) }}>Duplicate</button>
+            <button className="danger" onClick={del}>Delete</button>
           </div>
           {len !== null && <Row label="Length"><Range min={0.8} max={8} step={0.1} value={len} onChange={(v) => apply(updateFurniture(spec, f.id, { p: { len: v } }))} unit="m" /></Row>}
           {f.type === 'bed' && (
             <Row label="Size"><select value={(f.p?.size as string) ?? 'queen'} onChange={(e) => apply(updateFurniture(spec, f.id, { p: { size: e.target.value } }))}><option>twin</option><option>queen</option><option>king</option></select></Row>
           )}
-          <div className="ed-buttons">
-            <button onClick={() => { const r = addFurniture(spec, { ...f, x: f.x + 0.5, z: f.z + 0.5 }); apply(r.spec); setSel({ kind: 'furniture', id: r.id }) }}>Duplicate</button>
-            <button className="danger" onClick={del}>Delete</button>
-          </div>
         </div>
       )
     }
@@ -240,48 +431,65 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   })()
 
   return (
-    <PanelSurface id="editor-panel" className={`editor glass ${showModel ? 'editor-model' : ''}`} label="Floor plan editor" side="left">
-      <div className="drawer-head">
-        <span className="ed-heading"><IconEdit size={16} /> Floor plan</span>
-        <div className="ed-switch" role="group" aria-label="Editor view">
-          <button aria-pressed={!showModel} onClick={() => { if (showModel) onToggleView() }}>2D plan</button>
-          <button aria-pressed={showModel} onClick={() => { if (!showModel) onToggleView() }}>3D view</button>
+    <PanelSurface id="editor-panel" className={`editor glass ${showModel ? 'editor-model' : ''} ${tab === 'furniture' ? 'editor-catalog' : ''} ${canvasExpanded ? 'editor-wide-canvas' : ''}`} label="Floor plan editor" side="left">
+      <div ref={editorTop} className="ed-top">
+        <div className="drawer-head">
+          <span className="ed-heading"><IconEdit size={16} /> Floor plan</span>
+          <div className="ed-switch" role="group" aria-label="Editor view">
+            <button aria-pressed={!showModel} onClick={() => { if (showModel) { setGhost(null); setCanvasExpanded(false); onToggleView() } }}>2D plan</button>
+            <button aria-pressed={showModel} onClick={() => { if (!showModel) { setGhost(null); onToggleView() } }}>3D view</button>
+          </div>
+          <div className="ed-head-actions">
+            <button onClick={undo} disabled={!history.current.canUndo} aria-label="Undo">↶</button>
+            <button onClick={redo} disabled={!history.current.canRedo} aria-label="Redo">↷</button>
+            <button onClick={onClose} aria-label="Close editor" data-panel-focus><IconClose /></button>
+          </div>
         </div>
-        <div className="ed-head-actions">
-          <button onClick={undo} disabled={!history.current.canUndo} aria-label="Undo">↶</button>
-          <button onClick={redo} disabled={!history.current.canRedo} aria-label="Redo">↷</button>
-          <button onClick={onClose} aria-label="Close editor" data-panel-focus><IconClose /></button>
+        <div className="ed-workspace">
+          <div className="ed-tabs">
+            {TABS.map((t) => <button key={t} className={tab === t ? 'on' : ''} aria-pressed={tab === t} onClick={() => {
+              cancelProposal()
+              if (t === 'furniture') select(null)
+              setCanvasExpanded(false)
+              setTab(t); changeTool('select')
+            }}>{t}</button>)}
+            {spec.levels.length > 1 && (
+              <select className="ed-level" aria-label="Plan level" value={levelId} onChange={(e) => {
+                const id = e.target.value
+                setLevelId(id); select(null); changeTool('select')
+                if (showModel) focusModel(engine, level(spec, id))
+              }}>
+                {spec.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+            )}
+          </div>
+          <div className="ed-room-select">
+            <select aria-label="Select room" value={selectedRoom?.id ?? ''} onChange={(e) => chooseRoom(e.target.value)}>
+              <option value="">Room</option>
+              {L.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+            </select>
+          </div>
         </div>
       </div>
-      <div className="ed-tabs">
-        {TABS.map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setTool('select') }}>{t}</button>)}
-        {spec.levels.length > 1 && (
-          <select className="ed-level" aria-label="Plan level" value={levelId} onChange={(e) => { setLevelId(e.target.value); setSel(null) }}>
-            {spec.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        )}
-      </div>
-      <PlanCanvas spec={spec} levelId={levelId} tool={tool} furnitureType={ftype} selection={sel} onSelect={setSel}
-        onChange={apply} onPreview={preview} onTool={setTool} onDelete={del} onRotate={rotate} bounds={bounds}
+      <PlanCanvas spec={spec} levelId={levelId} tool={tool} selection={sel} onSelect={select}
+        target={planTarget} focusRoom={planFocus} catalogPreview={showModel ? null : ghost} roomPreview={proposal?.added ?? NO_FURNITURE}
+        inspectFurniture={ctx.inspect} onPlaceFurniture={(p) => { if (activeEntry) place(activeEntry, { point: p }, true) }}
+        onAimFurniture={(p) => { if (activeEntry) place(activeEntry, p ? { point: p } : null, false) }}
+        onChange={apply} onPreview={preview} onTool={changeTool} onDelete={del} onRotate={rotate} bounds={bounds}
         showTools={tab === 'layout'} roof={tab === 'roof'} />
+      {showModel && present && <ModelFurnitureControls engine={engine} selected={selectedPiece} base={ctx.base}
+        ghost={ghost} armed={!!activeEntry} onTap={modelTap} onLeave={() => setGhost(null)}
+        expanded={canvasExpanded} onExpand={() => setCanvasExpanded((v) => !v)}
+        onAim={(x, y) => { if (activeEntry) place(activeEntry, modelTarget(activeEntry, x, y), false) }}
+        onFit={() => focusModel(engine, L, selectedRoom)}
+        onRotate={(rot) => {
+          if (selectedPiece) apply(updateFurniture(spec, selectedPiece.item.id, { rot, x: selectedPiece.item.x, z: selectedPiece.item.z }))
+        }} />}
       <div className="ed-body">
         {tab === 'layout' && inspector}
-        {tab === 'furniture' && (
-          <div>
-            {sel?.kind === 'furniture' && inspector}
-            <p className="ed-hint">{tool === 'furniture' ? `Tap the plan to place: ${CATALOG.find((c) => c.type === ftype)?.label}` : 'Pick a piece, then tap the plan to place it. Drag pieces to move them.'}</p>
-            {FURNITURE_GROUPS.map((g) => (
-              <div key={g} className="ed-cat">
-                <div className="group-title">{g}</div>
-                <div className="ed-chips">
-                  {CATALOG.filter((c) => c.group === g).map((c) => (
-                    <button key={c.type} className={tool === 'furniture' && ftype === c.type ? 'on' : ''} onClick={() => { setFtype(c.type); setTool('furniture') }}>{c.label}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {tab === 'furniture' && (sel?.kind === 'furniture' ? inspector : <FurnitureCatalog
+          library={engine.lib} armed={activeEntry?.type ?? null} onPoint={catalogPoint} onCancel={() => setGhost(null)}
+          onArm={(entry) => { setArmed(entry); setGhost(null); setTool('furniture') }} />)}
         {tab === 'roof' && (
           <div>
             {spec.roofs.map((r) => (

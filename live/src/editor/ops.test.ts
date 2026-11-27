@@ -455,6 +455,14 @@ describe('furniture ops', () => {
     expect(updateFurniture(next, 'nope', { x: 9 }).furniture).toEqual(next.furniture)
   })
 
+  it('gives a copied piece a unique ID and keeps its finish', () => {
+    const spec = updateFurniture(fixture(), 'f1', { p: { fabricFinish: 'clay' } })
+    const { spec: next, id } = addFurniture(spec, itemOf(spec, 'f1'))
+    expect(id).not.toBe('f1')
+    expect(itemOf(next, id).p?.fabricFinish).toBe('clay')
+    expect(deleteFurniture(next, id).furniture).toEqual(spec.furniture)
+  })
+
   it('deleteFurniture removes the item and keeps the input intact', () => {
     const spec = fixture()
     const next = deleteFurniture(spec, 'f1')

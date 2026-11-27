@@ -33,9 +33,9 @@ const rotOf = (dx: number, dz: number) => (Math.atan2(dx, dz) * 180) / Math.PI /
  * Snapped (x, z, rot) for an item, or null when it should stay where it is.
  * `back` is the item's local back extent (bounds.min.z, ≤ 0), `halfWidth` half its local x extent.
  */
-export function snapToWall(level: LevelSpec, it: FurnitureItem, back: number, halfWidth: number): { x: number; z: number; rot: number } | null {
+export function snapToWall(level: LevelSpec, it: FurnitureItem, back: number, halfWidth: number, orient = false): { x: number; z: number; rot: number } | null {
   const hung = WALL_HUNG.has(it.type)
-  if (!hung && !BACK_TO_WALL.has(it.type)) return null
+  if (!hung && !BACK_TO_WALL.has(it.type) && it.p?.wallSnap !== true) return null
   const rot = it.rot ?? 0
   const t = (rot * Math.PI) / 180
   // local -z in world (the item's back direction)
@@ -51,7 +51,7 @@ export function snapToWall(level: LevelSpec, it: FurnitureItem, back: number, ha
       if (d < 0.7 && (!best || d < best.d)) best = { d, f }
     } else {
       // only the wall the item's back faces, and only when it is close (a sofa in mid-room stays put)
-      if (f.nx * bx + f.nz * bz > -0.92) continue
+      if (!orient && f.nx * bx + f.nz * bz > -0.92) continue
       const gap = d + back // distance from the item's back plane to the face
       if (gap > -0.3 && gap < 0.6 && (!best || Math.abs(gap) < Math.abs(best.d))) best = { d: gap, f }
     }
@@ -65,7 +65,7 @@ export function snapToWall(level: LevelSpec, it: FurnitureItem, back: number, ha
     return { x: px, z: pz, rot: rotOf(f.nx, f.nz) }
   }
   const move = best.d - 0.005
-  return { x: it.x + f.nx * -move, z: it.z + f.nz * -move, rot }
+  return { x: it.x + f.nx * -move, z: it.z + f.nz * -move, rot: orient ? rotOf(f.nx, f.nz) : rot }
 }
 
 export interface LocalBox { minX: number; maxX: number; minZ: number; maxZ: number }

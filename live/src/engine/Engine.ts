@@ -286,8 +286,9 @@ export class Engine {
       const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce].filter((o): o is THREE.Object3D => !!o)
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
-    // The underside of the ceiling receives warm diffuse light reflected off the floor.
-    this.floorBounce.intensity = interiorWalk ? 0.7 * this.skyBrightness : 0
+    const plan = this.nav.mode === 'plan'
+    // Light the cutaway in the editor and add warm floor bounce when walking indoors.
+    this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? 0.7 * this.skyBrightness : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
     this.post.setInterior(interiorWalk)
@@ -297,7 +298,6 @@ export class Engine {
     if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
-    const plan = this.nav.mode === 'plan'
     // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
     const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
     try {
@@ -1168,6 +1168,14 @@ export class Engine {
       this.setHour(origin.hour)
     }
     this.events.onTourChange?.(null, finalView)
+  }
+
+  get activePlanLevel(): string | null { return this.planLevelId }
+
+  setEditingPlan(active: boolean): void {
+    this.nav.editingPlan = active
+    this.floorBounce.color.set(active ? '#d9e6f2' : '#423d35')
+    this.floorBounce.groundColor.set(active ? '#e6d6c5' : '#fff1e2')
   }
 
   setPlanLevel(levelId: string): void {

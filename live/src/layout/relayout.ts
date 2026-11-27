@@ -37,7 +37,9 @@ const levelOf = (spec: HomeSpec, it: FurnitureItem) => it.level ?? spec.levels[0
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 const facingRot = (n: P) => normRot((Math.atan2(n[0], n[1]) * 180) / Math.PI)
 
-export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: { seeds?: number[]; maxMs?: number } = {}): Candidate[] {
+export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: {
+  seeds?: number[]; maxMs?: number; additions?: ReadonlySet<string>
+} = {}): Candidate[] {
   const spec = ctx.spec
   const level = spec.levels.find((l) => l.id === levelId)
   const room = level?.rooms.find((r) => r.id === roomId)
@@ -53,14 +55,15 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     if (isSurface(it)) q = furniture.find((s) => s !== it && SURFACE_TOPS.has(s.type) && levelOf(spec, s) === levelOf(spec, it) && covers(s, it.x, it.z, boxOf)) ?? it
     return roomOfPoint(level, q.x, q.z, q.type)?.id
   }
-  const inRoom = (it: FurnitureItem) => levelOf(spec, it) === levelId && roomIdOf(it) === roomId
+  const inRoom = (it: FurnitureItem) => levelOf(spec, it) === levelId && (opt.additions?.has(it.id) || roomIdOf(it) === roomId)
   const mine: FurnitureItem[] = furniture.filter(inRoom).map((it) => (it.p ? { ...it, p: { ...it.p } } : { ...it }))
 
   // ---- classify -----------------------------------------------------------------------------------------
   const hung = mine.filter((it) => WALL_HUNG.has(it.type))
   const surface = mine.filter(isSurface)
   const ceiling = mine.filter((it) => it.y === 'ceiling')
-  const fixed = mine.filter((it) => (ATTACHED.has(it.type) || it.p?.builtIn === true) && it.y !== 'ceiling')
+  const fixed = mine.filter((it) => opt.additions ? !opt.additions.has(it.id) :
+    (ATTACHED.has(it.type) || it.p?.builtIn === true) && it.y !== 'ceiling')
   const movable = mine.filter((it) => !hung.includes(it) && !surface.includes(it) && !ceiling.includes(it) && !fixed.includes(it))
 
   const beds = movable.filter((it) => it.type === 'bed')
@@ -110,7 +113,7 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     kind: room.kind, inv: inv.filter((q) => q.it.type !== 'rug' && !tableChairs.includes(q.it)),
     focal, kitchen: kitchen?.id, pendant: pendant?.id, tableBox,
   })
-  for (const object of objects) object.preferred = originally.get(object.name)
+  for (const object of objects) if (!opt.additions?.has(object.name)) object.preferred = originally.get(object.name)
   const originalPlacements = new Map(initial.map((p) => [p.name, p]))
   for (const { it, box, height } of inv) {
     const authored = originally.get(it.id) ?? it
