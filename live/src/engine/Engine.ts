@@ -23,7 +23,7 @@ import { foliageLight } from '../landscape/coastal'
 import { groundSkyDiffuse, pathSides } from '../landscape/groundMaterial'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
-import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
+import { buildLawn, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
 import { placeFurniture } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
@@ -111,7 +111,7 @@ export class Engine {
   private photoRequest = 0
   /** Per-room light capture, sized by tier. */
   readonly probes: RoomProbes | null
-  private lawnObj: THREE.Object3D | null = null
+  private lawnObj: Lawn | null = null
   private lodEye = new THREE.Vector3(1e9, 0, 0)
   private vegObj: THREE.Object3D | null = null
   private daylight = 1
@@ -198,6 +198,10 @@ export class Engine {
       if (!this.capturing) this.events.onRoomChange?.(r)
     }
     this.nav.onViewChange = (id) => {
+      if (id) {
+        const station = this.spec?.views.find((view) => view.id === id)
+        if (station) this.lawnObj?.setDetailView?.(this.nav.fitView(station))
+      }
       if (!this.capturing && !this.tour) this.events.onViewChange?.(id)
     }
     this.resize()
@@ -414,7 +418,8 @@ export class Engine {
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts, spec.views)
+    const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
+    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts, exteriorViews)
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
@@ -432,11 +437,11 @@ export class Engine {
     this.setTime(spec.openingLight?.sky ?? spec.site.sky, true)
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
-      const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(spec.views) : []
+      const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(exteriorViews) : []
       const radius = Math.max(30, ...foregrounds.map(([, b]) => Math.hypot(b[0] - centre[0], b[1] - centre[1]) + 9))
       const lawn = buildLawn({
         ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
-        renderer: this.mobileRenderer, compact: this.quality.tier === 'low',
+        renderer: this.mobileRenderer, compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
       })
       this.world.add(lawn)
       this.lawnObj = lawn
@@ -587,10 +592,10 @@ export class Engine {
         ground: this.ground, lawnAt: terrain.lawnAt, clear: [...home.rooms.map((r) => r.poly), ...platforms.map((p) => p.poly)],
         circulation, roofHeight: home.bounds.max.y, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
-        exteriorViews: spec.views.filter((v) => v.mode === 'orbit'),
+        exteriorViews: this.nav.exteriorCameraViews(home, spec.views),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
       }
-      const veg = await buildVegetation(spec.site, { ...planting, stream: { pause, register } })
+      const veg = await buildVegetation({ ...spec.site, paths: terrain.paths }, { ...planting, stream: { pause, register } })
       if (!active()) { if (!mounted) this.disposeBatches(veg); return }
       const beds = [...(spec.site.beds ?? [])]
         .sort((a, b) => Math.abs(signedArea(b.poly)) - Math.abs(signedArea(a.poly))).slice(0, 2)
@@ -953,6 +958,7 @@ export class Engine {
     }
     this.baseExposure = num('exp', look.exposure)
     this.daylight = THREE.MathUtils.smoothstep(elevation, -4, 10)
+    if (this.terrain) this.terrain.daylight.value = this.daylight
     foliageLight.uLeafSun.value.copy(this.atmosphere.sunDirection)
     foliageLight.uLeafIrradiance.value.copy(irradiance).multiplyScalar(THREE.MathUtils.smoothstep(elevation, 0, 2))
     this.scene.environmentIntensity = num('env', 2.1) * THREE.MathUtils.lerp(0.075, 1, this.daylight)

@@ -1,6 +1,7 @@
 import '../test/domStub'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { HOMES as SITE_HOMES } from '../model/homes'
 import { FIXTURE_HOMES as HOMES } from '../test/fixtures'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
@@ -24,6 +25,25 @@ describe('terrain budget', () => {
     expect(gradeSamples.length).toBeGreaterThan(4)
     expect(Math.max(...gradeSamples) - Math.min(...gradeSamples)).toBeGreaterThan(0.1)
     home.dispose()
+  })
+
+  it('joins the real lots to a street above a sandy beach and bluff', () => {
+    for (const { site } of SITE_HOMES) {
+      const coast = makeCoast(site)
+      if (!coast) continue
+      const ground = makeGround(site), sea = oceanLevel(site)
+      for (const u of [-55, -12, 18, 47]) {
+        const shore = coast.shore(u)
+        const at = (inland: number) => ground(...coast.point(u, shore - inland))
+        expect(at(0)).toBeCloseTo(sea, 4)
+        expect(at(6)).toBeCloseTo(sea + 0.84, 4)
+        expect(at(66) - at(12)).toBeGreaterThan(26)
+        const road = coast.street(u)
+        expect(road).toBeLessThan(-29)
+        expect(Math.abs(ground(...coast.point(u, road - 3)) -
+          ground(...coast.point(u, road + 3)))).toBeLessThan(0.45)
+      }
+    }
   })
 
   for (const spec of HOMES) {

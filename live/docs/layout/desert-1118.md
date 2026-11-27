@@ -339,11 +339,11 @@ legend: a=pri-rug(rug), b=ens-shower(shower), c=b2-bed(bed), d=b2-ns1(nightstand
 - entry-rug rug at (-0.20, 2.40) rot 0 p {"len":1.2,"wid":1.8} → footprint (-0.80, 1.50) (0.40, 1.50) (0.40, 3.30) (-0.80, 3.30), height 0.01
 - hall-art art at (3.52, -0.40) rot -90 y 1.50 p {"w":1,"h":0.8,"seed":11} → footprint (3.52, -0.89) (3.52, 0.09) (3.50, 0.09) (3.50, -0.89), height 0.80
 - hall-plant plantPot at (-0.65, -1.05) rot 0 p {"h":1} → footprint (-0.86, -1.28) (-0.50, -1.28) (-0.50, -0.85) (-0.86, -0.85), height 0.87
-- b2-vanity vanity at (1.48, 3.70) rot 180 p {"len":1.1,"sinks":1,"mirror":false} → footprint (2.03, 3.97) (0.93, 3.97) (0.93, 3.44) (2.03, 3.44), height 0.90
-- b2-toilet toilet at (1.02, 2.99) rot 90 → footprint (0.67, 3.18) (0.67, 2.80) (1.33, 2.80) (1.33, 3.18), height 0.95
+- b2-vanity vanity at (1.48, 3.70) rot 180 p {"len":1.1,"sinks":1,"mirror":false} → footprint (2.03, 3.97) (0.93, 3.97) (0.93, 3.44) (2.03, 3.44), height 0.91
+- b2-toilet toilet at (1.02, 2.99) rot 90 → footprint (0.67, 3.18) (0.67, 2.80) (1.33, 2.80) (1.33, 3.18), height 0.75
 - b2-shower shower at (1.09, 2.13) rot 90 p {"w":1,"d":0.85} → footprint (0.66, 2.63) (0.66, 1.63) (1.52, 1.63) (1.52, 2.63), height 2.13
-- ens-vanity vanity at (4.94, 0.26) rot 180 p {"len":1.05,"sinks":1} → footprint (5.46, 0.53) (4.42, 0.53) (4.42, 0.00) (5.46, 0.00), height 1.63
-- ens-toilet toilet at (5.77, 0.19) rot 180 → footprint (5.96, 0.53) (5.58, 0.53) (5.58, -0.13) (5.96, -0.13), height 0.95
+- ens-vanity vanity at (4.94, 0.26) rot 180 p {"len":1.05,"sinks":1} → footprint (5.46, 0.53) (4.42, 0.53) (4.42, 0.00) (5.46, 0.00), height 1.64
+- ens-toilet toilet at (5.77, 0.19) rot 180 → footprint (5.96, 0.53) (5.58, 0.53) (5.58, -0.13) (5.96, -0.13), height 0.75
 - ens-shower shower at (4.17, -0.81) rot 90 p {"w":1,"d":1} → footprint (3.67, -0.31) (3.67, -1.31) (4.67, -1.31) (4.67, -0.31), height 2.13
 - b3-bed bed at (4.33, 2.41) rot 180 p {"size":"queen"} → footprint (5.21, 4.03) (3.45, 4.03) (3.45, 1.33) (5.21, 1.33), height 1.16
 - b3-ns1 nightstand at (5.46, 3.84) rot 180 p {"w":0.4} → footprint (5.66, 4.04) (5.26, 4.04) (5.26, 3.63) (5.66, 3.63), height 0.52

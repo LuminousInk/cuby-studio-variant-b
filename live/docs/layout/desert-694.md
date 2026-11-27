@@ -207,8 +207,8 @@ legend: a=brug(rug), b=shower(shower), c=bed(bed), d=ns1(nightstand), e=ns2(nigh
 - bench-entry bench at (0.56, 1.29) rot 90 → footprint (0.37, 1.92) (0.37, 0.66) (0.75, 0.66) (0.75, 1.92), height 0.45
 - plant-entry plantPot at (0.52, 2.79) rot 180 p {"h":1.2} → footprint (0.75, 3.04) (0.36, 3.04) (0.36, 2.58) (0.75, 2.58), height 1.03
 - art-entry art at (0.37, 2.23) rot 90 y 1.69 p {"w":0.9,"h":0.6,"seed":11} → footprint (0.36, 2.58) (0.36, 1.87) (0.39, 1.87) (0.39, 2.58), height 0.60
-- vanity vanity at (0.64, -2.05) rot 90 p {"len":1.4,"sinks":1} → footprint (0.37, -1.35) (0.37, -2.75) (0.90, -2.75) (0.90, -1.35), height 1.63
-- toilet toilet at (1.16, -2.66) rot 0 → footprint (0.97, -3.01) (1.35, -3.01) (1.35, -2.35) (0.97, -2.35), height 0.95
+- vanity vanity at (0.64, -2.05) rot 90 p {"len":1.4,"sinks":1} → footprint (0.37, -1.35) (0.37, -2.75) (0.90, -2.75) (0.90, -1.35), height 1.64
+- toilet toilet at (1.16, -2.66) rot 0 → footprint (0.97, -3.01) (1.35, -3.01) (1.35, -2.35) (0.97, -2.35), height 0.75
 - shower shower at (2.00, -2.20) rot -90 p {"w":0.9,"d":0.9} → footprint (2.45, -2.65) (2.45, -1.75) (1.54, -1.75) (1.54, -2.65), height 2.13
 - bed bed at (4.09, -1.41) rot 0 p {"size":"queen"} → footprint (3.21, -3.03) (4.97, -3.03) (4.97, -0.33) (3.21, -0.33), height 1.16
 - brug rug at (4.09, -1.23) rot 0 p {"len":2.65,"wid":1.8} → footprint (2.76, -2.13) (5.42, -2.13) (5.42, -0.33) (2.76, -0.33), height 0.01
