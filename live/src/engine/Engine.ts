@@ -713,10 +713,14 @@ export class Engine {
   }
 
   /** start progressive path tracing of the current view */
+  private photoRequest = 0
+
   async startPhoto(onProgress?: (p: number) => void): Promise<void> {
     this.stopPhoto()
+    const request = this.photoRequest
     const mobile = this.quality.tier !== 'high'
     const { PhotoRenderer } = await import('./photo')
+    if (request !== this.photoRequest || this.disposed) return
     if (this.hourChangedAt) this.updateSkyEnvironment()
     const photo = new PhotoRenderer(this.renderer, this.scene, this.camera, this.atmosphere.reflection, {
       scale: mobile ? 0.6 : 1, bounces: mobile ? 3 : 5, radius: mobile ? 30 : 55,
@@ -732,6 +736,7 @@ export class Engine {
   }
 
   stopPhoto(): void {
+    this.photoRequest++
     if (!this.photo) return
     this.photo.active = false
     this.photo.dispose()

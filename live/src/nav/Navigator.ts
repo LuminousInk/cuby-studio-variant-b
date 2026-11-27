@@ -19,6 +19,7 @@ CameraControls.install({
 })
 
 export type NavMode = 'orbit' | 'walk' | 'plan'
+export type NavGesture = 'orbit' | 'zoom' | 'walk'
 
 interface Ptr { x: number; y: number; sx: number; sy: number; t: number; moved: boolean }
 
@@ -69,6 +70,7 @@ export class Navigator {
   mode: NavMode = 'orbit'
   onModeChange: ((m: NavMode) => void) | null = null
   onRoomChange: ((room: string | null) => void) | null = null
+  onGesture: ((gesture: NavGesture) => void) | null = null
   /** virtual joystick input (-1..1), written by the UI */
   joy = { x: 0, y: 0 }
 
@@ -107,6 +109,7 @@ export class Navigator {
   private readonly camera: THREE.PerspectiveCamera
   private readonly el: HTMLElement
   private readonly ground: () => GroundFn
+  private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 
   // ---- scratch: every hot path reuses these instead of allocating ----
   private readonly vA = new THREE.Vector3()
@@ -226,11 +229,11 @@ export class Navigator {
   }
 
   jumpTo(view: ViewSpec, { immediate = false, fit = true } = {}): void {
-    this.goToView(fit ? this.fitView(view) : view, 1.1, immediate)
+    this.goToView(fit ? this.fitView(view) : view, 1.1, immediate || !!this.reducedMotion?.matches)
   }
 
   flyTo(view: ViewSpec, dur = 1.1): void {
-    this.goToView(this.fitView(view), dur, dur <= 0)
+    this.goToView(this.fitView(view), dur, dur <= 0 || !!this.reducedMotion?.matches)
   }
 
   private goToView(v: ViewSpec, duration: number, immediate: boolean): void {
@@ -563,7 +566,7 @@ export class Navigator {
       for (const p of this.ptrs.values()) p.moved = true
       this.lastTap = null
     }
-    if (this.mode === 'walk' && this.ptrs.size === 2 && this.readPair()) {
+    if (this.ptrs.size === 2 && this.readPair()) {
       const a = this.p0!, b = this.p1!
       this.lastPinch = Math.hypot(a.x - b.x, a.y - b.y)
       this.lastCX = (a.x + b.x) * 0.5
@@ -575,7 +578,16 @@ export class Navigator {
     if (!p) return
     const dx = e.clientX - p.x, dy = e.clientY - p.y
     p.x = e.clientX; p.y = e.clientY
-    if (Math.hypot(p.x - p.sx, p.y - p.sy) > 7) p.moved = true
+    const dragged = Math.hypot(p.x - p.sx, p.y - p.sy) > 7
+    if (dragged) p.moved = true
+    if (this.mode === 'orbit') {
+      if (this.ptrs.size === 1 && dragged && e.buttons === 1 && !e.shiftKey) this.onGesture?.('orbit')
+      if (this.ptrs.size === 2 && this.readPair()) {
+        const a = this.p0!, b = this.p1!
+        if (Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - this.lastPinch) > 7) this.onGesture?.('zoom')
+      }
+      return
+    }
     if (this.mode !== 'walk') return
     if (this.ptrs.size === 1) {
       // drag to look: grab-the-world feel; vertical drag looks up/down
@@ -611,6 +623,7 @@ export class Navigator {
   }
 
   private onWheel = (e: WheelEvent): void => {
+    if (this.mode === 'orbit' && e.deltaY !== 0) this.onGesture?.('zoom')
     if (this.mode !== 'walk' || this.walkFlight) return
     e.preventDefault()
     const d = Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100)
@@ -619,8 +632,10 @@ export class Navigator {
   }
 
   private onKey = (e: KeyboardEvent): void => {
-    if ((e.target as HTMLElement)?.tagName === 'INPUT') return
-    if (e.type === 'keydown') this.keys.add(e.code); else this.keys.delete(e.code)
+    if (e.type === 'keyup') { this.keys.delete(e.code); return }
+    if (e.defaultPrevented || this.el.closest('[inert]')) return
+    if ((e.target as HTMLElement)?.closest('input, select, textarea, [contenteditable]')) return
+    this.keys.add(e.code)
   }
 
   private onContextMenu = (e: Event): void => { e.preventDefault() }
@@ -657,8 +672,8 @@ export class Navigator {
       const hit = this.pick(cx, cy)
       if (!hit) return
       const { x, y, z } = hit.point
-      void this.controls.moveTo(x, y, z, true)
-      void this.controls.dollyTo(Math.max(4, this.controls.distance * 0.6), true)
+      void this.controls.moveTo(x, y, z, !this.reducedMotion?.matches)
+      void this.controls.dollyTo(Math.max(4, this.controls.distance * 0.6), !this.reducedMotion?.matches)
       return
     }
     const hit = this.pick(cx, cy)
@@ -671,6 +686,7 @@ export class Navigator {
       if (!floorLike) return
       this.walkTarget = hit.point.clone()
       this.showMarker(hit.point)
+      this.onGesture?.('walk')
       return
     }
     if (floorLike) {

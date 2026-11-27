@@ -5,6 +5,8 @@ const S = ({ size = 20, children }: P & { children: React.ReactNode }) => (
 )
 
 export const IconExterior = (p: P) => <S {...p}><path d="M3 20h18" /><path d="M5 20V10l7-5 7 5v10" /><path d="M10 20v-5h4v5" /></S>
+export const IconOrbit = (p: P) => <S {...p}><path d="M4.2 15.5C3.4 14.6 3 13.4 3 12c0-3.3 4-6 9-6s9 2.7 9 6-4 6-9 6H6" /><path d="m9 15-3 3 3 3" /></S>
+export const IconZoom = (p: P) => <S {...p}><path d="m9 15-5 5m0-5v5h5M15 9l5-5m-5 0h5v5" /></S>
 export const IconWalk = (p: P) => <S {...p}><circle cx="12" cy="4.5" r="1.6" /><path d="M9 21l2-6-2-3 1.5-4.5L14 9l2 3" /><path d="M11 15l3 2 1 4" /></S>
 export const IconPlan = (p: P) => <S {...p}><rect x="3.5" y="3.5" width="17" height="17" rx="1" /><path d="M3.5 12h7v8.5M10.5 3.5V8M14 12h6.5M14 12v3" /></S>
 export const IconHomes = (p: P) => <S {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1" /><rect x="13.5" y="3.5" width="7" height="7" rx="1" /><rect x="3.5" y="13.5" width="7" height="7" rx="1" /><rect x="13.5" y="13.5" width="7" height="7" rx="1" /></S>
