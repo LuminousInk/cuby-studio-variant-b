@@ -207,7 +207,10 @@ function roomLabel(ctx: Ctx, { room, poly, area, center }: PlanRoom, u: number, 
   }
   lines.forEach((s, i) => label(s, nameY + i * (size + 1) * u, selected ? accent : paper))
   ctx.font = `500 ${Math.min(9, size) * u}px ${font}`
-  label(`${Math.round(area * 10.7639104).toLocaleString('en-US')} sq ft`, nameY + lines.length * (size + 1) * u + u, '#c4d1d4')
+  const areaLabel = `${Math.round(area * 10.7639104).toLocaleString('en-US')} sq ft`
+  if (ctx.measureText(areaLabel).width <= available) {
+    label(areaLabel, nameY + lines.length * (size + 1) * u + u, '#c4d1d4')
+  }
 }
 
 export interface Drawing {

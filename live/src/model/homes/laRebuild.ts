@@ -259,6 +259,6 @@ export const laRebuild: HomeSpec = {
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [6.5, E + 1.6, 2.4], target: [4.0, E + 0.75, -2.8], fov: 62 },
     { id: 'master', name: 'Master Bedroom', mode: 'walk', pos: [13.1, E + 1.6, -3.4], target: [14.4, E + 0.85, -2.2], fov: 62 },
     { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [12.82, E + 1.6, 1.87], target: [14.5, E + 0.75, -1.6], fov: 62 },
-    { id: 'deckwalk', name: 'Deck', mode: 'walk', pos: [7.78, E + 1.58, -2.73], target: [10.8, E + 1.15, -3.7], fov: 60 },
+    { id: 'deckwalk', name: 'Deck', mode: 'walk', pos: [6.85, E + 1.6, -4.42], target: [10.15, E + 0.95, -5.95], fov: 60 },
   ],
 }

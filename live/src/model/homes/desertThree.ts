@@ -493,11 +493,11 @@ export const desertThree: HomeSpec = {
   ],
   views: [
     { id: 'front', name: 'Front', mode: 'orbit', pos: [3.0, 2.0, 23.0], target: [0.0, 1.8, 2.0], fov: 45 },
-    { id: 'terrace', name: 'Terrace', mode: 'orbit', pos: [-12.0, 2.4, 11.0], target: [-3.5, 1.6, 3.5], fov: 50 },
+    { id: 'terrace', name: 'Terrace', mode: 'orbit', pos: [-9.0, 2.45, 10.5], target: [-3.1, 1.45, 3.65], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [16.0, 15.0, 20.0], target: [0.0, 1.0, 0.0], fov: 45 },
     { id: 'great', name: 'Great Room', mode: 'walk', pos: [-1.9, E + 1.6, 2.6], target: [-3.6, E + 1.2, -3.0], fov: 62 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-2.2, E + 1.6, -0.9], target: [-3.4, E + 1.1, -4.8], fov: 60 },
-    { id: 'primary', name: 'Primary', mode: 'walk', pos: [2.71, E + 1.6, -0.75], target: [5.2, E + 1.1, -4.8], fov: 62 },
+    { id: 'primary', name: 'Primary', mode: 'walk', pos: [4.55, E + 1.6, -1.72], target: [4.5, E + 0.85, -4.4], fov: 62 },
     { id: 'bed2', name: 'Bedroom 2', mode: 'walk', pos: [1.56, E + 1.6, -1.94], target: [-0.2, E + 1.1, -4.4], fov: 62 },
   ],
 }

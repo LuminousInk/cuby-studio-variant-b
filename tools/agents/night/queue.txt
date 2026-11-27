@@ -12,5 +12,10 @@ followup-site-landscape
 followup-interior-photo
 followup-hud-polish
 followup-exterior-light
+followup-light-seams
+followup-compact-baths
+followup-multilevel-plan
+followup-site-context
+followup-mobile-render-budget
 qa-sweep
 perf-final
