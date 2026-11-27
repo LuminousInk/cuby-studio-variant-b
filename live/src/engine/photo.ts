@@ -112,9 +112,20 @@ export class PhotoRenderer {
       if (!c) { c = m.clone(); (c as unknown as { castShadow: boolean }).castShadow = false; shadowless.set(m, c) }
       return c
     }
+    const photoMaterials = new Map<THREE.Material, THREE.Material>()
     const inPhoto = (mat: THREE.Material): THREE.Material => {
       if (mat === this.opts.glass[0]) return this.opts.glass[1]
-      return mat instanceof OceanMaterial ? mat.photoMaterial : mat
+      if (mat instanceof OceanMaterial) return mat.photoMaterial
+      const standard = mat as THREE.MeshStandardMaterial
+      if (!standard.lightMap) return mat
+      let copy = photoMaterials.get(mat)
+      if (!copy) {
+        const physical = standard.clone()
+        physical.lightMap = null
+        copy = physical
+        photoMaterials.set(mat, copy)
+      }
+      return copy
     }
     for (const o of list) {
       if (isInstanceBatch(o) && o.parent && isInstanceBatch(o.parent)) continue

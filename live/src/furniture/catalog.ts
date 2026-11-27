@@ -58,6 +58,10 @@ export function makeItem(type: string, p: Params, m: FurnMats, tier: Quality['ti
   try { return generateFurniture(g, p, m, tier) } catch (e) { console.warn('furniture generator failed', type, e); return null }
 }
 
+// These fixtures are part of the static shell for the daylight bake.
+export const BAKED_FIXTURES = new Set(['kitchenRun', 'island', 'fireplace', 'vanity', 'wardrobe'])
+const FIXTURE_RECEIVERS = new Set(['cabinet', 'counter', 'tile', 'wood', 'woodDark'])
+
 /** floor height for an item: room floor, platform top or terrain */
 export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, ground: GroundFn, x: number, z: number, levelId?: string): number {
   const level = spec.levels.find((l) => l.id === levelId) ?? spec.levels[0]
@@ -73,6 +77,8 @@ export async function placeFurniture(
   spec: HomeSpec, lib: MaterialLibrary, home: BuiltHome, ground: GroundFn,
   opts: {
     batch?: boolean
+    lightmaps?: boolean
+    bakeOnly?: boolean
     renderer?: THREE.WebGLRenderer
     tier?: Quality['tier']
     onFloorFurniture?: (items: FloorFurniture[]) => void
@@ -82,8 +88,12 @@ export async function placeFurniture(
   root.name = 'furniture'
   const m = lib.furn()
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
-  const items = spec.furniture ?? []
-  const objs = await Promise.all(items.map((it) => makeObject(it, m, opts.tier)))
+  const all = spec.furniture ?? []
+  const items = opts.bakeOnly ? all.filter((it) => BAKED_FIXTURES.has(it.type)) : all
+  const fixed = new Map<string, THREE.Group>()
+  const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
+  const objs = await Promise.all(items.map((it) => makeObject(it, m,
+    splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)))
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
   items.forEach((it, i) => {
@@ -93,20 +103,31 @@ export async function placeFurniture(
   const levelOf = (it: FurnitureItem) => normalizeLevel(spec.levels.find((l) => l.id === it.level) ?? spec.levels[0])
   const floorFurniture: FloorFurniture[] = []
   const final = snapAll(items, levelOf, (it) => boxes.get(it) ?? null)
-  const staged: StageEntry[] = final.flatMap((item, i) => {
-    const object = objs[i], box = bounds[i]
-    if (!object || !box || box.isEmpty()) return []
-    const level = item.level ?? spec.levels[0].id
-    const room = home.rooms.find((r) => r.level === level && pointInPoly(item.x, item.z, r.poly))
-    return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
-  })
-  tuckStools(staged)
-  await dressRooms(staged, m, loadStagingModel, () => makeItem('tableLamp', {}, m, opts.tier))
+  const fixtureChildCounts = splitFixtures ? objs.map((object) => object?.children.length ?? 0) : []
+  if (!opts.bakeOnly) {
+    const staged: StageEntry[] = final.flatMap((item, i) => {
+      const object = objs[i], box = bounds[i]
+      if (!object || !box || box.isEmpty()) return []
+      const level = item.level ?? spec.levels[0].id
+      const room = home.rooms.find((r) => r.level === level && pointInPoly(item.x, item.z, r.poly))
+      return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
+    })
+    tuckStools(staged)
+    await dressRooms(staged, m, loadStagingModel, () => makeItem('tableLamp', {}, m, opts.tier))
+  }
+  const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[] }[] = []
   final.forEach((it, i) => {
     const object = objs[i]
     if (!object) return
     const holder = placeObject(it, object, spec, home, ground)
-    root.add(holder)
+    if (splitFixtures && BAKED_FIXTURES.has(it.type)) {
+      const props = object.children.slice(fixtureChildCounts[i])
+      if (props.length) fixtureDressing.push({ holder, object, props })
+      const level = levelOf(it).id
+      let group = fixed.get(level)
+      if (!group) { group = new THREE.Group(); fixed.set(level, group) }
+      group.add(holder)
+    } else root.add(holder)
     const box = bounds[i]
     if (!opts.onFloorFurniture || !box || box.isEmpty() || it.y === 'ceiling') return
     const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
@@ -124,6 +145,11 @@ export async function placeFurniture(
     })
   })
   opts.onFloorFurniture?.(floorFurniture)
+  // Move staged props after contact shadows are built so the atlas batches retain the original fixture geometry.
+  for (const { holder, object, props } of fixtureDressing) {
+    const dressing = new THREE.Group().copy(object, false).add(...props)
+    root.add(new THREE.Group().copy(holder, false).add(dressing))
+  }
   if (opts.batch === false) return root
   // One merged mesh per (level, material) indoors, per plot cell outdoors. Room-level granularity was
   // tried first but a furnished house still cost ~100 draw calls that way; the house shell itself is
@@ -132,6 +158,15 @@ export async function placeFurniture(
     for (const r of home.rooms) if (pointInPoly(p.x, p.z, r.poly)) return `in:${r.level}`
     return `out:${Math.floor(p.x / 24)},${Math.floor(p.z / 24)}`
   }, { decodeAssets: !!opts.renderer, renderer: opts.renderer })
+  for (const [level, group] of fixed) {
+    const fixtures = batchByCluster(group, () => `${level}/fixtures`)
+    for (const object of [...fixtures.children]) {
+      const mesh = object as THREE.Mesh
+      const mat = mesh.material as THREE.Material
+      if (FIXTURE_RECEIVERS.has(mat.name)) mesh.userData.lightmapLevel = level
+      batched.add(mesh)
+    }
+  }
   batched.name = 'furniture'
   return batched
 }

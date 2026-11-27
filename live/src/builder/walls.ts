@@ -150,6 +150,7 @@ const CLADDING_KEY: Record<string, string> = {
 
 export interface WallBuildOpts {
   gb: GeoBuilder
+  interior?: GeoBuilder
   level: LevelSpec
   /** extend exterior cladding below the floor by this much (covers the rim) */
   skirt: number
@@ -160,6 +161,7 @@ function sOf(f: WallFrame, p: V2): number { return (p[0] - f.a[0]) * f.dir[0] + 
 
 export function buildWall(f: WallFrame, o: WallBuildOpts): void {
   const gb = o.gb
+  const interior = o.interior ?? gb
   const w = f.wall
   const ops = (w.openings ?? []).map((op) => ({ op, s0: op.at - op.width / 2, s1: op.at + op.width / 2 }))
   const elev = o.level.elevation
@@ -212,7 +214,8 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
       const uvFrame = cladding
         ? { ...frame, origin: frame.origin.clone().addScaledVector(uAxis, -frame.origin.dot(uAxis)), wallEdge }
         : frame
-      gb.polygon(pc.key, pc.poly.map(([s, y]) => P(s, y)), uvFrame, holes3)
+      const builder = isOut ? gb : interior
+      builder.polygon(pc.key, pc.poly.map(([s, y]) => P(s, y)), uvFrame, holes3)
     }
     // baseboard on interior faces
     if (!isOut) {
@@ -229,7 +232,7 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
       for (const [a, b] of segs) {
         if (b - a < 0.08) continue
         const c = P((a + b) / 2, elev + 0.045).addScaledVector(outN, 0.006)
-        gb.box('baseboard', c, v3(b - a, 0.09, 0.012), Math.atan2(f.dir[0], f.dir[1]) + Math.PI / 2)
+        interior.box('baseboard', c, v3(b - a, 0.09, 0.012), Math.atan2(f.dir[0], f.dir[1]) + Math.PI / 2)
       }
     }
   }
@@ -239,10 +242,11 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
   for (const h of ops) {
     const y0 = h.op.sill <= 0.001 ? elev : elev + h.op.sill, y1 = elev + h.op.head
     const reveal = (key: string, left: typeof L, right: typeof R, depth: number) => {
-      gb.quad(key, right(h.s0, y0), left(h.s0, y0), left(h.s0, y1), right(h.s0, y1), [0, y0, depth, y0, depth, y1, 0, y1])
-      gb.quad(key, left(h.s1, y0), right(h.s1, y0), right(h.s1, y1), left(h.s1, y1), [0, y0, depth, y0, depth, y1, 0, y1])
-      gb.quad(key, left(h.s0, y1), left(h.s1, y1), right(h.s1, y1), right(h.s0, y1))
-      if (h.op.sill > 0.001) gb.quad(key, left(h.s1, y0), left(h.s0, y0), right(h.s0, y0), right(h.s1, y0))
+      const builder = key === 'wallInt' ? interior : gb
+      builder.quad(key, right(h.s0, y0), left(h.s0, y0), left(h.s0, y1), right(h.s0, y1), [0, y0, depth, y0, depth, y1, 0, y1])
+      builder.quad(key, left(h.s1, y0), right(h.s1, y0), right(h.s1, y1), left(h.s1, y1), [0, y0, depth, y0, depth, y1, 0, y1])
+      builder.quad(key, left(h.s0, y1), left(h.s1, y1), right(h.s1, y1), right(h.s0, y1))
+      if (h.op.sill > 0.001) builder.quad(key, left(h.s1, y0), left(h.s0, y0), right(h.s0, y0), right(h.s1, y0))
     }
     if (f.exterior && h.op.kind !== 'opening') {
       const left = w.outside === 'left'
@@ -259,7 +263,7 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
     for (let i = 0; i < ss.length - 1; i++) {
       const s0 = ss[i], s1 = ss[i + 1]
       const y0 = f.topAt(s0), y1 = f.topAt(s1)
-      gb.quad('wallInt', L(s1, y1), L(s0, y0), R(s0, y0), R(s1, y1))
+      interior.quad('wallInt', L(s1, y1), L(s0, y0), R(s0, y0), R(s1, y1))
     }
   }
   // free-end caps
@@ -270,8 +274,9 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
     const s = end === 0 ? 0 : f.len
     const y1 = f.topAt(s), y0 = elev - (f.exterior ? o.skirt : 0)
     const capKey = f.exterior ? (CLADDING_KEY[w.cladding ?? 'siding'] ?? 'siding') : 'wallInt'
-    if (end === 0) gb.quad(capKey, L(s, y0), R(s, y0), R(s, y1), L(s, y1)) // faces -dir
-    else gb.quad(capKey, R(s, y0), L(s, y0), L(s, y1), R(s, y1)) // faces +dir
+    const builder = f.exterior ? gb : interior
+    if (end === 0) builder.quad(capKey, L(s, y0), R(s, y0), R(s, y1), L(s, y1)) // faces -dir
+    else builder.quad(capKey, R(s, y0), L(s, y0), L(s, y1), R(s, y1)) // faces +dir
   }
 }
 

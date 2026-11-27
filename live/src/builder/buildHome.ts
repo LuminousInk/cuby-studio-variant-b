@@ -21,6 +21,7 @@ export interface BuiltHome {
   base: THREE.Group
   colliders: Collider[]
   walkables: THREE.Mesh[]
+  lightmapMeshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]
   rooms: RoomInfo[]
   bounds: THREE.Box3
   footprint: V2[][]
@@ -30,7 +31,7 @@ export interface BuiltHome {
   dispose: () => void
 }
 
-export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number): BuiltHome {
+export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number, lightmaps = false): BuiltHome {
   const spec = normalizeSpec(authored)
   const mats = lib.m as unknown as Record<string, THREE.Material>
   const gbWalls = new GeoBuilder(), gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder(), gbBase = new GeoBuilder()
@@ -40,6 +41,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const foundationContacts: BuiltHome['foundationContacts'] = []
   const sconces: BuiltHome['sconces'] = []
   const skirt = 0.14
+  const receivers: { level: string; walls: GeoBuilder; floors: GeoBuilder; ceilings: GeoBuilder }[] = []
 
   // platform-aware ground: stairs/posts land on platforms when they are above them
   const platformAt = (x: number, z: number): number | null => {
@@ -54,9 +56,11 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const levels = [...spec.levels].sort((a, b) => a.elevation - b.elevation)
   for (const [li, level] of levels.entries()) {
     const above = levels[li + 1]
+    const receiver = lightmaps ? { level: level.id, walls: new GeoBuilder(), floors: new GeoBuilder(), ceilings: new GeoBuilder() } : null
+    if (receiver) receivers.push(receiver)
     const frames = wallFrames(level, spec.roofs, above)
     for (const f of frames) {
-      buildWall(f, { gb: gbWalls, level, skirt })
+      buildWall(f, { gb: gbWalls, interior: receiver?.walls, level, skirt })
       for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior)
       // colliders: solid centreline pieces between doors / full-height openings
       let segs: [number, number][] = [[0, f.len]]
@@ -144,10 +148,10 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       }
     }
     for (const room of level.rooms) {
-      buildFloor(gbBase, level, room)
+      buildFloor(receiver?.floors ?? gbBase, level, room)
       if (room.ceiling !== 'open') {
-        if (above) buildFlatCeilingUnder(gbCeil, level, room, above)
-        else buildCeiling(gbCeil, level, room, spec.roofs)
+        if (above) buildFlatCeilingUnder(receiver?.ceilings ?? gbCeil, level, room, above)
+        else buildCeiling(receiver?.ceilings ?? gbCeil, level, room, spec.roofs)
       }
       const poly = roomPoly(level, room)
       rooms.push({ id: room.id, name: room.name, kind: room.kind, level: level.id, poly, center: centroid(poly), area: Math.abs(signedArea(poly)), floorY: level.elevation })
@@ -170,6 +174,22 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const roofs = gbRoof.build(mats, { name: 'roofs' })
   const ceilings = gbCeil.build(mats, { name: 'ceilings', castShadow: true })
   const base = gbBase.build(mats, { name: 'base' })
+  const lightmapMeshes: BuiltHome['lightmapMeshes'] = []
+  for (const receiver of receivers) {
+    for (const [kind, builder, parent] of [
+      ['walls', receiver.walls, walls],
+      ['floors', receiver.floors, base],
+      ['ceilings', receiver.ceilings, ceilings],
+    ] as const) {
+      const group = builder.build(mats, { name: `${receiver.level}/${kind}` })
+      for (const child of [...group.children]) {
+        const mesh = child as BuiltHome['lightmapMeshes'][number]
+        mesh.userData.lightmapLevel = receiver.level
+        lightmapMeshes.push(mesh)
+        parent.add(mesh)
+      }
+    }
+  }
   // glass never casts shadows and is drawn after opaque geometry
   for (const g of [walls, roofs, base]) g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).userData.matKey === 'glass') { o.castShadow = false; o.renderOrder = 2 }
@@ -182,7 +202,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, rooms, bounds, footprint, foundationContacts, sconces, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, rooms, bounds, footprint, foundationContacts, sconces, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {
