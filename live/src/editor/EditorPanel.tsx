@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useIsPresent } from 'motion/react'
 import type { Engine } from '../engine/Engine'
 import type { CladdingZone, FloorZone, HomeSpec, OpeningSpec, RoomKind } from '../model/spec'
 import { CATALOG } from '../furniture/catalog'
@@ -12,6 +13,7 @@ import {
 } from './ops'
 import { clearOverride, setOverride } from '../model/homes/overrides'
 import { saveFile } from '../ui/save'
+import { PanelSurface } from '../ui/motion'
 
 type Tab = 'layout' | 'roof' | 'furniture' | 'file'
 
@@ -32,6 +34,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   const history = useRef(initialHistory)
   const [spec, setSpec] = useState<HomeSpec>(initial)
   const [levelId, setLevelId] = useState(initial.levels[0].id)
+  const present = useIsPresent()
   const [tool, setTool] = useState<Tool>('select')
   const [ftype, setFtype] = useState<string>('sofa')
   const [sel, setSel] = useState<Selection | null>(null)
@@ -76,6 +79,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   const redo = useCallback(() => { const s = history.current.redo(); if (s) restore(s) }, [restore])
 
   useEffect(() => {
+    if (!present) return
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('input, select, textarea, [contenteditable]')) return
       if (!(e.metaKey || e.ctrlKey)) return
@@ -84,13 +88,16 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo])
+  }, [undo, redo, present])
 
-  useEffect(() => () => {
-    window.clearTimeout(rebuildTimer.current)
-    const current = history.current.current
-    if (enginePreview.current && engine.spec?.id === home.id && engine.spec !== current) rebuild(current, true)
-  }, [engine, home.id, rebuild])
+  useEffect(() => {
+    if (!present) return
+    return () => {
+      window.clearTimeout(rebuildTimer.current)
+      const current = history.current.current
+      if (enginePreview.current && engine.spec?.id === home.id && engine.spec !== current) rebuild(current, true)
+    }
+  }, [engine, home.id, rebuild, present])
 
   const L = level(spec, levelId)
 
@@ -233,7 +240,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   })()
 
   return (
-    <aside className={`editor glass ${showModel ? 'editor-model' : ''}`} aria-label="Editor">
+    <PanelSurface id="editor-panel" className={`editor glass ${showModel ? 'editor-model' : ''}`} label="Floor plan editor" side="left">
       <div className="drawer-head">
         <span className="ed-heading"><IconEdit size={16} /> Floor plan</span>
         <div className="ed-switch" role="group" aria-label="Editor view">
@@ -243,7 +250,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
         <div className="ed-head-actions">
           <button onClick={undo} disabled={!history.current.canUndo} aria-label="Undo">↶</button>
           <button onClick={redo} disabled={!history.current.canRedo} aria-label="Redo">↷</button>
-          <button onClick={onClose} aria-label="Close editor"><IconClose /></button>
+          <button onClick={onClose} aria-label="Close editor" data-panel-focus><IconClose /></button>
         </div>
       </div>
       <div className="ed-tabs">
@@ -305,7 +312,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
           </div>
         )}
       </div>
-    </aside>
+    </PanelSurface>
   )
 }
 

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { baseEstimate, hasPreviewChanges, packageGroups, validUpgrade, type PackageGroup, type Upgrades } from '../model/configuration'
 import type { ComparisonStills } from '../engine/Engine'
 import { LOOKS, type Look } from '../engine/looks'
 import { CubyMark, IconClose, IconPrev, IconShare } from './icons'
+import { PanelSurface, Selection } from './motion'
 import { TimeControl, type HourFn } from './parts'
 import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS, type AppState } from './state'
 import './configurator.css'
@@ -30,6 +31,7 @@ interface Props {
 
 export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, onChange, onHour, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
   const { finishes, upgrades, look, hour } = state
+  const lookSelectionId = useId()
   const [screen, setScreen] = useState<'packages' | 'settings' | 'review'>('packages')
   const [active, setActive] = useState<PackageGroup['key'] | null>('exterior')
   const [codeOpen, setCodeOpen] = useState(false)
@@ -82,13 +84,13 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
   }
 
   return (
-    <aside className="drawer configurator glass" aria-label="Home configurator">
+    <PanelSurface id="design-panel" className="drawer configurator glass" label="Home configurator">
       <header className="config-head">
         <div>
           <p>{home.name}</p>
           <h2 ref={heading} tabIndex={-1}>{screen === 'review' ? 'Your configuration' : 'Design your home'}</h2>
         </div>
-        <button className="config-close" onClick={onClose} aria-label="Close design"><IconClose /></button>
+        <button className="config-close" onClick={onClose} aria-label="Close design" data-panel-focus><IconClose /></button>
       </header>
 
       {screen === 'review' ? (
@@ -149,7 +151,9 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
             <h3 className="group-title" id="design-look">Look</h3>
             <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
               {LOOKS.map((value) => (
-                <button key={value} className={look === value ? 'on' : ''} aria-pressed={look === value} onClick={() => onLook(value)}>{value}</button>
+                <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>
+                  {look === value && <Selection id={lookSelectionId} />}<span>{value}</span>
+                </button>
               ))}
             </div>
           </section>
@@ -207,7 +211,7 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
       </footer>
 
       {compare && <Comparison {...compare} onClose={() => setCompare(null)} />}
-    </aside>
+    </PanelSurface>
   )
 }
 
@@ -228,6 +232,7 @@ function Comparison({ stills, error, onClose }: { stills?: ComparisonStills; err
 
   return (
     <dialog className="config-comparison" ref={dialog} aria-labelledby="compare-title"
+      onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation() }}
       onCancel={(event) => { event.preventDefault(); if (!waiting) close() }}>
       <header>
         <h2 id="compare-title">Compare designs</h2>
