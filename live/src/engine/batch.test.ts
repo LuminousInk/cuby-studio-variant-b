@@ -1,10 +1,13 @@
 import '../test/domStub'
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { FIXTURE_HOMES } from '../test/fixtures'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
 import { placeFurniture } from '../furniture/catalog'
 import { stats } from '../test/golden'
+import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel } from './batch'
+import { isInstanceBatch } from './instances'
 
 describe('furniture batching', () => {
   it('keeps per-material triangles and bounds while cutting draw calls', async () => {
@@ -28,5 +31,47 @@ describe('furniture batching', () => {
     }
 
     expect(batched.meshes).toBeLessThanOrEqual(Math.floor(plain.meshes * 0.4))
+  })
+
+  it('shows only the selected floor in shared mesh and instance batches', () => {
+    const renderer = {
+      getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
+    } as unknown as THREE.WebGLRenderer
+    const root = new THREE.Group()
+    const material = new THREE.MeshBasicMaterial()
+    const shared = new THREE.BoxGeometry()
+    const add = (geometry: THREE.BufferGeometry, level: string) => {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.userData.planLevel = level
+      root.add(mesh)
+    }
+    add(new THREE.PlaneGeometry(), 'ground')
+    add(shared, 'ground')
+    add(new THREE.PlaneGeometry(), 'upper')
+    add(shared, 'upper')
+
+    const batched = batchByCluster(root, () => 'inside', { renderer })
+    expect(batched.children).toHaveLength(2)
+    const instances = batched.children.find(isInstanceBatch)!
+    const mesh = batched.children.find((object) => !isInstanceBatch(object)) as THREE.Mesh
+
+    expect(setBatchLevel(mesh, 'ground')).toBe(true)
+    expect(mesh.geometry.drawRange).toEqual({ start: 0, count: 6 })
+    expect(setBatchLevel(mesh, 'upper')).toBe(true)
+    expect(mesh.geometry.drawRange).toEqual({ start: 6, count: 6 })
+    expect(batchGeometryOnLevel(mesh, 'upper').index?.array).toEqual(mesh.geometry.index?.array.slice(6))
+    expect(setBatchLevel(mesh, 'other')).toBe(false)
+    expect(setBatchLevel(mesh)).toBe(true)
+    expect(mesh.geometry.drawRange).toEqual({ start: 0, count: Infinity })
+
+    expect(setBatchLevel(instances, 'upper')).toBe(true)
+    expect(instances.getVisibilityAt(0)).toBeFalsy()
+    expect(instances.getVisibilityAt(1)).toBeTruthy()
+    expect(batchInstanceOnLevel(instances, 0, 'ground')).toBe(true)
+    expect(batchInstanceOnLevel(instances, 1, 'ground')).toBe(false)
+    expect(setBatchLevel(instances, 'other')).toBe(false)
+    expect(setBatchLevel(instances)).toBe(true)
+    expect(instances.getVisibilityAt(0)).toBeTruthy()
+    expect(instances.getVisibilityAt(1)).toBeTruthy()
   })
 })

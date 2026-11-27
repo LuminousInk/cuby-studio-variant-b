@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { createInstanceBatch } from './instances'
+import { createInstanceBatch, isInstanceBatch } from './instances'
 import { floatGeometry } from './geometry'
 
 // ---------------------------------------------------------------------------------------------
@@ -79,6 +79,49 @@ function mergedMesh(geo: THREE.BufferGeometry, mat: THREE.Material, cluster: str
  */
 interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer }
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
+type DrawRange = { start: number; count: number }
+const levelRanges = new WeakMap<THREE.Object3D, Map<string, DrawRange>>()
+const instanceLevels = new WeakMap<THREE.Object3D, (string | undefined)[]>()
+
+function planLevel(mesh: THREE.Mesh): string | undefined {
+  return mesh.userData.planLevel
+}
+
+export function setBatchLevel(object: THREE.Object3D, level?: string): boolean {
+  const levels = instanceLevels.get(object)
+  if (levels && isInstanceBatch(object)) {
+    let anyVisible = false
+    levels.forEach((owner, index) => {
+      const visible = level === undefined || owner === level
+      object.setVisibilityAt(index, visible)
+      anyVisible ||= visible
+    })
+    return anyVisible
+  }
+  const ranges = levelRanges.get(object)
+  if (ranges) {
+    const range = level === undefined ? undefined : ranges.get(level)
+    const mesh = object as THREE.Mesh
+    mesh.geometry.setDrawRange(range?.start ?? 0, level === undefined ? Infinity : range?.count ?? 0)
+    return level === undefined || range !== undefined
+  }
+  return level === undefined || object.userData.planLevel === level
+}
+
+export function batchInstanceOnLevel(object: THREE.Object3D, index: number, level: string): boolean {
+  const levels = instanceLevels.get(object)
+  return !levels || levels[index] === level
+}
+
+// The path tracer reads full index buffers, so a Plan shot needs its own index slice.
+export function batchGeometryOnLevel(mesh: THREE.Mesh, level: string): THREE.BufferGeometry {
+  const range = levelRanges.get(mesh)?.get(level)
+  if (!range) return mesh.geometry
+  const geometry = new THREE.BufferGeometry()
+  for (const [name, attribute] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(name, attribute)
+  geometry.setIndex(new THREE.BufferAttribute(mesh.geometry.index!.array.slice(range.start, range.start + range.count), 1))
+  return geometry
+}
 
 export function batchByCluster(
   root: THREE.Object3D, clusterOf: (worldPos: THREE.Vector3, mesh: THREE.Mesh) => string, options: BatchOptions = {},
@@ -121,13 +164,22 @@ export function batchByCluster(
         batch.setMatrixAt(i, rel.copy(rootInv).multiply(entry.world))
         instanced.add(entry)
       })
+      const level = planLevel(mesh)
+      if (entries.every((entry) => planLevel(entry.mesh) === level)) {
+        if (level !== undefined) batch.userData.planLevel = level
+      } else {
+        instanceLevels.set(batch, entries.map((entry) => planLevel(entry.mesh)))
+      }
       batch.computeBoundingSphere()
       if (entries.length >= 12) batch.computeBVH()
       out.add(batch)
     }
   }
 
-  const clusters = new Map<string, { name: string; mat: THREE.Material; cast: boolean; receive: boolean; geometries: THREE.BufferGeometry[] }>()
+  const clusters = new Map<string, {
+    name: string; mat: THREE.Material; cast: boolean; receive: boolean;
+    levels: Map<string | undefined, THREE.BufferGeometry[]>;
+  }>()
   const box = new THREE.Box3()
   const centre = new THREE.Vector3()
   for (const entry of mergeables) {
@@ -145,19 +197,43 @@ export function batchByCluster(
     const key = `${name}|${mat.id}|${cast}|${receive}|${layout}`
     let cluster = clusters.get(key)
     if (!cluster) {
-      cluster = { name, mat, cast, receive, geometries: [] }
+      cluster = { name, mat, cast, receive, levels: new Map() }
       clusters.set(key, cluster)
     }
-    cluster.geometries.push(prepared)
+    const level = planLevel(mesh)
+    const geometries = cluster.levels.get(level)
+    if (geometries) geometries.push(prepared)
+    else cluster.levels.set(level, [prepared])
   }
 
-  for (const { name, mat, cast, receive, geometries } of clusters.values()) {
+  for (const { name, mat, cast, receive, levels } of clusters.values()) {
+    const geometries = [...levels.values()].flat()
     const merged = geometries.length > 1 ? mergeGeometries(geometries, false) : null
     if (merged) {
+      const mesh = mergedMesh(merged, mat, name, cast, receive)
+      if (levels.size === 1) {
+        const level = levels.keys().next().value
+        if (level !== undefined) mesh.userData.planLevel = level
+      } else {
+        let start = 0
+        const ranges = new Map<string, DrawRange>()
+        for (const [level, parts] of levels) {
+          const count = parts.reduce((total, geo) => total + geo.index!.count, 0)
+          if (level !== undefined) ranges.set(level, { start, count })
+          start += count
+        }
+        levelRanges.set(mesh, ranges)
+      }
       for (const geo of geometries) geo.dispose()
-      out.add(mergedMesh(merged, mat, name, cast, receive))
+      out.add(mesh)
     } else {
-      for (const geo of geometries) out.add(mergedMesh(geo, mat, name, cast, receive))
+      for (const [level, parts] of levels) {
+        for (const geo of parts) {
+          const mesh = mergedMesh(geo, mat, name, cast, receive)
+          if (level !== undefined) mesh.userData.planLevel = level
+          out.add(mesh)
+        }
+      }
     }
   }
 

@@ -611,7 +611,8 @@ export class Navigator {
     const hits = this.floorHits
     let best: number | null = null
     for (const m of this.walkables) {
-      if (!isVisible(m)) continue
+      // Walk entry can resolve its landing while Plan still hides the destination level.
+      if (!isVisible(m) && !(this.mode === 'plan' && m.userData.planLevel)) continue
       hits.length = 0
       this.raycaster.intersectObject(m, false, hits)
       if (hits.length && (best === null || hits[0].point.y > best)) best = hits[0].point.y
@@ -776,6 +777,8 @@ export class Navigator {
       const o = h.object as THREE.Mesh
       if (!o.isMesh || o === this.marker) continue
       if (o.userData.matKey === 'glass' || !isVisible(o)) continue
+      const material = Array.isArray(o.material) ? o.material[h.face?.materialIndex ?? 0] : o.material
+      if (this.mode === 'plan' && material?.clippingPlanes?.some((plane) => plane.distanceToPoint(h.point) < 0)) continue
       return h
     }
     return null
@@ -813,7 +816,7 @@ export class Navigator {
     if (floorLike) {
       // tap a room in plan view: walk into it, looking across the room
       const p = hit.point
-      const room = this.home?.rooms.find((r) => pointInPoly(p.x, p.z, r.poly))
+      const room = this.home?.rooms.find((r) => r.level === hit.object.userData.planLevel && pointInPoly(p.x, p.z, r.poly))
       let lx = 0, lz = -1
       if (room) {
         lx = room.center[0] - p.x
