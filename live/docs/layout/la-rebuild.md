@@ -146,7 +146,7 @@ legend: a=gshelves(shelving), b=krun(kitchenRun)
   1.9  DD......qqqqqqq..kkkkaaaaaaaaa.nn#rr
   2.1  DD......qqqqqqq..kkkkaaaaaaaaa...#rr
   2.3  DD.......ii.gg......aaaaaaaaaa...#rr
-  2.5  ##.......ii.gg..oo..aaaaaaaaaa...#
+  2.5  ##.......ii.gg..oo...............#
   2.7  ##..............oo...............#ss
   2.9  ##...............................#ss
   3.1 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####
@@ -308,10 +308,10 @@ legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blam
 - dpend pendant at (5.49, 1.77) rot 0 y ceiling p {"style":"globe","drop":1.55,"dia":0.4} → footprint (5.29, 1.57) (5.69, 1.57) (5.69, 1.97) (5.29, 1.97), height 1.95
 - lrug rug at (8.18, 1.00) rot 90 p {"len":3,"wid":2} → footprint (7.18, 2.50) (7.18, -0.50) (9.18, -0.50) (9.18, 2.50), height 0.01
 - lsofa sofa at (6.99, 1.00) rot 90 p {"len":2.6} → footprint (6.50, 2.30) (6.50, -0.30) (7.48, -0.30) (7.48, 2.30), height 0.84
-- lct coffeeTable at (8.33, 1.00) rot 90 → footprint (7.98, 1.63) (7.98, 0.38) (8.68, 0.38) (8.68, 1.63), height 0.42
+- lct coffeeTable at (8.33, 1.00) rot 90 → footprint (7.98, 1.63) (7.98, 0.38) (8.68, 0.38) (8.68, 1.63), height 0.36
 - llounge model:lounge_chair at (7.78, -1.05) rot 15 → footprint (7.26, -1.37) (8.08, -1.59) (8.31, -0.72) (7.49, -0.50), height 0.88
 - lfire fireplace at (9.70, 1.00) rot -90 p {"len":2,"h":2.7} → footprint (9.89, 0.00) (9.89, 2.00) (9.30, 2.00) (9.30, 0.00), height 2.70
-- lart art at (8.49, -1.99) rot -90 y 1.82 p {"w":1.2,"h":0.9,"seed":5} → footprint (8.48, -2.59) (8.48, -1.39) (8.46, -1.39) (8.46, -2.59), height 0.90
+- lart art at (8.49, -1.99) rot -90 y 1.82 p {"w":1.2,"h":0.9,"seed":5} → footprint (8.49, -2.53) (8.49, -1.45) (8.46, -1.45) (8.46, -2.53), height 0.90
 - flamp floorLamp at (6.59, 2.65) rot 0 → footprint (6.40, 2.46) (6.78, 2.46) (6.78, 2.84) (6.40, 2.84), height 1.60
 - lplant plantPot at (9.58, -0.47) rot -90 p {"h":1.6} → footprint (9.88, -0.74) (9.88, -0.27) (9.36, -0.27) (9.36, -0.74), height 1.36
 - dtable2 diningTable at (5.49, 1.77) rot 180 p {"len":1.4,"wid":0.9} → footprint (6.19, 2.22) (4.79, 2.22) (4.79, 1.32) (6.19, 1.32), height 0.75
@@ -327,15 +327,15 @@ legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blam
 - bdresser dresser at (12.06, 2.26) rot 90 → footprint (11.82, 3.01) (11.82, 1.51) (12.30, 1.51) (12.30, 3.01), height 0.78
 - brug rug at (14.07, -0.03) rot 0 p {"len":2.65,"wid":2} → footprint (12.74, -1.03) (15.40, -1.03) (15.40, 0.97) (12.74, 0.97), height 0.01
 - bbench bench at (14.07, 0.99) rot 0 → footprint (13.44, 0.79) (14.70, 0.79) (14.70, 1.18) (13.44, 1.18), height 0.45
-- bart art at (14.07, -1.93) rot 0 y 1.81 p {"w":1.4,"h":0.7,"seed":3} → footprint (13.37, -1.93) (14.77, -1.93) (14.77, -1.91) (13.37, -1.91), height 0.70
+- bart art at (14.07, -1.93) rot 0 y 1.81 p {"w":1.4,"h":0.7,"seed":3} → footprint (13.62, -1.94) (14.52, -1.94) (14.52, -1.91) (13.62, -1.91), height 0.70
 - bplant plantPot at (15.32, 2.75) rot 180 p {"h":1.5} → footprint (15.57, 3.04) (15.12, 3.04) (15.12, 2.53) (15.57, 2.53), height 1.28
 - mbed bed at (14.30, -3.69) rot 180 p {"size":"queen"} → footprint (15.17, -2.07) (13.42, -2.07) (13.42, -4.77) (15.17, -4.77), height 1.16
 - mns1 nightstand at (15.41, -2.26) rot 180 p {"w":0.36} → footprint (15.59, -2.06) (15.22, -2.06) (15.22, -2.47) (15.59, -2.47), height 0.52
 - mlamp1 tableLamp at (15.41, -2.26) rot 0 y 0.97 → footprint (15.30, -2.37) (15.51, -2.37) (15.51, -2.16) (15.30, -2.16), height 0.55
 - mlamp2 tableLamp at (14.80, -5.74) rot 0 y 1.23 → footprint (14.69, -5.85) (14.90, -5.85) (14.90, -5.64) (14.69, -5.64), height 0.55
 - mdresser dresser at (14.80, -5.74) rot 0 → footprint (14.05, -5.98) (15.55, -5.98) (15.55, -5.50) (14.05, -5.50), height 0.78
-- mrug rug at (14.20, -4.04) rot 180 p {"len":2.65,"wid":2.15} → footprint (15.52, -2.96) (12.87, -2.96) (12.87, -5.12) (15.52, -5.12), height 0.01
-- mart art at (14.30, -2.06) rot 180 y 1.81 p {"w":1.5,"h":0.7,"seed":8} → footprint (15.05, -2.07) (13.55, -2.07) (13.55, -2.09) (15.05, -2.09), height 0.70
+- mrug rug at (14.20, -4.04) rot 180 p {"len":2.65,"wid":2.15} → footprint (15.52, -2.97) (12.87, -2.97) (12.87, -5.12) (15.52, -5.12), height 0.01
+- mart art at (14.30, -2.06) rot 180 y 1.81 p {"w":1.5,"h":0.7,"seed":8} → footprint (14.75, -2.06) (13.84, -2.06) (13.84, -2.09) (14.75, -2.09), height 0.70
 - bvan vanity at (9.25, -1.05) rot 180 p {"len":1.2,"sinks":1} → footprint (9.85, -0.78) (8.65, -0.78) (8.65, -1.31) (9.85, -1.31), height 1.63
 - btoilet toilet at (9.50, -2.30) rot -90 → footprint (9.85, -2.49) (9.85, -2.11) (9.19, -2.11) (9.19, -2.49), height 0.95
 - bshower shower at (9.35, -2.95) rot 180 p {"w":0.9,"d":0.9} → footprint (9.80, -2.50) (8.90, -2.50) (8.90, -3.41) (9.80, -3.41), height 2.13

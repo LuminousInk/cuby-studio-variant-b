@@ -157,9 +157,13 @@ export class Navigator {
     this.home = w.home
     this.spec = w.spec
     this.walkables = [...w.home.walkables, w.terrain]
-    for (const m of this.walkables) if (!m.geometry.boundsTree) m.geometry.computeBoundsTree()
+    if (!w.terrain.geometry.boundsTree) w.terrain.geometry.computeBoundsTree()
     this.pickables = [w.home.root, w.terrain]
-    w.home.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.geometry.boundsTree) m.geometry.computeBoundsTree() })
+    w.home.root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      // Lightmap remaps refer to the builder's original triangle order.
+      if (mesh.isMesh && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
+    })
     w.home.root.add(this.marker)
     const bounds = w.home.bounds
     this.homeSpan = Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
