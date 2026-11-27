@@ -10,6 +10,7 @@ export const IconPlan = (p: P) => <S {...p}><rect x="3.5" y="3.5" width="17" hei
 export const IconHomes = (p: P) => <S {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1" /><rect x="13.5" y="3.5" width="7" height="7" rx="1" /><rect x="3.5" y="13.5" width="7" height="7" rx="1" /><rect x="13.5" y="13.5" width="7" height="7" rx="1" /></S>
 export const IconDesign = (p: P) => <S {...p}><circle cx="12" cy="12" r="8.5" /><circle cx="8.5" cy="10" r="1.3" /><circle cx="12" cy="7.5" r="1.3" /><circle cx="15.5" cy="10" r="1.3" /><path d="M12 20.5c-1.5 0-2-1-2-2s.8-1.8 2-1.8 2 .8 3 0" /></S>
 export const IconShare = (p: P) => <S {...p}><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" /><path d="M5 12v7.5h14V12" /></S>
+export const IconBrochure = (p: P) => <S {...p}><path d="M6 3.5h8l4 4v13H6z" /><path d="M14 3.5v4h4" /><path d="M9 12h6M9 15.5h6" /></S>
 export const IconCamera = (p: P) => <S {...p}><path d="M4 7.5h3l1.6-2.5h6.8L17 7.5h3v11H4z" /><circle cx="12" cy="13" r="3.4" /></S>
 export const IconEdit = (p: P) => <S {...p}><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></S>
 export const IconPrev = (p: P) => <S {...p}><path d="M14.5 5.5 8 12l6.5 6.5" /></S>

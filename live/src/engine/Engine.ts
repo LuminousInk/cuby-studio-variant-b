@@ -142,7 +142,7 @@ export class Engine {
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
-    this.nav.update(dt)
+    if (!this.capturing) this.nav.update(dt)
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
@@ -203,6 +203,7 @@ export class Engine {
   /** keep phones smooth: drop the render scale when frames are slow, recover when fast */
   private adaptResolution(dt: number): void {
     // every change reallocates the post-processing targets (a visible hitch), so change rarely and only on a trend
+    if (this.capturing) return
     if (performance.now() - this.loadedAt < 4000) return
     this.frameTimes.push(dt)
     if (this.frameTimes.length < 90) return
@@ -514,6 +515,54 @@ export class Engine {
   }
 
   screenshot(): string { return this.canvas.toDataURL('image/jpeg', 0.92) }
+
+  private capturing = false
+
+  /**
+   * Render one authored view off-screen at an exact pixel size for the brochure and return a JPEG data URL.
+   * The visible canvas is hidden while the renderer is resized, then the whole view, size and nav state are
+   * put back so the reader never sees the capture happen.
+   */
+  async captureView(view: ViewSpec, width: number, height: number, opts: { frames?: number; timeout?: number } = {}): Promise<string> {
+    const target = opts.frames ?? 16
+    const timeout = opts.timeout ?? 8000
+    const before = this.nav.snapshot()
+    const joy = { ...this.nav.joy }
+    const prevVisibility = this.canvas.style.visibility
+    const prevMarker = this.nav.marker.visible
+    this.nav.joy = { x: 0, y: 0 }
+    this.nav.marker.visible = false
+    this.capturing = true
+    this.canvas.style.visibility = 'hidden'
+    this.renderer.setPixelRatio(1)
+    this.renderer.setSize(width, height, false)
+    this.post.setSize(width, height)
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+    this.nav.jumpTo(view)
+    this.nav.refreshRoom()
+    this.post.accum?.reset()
+    const start = performance.now()
+    let frames = 0
+    while (performance.now() - start < timeout) {
+      await new Promise((r) => requestAnimationFrame(r))
+      frames++
+      const n = this.post.accum ? this.post.accum.n : frames
+      if (n >= target) break
+    }
+    const url = this.canvas.toDataURL('image/jpeg', 0.94)
+    this.canvas.style.visibility = prevVisibility
+    this.nav.marker.visible = prevMarker
+    this.nav.joy = joy
+    this.capturing = false
+    this.nav.restore(before)
+    this.resize()
+    this.post.accum?.reset()
+    this.stillFrames = 0
+    this.stillAt.identity()
+    this.stillLens = ''
+    return url
+  }
 
   /** world -> normalised device coordinates (null when behind the camera) */
   project(p: { x: number; y: number; z: number }): THREE.Vector3 | null {

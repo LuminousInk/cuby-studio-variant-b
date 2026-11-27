@@ -28,6 +28,18 @@ const EYE = 1.62
 const RADIUS = 0.24
 const STEP = 0.42
 
+export interface NavSnapshot {
+  mode: NavMode
+  target: [number, number, number]
+  radius: number
+  theta: number
+  phi: number
+  feet: [number, number, number]
+  yaw: number
+  pitch: number
+  fov: number
+}
+
 /** never written to: one shared instance is enough and keeps hot paths allocation free */
 const DOWN = new THREE.Vector3(0, -1, 0)
 const NO_COLLIDERS: Collider[] = []
@@ -142,12 +154,42 @@ export class Navigator {
     return { ...v, fov, pos: [p.x + off.x, p.y + off.y, p.z + off.z] }
   }
 
-  jumpTo(view: ViewSpec): void {
-    const v = this.fitView(view)
+  jumpTo(view: ViewSpec, fit = true): void {
+    const v = fit ? this.fitView(view) : view
     this.anim = null
     this.applyView(v)
     if (v.fov) { this.camera.fov = v.fov; this.camera.updateProjectionMatrix() }
     this.syncCamera()
+    this.updateRoom()
+  }
+
+  /** re-probe the room under the camera (off-screen captures jump without pointer feedback) */
+  refreshRoom(): void { this.updateRoom() }
+
+  /** exact camera state, so an off-screen capture can put the view back without re-fitting it */
+  snapshot(): NavSnapshot {
+    return {
+      mode: this.mode, target: [this.target.x, this.target.y, this.target.z],
+      radius: this.radius, theta: this.theta, phi: this.phi,
+      feet: [this.feet.x, this.feet.y, this.feet.z], yaw: this.yaw, pitch: this.pitch, fov: this.camera.fov,
+    }
+  }
+
+  restore(s: NavSnapshot): void {
+    this.anim = null
+    this.setModeRaw(s.mode)
+    this.target.set(s.target[0], s.target[1], s.target[2])
+    this.radius = s.radius; this.theta = s.theta; this.phi = s.phi
+    this.feet.set(s.feet[0], s.feet[1], s.feet[2])
+    this.yaw = s.yaw; this.pitch = s.pitch
+    this.vTheta = this.vPhi = this.vRadius = 0
+    this.vYaw = this.vPitch = 0
+    this.panVel.set(0, 0, 0)
+    this.walkTarget = null
+    this.camera.fov = s.fov
+    this.camera.updateProjectionMatrix()
+    this.syncCamera()
+    this.updateRoom()
   }
 
   flyTo(view: ViewSpec, dur = 1.1): void {

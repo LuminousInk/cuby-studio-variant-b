@@ -5,7 +5,7 @@ import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, hourForSky, type AppState, type Panel } from './state'
 import {
-  CubyMark, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
+  CubyMark, IconBrochure, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
 import { framed } from './save'
@@ -37,6 +37,7 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [hint, setHint] = useState(false)
   const [timeOpen, setTimeOpen] = useState(false)
+  const [brochureBusy, setBrochureBusy] = useState(false)
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
@@ -138,6 +139,24 @@ export function App() {
     catch { flash('Copy the address bar to share this design') }
   }
 
+  const brochure = async () => {
+    const engine = engineRef.current
+    if (!engine || brochureBusy) return
+    setPanel(null)
+    if (engine.photo?.active) engine.stopPhoto()
+    setBrochureBusy(true)
+    try {
+      const { exportBrochure } = await import('./brochure')
+      const msg = await exportBrochure(engine, home, state.finishes)
+      flash(msg)
+    } catch (e) {
+      console.error('brochure failed', e)
+      flash('Could not prepare the brochure')
+    } finally {
+      setBrochureBusy(false)
+    }
+  }
+
   const exteriorViews = home.views.filter((v) => v.mode !== 'walk')
   const interiorViews = home.views.filter((v) => v.mode === 'walk')
 
@@ -168,6 +187,7 @@ export function App() {
           </button>
           <button className="act glass" onClick={() => setPanel(panel === 'photo' ? null : 'photo')} aria-label="Ray-traced photo"><IconCamera /></button>
           <button className="act glass" onClick={() => setPanel(panel === 'edit' ? null : 'edit')} aria-label="Edit"><IconEdit /></button>
+          <button className="act glass brochure-btn" onClick={brochure} disabled={brochureBusy} aria-label="Download the brochure" aria-busy={brochureBusy}><IconBrochure /></button>
           <button className="act glass" onClick={share} aria-label="Share"><IconShare /></button>
         </div>
       </header>
