@@ -249,7 +249,7 @@ export class Engine {
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
     const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
-    this.nav.jumpTo(view)
+    this.nav.jumpTo(view, { immediate: true })
     progress(0.3, 'Lighting')
     await this.setTime(spec.site.sky as TimeKey, true)
     if (token !== this.loadToken) return
