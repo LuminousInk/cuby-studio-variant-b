@@ -5,6 +5,8 @@ const S = ({ size = 20, children }: P & { children: React.ReactNode }) => (
 )
 
 export const IconExterior = (p: P) => <S {...p}><path d="M3 20h18" /><path d="M5 20V10l7-5 7 5v10" /><path d="M10 20v-5h4v5" /></S>
+export const IconOrbit = (p: P) => <S {...p}><path d="M4.2 15.5C3.4 14.6 3 13.4 3 12c0-3.3 4-6 9-6s9 2.7 9 6-4 6-9 6H6" /><path d="m9 15-3 3 3 3" /></S>
+export const IconZoom = (p: P) => <S {...p}><path d="m9 15-5 5m0-5v5h5M15 9l5-5m-5 0h5v5" /></S>
 export const IconWalk = (p: P) => <S {...p}><circle cx="12" cy="4.5" r="1.6" /><path d="M9 21l2-6-2-3 1.5-4.5L14 9l2 3" /><path d="M11 15l3 2 1 4" /></S>
 export const IconPlan = (p: P) => <S {...p}><rect x="3.5" y="3.5" width="17" height="17" rx="1" /><path d="M3.5 12h7v8.5M10.5 3.5V8M14 12h6.5M14 12v3" /></S>
 export const IconHomes = (p: P) => <S {...p}><rect x="3.5" y="3.5" width="7" height="7" rx="1" /><rect x="13.5" y="3.5" width="7" height="7" rx="1" /><rect x="3.5" y="13.5" width="7" height="7" rx="1" /><rect x="13.5" y="13.5" width="7" height="7" rx="1" /></S>
@@ -15,6 +17,9 @@ export const IconCamera = (p: P) => <S {...p}><path d="M4 7.5h3l1.6-2.5h6.8L17 7
 export const IconEdit = (p: P) => <S {...p}><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></S>
 export const IconPrev = (p: P) => <S {...p}><path d="M14.5 5.5 8 12l6.5 6.5" /></S>
 export const IconNext = (p: P) => <S {...p}><path d="M9.5 5.5 16 12l-6.5 6.5" /></S>
+export const IconPlay = (p: P) => <S {...p}><path d="M8 5l11 7-11 7z" fill="currentColor" /></S>
+export const IconPause = (p: P) => <S {...p}><path d="M9 5v14m6-14v14" strokeWidth="2.5" /></S>
+export const IconSkip = (p: P) => <S {...p}><path d="M5 6l9 6-9 6zM18 6v12" /></S>
 export const IconClose = (p: P) => <S {...p}><path d="M6 6l12 12M18 6 6 18" /></S>
 export const IconSun = (p: P) => <S {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M5.2 18.8l1.4-1.4M17.4 6.6l1.4-1.4" /></S>
 export const IconMoon = (p: P) => <S {...p}><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" /></S>

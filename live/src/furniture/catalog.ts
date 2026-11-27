@@ -79,20 +79,23 @@ export async function placeFurniture(
     batch?: boolean
     lightmaps?: boolean
     bakeOnly?: boolean
+    configurableKitchen?: boolean
     renderer?: THREE.WebGLRenderer
     tier?: Quality['tier']
     onFloorFurniture?: (items: FloorFurniture[]) => void
+    onFurnitureBounds?: (holder: THREE.Group, bounds: THREE.Box3) => void
   } = {},
 ): Promise<THREE.Group> {
   const root = new THREE.Group()
   root.name = 'furniture'
   const m = lib.furn()
+  const kitchen = opts.configurableKitchen ? lib.furn(true) : m
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
   const all = spec.furniture ?? []
   const items = opts.bakeOnly ? all.filter((it) => BAKED_FIXTURES.has(it.type)) : all
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
-  const objs = await Promise.all(items.map((it) => makeObject(it, m,
+  const objs = await Promise.all(items.map((it) => makeObject(it, it.type === 'kitchenRun' || it.type === 'island' ? kitchen : m,
     splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)))
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
@@ -129,7 +132,9 @@ export async function placeFurniture(
       group.add(holder)
     } else root.add(holder)
     const box = bounds[i]
-    if (!opts.onFloorFurniture || !box || box.isEmpty() || it.y === 'ceiling') return
+    if (!box || box.isEmpty()) return
+    opts.onFurnitureBounds?.(holder, box)
+    if (!opts.onFloorFurniture || it.y === 'ceiling') return
     const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
     if (onFloor) floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug' })
     holder.traverse((node) => {

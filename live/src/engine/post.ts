@@ -228,6 +228,14 @@ export class Post {
     this.camera = camera
   }
 
+  setAccumulationEnabled(enabled: boolean): void {
+    if (!this.accum || this.accum.enabled === enabled) return
+    this.accum.reset()
+    this.accum.enabled = enabled
+    this.accum.renderToScreen = enabled
+    this.effectPass.renderToScreen = !enabled
+  }
+
   setLook(look: Look): void {
     this.grade.lut = this.looks[LOOKS.indexOf(look)]
     this.accum?.reset()

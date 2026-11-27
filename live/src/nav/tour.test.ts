@@ -1,0 +1,101 @@
+import '../test/domStub'
+import { Box3, Matrix4, Raycaster, Vector3 } from 'three'
+import { expect, it, vi } from 'vitest'
+import { buildHome } from '../builder/buildHome'
+import { MaterialLibrary } from '../engine/materials'
+import { makeGround } from '../landscape/terrain'
+import { HOMES } from '../model/homes'
+import { TourPlayer } from './TourPlayer'
+import { buildTour } from './tourPath'
+import type { TourPose } from './tourPath'
+
+const lib = new MaterialLibrary()
+const newPose = (): TourPose => ({ position: new Vector3(), fov: 50, pitch: 0, yaw: 0, mode: 'orbit' })
+
+for (const spec of HOMES) {
+  it(`${spec.name} has seven stops with clear camera paths`, () => {
+    const ground = makeGround(spec.site)
+    const home = buildHome(spec, lib, ground)
+    const plan = buildTour(spec, home, (view) => view, ground)!
+    expect(plan).not.toBeNull()
+    expect(plan.shots.map((s) => s.title)).toEqual([
+      spec.name, 'Entry', spec.views.find((v) => v.id === 'great' || v.id === 'living')!.name,
+      'Kitchen', 'View Deck', 'Primary Suite', 'Golden Hour',
+    ])
+    expect(plan.shots[3].cut).toBeFalsy()
+    for (const index of [2, 5]) {
+      const start = newPose()
+      plan.shots[index].sample(0, start)
+      expect(start.position.distanceTo(plan.shots[index].end.position), plan.shots[index].title).toBeGreaterThan(0.5)
+    }
+    home.root.updateMatrixWorld(true)
+    const ray = new Raycaster()
+    const from = newPose(), to = newPose()
+    const direction = new Vector3()
+    const architecture = [home.walls, home.roofs, home.ceilings]
+    const hits: string[] = []
+    for (const shot of plan.shots) {
+      shot.sample(0, from)
+      for (let i = 1; i <= 120; i++) {
+        shot.sample(i / 120, to)
+        direction.subVectors(to.position, from.position)
+        ray.far = direction.length()
+        if (ray.far > 1e-5) {
+          ray.set(from.position, direction.normalize())
+          const hit = ray.intersectObjects(architecture, true)[0]
+          if (hit) hits.push(`${shot.title} at ${(i / 120).toFixed(2)}: ${hit.object.name}`)
+        }
+        from.position.copy(to.position)
+      }
+    }
+    expect(hits).toEqual([])
+    home.dispose()
+  })
+}
+
+it('holds the camera on pause and skips to the next stop without resuming', () => {
+  const spec = HOMES[0]
+  const ground = makeGround(spec.site)
+  const home = buildHome(spec, lib, ground)
+  const plan = buildTour(spec, home, (view) => view, ground)!
+  const events = { pose: vi.fn(), status: vi.fn(), hourProgress: vi.fn(), finish: vi.fn() }
+  const player = new TourPlayer(plan, events)
+  player.update(0)
+  player.update(0.8)
+  player.togglePause()
+  expect(player.moving).toBe(false)
+  const frames = events.pose.mock.calls.length
+  player.update(1)
+  expect(events.pose).toHaveBeenCalledTimes(frames)
+  player.skip()
+  expect(events.status).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Entry', paused: true }))
+  player.togglePause()
+  for (let i = 0; i < 320 && !events.finish.mock.calls.length; i++) player.update(0.1)
+  expect(events.hourProgress).toHaveBeenLastCalledWith(1)
+  expect(events.finish).toHaveBeenCalledOnce()
+  home.dispose()
+})
+
+it('steers around a hanging fixture at eye height', () => {
+  const spec = HOMES.find((home) => home.id === 'aspen')!
+  const ground = makeGround(spec.site)
+  const home = buildHome(spec, lib, ground)
+  const pose = newPose()
+  const original = buildTour(spec, home, (view) => view, ground)!
+  original.shots[5].sample(0.32, pose)
+  const center = pose.position.clone()
+  const fixture = {
+    baseY: center.y,
+    inverse: new Matrix4().makeTranslation(-center.x, -center.y, -center.z),
+    bounds: new Box3(new Vector3(-0.14, -0.08, -0.14), new Vector3(0.14, 0.17, 0.14)),
+  }
+  const plan = buildTour(spec, home, (view) => view, ground, [fixture])!
+  const suite = plan.shots[5]
+  suite.sample(0, pose)
+  expect(pose.position.distanceTo(suite.end.position)).toBeGreaterThan(0.5)
+  for (let i = 0; i <= 120; i++) {
+    suite.sample(i / 120, pose)
+    expect(pose.position.distanceTo(center)).toBeGreaterThan(0.31)
+  }
+  home.dispose()
+})

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useIsPresent } from 'motion/react'
 import type { Engine } from '../engine/Engine'
 import { photoPresets } from '../engine/photoSettings'
 import type { PhotoSettings, PhotoShot } from '../engine/photoSettings'
 import type { HomeSpec } from '../model/spec'
 import { IconCamera, IconClose } from './icons'
 import { saveFile } from './save'
+import { PanelSurface } from './motion'
 
 interface PhotoImage extends PhotoShot {
   blob: Blob
@@ -15,6 +17,7 @@ const currentView: PhotoShot = { id: 'photo', label: 'Current view' }
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 export function PhotoPanel({ engine, home, onClose, onToast }: { engine: Engine; home: HomeSpec; onClose: () => void; onToast: (m: string) => void }) {
+  const present = useIsPresent()
   const profile = engine.photoProfile()
   const presets = photoPresets(home)
   const [selected, setSelected] = useState(currentView.id)
@@ -26,11 +29,21 @@ export function PhotoPanel({ engine, home, onClose, onToast }: { engine: Engine;
   const imagesRef = useRef<PhotoImage[]>([])
   const runId = useRef(0)
 
+  useLayoutEffect(() => {
+    if (!present) {
+      setProgress(null)
+      setReview(null)
+      return
+    }
+    return () => {
+      runId.current++
+      engine.stopPhoto()
+    }
+  }, [engine, present])
+
   useEffect(() => () => {
-    runId.current++
-    engine.stopPhoto()
     for (const image of imagesRef.current) URL.revokeObjectURL(image.url)
-  }, [engine])
+  }, [])
 
   const stop = () => {
     runId.current++
@@ -97,11 +110,11 @@ export function PhotoPanel({ engine, home, onClose, onToast }: { engine: Engine;
   const status = !engine.photo ? 'Preparing scene' : samples === 0 ? 'Rendering preview' : samples < 8 ? 'Preview' : samples < profile.samples ? 'Refining' : 'Complete'
   return (
     <>
-      {review && <img className="photo-review" src={review.url} alt={`${home.name} · ${review.label}`} />}
-      <aside className="photo glass" aria-label="Ray-traced photo">
+      {present && review && <img className="photo-review" src={review.url} alt={`${home.name} · ${review.label}`} />}
+      <PanelSurface id="photo-panel" className="photo glass" label="Ray-traced photo">
         <div className="drawer-head">
           <span><IconCamera size={16} /> Ray-traced photo</span>
-          <button onClick={() => { stop(); onClose() }} aria-label="Close photo mode"><IconClose /></button>
+          <button onClick={onClose} aria-label="Close photo panel" data-panel-focus><IconClose /></button>
         </div>
         <div className="photo-body">
           {!progress && (
@@ -160,7 +173,7 @@ export function PhotoPanel({ engine, home, onClose, onToast }: { engine: Engine;
             </section>
           )}
         </div>
-      </aside>
+      </PanelSurface>
     </>
   )
 }
