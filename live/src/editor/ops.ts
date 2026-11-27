@@ -176,7 +176,7 @@ export function updateRoof(spec: HomeSpec, roofId: string, patch: Partial<RoofSp
 
 export function addFurniture(spec: HomeSpec, item: Omit<FurnitureItem, 'id'>): { spec: HomeSpec; id: string } {
   const id = uid('f')
-  return { spec: edit(spec, (s) => { s.furniture = [...(s.furniture ?? []), { id, ...item }] }), id }
+  return { spec: edit(spec, (s) => { s.furniture = [...(s.furniture ?? []), { ...item, id }] }), id }
 }
 
 export function updateFurniture(spec: HomeSpec, id: string, patch: Partial<FurnitureItem>): HomeSpec {

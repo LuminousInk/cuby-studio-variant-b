@@ -4,6 +4,52 @@ import { segmentDistance } from '../landscape/groundMaterial'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from './quality'
 
+function bollardPools(fixtures: Fixture[], ground: GroundFn): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const patch = new THREE.PlaneGeometry(2, 2, 8, 8).rotateX(-Math.PI / 2)
+  const position = patch.getAttribute('position'), uv = patch.getAttribute('uv')
+  const positions: number[] = [], uvs: number[] = [], triangles: number[] = []
+  const radius = 1.43
+  for (const fixture of fixtures) {
+    const offset = positions.length / 3
+    const center = fixture.position.clone().lerp(fixture.target, 0.65)
+    for (let i = 0; i < position.count; i++) {
+      const x = center.x + radius * position.getX(i), z = center.z + radius * position.getZ(i)
+      positions.push(x, ground(x, z) + 0.077, z)
+      uvs.push(uv.getX(i), uv.getY(i))
+    }
+    for (const index of patch.index!.array) triangles.push(offset + index)
+  }
+  patch.dispose()
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(triangles)
+  const material = new THREE.ShaderMaterial({
+    uniforms: { level: new THREE.Uniform(0), tint: new THREE.Uniform(new THREE.Color('#ffd2a5')) },
+    vertexShader: `
+      varying vec2 vPool;
+      void main() {
+        vPool = uv * 2.0 - 1.0;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float level;
+      uniform vec3 tint;
+      varying vec2 vPool;
+      void main() {
+        float r2 = dot(vPool, vPool);
+        float falloff = (1.0 - smoothstep(0.03, 1.0, r2)) * exp(-3.2 * r2);
+        gl_FragColor = vec4(tint, level * 0.085 * falloff);
+      }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  })
+  const pools = new THREE.Mesh(geometry, material)
+  pools.name = 'Bollard light pools'
+  pools.visible = false
+  return pools
+}
+
 interface Fixture {
   position: THREE.Vector3
   size: THREE.Vector3
@@ -20,6 +66,7 @@ export class LandscapeLights extends THREE.Group {
   private readonly body = new THREE.MeshStandardMaterial({ color: '#36342e', roughness: 0.72, metalness: 0.3 })
   private readonly lens = new THREE.MeshStandardMaterial({ color: '#ab9c80', emissive: '#ffd0a0', emissiveIntensity: 0 })
   private readonly box = new THREE.BoxGeometry(1, 1, 1)
+  private readonly pools: ReturnType<typeof bollardPools> | null
 
   constructor(spec: HomeSpec, ground: GroundFn, tier: Quality['tier']) {
     super()
@@ -42,8 +89,8 @@ export class LandscapeLights extends THREE.Group {
           const y = ground(x, z)
           paths.push({
             position: new THREE.Vector3(x, y + 0.33, z), size: new THREE.Vector3(0.09, 0.38, 0.09),
-            target: new THREE.Vector3(cx, ground(cx, cz) + 0.015, cz),
-            angle: Math.PI / 3, range: 1.9, intensity: 0.75,
+            target: new THREE.Vector3(x + (cx - x) * 0.22, y - 0.67, z + (cz - z) * 0.22),
+            angle: 1.06, range: 2.5, intensity: 0.15,
           })
         }
         along -= length
@@ -102,13 +149,15 @@ export class LandscapeLights extends THREE.Group {
         target: new THREE.Vector3(x, ground(x, z) + 0.5, z), angle: 0.67, range: 4.7, intensity: 7,
       })
     }
-    const pathLimit = tier === 'high' ? 4 : tier === 'medium' || !bed ? 2 : 1
+    const pathLimit = tier === 'high' ? 4 : tier === 'medium' ? 2 : 1
     const keep = (fixtures: Fixture[], count: number) => {
       if (fixtures.length <= count) return fixtures
       if (count === 1) return [fixtures[Math.floor(fixtures.length / 2)]]
       return Array.from({ length: count }, (_, i) => fixtures[Math.round(i * (fixtures.length - 1) / (count - 1))])
     }
     const pathFixtures = keep(paths, 8)
+    this.pools = pathFixtures.length ? bollardPools(pathFixtures, ground) : null
+    if (this.pools) this.add(this.pools)
     const stairFixtures = keep(stairs, 4)
     const fixtures = [...pathFixtures, ...stairFixtures, ...uplights, ...planting]
     if (fixtures.length) {
@@ -125,13 +174,13 @@ export class LandscapeLights extends THREE.Group {
       this.add(housings, lenses)
     }
     const lit = [
-      ...keep(pathFixtures, pathLimit),
+      ...[...pathFixtures].sort((a, b) => distance(a.position.x, a.position.z) - distance(b.position.x, b.position.z)).slice(0, pathLimit),
       ...keep(stairFixtures, tier === 'high' ? 3 : 1),
       ...uplights.slice(0, tier === 'high' ? 3 : 1),
       ...planting,
     ]
     for (const fixture of lit) {
-      const light = new THREE.SpotLight('#ffd2a5', 0, fixture.range, fixture.angle, 0.82, 2)
+      const light = new THREE.SpotLight('#ffd2a5', 0, fixture.range, fixture.angle, 1, 2)
       light.position.copy(fixture.position)
       light.target.position.copy(fixture.target)
       this.lights.add(light, light.target)
@@ -144,10 +193,16 @@ export class LandscapeLights extends THREE.Group {
   setLevel(level: number, active: boolean): void {
     this.lens.emissiveIntensity = 1.65 * level
     this.lights.visible = active
+    if (this.pools) {
+      this.pools.material.uniforms.level.value = level
+      this.pools.visible = active
+    }
     for (const { light, intensity } of this.spots) light.intensity = level * intensity
   }
 
   dispose(): void {
+    this.pools?.geometry.dispose()
+    this.pools?.material.dispose()
     this.box.dispose()
     this.body.dispose()
     this.lens.dispose()

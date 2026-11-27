@@ -19,7 +19,8 @@ import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
 import { roomCeilingAt } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
-import { pathSides } from '../landscape/groundMaterial'
+import { foliageLight } from '../landscape/coastal'
+import { groundSkyDiffuse, pathSides } from '../landscape/groundMaterial'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
@@ -79,8 +80,10 @@ export class Engine {
   readonly quality: Quality
   readonly post: Post
   readonly sun: THREE.DirectionalLight
+  private readonly farSun: THREE.DirectionalLight | null
   private readonly atmosphere: Atmosphere
   private readonly windowEnvironment: WindowEnvironment
+  private windowProbePending = false
   private readonly distanceFog: THREE.FogExp2 | null
   private readonly staticBatchCuller: StaticBatchCuller | null
   readonly nav: Navigator
@@ -92,6 +95,8 @@ export class Engine {
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
+  private readonly exteriorBounce = new THREE.HemisphereLight('#f3e6d4', '#9a7751', 0)
+  private bounceAtHour = 0
   private readonly moonDirection = new THREE.Vector3(0.4, 0.6, 0.7).normalize()
   private moonActive = false
   private readonly floorBounce = new THREE.HemisphereLight('#423d35', '#fff1e2', 0)
@@ -109,7 +114,6 @@ export class Engine {
   private lawnObj: Lawn | null = null
   private lodEye = new THREE.Vector3(1e9, 0, 0)
   private vegObj: THREE.Object3D | null = null
-  private foliageMaterials = new Map<THREE.MeshStandardMaterial, number>()
   private daylight = 1
   private gardenUpgrade: THREE.Group | null = null
   private solarUpgrade: THREE.Group | null = null
@@ -148,9 +152,9 @@ export class Engine {
     this.renderer.shadowMap.autoUpdate = false
     setMaxAnisotropy(Math.min(this.quality.aniso, this.renderer.capabilities.getMaxAnisotropy()))
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
-    this.lib = new MaterialLibrary(this.quality.tier !== 'high', this.quality.tier === 'low' && this.quality.msaa === 0)
-    this.windowEnvironment = new WindowEnvironment(this.lib.m.glass)
-    this.scene.add(this.world, this.interiorLights, this.nightFill, this.floorBounce)
+    this.lib = new MaterialLibrary(this.quality.tier !== 'high')
+    this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
+    this.scene.add(this.world, this.interiorLights, this.nightFill, this.exteriorBounce, this.floorBounce)
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
@@ -158,6 +162,25 @@ export class Engine {
     this.sun.shadow.bias = -0.0002
     this.sun.shadow.normalBias = 0.025
     this.scene.add(this.sun, this.sun.target)
+    // The second light contributes only a static receiver map for the first light.
+    this.farSun = this.quality.tier === 'low' ? null : new THREE.DirectionalLight(0xffffff, 0)
+    if (this.farSun) {
+      const far = this.farSun
+      const size = this.quality.tier === 'high' ? 2048 : 1536
+      far.castShadow = true
+      far.shadow.autoUpdate = false
+      far.shadow.mapSize.set(size, size)
+      far.shadow.radius = 2.5
+      far.shadow.bias = -0.00016
+      far.shadow.normalBias = 0.055
+      const camera = far.shadow.camera
+      camera.left = camera.bottom = -82
+      camera.right = camera.top = 82
+      camera.near = 0.5
+      camera.far = 350
+      camera.updateProjectionMatrix()
+      this.scene.add(far, far.target)
+    }
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
@@ -256,14 +279,22 @@ export class Engine {
     const capturePending = probes && !this.hourChangedAt && pending === 0 && this.nav.mode !== 'plan' &&
       (currentRoomOnly ? probes.currentPending : probes.pending)
     if (this.shadowsDirty || pending > 0) this.post.accum?.reset()
-    if (this.shadowsDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowsDirty = false }
+    if (this.shadowsDirty) {
+      this.renderer.shadowMap.needsUpdate = true
+      if (this.farSun?.shadow.intensity) this.farSun.shadow.needsUpdate = true
+      this.shadowsDirty = false
+    }
+    if (!this.comparing && !touring && !this.hourChangedAt && pending === 0) this.refreshWindowEnvironment()
     if (!this.comparing && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
       const currentPending = probes.currentPending
       const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce].filter((o): o is THREE.Object3D => !!o)
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
-    // The underside of the ceiling receives warm diffuse light reflected off the floor.
-    this.floorBounce.intensity = interiorWalk ? 0.7 * this.skyBrightness : 0
+    const plan = this.nav.mode === 'plan'
+    // Light the cutaway in the editor and add warm floor bounce when walking indoors.
+    this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? 0.7 * this.skyBrightness : 0
+    this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
+    this.lib.windowRoomSide.value = interiorWalk
     this.post.setInterior(interiorWalk)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
     const target = this.walkExposure(interiorWalk)
@@ -271,7 +302,6 @@ export class Engine {
     if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
-    const plan = this.nav.mode === 'plan'
     // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
     const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
     try {
@@ -348,7 +378,7 @@ export class Engine {
   private lightsOn = false
   private roomLights: { light: THREE.PointLight; intensity: number }[] = []
   private sconceLights: THREE.SpotLight[] = []
-  private windowSpill: THREE.SpotLight | null = null
+  private windowSpills: { light: THREE.SpotLight; intensity: number }[] = []
   private landscapeLights: LandscapeLights | null = null
   private spaWater: THREE.MeshStandardMaterial | null = null
 
@@ -461,17 +491,33 @@ export class Engine {
       refine,
     ])
     if (!await this.idle(active) || !this.home) return
-    // Capture the finished exterior once, so the window reflection contains the streamed site.
-    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce]
-    if (this.furnitureRoot) hidden.push(this.furnitureRoot)
-    if (this.scene.environment) {
-      this.windowEnvironment.capture(this.renderer, this.scene, this.home.bounds, spec.views[0].pos,
-        this.quality.tier === 'high' ? 128 : 64, hidden)
-      this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
-    }
+    this.windowProbePending = true
+    this.refreshWindowEnvironment()
     this.shadowsDirty = true
     this.refreshRoomLight()
     performance.mark('scene-settled')
+  }
+
+  private refreshWindowEnvironment(): void {
+    if (!this.windowProbePending || !this.home || !this.spec || !this.scene.environment ||
+      this.daylight < 0.45 || this.nav.mode === 'plan') return
+    // The site reflection needs the streamed trees and the visible garden upgrade.
+    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce]
+    if (this.furnitureRoot) hidden.push(this.furnitureRoot)
+    if (this.solarUpgrade) hidden.push(this.solarUpgrade)
+    const bounce = this.exteriorBounce.intensity
+    this.exteriorBounce.intensity = this.bounceAtHour
+    this.windowProbePending = false
+    try {
+      this.windowEnvironment.capture(this.renderer, this.scene, this.home.bounds, this.spec.views[0].pos,
+        this.quality.tier === 'high' ? 128 : 64, hidden)
+      this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
+      this.post.accum?.reset()
+    } catch (error) {
+      console.warn('Window environment capture failed', error)
+    } finally {
+      this.exteriorBounce.intensity = bounce
+    }
   }
 
   private async prepareFurniture(spec: HomeSpec, textures: SceneTextures, manifest: Awaited<ReturnType<typeof fetchLightmapManifest>>,
@@ -531,7 +577,6 @@ export class Engine {
       }
       if (part) root.add(part)
       else { this.world.add(root); this.vegObj = root; mounted = true }
-      this.addFoliageMaterials(part ?? root)
       this.shadowsDirty = true
       return true
     }
@@ -563,25 +608,12 @@ export class Engine {
         garden.visible = !!this.upgrades.landscaping
         veg.add(garden)
         this.gardenUpgrade = garden
-        this.addFoliageMaterials(garden)
         if (garden.visible) this.shadowsDirty = true
       }
     } catch (e) {
       // the house is still worth showing without its garden
       console.warn('planting failed', e)
     }
-  }
-
-  private addFoliageMaterials(root: THREE.Object3D): void {
-    root.traverse((object) => {
-      const mesh = object as THREE.Mesh
-      if (!mesh.isMesh) return
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        const base = material.userData.daylightEmissive
-        if (typeof base === 'number' && material instanceof THREE.MeshStandardMaterial) this.foliageMaterials.set(material, base)
-      }
-    })
-    this.updateFoliageLight()
   }
 
   private buildSolarUpgrade(): void {
@@ -772,9 +804,9 @@ export class Engine {
     this.probes?.clear()
     this.clearLightmaps()
     this.windowEnvironment.clear()
+    this.windowProbePending = false
     this.lawnObj = null
     this.vegObj = null
-    this.foliageMaterials.clear()
     this.gardenUpgrade = null
     this.solarUpgrade = null
     if (this.home) {
@@ -800,7 +832,7 @@ export class Engine {
   /** shadow camera hugging the house + near landscape */
   private fitShadow(): void {
     if (!this.home) return
-    const b = this.home.bounds.clone().expandByScalar(9)
+    const b = this.home.bounds.clone().expandByScalar(this.farSun || this.nav.mode === 'walk' ? 9 : 16)
     const c = b.getCenter(new THREE.Vector3())
     const r = b.getSize(new THREE.Vector3()).length() / 2
     const dir = this.moonActive ? this.moonDirection : this.atmosphere.sunDirection
@@ -808,6 +840,11 @@ export class Engine {
     this.sun.target.position.copy(c)
     const cam = this.sun.shadow.camera
     const room = this.nav.mode === 'walk' && this.home.rooms.find((room) => RoomProbes.key(room) === this.roomKey)
+    if (this.farSun) {
+      this.farSun.shadow.intensity = Number(!this.moonActive && !room)
+      this.farSun.position.copy(c).addScaledVector(dir, 160)
+      this.farSun.target.position.copy(c)
+    }
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r
     cam.near = 0.5; cam.far = r * 4.5
     // Keep the walk bias in the millimetre range so the near side of a miter
@@ -893,9 +930,7 @@ export class Engine {
     const weather = this.post.weather
     if (!weather || weather.mode === mode) return
     weather.mode = mode
-    this.atmosphere.setHour(this.hour)
-    this.post.accum?.reset()
-    this.hourChangedAt = performance.now()
+    this.applyHour(this.hour)
   }
 
   private applyHour(hour: number): void {
@@ -910,8 +945,8 @@ export class Engine {
     this.moonActive = elevation < -0.5
     this.lib.setRoofMoonlight(this.moonActive)
     if (this.moonActive) {
-      this.sun.color.set('#b8cbec')
-      this.sun.intensity = num('sun', 0.30 * (1 - THREE.MathUtils.smoothstep(elevation, -10, -1)))
+      this.sun.color.set('#8fa6d6')
+      this.sun.intensity = num('sun', 0.12 * (1 - THREE.MathUtils.smoothstep(elevation, -10, -1)))
     } else {
       this.sun.color.copy(irradiance).multiplyScalar(peak > 0 ? 1 / peak : 0)
       this.sun.intensity = num('sun', peak)
@@ -924,24 +959,35 @@ export class Engine {
     this.baseExposure = num('exp', look.exposure)
     this.daylight = THREE.MathUtils.smoothstep(elevation, -4, 10)
     if (this.terrain) this.terrain.daylight.value = this.daylight
-    this.updateFoliageLight()
-    this.scene.environmentIntensity = num('env', 2.1) * THREE.MathUtils.lerp(0.15, 1, this.daylight)
+    foliageLight.uLeafSun.value.copy(this.atmosphere.sunDirection)
+    foliageLight.uLeafIrradiance.value.copy(irradiance).multiplyScalar(THREE.MathUtils.smoothstep(elevation, 0, 2))
+    this.scene.environmentIntensity = num('env', 2.1) * THREE.MathUtils.lerp(0.075, 1, this.daylight)
+    // The fair-weather reflection cube contains bright cloud highlights. Limit the
+    // diffuse ground contribution at low sun angles to retain the lawn's shadow shape.
+    const clouds = this.post.weather?.uniforms.weatherFair.value ?? 0
+    const lowSun = 1 - THREE.MathUtils.smoothstep(elevation, 24, 48)
+    const cloudFill = clouds * lowSun * this.daylight
+    groundSkyDiffuse.value = qp.has('env') ? 1 : THREE.MathUtils.lerp(1, 0.19, cloudFill)
+    // The lower hemisphere returns a little moonlit ground bounce to vertical surfaces.
+    const nightBounce = 1 - THREE.MathUtils.smoothstep(elevation, -10, -3)
+    this.exteriorBounce.color.set(this.moonActive ? '#213044' : '#f3e6d4')
+    this.exteriorBounce.groundColor.set(this.moonActive ? '#b0bed1' : '#9a7751')
+    this.bounceAtHour = this.moonActive
+      ? 0.20 * nightBounce
+      : THREE.MathUtils.lerp(0.34, 0.07, cloudFill) * peak * Math.max(0, this.atmosphere.sunDirection.y)
+    this.exteriorBounce.intensity = this.indoors && this.nav.mode === 'walk' ? 0 : this.bounceAtHour
     this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
     this.skyBrightness = THREE.MathUtils.smoothstep(elevation, -3, 34)
     this.updateContactShadows()
     this.lightmaps?.update(this.skyBrightness, this.nav.mode !== 'plan')
     // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
-    this.nightFill.intensity = 0.10 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
+    this.nightFill.intensity = 0.028 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
     this.probes?.setDaylight(THREE.MathUtils.smoothstep(elevation, -4, 18))
     this.post.setLight(elevation, look.lights)
     this.setNightLights(look.lights)
     if (!this.moonActive || !wasMoon) this.fitShadow()
     this.hourChangedAt = performance.now()
     this.events.onHour?.(hour)
-  }
-
-  private updateFoliageLight(): void {
-    for (const [material, base] of this.foliageMaterials) material.emissiveIntensity = base * this.daylight
   }
 
   private updateSkyEnvironment(refreshProbes = true): void {
@@ -962,7 +1008,7 @@ export class Engine {
     this.lightsOn = false
     this.roomLights = []
     this.sconceLights = []
-    this.windowSpill = null
+    this.windowSpills = []
     this.spaWater = null
   }
 
@@ -973,8 +1019,10 @@ export class Engine {
     if (!home || !spec) return
     const hero = spec.views[0]
     const towardHero = new THREE.Vector3(hero.pos[0] - hero.target[0], 0, hero.pos[2] - hero.target[2]).normalize()
-    const moonAzimuth = towardHero.x < 0 ? 0.60 : -0.88
-    this.moonDirection.copy(towardHero).applyAxisAngle(new THREE.Vector3(0, 1, 0), moonAzimuth).setY(0.54).normalize()
+    const moonAzimuth = THREE.MathUtils.degToRad(towardHero.x < 0 ? 100 : -100)
+    const moonElevation = THREE.MathUtils.degToRad(35)
+    this.moonDirection.copy(towardHero).applyAxisAngle(THREE.Object3D.DEFAULT_UP, moonAzimuth)
+      .multiplyScalar(Math.cos(moonElevation)).setY(Math.sin(moonElevation))
     const tier = this.quality.tier
     this.landscapeLights = new LandscapeLights(spec, this.ground, tier)
     this.interiorLights.add(this.landscapeLights)
@@ -1023,14 +1071,15 @@ export class Engine {
       l.target.position.copy(sc.pos).add(new THREE.Vector3(0, -2, 0)).addScaledVector(sc.dir, 0.4)
       this.sconceLights.push(l)
     }
-    const opening = home.glazedOpenings.filter(({ dir }) => dir.dot(towardHero) > 0.35)
-      .sort((a, b) => b.width - a.width)[0]
-    if (opening) {
-      const spill = new THREE.SpotLight('#ffc58c', 0, 4.6, 0.55, 1, 2)
-      spill.position.copy(opening.pos)
-      spill.target.position.copy(opening.pos).addScaledVector(opening.dir, 2.0)
-      spill.target.position.y -= 1.5
-      this.windowSpill = spill
+    const openings = home.glazedOpenings.filter(({ width }) => width >= 2)
+      .map((opening) => ({ ...opening, score: opening.width + 2 * opening.dir.dot(towardHero) }))
+      .sort((a, b) => b.score - a.score).slice(0, tier === 'high' ? 4 : tier === 'medium' ? 2 : 1)
+    for (const { pos, dir, width } of openings) {
+      const spill = new THREE.SpotLight('#ffcc9e', 0, 5, 0.93, 1, 2)
+      spill.position.copy(pos)
+      spill.target.position.copy(pos).addScaledVector(dir, 1.8)
+      spill.target.position.y -= 1.65
+      this.windowSpills.push({ light: spill, intensity: THREE.MathUtils.clamp(width * 4, 9, 19) })
     }
   }
 
@@ -1048,13 +1097,12 @@ export class Engine {
       // adding / removing the whole pool happens once when crossing dusk (one recompile), never per slider step
       for (const { light } of this.roomLights) on ? this.interiorLights.add(light) : this.interiorLights.remove(light)
       for (const l of this.sconceLights) on ? this.interiorLights.add(l, l.target) : this.interiorLights.remove(l, l.target)
-      const spill = this.windowSpill
-      if (spill) on ? this.interiorLights.add(spill, spill.target) : this.interiorLights.remove(spill, spill.target)
+      for (const { light } of this.windowSpills) on ? this.interiorLights.add(light, light.target) : this.interiorLights.remove(light, light.target)
       this.lightsOn = on
     }
     for (const { light, intensity } of this.roomLights) light.intensity = intensity * level
     for (const l of this.sconceLights) l.intensity = 7.5 * level
-    if (this.windowSpill) this.windowSpill.intensity = 11 * level
+    for (const { light, intensity } of this.windowSpills) light.intensity = intensity * level
   }
 
   setLook(look: Look): void { this.post.setLook(look) }
@@ -1072,6 +1120,7 @@ export class Engine {
     if (this.solarUpgrade) this.solarUpgrade.visible = !!upgrades.solar
     if (this.gardenUpgrade && this.gardenUpgrade.visible !== !!upgrades.landscaping) {
       this.gardenUpgrade.visible = !!upgrades.landscaping
+      this.windowProbePending = true
       this.shadowsDirty = true
     }
     this.post.accum?.reset()
@@ -1127,6 +1176,14 @@ export class Engine {
     this.events.onTourChange?.(null, finalView)
   }
 
+  get activePlanLevel(): string | null { return this.planLevelId }
+
+  setEditingPlan(active: boolean): void {
+    this.nav.editingPlan = active
+    this.floorBounce.color.set(active ? '#d9e6f2' : '#423d35')
+    this.floorBounce.groundColor.set(active ? '#e6d6c5' : '#fff1e2')
+  }
+
   setPlanLevel(levelId: string): void {
     const levels = this.spec?.levels
     if (!levels?.some((level) => level.id === levelId) || levelId === this.planLevelId) return
@@ -1154,7 +1211,6 @@ export class Engine {
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
     if (this.contacts) this.contacts.visible = m === 'walk'
-    this.lib.setWindowCamera(m === 'walk' ? this.camera : null)
     const cut = m === 'plan'
     this.lightmaps?.update(this.skyBrightness, !cut)
     if (this.home.roofs.visible === cut) this.shadowsDirty = true
@@ -1393,11 +1449,11 @@ export class Engine {
     this.stopPhoto()
     this.clearWorld()
     this.nav.dispose()
-    this.lib.disposeWindowBackdrop()
     this.probes?.dispose()
     this.atmosphere.dispose()
     this.post.dispose()
     this.sun.dispose()
+    this.farSun?.dispose()
     this.renderer.dispose()
   }
 }

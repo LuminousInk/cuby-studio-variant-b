@@ -24,6 +24,8 @@ const requestLog = !!opt('requests', false), waitForSettled = !!opt('settled', f
 const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps', 4000), jsonOut = opt('json', null);
 // --actions '[{"click":".sel"},{"eval":"js"},{"wait":ms},{"shot":"out.png"}]' run in the app frame after loading.
 // {"touch":[[[x,y]],[[x2,y2]],[]]} dispatches a touch gesture in viewport CSS pixels. Each frame can include multiple fingers.
+// {"pointer":[[x,y],[x2,y2]]} sends a mouse or phone touch gesture. A JS expression can compute points in the app frame.
+// Optional "during" runs a JS expression after moving the pointer and before releasing it.
 const actions = JSON.parse(opt('actions', '[]'));
 const CSP = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:";
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
@@ -181,12 +183,35 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const g = await app();
     if (a.click) results.push(await g.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return 'missing ' + sel; el.click(); return 'clicked ' + sel; }, a.click).catch((e) => String(e)));
     if (a.eval) results.push(await g.evaluate(a.eval).catch((e) => 'error ' + String(e)));
+    if (a.waitFor) await g.waitForSelector(a.waitFor, { timeout: 45000 });
     if (a.touch) {
       input ??= await context.newCDPSession(page);
       for (const [i, points] of a.touch.entries()) {
         const type = points.length === 0 ? 'touchEnd' : i === 0 ? 'touchStart' : 'touchMove';
         const touchPoints = points.map(([x, y], id) => ({ x, y, id }));
         await input.send('Input.dispatchTouchEvent', { type, touchPoints });
+      }
+    }
+    if (a.pointer) {
+      const points = typeof a.pointer === 'string' ? await g.evaluate(a.pointer) : a.pointer;
+      if (!points.length || points.some((point) => point.length !== 2 || !point.every(Number.isFinite))) {
+        throw new Error('Pointer action must give viewport coordinates');
+      }
+      if (phone) {
+        input ??= await context.newCDPSession(page);
+        for (const [i, [x, y]] of points.entries()) {
+          await input.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x, y }] });
+        }
+      } else {
+        await page.mouse.move(...points[0]);
+        await page.mouse.down();
+        for (const point of points.slice(1)) await page.mouse.move(...point);
+      }
+      if (a.during) results.push(await g.evaluate(a.during).catch((e) => 'error ' + String(e)));
+      if (phone) {
+        await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.mouse.up();
       }
     }
     if (a.wait) await page.waitForTimeout(a.wait);

@@ -5,6 +5,7 @@ import { pointInPoly } from '../builder/geo'
 import { exteriorForegrounds, shorelineGLSL, streetGLSL, STREET_END, makeCoast, isStreet, type Coast } from './coastalSite'
 
 export const PATH_SHOULDER = 0.31
+export const groundSkyDiffuse = new THREE.Uniform(1)
 
 export function segmentDistance(x: number, z: number, [ax, az]: V2, [bx, bz]: V2): number {
   const dx = bx - ax, dz = bz - az
@@ -131,6 +132,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGroundMask: { value: mask.map },
+      uGroundSkyDiffuse: groundSkyDiffuse,
       uMaskOrigin: { value: mask.origin },
       uMaskSize: { value: mask.size },
       uStraw: { value: straw },
@@ -157,7 +159,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       uniform sampler2D uGroundMask, uStraw, uSoil, uStone, uDrainage;
       uniform vec2 uMaskOrigin, uMaskSize;
       uniform vec3 uOlive, uSage, uCoastFrame, uTurfRoot;
-      uniform float uSeaLevel, uShoreBase, uSiteDaylight;
+      uniform float uSeaLevel, uShoreBase, uSiteDaylight, uGroundSkyDiffuse;
       float terrainHash(vec2 p) {
         vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
         q += dot(q, q.yzx + 33.33);
@@ -181,6 +183,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       }
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', '')
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= uGroundSkyDiffuse;')
       // The path tracer uses the baked vertex tint. Use the full splat instead in the raster view.
       .replace('#include <color_fragment>', `
         vec2 p = vSite.xz;

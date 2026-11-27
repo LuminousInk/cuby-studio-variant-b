@@ -16,3 +16,38 @@ const patched = source.replace(
 )
 if (import.meta.env.DEV && patched === source) throw new Error('The 2D PCF shadow shader patch did not apply.')
 ShaderChunk.shadowmap_pars_fragment = patched
+
+// A second directional shadow is a larger receiver region for the same sun. Keep the
+// tight map at the house and blend over its last few texels before it clips.
+const directLighting = ShaderChunk.lights_fragment_begin
+const directionalShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;'
+const cascaded = directLighting.replace(directionalShadow, `
+  #if NUM_DIR_LIGHT_SHADOWS == 2
+    if (directLight.visible && receiveShadow) {
+      float sunShadow = 1.0;
+      vec3 nearCoord = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+      float edge = max(abs(nearCoord.x - 0.5), abs(nearCoord.y - 0.5));
+      bool useFar = directionalLightShadows[1].shadowIntensity > 0.0;
+      float blend = useFar ? smoothstep(0.46, 0.495, edge) : 0.0;
+      if (blend < 1.0) sunShadow = getShadow(directionalShadowMap[0],
+        directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity,
+        directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[0]);
+      if (blend > 0.0) {
+        DirectionalLightShadow farShadow = directionalLightShadows[1];
+        float farSample = getShadow(directionalShadowMap[1], farShadow.shadowMapSize, farShadow.shadowIntensity,
+          farShadow.shadowBias, farShadow.shadowRadius, vDirectionalShadowCoord[1]);
+        sunShadow = mix(sunShadow, farSample, blend);
+      }
+      directLight.color *= sunShadow;
+    }
+  #else
+    ${directionalShadow}
+  #endif
+`).replace(
+  /(\t\tdirectionalLight = directionalLights\[ i \];[\s\S]*?)(\n\t}\n\t#pragma unroll_loop_end)/,
+  `#if NUM_DIR_LIGHT_SHADOWS != 2 || UNROLLED_LOOP_INDEX == 0
+$1
+#endif$2`,
+)
+if (import.meta.env.DEV && cascaded === directLighting) throw new Error('The directional shadow shader patch did not apply.')
+ShaderChunk.lights_fragment_begin = cascaded

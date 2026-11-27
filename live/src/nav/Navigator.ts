@@ -139,6 +139,7 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
 
 export class Navigator {
   mode: NavMode = 'orbit'
+  editingPlan = false
   onModeChange: ((m: NavMode) => void) | null = null
   onRoomChange: ((room: string | null) => void) | null = null
   onViewChange: ((viewId: string | null) => void) | null = null
@@ -362,7 +363,7 @@ export class Navigator {
     this.lastTap = null
     this.controls.cancel()
     const authored = this.spec?.views.some((view) => view.id === v.id && view.mode === v.mode) ?? false
-    this.onViewChange?.(authored ? v.id : null)
+    if (v.mode !== 'plan' || !this.editingPlan) this.onViewChange?.(authored ? v.id : null)
     if (v.mode === 'walk') {
       this.startWalkFlight(v, duration, immediate, authored)
       return
@@ -827,6 +828,7 @@ export class Navigator {
   }
 
   private onTap(cx: number, cy: number): void {
+    if (this.mode === 'plan' && this.editingPlan) return
     if (this.mode === 'orbit') {
       const now = performance.now()
       const last = this.lastTap

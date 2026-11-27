@@ -15,6 +15,26 @@ import { VolumetricClouds } from './volumetricClouds'
 
 const NEUTRAL_SHAFT_COLOR = new THREE.Color(1, 1, 1)
 
+class NightVisionEffect extends Effect {
+  readonly strength: THREE.Uniform<number>
+
+  constructor() {
+    const strength = new THREE.Uniform(0)
+    super('NightVision', `
+      uniform float strength;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        vec3 c = inputColor.rgb;
+        if (strength > 0.0) {
+          float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          float weight = strength * (1.0 - smoothstep(0.05, 0.4, lum));
+          c = mix(c, lum * vec3(0.78, 0.88, 1.0), weight);
+        }
+        outputColor = vec4(c, inputColor.a);
+      }`, { uniforms: new Map([['strength', strength]]) })
+    this.strength = strength
+  }
+}
+
 /** Keep the atmospheric lookup on the terrain beyond the house. */
 class TerrainAerialPerspective extends AerialPerspectiveEffect {
   readonly weatherVisible = new THREE.Uniform(1)
@@ -215,6 +235,9 @@ export class Post {
   readonly clouds: VolumetricClouds | null
   composer: EffectComposer
   ao: N8AOPostPass | null = null
+  private readonly exteriorAo = new THREE.Uniform(1)
+  private readonly aoCompositers = new WeakSet<THREE.ShaderMaterial>()
+  private readonly nightVision = new NightVisionEffect()
   readonly reflections: InteriorReflections | null
   private readonly vignette: VignetteEffect | null
   private indoors = false
@@ -277,7 +300,7 @@ export class Post {
     this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial) : null
     const effects: Effect[] = []
     if (this.bloom) effects.push(this.bloom)
-    effects.push(this.exposure, new ToneMappingEffect({ mode }), this.grade)
+    effects.push(this.exposure, new ToneMappingEffect({ mode }), this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
     if (this.aerial) effects.unshift(this.aerial)
@@ -325,6 +348,7 @@ export class Post {
 
   setLight(elevation: number, practicals: number): void {
     this.elevation = elevation
+    this.nightVision.strength.value = 0.6 * (1 - THREE.MathUtils.smoothstep(elevation, -11, -6))
     this.shaftStrength = -1
     if (this.bloom) {
       this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(1.45, 0.88, practicals)
@@ -385,6 +409,7 @@ export class Post {
   setInterior(active: boolean): void {
     if (active === this.indoors) return
     this.indoors = active
+    this.exteriorAo.value = Number(!active)
     this.updateMeter()
     this.updateAoIntensity()
     this.shaftStrength = -1
@@ -402,6 +427,28 @@ export class Post {
     this.composer.setSize(w, h, false)
   }
 
+  private updateExteriorAo(): void {
+    if (!this.ao) return
+    // N8AO can rebuild its composition materials when the depth format changes.
+    const ao = this.ao as N8AOPostPass & {
+      standardCompositerMaterial?: THREE.ShaderMaterial
+      neuralCompositerMaterial?: THREE.ShaderMaterial
+    }
+    for (const material of [ao.standardCompositerMaterial, ao.neuralCompositerMaterial]) {
+      if (!material || this.aoCompositers.has(material)) continue
+      this.aoCompositers.add(material)
+      material.uniforms.uExteriorAo = this.exteriorAo
+      material.fragmentShader = 'uniform float uExteriorAo;\n' + material.fragmentShader.replace(
+        'finalAo = mix(finalAo, 1.0, fogFactor);',
+        `if (uExteriorAo > 0.0 && !isBackgroundDepth(depth)) {
+          fogFactor = max(fogFactor, smoothstep(34.0, 48.0, -getWorldPos(depth, vUv).z));
+        }
+        finalAo = mix(finalAo, 1.0, fogFactor);`,
+      )
+      material.needsUpdate = true
+    }
+  }
+
   render(dt: number, plan = false): void {
     this.updateShafts(plan)
     if (this.weather && this.aerial) {
@@ -412,6 +459,7 @@ export class Post {
         this.aerial.weatherSheet.value = Number(!this.clouds.rendering)
       }
     }
+    this.updateExteriorAo()
     this.composer.render(dt)
   }
 
