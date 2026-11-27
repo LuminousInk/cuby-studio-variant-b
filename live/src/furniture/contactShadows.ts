@@ -107,6 +107,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1))
   const material = new THREE.ShaderMaterial({
+    uniforms: { daylight: new THREE.Uniform(0) },
     vertexShader: `
       attribute float strength;
       varying vec2 shadowUv;
@@ -118,12 +119,14 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
       }
     `,
     fragmentShader: `
+      uniform float daylight;
       varying vec2 shadowUv;
       varying float shadowStrength;
       void main() {
         vec2 shape = abs(shadowUv);
         float radius = sqrt(dot(shape * shape, shape * shape));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, shadowStrength * (1.0 - smoothstep(0.45, 1.0, radius)));
+        float contact = shadowStrength * mix(1.0, 1.45, daylight);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.45, 1.0, radius)));
       }
     `,
     // Blend after opaque geometry without triggering n8ao's extra transparency passes.
