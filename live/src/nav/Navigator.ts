@@ -65,6 +65,7 @@ export interface NavSnapshot {
 
 /** never written to: one shared instance is enough and keeps hot paths allocation free */
 const DOWN = new THREE.Vector3(0, -1, 0)
+const UP = new THREE.Vector3(0, 1, 0)
 const NO_COLLIDERS: Collider[] = []
 
 export class Navigator {
@@ -81,6 +82,7 @@ export class Navigator {
 
   private readonly controls: CameraControls
   private readonly lotBoundary = new THREE.Box3()
+  private readonly exteriorBounds = new THREE.Box3()
   private homeSpan = 20
   private orbitFov: number
   // walk state
@@ -168,6 +170,7 @@ export class Navigator {
       if (mesh.isMesh && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
     })
     w.home.root.add(this.marker)
+    this.exteriorBounds.setFromObject(w.home.walls).expandByObject(w.home.roofs)
     const bounds = w.home.bounds
     this.homeSpan = Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
     const margin = Math.max(12, this.homeSpan * 0.35)
@@ -192,6 +195,30 @@ export class Navigator {
     if (v.mode === 'walk') return { ...v, fov }
     const p = this.vA.set(v.target[0], v.target[1], v.target[2])
     const off = this.vB.set(v.pos[0], v.pos[1], v.pos[2]).sub(p).multiplyScalar(Math.pow(k, 0.38))
+    const bounds = this.exteriorBounds
+    if (!bounds.isEmpty() && (v.fitHouseInPortrait || v.id === 'front' || v.id === 'aerial')) {
+      // Keep the whole exterior inside the horizontal frame with room at each edge.
+      const back = this.vFwd.copy(off).normalize()
+      const right = this.vRight.crossVectors(UP, back).normalize()
+      const sideSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect * 0.92
+      let leftFit = -Infinity, rightFit = -Infinity
+      const corner = this.vNext
+      for (const x of [bounds.min.x, bounds.max.x]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          for (const y of [bounds.min.y, bounds.max.y]) {
+            corner.set(x, y, z).sub(p)
+            const depth = corner.dot(back), side = corner.dot(right) / sideSlope
+            leftFit = Math.max(leftFit, depth - side)
+            rightFit = Math.max(rightFit, depth + side)
+          }
+        }
+      }
+      const distance = off.length()
+      if (Math.max(leftFit, rightFit) > distance) {
+        p.addScaledVector(right, (rightFit - leftFit) * sideSlope / 2)
+        off.copy(back).multiplyScalar(Math.max(distance, (leftFit + rightFit) / 2))
+      }
+    }
     return { ...v, fov, pos: [p.x + off.x, p.y + off.y, p.z + off.z] }
   }
 

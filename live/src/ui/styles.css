@@ -88,6 +88,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .views { display: flex; gap: 3px; overflow-x: auto; max-width: min(760px, calc(100vw - 24px)); padding: 4px;
   border-radius: 999px; scrollbar-width: none; }
 .views::-webkit-scrollbar { display: none; }
+.mode-plan .views { display: none; }
 .chip { flex: none; display: flex; align-items: center; height: 34px; padding: 0 13px; border-radius: 999px; font-size: 12px;
   letter-spacing: 0.025em; color: var(--text); }
 .chip:hover { background-color: rgba(255, 255, 255, 0.10); }
@@ -148,10 +149,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 
 /* ------------------------------------------------------------------ plan labels */
 .plan-labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
-.plan-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; margin: -18px 0 0 -60px; width: 120px;
-  text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
-.plan-label b { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 600; }
-.plan-label span { font-size: 10.5px; letter-spacing: 0.12em; color: var(--text-dim); }
+.plan-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; width: max-content; max-width: 110px;
+  visibility: hidden; text-align: center; line-height: 1.2; text-shadow: 0 1px 4px #000, 0 1px 8px #000; }
+.plan-label b { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 650; text-wrap: balance; }
+.plan-label span { font-size: 10.5px; letter-spacing: 0.05em; color: var(--text-dim); }
 
 /* ------------------------------------------------------------------ drawers */
 .drawer, .photo { position: absolute; right: 16px; top: calc(var(--safe-t) + 64px); bottom: calc(var(--safe-b) + 6px); width: 360px; display: flex;
@@ -379,7 +380,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .ed-switch { display: flex; flex: none; padding: 2px; border: 1px solid var(--glass-border); border-radius: 9px; }
   .ed-switch button { width: auto; height: 32px; padding: 5px 8px; font-size: 12px; color: var(--muted); border-radius: 6px; }
   .ed-switch button[aria-pressed=true] { color: #fff; background: var(--glass-strong); }
-  .ed-tabs { padding-inline: 7px; }
+  .ed-tabs { flex-wrap: wrap; padding-inline: 7px; }
   .ed-tabs button { padding-inline: 7px; }
   .ed-level { max-width: 110px; }
   .ed-tools { padding: 6px 7px; gap: 3px; }
