@@ -23,3 +23,4 @@ clouds-marine
 kitchens-baths
 load-time
 followup-ocean-clouds
+editor-catalog
