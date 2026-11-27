@@ -8,5 +8,9 @@ ux-motion
 tour
 photo-mode
 configurator
+followup-site-landscape
+followup-interior-photo
+followup-hud-polish
+followup-exterior-light
 qa-sweep
 perf-final
