@@ -57,3 +57,8 @@ Pacific Palisades?). Iterate until it looks right, not just until it compiles.
 ## Report (final message)
 What you integrated (repo, licence, what part), files changed, before/after numbers (fps/calls/triangles), tests run
 and results, golden files regenerated, known issues, and paths of your best screenshots.
+
+## Artifact size budget
+The published artifact can hold at most 512 files per version (currently ~500 used). Do not add new files unless
+necessary: pack textures into atlases, reuse existing assets, delete assets you make obsolete (and grep that nothing
+references them). Prefer one combined file over many small ones.
