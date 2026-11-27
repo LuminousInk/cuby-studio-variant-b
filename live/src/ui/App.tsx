@@ -3,7 +3,8 @@ import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
-import { decodeState, encodeState, hourForSky, type AppState, type Panel } from './state'
+import { decodeState, encodeState, type AppState, type Panel } from './state'
+import { hourForSky } from '../engine/sky'
 import {
   CubyMark, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
 } from './icons'
@@ -23,7 +24,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky), viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: q.get('view') }
 }
 
 export function App() {
@@ -40,7 +41,7 @@ export function App() {
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
-  const golden = engineRef.current?.presetHour('golden') ?? 19.7
+  const golden = hourForSky('golden', home.site.sunElevation)
 
   // ---- engine lifecycle
   useEffect(() => {
@@ -93,7 +94,7 @@ export function App() {
   const goHome = useCallback((id: string) => {
     const h = homeById(id)
     document.body.dataset.ready = '0'
-    setState({ homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky), viewId: null })
+    setState({ homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null })
     setPanel(null)
   }, [])
   const step = (d: number) => goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
