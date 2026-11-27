@@ -4,7 +4,7 @@ import { HOMES } from '../model/homes'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS } from './state'
-import { IconClose } from './icons'
+import { IconClose, IconPlay } from './icons'
 
 /** hour setter shared by the floating time card and the Design drawer: live drags commit=false, releases commit=true */
 export type HourFn = (hour: number, commit: boolean) => void
@@ -79,7 +79,9 @@ export function DesignDrawer({ home, finishes, hour, golden, look, onSetFinish, 
   )
 }
 
-export function Collection({ current, intro, onPick, onClose }: { current: string; intro: boolean; onPick: (id: string) => void; onClose: () => void }) {
+export function Collection({ current, intro, onPick, onClose, onTour }: {
+  current: string; intro: boolean; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
+}) {
   const groups = useMemo(() => {
     const m = new Map<string, HomeSpec[]>()
     for (const h of HOMES) { const l = m.get(h.collection) ?? []; l.push(h); m.set(h.collection, l) }
@@ -94,6 +96,9 @@ export function Collection({ current, intro, onPick, onClose }: { current: strin
           <div className="col-kicker">Cuby · Endless custom design</div>
           <h2>{intro ? 'Choose a home to explore' : 'All homes'}</h2>
           <p>{HOMES.length} plans you can walk through, restyle and edit. Switch any time with the arrows at the top.</p>
+          {intro && onTour && <button className="tour-launch collection-tour" onClick={onTour}>
+            <IconPlay size={16} /> Tour {HOMES.find((home) => home.id === current)?.name}
+          </button>}
         </div>
         <button className="col-close" onClick={onClose} aria-label="Close"><IconClose /></button>
       </div>

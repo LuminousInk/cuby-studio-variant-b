@@ -1,13 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
+import type { TourStatus } from '../nav/TourPlayer'
 import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForSky } from '../engine/sky'
 import type { Look } from '../engine/looks'
 import {
-  CubyMark, IconBrochure, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
+  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPause,
+  IconPlan, IconPlay, IconPrev, IconShare, IconSkip, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
 import { framed } from './save'
@@ -41,6 +43,10 @@ export function App() {
   const [hint, setHint] = useState(false)
   const [timeOpen, setTimeOpen] = useState(false)
   const [brochureBusy, setBrochureBusy] = useState(false)
+  const [tour, setTour] = useState<TourStatus | null>(null)
+  const tourPause = useRef<HTMLButtonElement>(null)
+  const tourLaunch = useRef<HTMLButtonElement>(null)
+  const touring = tour !== null
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
@@ -54,6 +60,10 @@ export function App() {
     engine.events.onProgress = (p, label) => setProgress({ p, label })
     engine.events.onModeChange = (m) => setMode(m)
     engine.events.onRoomChange = (r) => setRoom(r)
+    engine.events.onTourChange = (status, view) => {
+      setTour(status)
+      if (view) setState((s) => ({ ...s, viewId: view.id, hour: engine.hour }))
+    }
     engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
     const resize = new ResizeObserver(() => {
       engine.renderPaused = engine.canvas.clientWidth === 0
@@ -144,6 +154,25 @@ export function App() {
   const goMode = (m: NavMode) => { engineRef.current?.setMode(m); if (m === 'walk') showWalkHint() }
   const showWalkHint = () => { setHint(true); setTimeout(() => setHint(false), 4200) }
 
+  const startTour = () => {
+    pendingHour.current = null
+    if (!engineRef.current?.startTour()) { flash('A tour is unavailable for this layout'); return }
+    setPanel(null)
+    setTimeOpen(false)
+    setHint(false)
+  }
+
+  useEffect(() => {
+    if (!touring) return
+    tourPause.current?.focus()
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') engineRef.current?.stopTour() }
+    window.addEventListener('keydown', close)
+    return () => {
+      window.removeEventListener('keydown', close)
+      tourLaunch.current?.focus()
+    }
+  }, [touring])
+
   const share = async () => {
     // inside claude.ai the artifact's own Share > Copy link carries this page's #design code
     if (framed) { flash('This design is in the page link — use Share › Copy link to send it'); return }
@@ -173,7 +202,7 @@ export function App() {
   const interiorViews = home.views.filter((v) => v.mode === 'walk')
 
   return (
-    <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}`}
+    <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
       data-ui={new URLSearchParams(location.search).get('ui') === '0' ? 'hidden' : undefined}>
       <canvas ref={canvasRef} className="stage" />
 
@@ -245,12 +274,37 @@ export function App() {
           <button className={`design-btn ${panel === 'design' ? 'on' : ''}`} onClick={() => setPanel(panel === 'design' ? null : 'design')}>
             <IconDesign size={18} /><span>Design</span>
           </button>
+          <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
+            disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}>
+            <IconPlay size={16} /><span>Tour</span>
+          </button>
         </div>
       </nav>
 
+      {tour && (
+        <section className="tour-card glass" aria-label="Guided tour">
+          <progress className="tour-progress" value={tour.index + 1} max={tour.count} aria-label="Tour stops" />
+          <div className="tour-caption" aria-live="polite">
+            <h2>{tour.title}</h2>
+            <p>{tour.caption}</p>
+          </div>
+          <div className="tour-controls">
+            <button ref={tourPause} onClick={() => engineRef.current?.toggleTourPause()}>
+              {tour.paused ? <><IconPlay /> Play</> : <><IconPause /> Pause</>}
+            </button>
+            <button onClick={() => engineRef.current?.skipTour()}>
+              <IconSkip /> {tour.index + 1 === tour.count ? 'Finish' : 'Skip'}
+            </button>
+            <button className="tour-close" onClick={() => engineRef.current?.stopTour()} aria-label="Exit guided tour">
+              <IconClose />
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* ---------------- walk HUD ---------------- */}
-      {mode === 'walk' && room && <div className="room-label">{room}</div>}
-      {mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
+      {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
+      {!touring && mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
       {hint && (
         <div className="hint glass" onClick={() => setHint(false)}>
           {isTouch ? <><b>Drag</b> to look around · <b>Tap</b> the floor to walk · <b>Stick</b> to move</> : <><b>Drag</b> to look · <b>Click</b> the floor to walk · <b>WASD</b> to move</>}
@@ -266,7 +320,8 @@ export function App() {
 
       {/* ---------------- collection (parts.tsx) ---------------- */}
       {(panel === 'homes' || panel === 'intro') && (
-        <Collection current={home.id} intro={panel === 'intro'} onPick={(id) => (id === home.id ? setPanel(null) : goHome(id))} onClose={() => setPanel(null)} />
+        <Collection current={home.id} intro={panel === 'intro'} onPick={(id) => (id === home.id ? setPanel(null) : goHome(id))}
+          onClose={() => setPanel(null)} onTour={ready ? startTour : undefined} />
       )}
 
       {/* ---------------- heavy panels, loaded on demand ---------------- */}
