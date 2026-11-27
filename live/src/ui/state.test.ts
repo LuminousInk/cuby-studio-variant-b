@@ -18,16 +18,18 @@ describe('configuration share codes', () => {
     expect(state.viewId).toBe('primary-suite')
     expect(state.upgrades).toEqual({})
     expect(state.look).toBe('Editorial')
+    expect(state.sky).toBe('Fair')
     expect(encodeState(state).split('~')[0]).toBe(code.split('~')[0])
   })
 
-  it('round-trips all five upgrade types with an exterior palette, view and color look', () => {
+  it('round-trips all five upgrade types with an exterior palette, view, look and sky', () => {
     const state: AppState = {
       homeId: aspen.id,
       finishes: { ...aspen.finishes, siding: 'weathered', interior: 'walnut' },
       upgrades: { flooring: 'smoked', kitchen: 'dark', solar: 'panels', landscaping: 'garden', adu: 'guest' },
       hour: 16.5,
       look: 'Golden',
+      sky: 'Marine layer',
       viewId: 'roof-deck',
     }
     expect(decodeState('#' + encodeState(state), HOMES)).toEqual(state)
