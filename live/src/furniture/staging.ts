@@ -29,7 +29,7 @@ const overlaps = (a: Footprint, b: Footprint) =>
   Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 0.012 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + 0.012
 
 /** Place full prop footprints on the rendered support, clear of openings, fixtures and existing props. */
-async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMats, load: LoadProp): Promise<void> {
+async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMats, load: LoadProp, coffeeStyle: number): Promise<void> {
   const { item, object, bounds, floor, level } = entry
   const p = item.p ?? {}
   const size = bounds.getSize(new THREE.Vector3())
@@ -109,13 +109,22 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
     case 'coffeeTable': {
       const compact = size.x < 0.9
       const x = size.x * (compact ? 0.19 : 0.23)
-      const tray = await put('tray', compact ? [0.22, 0.025, 0.17] : [0.35, 0.029, 0.23], [[x, -0.05], [x * 0.8, 0], [0, 0]])
-      if (tray) {
-        const vase = await stagingProp('vase', compact ? [0.089, 0.155, 0.089] : [0.13, 0.22, 0.13], m, load)
-        vase.position.set(compact ? 0.012 : 0.04, (compact ? 0.025 : 0.029) * 0.045 / 0.086, 0)
-        tray.add(vase)
+      const positions: Point[] = [[x, -0.05], [x * 0.8, 0], [0, 0]]
+      if (coffeeStyle === 0) {
+        const trayHeight = compact ? 0.025 : 0.029
+        const tray = await put('tray', [compact ? 0.22 : 0.35, trayHeight, compact ? 0.17 : 0.23], positions)
+        if (tray) {
+          const candle = await stagingProp('candle', [0.078, 0.082, 0.078], m, load)
+          candle.position.set(0.03, trayHeight * 0.52, 0)
+          tray.add(candle)
+        }
+      } else if (coffeeStyle === 1) {
+        await put('bowl', [0.21, 0.068, 0.21], positions)
+      } else if (coffeeStyle === 2) {
+        await put('branchVase', [0.15, compact ? 0.27 : 0.36, 0.15], positions, 0.28)
       }
-      await stackBooks(compact ? 0.21 : 0.29, compact ? 0.15 : 0.21, [[-x, 0.06], [-x, 0], [-x * 0.8, 0], [0, 0]])
+      await stackBooks(compact ? 0.21 : 0.29, compact ? 0.15 : 0.21,
+        [[-x, 0.06], [-x, 0], [-x * 0.8, 0], [0, 0]], coffeeStyle === 1 ? 1 : 2)
       break
     }
     case 'diningSet':
@@ -226,7 +235,8 @@ async function dressSofa({ object, bounds }: StageEntry, m: FurnMats, load: Load
 const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'nightstand', 'desk'])
 
 /** Support-local dressing follows authored furniture through wall snapping, layout and editor changes. */
-export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: FurnMats, load: LoadProp, lamp: () => THREE.Object3D | null): Promise<void> {
+export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: FurnMats, load: LoadProp,
+  lamp: () => THREE.Object3D | null, coffeeStyle: (item: FurnitureItem) => number = () => 0): Promise<void> {
   const indoors = entries.filter((e) => e.room && (e.room !== 'laundry' || e.item.type !== 'kitchenRun'))
   const bedside: { stand: StageEntry; lamp: StageEntry }[] = []
   for (const e of indoors) {
@@ -274,7 +284,7 @@ export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: Fu
     if (e.item.type === 'sofa') return dressSofa(e, m, load)
     if (SURFACES.has(e.item.type)) {
       const mats = e.item.type === 'island' || e.item.type === 'kitchenRun' ? kitchen : m
-      return dressSurface(e, dressed, mats, load)
+      return dressSurface(e, dressed, mats, load, e.item.type === 'coffeeTable' ? coffeeStyle(e.item) : 0)
     }
   }))
   for (const { stand, lamp: light } of bedside) stand.object.add(light.object)

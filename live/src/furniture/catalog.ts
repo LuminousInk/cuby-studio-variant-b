@@ -12,7 +12,8 @@ import { loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
 import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
-import { snapAll, snapToWall, type LocalBox } from './snap'
+import { localPoint, snapAll, snapToWall, type LocalBox } from './snap'
+import { pendantShadeDepth } from './procedural/dining'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
 import { dressRooms, tuckStools } from './staging'
@@ -39,7 +40,7 @@ export interface CatalogEntry { type: string; label: string; group: typeof CATAL
 
 /** what the editor offers in its "add furniture" palette */
 export const CATALOG: CatalogEntry[] = [
-  { type: 'sofa', label: 'Sofa', group: 'Living' }, { type: 'armchair', label: 'Armchair', group: 'Living' },
+  { type: 'sofa', label: 'Track-arm sofa', group: 'Living', p: { style: 'track' } }, { type: 'armchair', label: 'Armchair', group: 'Living' },
   { type: 'model:lounge_chair', label: 'Lounge chair', group: 'Living' }, { type: 'coffeeTable', label: 'Coffee table', group: 'Living' },
   { type: 'mediaConsole', label: 'Media console + TV', group: 'Living', p: { tv: true } }, { type: 'rug', label: 'Rug', group: 'Living' },
   { type: 'fireplace', label: 'Fireplace', group: 'Living' }, { type: 'shelving', label: 'Bookcase', group: 'Living' },
@@ -68,7 +69,7 @@ export const ITEM_FINISHES: Record<FinishKind, Record<string, { label: string; c
   metal: METAL_FINISHES,
 }
 const finishKeys = {
-  fabric: ['fabric', 'fabricAccent', 'linen', 'leather', 'rug', 'lampShade'],
+  fabric: ['fabric', 'sofaFabric', 'fabricAccent', 'linen', 'leather', 'rug', 'lampShade'],
   wood: ['wood', 'woodDark', 'cabinet'],
   metal: ['brass', 'blackMetal', 'chrome', 'stainless'],
 } satisfies Record<FinishKind, (keyof FurnMats)[]>
@@ -87,7 +88,7 @@ const scannedFinishes: Record<string, Record<string, FinishKind>> = {
 }
 
 export function itemFinishKinds(it: FurnitureItem, proceduralNames: ReadonlySet<string>): FinishKind[] {
-  const scan = assetsOn ? ASSET_MODELS[it.type]?.[0] : undefined
+  const scan = furnitureScans(it)?.[0]
   if (scan) return [...new Set(Object.values(scannedFinishes[scan.key] ?? {}))]
   return finishKinds.filter((kind) => finishKeys[kind].some((name) => proceduralNames.has(name)))
 }
@@ -103,6 +104,7 @@ function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, sc
   if (mat) return mat
   mat = source.clone()
   mat.color.set(option.color)
+  if (mat instanceof THREE.MeshPhysicalMaterial && mat.sheen > 0) mat.sheenColor.copy(mat.color)
   if (kind === 'wood' && !scanned) {
     const maps = pbr(INTERIOR_PALETTES[key].cabinet)
     mat.map = maps.map
@@ -129,7 +131,8 @@ function furnitureMaterials(it: FurnitureItem, base: FurnMats): FurnMats {
   if (!finishKinds.some((kind) => it.p?.[`${kind}Finish`])) return base
   const mats = { ...base }
   for (const kind of finishKinds) for (const key of finishKeys[kind]) {
-    mats[key] = itemMaterial(base[key], kind, it.p?.[`${kind}Finish`])
+    const material = base[key]
+    if (material) mats[key] = itemMaterial(material, kind, it.p?.[`${kind}Finish`])
   }
   return mats
 }
@@ -213,7 +216,7 @@ export async function placeFurniture(
     })
     tuckStools(staged)
     await dressRooms(staged, m, kitchen, (prop) => !stream || stream.active() ? loadStagingModel(prop, opts.tier) : Promise.resolve(null),
-      () => makeItem('tableLamp', {}, m, opts.tier))
+      () => makeItem('tableLamp', {}, m, opts.tier), (item) => hashId(`${spec.id}:${item.id}`) % 4)
     if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
@@ -325,6 +328,12 @@ export async function placeFurniture(
 interface AssetModel { key: string; size?: [number, number, number]; front?: '+z' | '-z' | '+x' | '-x' }
 const ASSET_MODELS = (Object.values(import.meta.glob('./assetModels.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, AssetModel[]>
 const assetsOn = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural')
+function furnitureScans(it: FurnitureItem): AssetModel[] | undefined {
+  const style = it.p?.style
+  const procedural = (it.type === 'sofa' || it.type === 'armchair') && style === 'track'
+    || it.type === 'coffeeTable' && style === 'plinth'
+  return assetsOn && !procedural ? ASSET_MODELS[it.type] : undefined
+}
 /** decor is fitted by height (a vase is a vase); seating and tables by footprint */
 // These scans support other objects authored at the procedural tabletop height.
 const TABLETOP_MODELS = new Set(['nightstand', 'coffeeTable', 'diningTable'])
@@ -420,7 +429,7 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
   }
   const p = it.type === 'art' ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`) } : it.p ?? {}
   const proc = makeItem(it.type, p, furnitureMaterials(it, m), tier)
-  const options = assetsOn ? ASSET_MODELS[it.type] : undefined
+  const options = furnitureScans(it)
   if (!proc || !options?.length) return proc
   const pick = options[hashId(it.id) % options.length]
   try {
@@ -463,14 +472,20 @@ function ceilingAt(spec: HomeSpec, level: HomeSpec['levels'][number], x: number,
   return room ? roomCeilingAt(level, room, spec.roofs, x, z) : level.elevation + level.ceiling
 }
 
-function resolvePendant(it: FurnitureItem, spec: HomeSpec): FurnitureItem {
+export function resolvePendant(it: FurnitureItem, spec: HomeSpec): FurnitureItem {
   const p = it.p ?? {}
-  if (it.type !== 'pendant' || it.y !== 'ceiling' || str(p, 'style', '') !== 'globe' || typeof p.table !== 'string') return it
-  const table = spec.furniture?.find(({ id, type }) => id === p.table && (type === 'diningTable' || type === 'diningSet'))
-  if (!table) return it
+  if (it.type !== 'pendant' || it.y !== 'ceiling') return it
   const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
-  const tableTop = (typeof table.y === 'number' ? table.y : level.elevation) + num(table.p ?? {}, 'h', 0.75)
-  const drop = ceilingAt(spec, level, it.x, it.z) - tableTop - 0.8 - Math.max(0.24, num(p, 'dia', 0.4))
+  const island = spec.furniture?.find((item) => {
+    if (item.type !== 'island' || (item.level ?? spec.levels[0].id) !== level.id) return false
+    const [x, z] = localPoint(item, it.x, it.z)
+    return Math.abs(x) <= num(item.p ?? {}, 'len', 2.6) / 2 && Math.abs(z) <= num(item.p ?? {}, 'depth', 1.05) / 2
+  })
+  const table = island ?? (typeof p.table === 'string' && str(p, 'style', '') === 'globe'
+    ? spec.furniture?.find(({ id, type }) => id === p.table && (type === 'diningTable' || type === 'diningSet')) : undefined)
+  if (!table) return it
+  const tableTop = (typeof table.y === 'number' ? table.y : level.elevation) + (island ? 0.91 : num(table.p ?? {}, 'h', 0.75))
+  const drop = ceilingAt(spec, level, it.x, it.z) - tableTop - 0.8 - pendantShadeDepth(p)
   return { ...it, p: { ...p, drop: Math.max(0.04, drop) } }
 }
 

@@ -242,6 +242,27 @@ function rng(seed: number): () => number {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
 }
 
+let rugColor: THREE.CanvasTexture | undefined
+function wovenRugColor(): THREE.CanvasTexture {
+  if (rugColor) return rugColor
+  const size = 256
+  rugColor = canvasTex(size, size, (ctx) => {
+    const image = ctx.getImageData(0, 0, size, size)
+    const noise = rng(6231)
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const stripe = Math.sin(2 * Math.PI * x / size) ** 10
+      const heather = Math.sin(2 * Math.PI * (3 * x + 5 * y) / size)
+      const thread = ((x + Math.floor(y / 2)) % 4 < 2 ? 9 : -10) * (y % 2 ? -1 : 1)
+      const value = Math.round(226 - 21 * stripe + 6 * heather + thread + 24 * (noise() - 0.5))
+      const i = 4 * (y * size + x)
+      image.data.set([value, value, value, 255], i)
+    }
+    ctx.putImageData(image, 0, 0)
+  })
+  rugColor.repeat.setScalar(1 / 1.5)
+  return rugColor
+}
+
 /** Fine directional roughness shared by brushed brass and stainless steel. */
 function brushedMetalRoughness(): THREE.CanvasTexture {
   return canvasTex(256, 256, (g) => {
@@ -449,13 +470,13 @@ export type ArchMat =
   | 'roof' | 'roofMembrane' | 'roofGravel' | 'roofCorrugated' | 'fascia' | 'soffit' | 'soffitWhite' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
   | 'deck' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
   | 'wallInt' | 'ceiling' | 'floorWood' | 'floorTile' | 'floorStone' | 'floorCarpet' | 'baseboard' | 'stair'
-  | 'cabinet' | 'counter' | 'tile' | 'fabric' | 'fabricAccent' | 'brass' | 'rug' | 'linen' | 'chrome' | 'blackMetal'
+  | 'cabinet' | 'counter' | 'tile' | 'fabric' | 'sofaFabric' | 'fabricAccent' | 'brass' | 'rug' | 'linen' | 'chrome' | 'blackMetal'
   | 'porcelain' | 'mirror' | 'glow' | 'lampShade' | 'mattress' | 'wood' | 'woodDark' | 'leaf' | 'soil' | 'ceramic'
   | 'leather' | 'stainless'
 
 /** materials that live indoors: they get much less sky light (no real GI in raster mode) */
 export const INTERIOR_MATS: ArchMat[] = ['wallInt', 'ceiling', 'floorWood', 'floorTile', 'floorStone', 'floorCarpet', 'baseboard', 'stair',
-  'cabinet', 'counter', 'tile', 'fabric', 'fabricAccent', 'linen', 'rug', 'mattress', 'wood', 'woodDark', 'leather', 'porcelain', 'ceramic', 'lampShade']
+  'cabinet', 'counter', 'tile', 'fabric', 'sofaFabric', 'fabricAccent', 'linen', 'rug', 'mattress', 'wood', 'woodDark', 'leather', 'porcelain', 'ceramic', 'lampShade']
 
 const SHELL_MATS: ArchMat[] = ['siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'boardConcrete', 'foundation',
   'roof', 'roofMembrane', 'roofGravel', 'roofCorrugated', 'fascia', 'soffit', 'soffitWhite', 'trim', 'frame', 'glass',
@@ -627,7 +648,12 @@ export class MaterialLibrary {
       'roof', 'roofMembrane', 'roofGravel', 'ceiling', 'soffit', 'wallInt',
       'siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'boardConcrete',
     ] as const) m[key].shadowSide = THREE.DoubleSide
-    m.floorWood = pbr('light_oak_floor', { tile: 2.0, roughness: 0.57, normalScale: 0.35, aoIntensity: 0.4 })
+    const oak = pbr('light_oak_floor', {
+      physical: true, tile: 2.0, roughness: 0.57, normalScale: 0.35, aoIntensity: 0.4,
+    }) as THREE.MeshPhysicalMaterial
+    oak.specularIntensity = 0.52
+    oak.specularColor.set('#fff2e0')
+    m.floorWood = oak
     m.floorTile = pbr('travertine', { tile: 1.6, roughness: 0.75, normalScale: 0.55 })
     m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
     m.floorCarpet = pbr('jute', { tile: 0.8 })
@@ -643,10 +669,18 @@ export class MaterialLibrary {
     m.counter = pbr('marble', { tile: 1.4, roughness: 0.51, normalScale: 0.55 })
     m.tile = pbr('travertine', { tile: 1.2 })
     m.fabric = pbr('fabric_weave', { color: '#e9e3d8', tile: 0.36, roughness: 1, normalScale: 0.55, aoIntensity: 0.28 })
+    const sofaFabric = pbr('fabric_weave', {
+      physical: true, color: '#e9e3d8', tile: 1 / 7, roughness: 0.9, normalScale: 0.48, aoIntensity: 0.24,
+    }) as THREE.MeshPhysicalMaterial
+    sofaFabric.sheen = 0.4
+    sofaFabric.sheenRoughness = 0.6
+    sofaFabric.sheenColor.copy(sofaFabric.color)
+    m.sofaFabric = sofaFabric
     m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.32, roughness: 1, normalScale: 0.6, aoIntensity: 0.3 })
     // Pair neutral woven albedo with the linen's finer physical surface maps.
     m.linen = pbr('linen', { colorTexture: 'fabric_weave', color: '#f6f3ee', tile: 0.35, roughness: 1, normalScale: 0.32, aoIntensity: 0.22 })
-    m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.62, normalScale: 0.66, aoIntensity: 0.55 })
+    m.rug = pbr('jute', { color: '#d8ccb6', tile: 1.5, normalScale: 0.66, aoIntensity: 0.55 })
+    m.rug.map = wovenRugColor()
     const brushedRoughness = brushedMetalRoughness()
     m.brass = solid('#b08d57', 0.52, 1, { roughnessMap: brushedRoughness })
     m.chrome = solid('#d8dadc', 0.30, 1)
@@ -691,7 +725,7 @@ export class MaterialLibrary {
       this.kitchenMaterials = { cabinet: m.cabinet.clone(), counter, tile: this.backsplash!.clone() }
     }
     return {
-      fabric: m.fabric, fabricAccent: m.fabricAccent, linen: m.linen, mattress: m.mattress, leather: m.leather,
+      fabric: m.fabric, sofaFabric: m.sofaFabric, fabricAccent: m.fabricAccent, linen: m.linen, mattress: m.mattress, leather: m.leather,
       wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: tiled ? this.backsplash! : m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
       ceramic: m.ceramic, rug: m.rug, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
@@ -784,6 +818,9 @@ export class MaterialLibrary {
     m.tile.color.set(p.tileTint)
     this.backsplash?.color.set(p.tileTint)
     m.fabric.color.set(p.fabric)
+    const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial
+    sofa.color.set(p.fabric)
+    sofa.sheenColor.copy(sofa.color)
     m.fabricAccent.color.set(p.fabricAccent)
     m.brass.color.set(p.metal)
     m.rug.color.set(p.rug)

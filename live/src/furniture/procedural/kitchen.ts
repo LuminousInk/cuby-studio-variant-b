@@ -256,7 +256,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
       }
     }
     parts.push(box(hoodW - 0.18, 0.006, 0.014, hoodX, 1.543, hz + hoodD / 2 - 0.063, m.glow))
-    if (uppers !== 'cabinets') chimney = { x: hoodX, z: hz, width: capW, depth: capDepth, bottom: 2.299 }
+    chimney = { x: hoodX, z: hz, width: capW, depth: capDepth, bottom: 2.299 }
   }
 
   if (backsplashH > 0.02) parts.push(box(baseLen, backsplashH, 0.014, runCx, counterTop + backsplashH / 2, backZ + 0.007, m.tile))
@@ -272,6 +272,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   } else if (baseX1 - 0.02 - (baseX0 + 0.02) >= 0.3) {
     segs.push({ x0: baseX0 + 0.02, x1: baseX1 - 0.02 })
   }
+  if (uppers === 'cabinets' && segs.length) chimney = undefined
 
   if (uppers === 'shelves') {
     // open shelves with a run of ceramics: bowls on the lower, jars on the upper

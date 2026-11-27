@@ -96,21 +96,28 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const depth = num(p, 'depth', cfg.depth)
   const seats = Math.max(1, Math.round(num(p, 'seats', cfg.seats)))
   const armStyle = str(p, 'arm', 'track')
-  const upholstery = str(p, 'material', 'fabric') === 'leather' ? m.leather : m.fabric
+  const modern = str(p, 'style', '') === 'track'
+  const upholstery = str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
 
   const AW = 0.16 // arm width
-  const plinthH = 0.04 // recessed wood base
+  const plinthH = modern ? 0.065 : 0.04 // recessed wood base
   const plinthIn = 0.045
   const bodyTop = 0.27 // top of the upholstered deck (under the seat cushions)
   const seatH = 0.16 // gives a 0.43 seat top
   const backD = 0.16
-  const backTop = cfg.backTop
+  const backTop = modern ? 0.70 : cfg.backTop
   const zFront = depth / 2
   const zBackFront = -depth / 2 + backD
   const parts: Part[] = []
 
   // recessed wood plinth (runs 20 mm up into the carcass, never coplanar)
-  parts.push(rbox(len - 2 * plinthIn, plinthH + 0.02, depth - 2 * plinthIn, 0.004, 0, (plinthH + 0.02) / 2, 0, m.wood))
+  if (modern && bool(p, 'legs', false)) {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(rbox(0.073, plinthH + 0.02, 0.073, 0.008, x * (len / 2 - 0.12), (plinthH + 0.02) / 2, z * (depth / 2 - 0.12), m.woodDark))
+    }
+  } else {
+    parts.push(rbox(len - 2 * plinthIn, plinthH + 0.02, depth - 2 * plinthIn, 0.004, 0, (plinthH + 0.02) / 2, 0, modern ? m.woodDark : m.wood))
+  }
 
   // back panel (2 mm narrower than the arms so nothing shares a plane)
   parts.push(rbox(len - 0.004, backTop - plinthH, backD, 0.03, 0, plinthH + (backTop - plinthH) / 2, -depth / 2 + backD / 2, upholstery))
@@ -121,7 +128,7 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   parts.push(rbox(len - 2 * AW + 0.02, bodyTop - plinthH, deckD, 0.018, 0, plinthH + (bodyTop - plinthH) / 2, deckZ, upholstery))
 
   // arms: square 'track' or soft bull-nose 'slope'
-  const armH = 0.6 - plinthH
+  const armH = (modern ? 0.56 : 0.6) - plinthH
   const armR = armStyle === 'slope' ? 0.07 : 0.02
   for (const s of [-1, 1]) parts.push(rbox(AW, armH, deckD, armR, s * (len / 2 - AW / 2), plinthH + armH / 2, deckZ, upholstery))
 
@@ -172,7 +179,8 @@ export function makeCoffeeTable(p: Params, m: FurnMats): THREE.Group {
   const len = num(p, 'len', 1.25)
   const wid = num(p, 'wid', 0.7)
   const h = num(p, 'h', 0.36)
-  const topMat = str(p, 'material', 'wood') === 'stone' ? m.counter : m.wood
+  const finish = str(p, 'material', 'wood')
+  const topMat = finish === 'stone' ? m.counter : finish === 'walnut' ? m.woodDark : m.wood
 
   const t = 0.06 // solid thick top
   const edge = 0.022
@@ -297,6 +305,11 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
   }
 
   parts.push(shadeShell(0.19, shadeH, shadeX, shadeBot, 0, m.lampShade, 0.006, 56))
+  if (bool(p, 'boundShade', false)) {
+    const trim: [number, number][] = [[0.184, 0], [0.191, 0], [0.191, 0.006], [0.184, 0.006]]
+    parts.push(lathe(trim, shadeX, shadeBot, 0, m.woodDark, 44))
+    parts.push(lathe(trim, shadeX, shadeBot + shadeH - 0.006, 0, m.woodDark, 44))
+  }
 
   return mergeByMaterial(parts, 'floorLamp')
 }
