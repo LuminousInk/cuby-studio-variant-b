@@ -110,8 +110,16 @@ export class Engine {
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe) : null
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
-    this.nav.onModeChange = (m) => { this.applyModeVisibility(m); this.applyRoomLight(); this.events.onModeChange?.(m) }
-    this.nav.onRoomChange = (r) => { this.setIndoors(r !== null); this.trackRoom(r); this.events.onRoomChange?.(r) }
+    this.nav.onModeChange = (m) => {
+      this.applyModeVisibility(m)
+      this.applyRoomLight()
+      if (!this.capturing) this.events.onModeChange?.(m)
+    }
+    this.nav.onRoomChange = (r) => {
+      this.setIndoors(r !== null)
+      this.trackRoom(r)
+      if (!this.capturing) this.events.onRoomChange?.(r)
+    }
     this.resize()
     window.addEventListener('resize', this.resize)
     // phones drop WebGL contexts under memory pressure / backgrounding: pause, then rebuild everything on restore
@@ -136,6 +144,7 @@ export class Engine {
 
   // ------------------------------------------------------------------------------------------
   resize = (): void => {
+    if (this.capturing) return
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight
     const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr) * this.dprScale
     this.renderer.setPixelRatio(dpr)
@@ -149,12 +158,14 @@ export class Engine {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(0.1, this.timer.getDelta())
-    if (this.contextLost || this.renderPaused) return
+    if (this.contextLost || (this.renderPaused && !this.capturing)) return
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
-    this.nav.update(dt)
-    this.terrain?.ocean?.advance(dt)
+    if (!this.capturing) {
+      this.nav.update(dt)
+      this.terrain?.ocean?.advance(dt)
+    }
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
@@ -226,6 +237,7 @@ export class Engine {
   /** keep phones smooth: drop the render scale when frames are slow, recover when fast */
   private adaptResolution(dt: number): void {
     // every change reallocates the post-processing targets (a visible hitch), so change rarely and only on a trend
+    if (this.capturing) return
     if (performance.now() - this.loadedAt < 4000) return
     this.frameTimes.push(dt)
     if (this.frameTimes.length < 90) return
@@ -271,7 +283,7 @@ export class Engine {
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low')
+    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts)
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
@@ -469,7 +481,7 @@ export class Engine {
       this.world.remove(this.home.root)
       this.home.dispose()
     }
-    this.terrain?.ocean?.dispose()
+    this.terrain?.dispose()
     this.terrain = null
     this.furnitureRoot = null
     for (const c of [...this.world.children]) {
@@ -642,6 +654,56 @@ export class Engine {
   }
 
   screenshot(): string { return this.canvas.toDataURL('image/jpeg', 0.92) }
+
+  private capturing = false
+
+  /**
+   * Render one authored view off-screen at an exact pixel size for the brochure and return a JPEG data URL.
+   * The visible canvas is hidden while the renderer is resized, then the whole view, size and nav state are
+   * put back so the reader never sees the capture happen.
+   */
+  async captureView(view: ViewSpec, width: number, height: number, opts: { frames?: number; timeout?: number } = {}): Promise<string> {
+    if (this.capturing) throw new Error('A view capture is already in progress')
+    const target = opts.frames ?? 16
+    const timeout = opts.timeout ?? 8000
+    const before = this.nav.snapshot()
+    const joy = { ...this.nav.joy }
+    const prevVisibility = this.canvas.style.visibility
+    const prevMarker = this.nav.marker.visible
+    this.nav.joy = { x: 0, y: 0 }
+    this.nav.marker.visible = false
+    this.capturing = true
+    this.canvas.style.visibility = 'hidden'
+    try {
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(width, height, false)
+      this.post.setSize(width, height)
+      this.camera.aspect = width / height
+      this.camera.updateProjectionMatrix()
+      this.nav.jumpTo(view, { immediate: true, fit: false })
+      this.post.accum?.reset()
+      const start = performance.now()
+      let frames = 0
+      while (performance.now() - start < timeout) {
+        await new Promise((r) => requestAnimationFrame(r))
+        frames++
+        const n = this.post.accum ? this.post.accum.n : frames
+        if (n >= target) break
+      }
+      return this.canvas.toDataURL('image/jpeg', 0.94)
+    } finally {
+      this.nav.marker.visible = prevMarker
+      this.nav.joy = joy
+      this.nav.restore(before)
+      this.capturing = false
+      this.resize()
+      this.post.accum?.reset()
+      this.stillFrames = 0
+      this.stillAt.identity()
+      this.stillLens = ''
+      this.canvas.style.visibility = prevVisibility
+    }
+  }
 
   /** world -> normalised device coordinates (null when behind the camera) */
   project(p: { x: number; y: number; z: number }): THREE.Vector3 | null {

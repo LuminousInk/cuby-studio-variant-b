@@ -14,7 +14,7 @@ describe('house builder golden', () => {
       const ground = makeGround(spec.site)
       const home = buildHome(spec, lib, ground)
       const excl = [...home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-      const terrain = buildTerrain(spec.site, ground, lib, excl)
+      const terrain = buildTerrain(spec.site, ground, lib, excl, false, home.foundationContacts)
       const out = {
         house: stats(home.root),
         colliders: home.colliders.length,

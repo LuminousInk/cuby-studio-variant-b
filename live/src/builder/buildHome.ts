@@ -24,6 +24,7 @@ export interface BuiltHome {
   rooms: RoomInfo[]
   bounds: THREE.Box3
   footprint: V2[][]
+  foundationContacts: { a: V2; b: V2 }[]
   /** sconce light positions (world) for night lighting */
   sconces: { pos: THREE.Vector3; dir: THREE.Vector3 }[]
   dispose: () => void
@@ -36,6 +37,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const colliders: Collider[] = []
   const rooms: RoomInfo[] = []
   const footprint: V2[][] = []
+  const foundationContacts: BuiltHome['foundationContacts'] = []
   const sconces: BuiltHome['sconces'] = []
   const skirt = 0.14
 
@@ -72,14 +74,46 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
         a: [f.a[0] + f.dir[0] * s0, f.a[1] + f.dir[1] * s0], b: [f.a[0] + f.dir[0] * s1, f.a[1] + f.dir[1] * s1],
         r: f.t / 2, y0: level.elevation - 0.5, y1: level.elevation + level.ceiling,
       })
-      // foundation band under exterior walls
-      if (f.exterior && li === 0) {
+      if (f.exterior) {
         const out = f.nOut!
-        const grow = (p: V2, k: number): V2 => [p[0] + out[0] * k, p[1] + out[1] * k]
+        const offset = (p: V2, k: number): V2 => [p[0] + out[0] * k, p[1] + out[1] * k]
         const outSide = f.wall.outside === 'left' ? f.left : f.right
         const inSide = f.wall.outside === 'left' ? f.right : f.left
-        const poly: V2[] = [grow(outSide[0], 0.012), grow(outSide[1], 0.012), inSide[1], inSide[0]]
-        gbBase.prism('foundation', poly, Math.min(-0.35, level.elevation - 0.35), level.elevation - skirt, { top: true })
+        const [a, b] = outSide.map((p) => offset(p, 0.012))
+        const top = level.elevation - skirt
+        const bottom = Math.min(-0.35, level.elevation - 0.35)
+        const basePoly = [a, b, inSide[1], inSide[0]]
+        if (li === 0) gbBase.prism('foundation', basePoly, bottom, top, { top: true })
+
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+        const forward = signedArea(basePoly) > 0
+        // Match the existing prism's perimeter UVs where the exposed band extends below it.
+        const uOffset = forward ? 0 : Math.hypot(inSide[1][0] - inSide[0][0], inSide[1][1] - inSide[0][1])
+          + Math.hypot(b[0] - inSide[1][0], b[1] - inSide[1][1])
+        const steps = Math.max(1, Math.ceil(len / 0.6))
+        const marks = Array.from({ length: steps + 1 }, (_, i) => {
+          const t = i / steps
+          const p: V2 = [THREE.MathUtils.lerp(a[0], b[0], t), THREE.MathUtils.lerp(a[1], b[1], t)]
+          const [x, z] = offset(p, 0.10)
+          return { p, u: uOffset + (forward ? t : 1 - t) * len, grade: groundAt(x, z), covered: platformAt(x, z) !== null }
+        })
+        for (let i = 1; i <= steps; i++) {
+          const start = marks[i - 1], end = marks[i]
+          const nearGrade = Math.min(start.grade, end.grade) > top - 0.6 && Math.max(start.grade, end.grade) < top + 0.33
+          if (nearGrade && !start.covered && !end.covered) foundationContacts.push({ a: start.p, b: end.p })
+          if (li > 0 && (!nearGrade || start.covered || end.covered)) continue
+          const cap = li === 0 ? bottom : top
+          if (Math.min(start.grade, end.grade) >= cap - 0.015) continue
+          const y0 = Math.min(cap, start.grade - 0.11), y1 = Math.min(cap, end.grade - 0.11)
+          const [ax, az] = start.p, [bx, bz] = end.p
+          const aLow = v3(ax, y0, az), bLow = v3(bx, y1, bz), aTop = v3(ax, cap, az), bTop = v3(bx, cap, bz)
+          const u0 = start.u, u1 = end.u
+          if (forward) {
+            gbBase.quad('foundation', bLow, aLow, aTop, bTop, [u1, y1, u0, y0, u0, cap, u1, cap])
+          } else {
+            gbBase.quad('foundation', aLow, bLow, bTop, aTop, [u0, y0, u1, y1, u1, cap, u0, cap])
+          }
+        }
       }
       // exterior sconces either side of exterior doors and sliders
       if (f.exterior) {
@@ -148,7 +182,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, rooms, bounds, footprint, sconces, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, rooms, bounds, footprint, foundationContacts, sconces, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {

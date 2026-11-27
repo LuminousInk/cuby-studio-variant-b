@@ -32,7 +32,7 @@ export const laRebuild: HomeSpec = {
     sky: 'golden',
     sunAzimuth: 55,
     sunElevation: 16,
-    ground: 'gravel',
+    ground: 'lawn',
     slope: { toward: 142, grade: 0.3 },
     ocean: true,
     mounds: [{ x: 6, z: 0, rx: 17, rz: 11, h: 0.22 }],
