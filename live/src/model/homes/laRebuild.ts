@@ -153,6 +153,9 @@ export const laRebuild: HomeSpec = {
       ],
     },
   ],
+  roofDetails: {
+    'roof-main': { services: [{ kind: 'vent', at: [-2.4, -1.1] }, { kind: 'vent', at: [2.5, 0.45] }, { kind: 'condenser', at: [3.6, -1.9] }] },
+  },
   roofs: [
     // main house: tall shed, high at the front, low-sloping to the back
     { id: 'roof-main', kind: 'shed', x: 9.57, z: -0.1, w: 12.34, d: 6.6, eave: E + 3.0, ridge: E + 3.9, dir: 'n',

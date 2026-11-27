@@ -163,6 +163,9 @@ export const woodland: HomeSpec = {
       ],
     },
   ],
+  roofDetails: {
+    'roof-e': { services: [{ kind: 'vent', at: [0.4, -1.2] }, { kind: 'condenser', at: [1.9, -2.1] }] },
+  },
   roofs: [
     { id: 'roof-l', kind: 'shed', x: -7.6, z: -1.0, w: 4.8, d: 8.0, eave: E + 3.0, ridge: E + 3.55, dir: 'w', overhang: { n: 0.35, s: 0.45, e: 0, w: 0.45 } },
     { id: 'roof-c', kind: 'shed', x: -1.3, z: -0.8, w: 7.8, d: 8.4, eave: E + 3.55, ridge: E + 5.15, dir: 'w', overhang: { n: 0.4, s: 0.65, e: 0.3, w: 0 },

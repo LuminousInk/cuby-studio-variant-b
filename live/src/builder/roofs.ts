@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { RoofSpec, SolarSpec, V2 } from '../model/spec'
+import type { HomeSpec, RoofSpec, SolarSpec, V2 } from '../model/spec'
 import { GeoBuilder, v3 } from './geo'
 
 // A roof is one or two planes. We describe each plane in a local frame:
@@ -143,6 +143,8 @@ export interface RoofBuildCtx {
   gb: GeoBuilder
   /** ground / platform height under a plan point, for posts and downspouts */
   groundAt: (x: number, z: number) => number
+  roofs?: RoofSpec[]
+  detail?: NonNullable<HomeSpec['roofDetails']>[string]
 }
 
 export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
@@ -150,7 +152,7 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
   const th = r.thickness ?? 0.28
   const fascia = r.fascia ?? 0.16
   const flat = r.kind === 'flat'
-  const soffitKey = r.soffit === 'wood' ? 'soffit' : r.soffit === 'white' ? 'ceiling' : 'fascia'
+  const soffitKey = r.soffit === 'wood' ? 'soffit' : r.soffit === 'white' ? 'soffitWhite' : 'fascia'
   for (const p of roofPlanes(r)) {
     const slope = (p.hi - p.lo) / p.span
     const cosA = 1 / Math.sqrt(1 + slope * slope)
@@ -170,7 +172,8 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
     const nSeams = Math.max(0, Math.floor((cB - cA - 0.15) / seamSpacing))
     const startC = cA + ((cB - cA) - nSeams * seamSpacing) / 2
     const uA = cA - startC, uB = cB - startC
-    const roofKey = flat ? (r.flatSurface === 'gravel' ? 'roofGravel' : 'roofMembrane') : 'roof'
+    const roofKey = flat ? (r.flatSurface === 'gravel' ? 'roofGravel' : 'roofMembrane')
+      : ctx.detail?.metalProfile === 'corrugated' ? 'roofCorrugated' : 'roof'
     const roofUv = flat
       ? [t00.x, t00.z, t01.x, t01.z, t11.x, t11.z, t10.x, t10.z]
       : [uA, 0, uA, slopeLen, uB, slopeLen, uB, 0]
@@ -180,12 +183,22 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
       const a0 = planToWorld(p, c0, t0, yU(t0)), a1 = planToWorld(p, c1, t1, yU(t1))
       const b0 = top(c0, t0), b1 = top(c1, t1)
       gb.quad('fascia', a0, a1, b1, b0)
-      if (flat) return
       const along = b1.clone().sub(b0)
-      const out = new THREE.Vector3().crossVectors(along, v3(0, 1, 0)).normalize().multiplyScalar(0.012)
-      const hem = Math.min(0.038, fascia * 0.3, dTop / 3)
-      gb.quad('fascia', b0.clone().add(out).add(v3(0, -hem, 0)), b1.clone().add(out).add(v3(0, -hem, 0)), b1.clone().add(out), b0.clone().add(out))
-      gb.quad('fascia', b0.clone().add(out), b1.clone().add(out), b1, b0)
+      const out = new THREE.Vector3().crossVectors(along, v3(0, 1, 0)).normalize()
+      if (flat && ctx.roofs?.some((neighbor) => neighbor !== r && [0.08, 0.5, 0.92].every((t) => {
+        const point = b0.clone().lerp(b1, t).addScaledVector(out, 0.085)
+        const height = undersideAt(neighbor, point.x, point.z, 0.06)
+        return height !== null && height + (neighbor.thickness ?? 0.28) >= point.y - 0.035
+      }))) return
+      const hem = Math.min(flat ? 0.065 : 0.038, fascia * (flat ? 0.42 : 0.3), dTop / 3)
+      const gauge = flat ? 0.014 : 0.012
+      const a = b0.clone().addScaledVector(out, gauge), b = b1.clone().addScaledVector(out, gauge)
+      if (flat) { a.y += 0.018; b.y += 0.018 }
+      gb.quad('fascia', a.clone().add(v3(0, -hem, 0)), b.clone().add(v3(0, -hem, 0)), b, a)
+      const lip = flat ? 0.09 : 0
+      const endB = b1.clone().addScaledVector(out, -lip), endA = b0.clone().addScaledVector(out, -lip)
+      if (flat) { endB.y += 0.014; endA.y += 0.014 }
+      gb.quad('fascia', a, b, endB, endA)
     }
     // winding: (a1 - a0) x up must point outward; c x up = t in every plane frame
     edge(cA, tB, cB, tB) // low edge (eave), faces +t
@@ -234,6 +247,29 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
     }
   }
   if (r.solar) buildRoofSolar(gb, r, r.solar)
+  for (const { kind, at } of ctx.detail?.services ?? []) {
+    const [x, z] = rotateAroundRoof(r, [r.x + at[0], r.z + at[1]], THREE.MathUtils.degToRad(r.rot ?? 0))
+    const roof = roofPlanes(r).find((p) => {
+      const [c, t] = localCT(p, x, z)
+      return c > p.c0 + 0.35 && c < p.c1 - 0.35 && t > 0.35 && t < p.span - 0.35
+    })
+    if (!roof) continue
+    const [, t] = localCT(roof, x, z)
+    const slope = (roof.hi - roof.lo) / roof.span
+    const top = planeY(roof, t) + th * Math.hypot(1, slope)
+    if (kind === 'vent' || kind === 'drain') {
+      gb.cylinder('gutter', v3(x, top - 0.045, z), v3(x, top + 0.024, z), 0.17, 10)
+      if (kind === 'vent') {
+        gb.cylinder('gutter', v3(x, top, z), v3(x, top + 0.3, z), 0.071, 10)
+        gb.cylinder('fascia', v3(x, top + 0.29, z), v3(x, top + 0.34, z), 0.108, 10)
+      }
+    } else {
+      gb.box('fascia', v3(x, top + 0.07, z), v3(0.84, 0.26, 0.79))
+      gb.box('gutter', v3(x, top + 0.31, z), v3(0.72, 0.38, 0.67))
+      for (const y of [0.23, 0.31, 0.39]) gb.box('fascia', v3(x, top + y, z + 0.338), v3(0.59, 0.025, 0.029))
+      gb.cylinder('fascia', v3(x, top + 0.501, z), v3(x, top + 0.521, z), 0.26, 12)
+    }
+  }
   // posts for open covers
   if (r.posts) {
     const ps = r.postSize ?? 0.12
