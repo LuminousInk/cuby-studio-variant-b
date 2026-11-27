@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { PhysicalCamera, ShapedAreaLight, WebGLPathTracer } from 'three-gpu-pathtracer'
 import { OceanMaterial } from '../landscape/ocean'
+import { batchGeometryOnLevel, batchInstanceOnLevel } from './batch'
 import { floatGeometry } from './geometry'
 import { isInstanceBatch } from './instances'
 import type { Atmosphere } from './sky'
@@ -91,6 +92,7 @@ export interface PhotoOptions {
   depthOfField: boolean
   shots: PhotoCamera[]
   visible: THREE.Object3D[]
+  planLevel?: string
   look: THREE.Texture
   sun: THREE.DirectionalLight
   glass: [THREE.Material, THREE.Material]
@@ -197,6 +199,7 @@ export class PhotoRenderer {
   private readonly denoise: THREE.ShaderMaterial
   private readonly quad: FullScreenQuad
   private readonly materials = new Set<THREE.Material>()
+  private readonly planGeometries = new Set<THREE.BufferGeometry>()
   private exposure = 1
   private presented = 0
   error: unknown = null
@@ -296,6 +299,7 @@ export class PhotoRenderer {
       }
       return copy
     }
+    const level = this.opts.planLevel
     for (const o of list) {
       if (isInstanceBatch(o) && o.parent && isInstanceBatch(o.parent)) continue
       const light = o as THREE.Light
@@ -330,6 +334,7 @@ export class PhotoRenderer {
         const reach2 = tris < 2500 ? 250 * 250 : r2
         const count = isInstanceBatch(mesh) ? mesh.instancesCount : inst.count
         for (let i = 0; i < count; i++) {
+          if (level !== undefined && !batchInstanceOnLevel(mesh, i, level)) continue
           inst.getMatrixAt(i, m4)
           m4.premultiply(inst.matrixWorld)
           tmp.setFromMatrixPosition(m4)
@@ -342,7 +347,9 @@ export class PhotoRenderer {
         }
         continue
       }
-      const copy = new THREE.Mesh(floatGeometry(mesh.geometry), mesh.castShadow ? mat : noShadow(mat))
+      const geometry = level === undefined ? mesh.geometry : batchGeometryOnLevel(mesh, level)
+      if (geometry !== mesh.geometry) this.planGeometries.add(geometry)
+      const copy = new THREE.Mesh(floatGeometry(geometry), mesh.castShadow ? mat : noShadow(mat))
       copy.matrixAutoUpdate = false
       copy.matrix.copy(mesh.matrixWorld)
       copy.matrixWorld.copy(mesh.matrixWorld)
@@ -440,6 +447,7 @@ export class PhotoRenderer {
     this.equirect?.dispose()
     this.background?.dispose()
     for (const material of this.materials) material.dispose()
+    for (const geometry of this.planGeometries) geometry.dispose()
     this.scene.clear()
     this.scene.environment = this.scene.background = null
   }

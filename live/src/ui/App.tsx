@@ -1,11 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
-import type { Finishes, ViewSpec } from '../model/spec'
+import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForHome } from '../engine/sky'
@@ -70,6 +70,7 @@ export function App() {
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
+  const [plan, setPlan] = useState<{ levels: LevelSpec[]; levelId: string }>({ levels: [], levelId: '' })
   const [requestedMode, setRequestedMode] = useState<NavMode | null>(null)
   const [handoffHome, setHandoffHome] = useState<string | null>(null)
   const [room, setRoom] = useState<string | null>(null)
@@ -130,6 +131,7 @@ export function App() {
     if (!canvasRef.current) return
     const q = new URLSearchParams(location.search)
     const engine = new Engine(canvasRef.current, { quality: q.get('q') })
+    engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
     engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
     engine.nav.onGesture = markUsed
     engine.events.onRoomChange = (r) => setRoom(r)
@@ -502,6 +504,12 @@ export function App() {
                   ))}
                 </motion.div>
               </div>
+              {ready && mode === 'plan' && plan.levels.length > 1 && (
+                <select className="plan-level glass" aria-label="Live plan level" value={plan.levelId}
+                  onChange={(event) => engineRef.current?.setPlanLevel(event.target.value)}>
+                  {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              )}
               <div className="dock glass">
                 <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
                   {modes.map(([m, label, Ico]) => (
@@ -526,7 +534,7 @@ export function App() {
             {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
             {ready && !touring && !panel && !timeOpen && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
             <GestureHints mode={mode} touch={isTouch} visible={ready && !panel && !timeOpen && !touring} used={gestures} />
-            {!touring && mode === 'plan' && <PlanLabels engine={engineRef.current} />}
+            {ready && !touring && mode === 'plan' && <PlanLabels key={plan.levelId} engine={engineRef.current} levelId={plan.levelId} />}
 
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
               <AnimatePresence>
@@ -606,38 +614,31 @@ export function App() {
 
 // ---------------------------------------------------------------------------------------------
 
-/** room names floating over the cut-away plan.
- *  Positions/names are updated imperatively from the rAF loop — React state is never set per frame. */
-function PlanLabels({ engine }: { engine: Engine | null }) {
+/** Room names follow the camera without triggering a React render per frame. */
+function PlanLabels({ engine, levelId }: { engine: Engine | null; levelId: string }) {
   const layer = useRef<HTMLDivElement>(null)
   const refs = useRef<(HTMLDivElement | null)[]>([])
-  const count = engine?.home?.rooms.filter((r) => r.area > 2.5).length ?? 0
+  const home = engine?.home
+  const rooms = useMemo(() => home?.rooms.filter((r) => r.level === levelId && r.area > 2.5) ?? [], [home, levelId])
   useEffect(() => {
     if (!engine) return
     let raf = 0
     const tick = (): void => {
       raf = requestAnimationFrame(tick)
-      const home = engine.home
       const overlay = layer.current
-      if (!home || !overlay) return
+      if (!overlay) return
       const { width, height, top } = overlay.getBoundingClientRect()
       const controls = overlay.parentElement
       const topBar = controls?.querySelector('.top')?.getBoundingClientRect()
       const dock = controls?.querySelector('.bottom')?.getBoundingClientRect()
       const topLimit = (topBar?.bottom ?? top) - top + 4
       const bottomLimit = (dock?.top ?? top + height) - top - 4
-      const rooms = home.rooms.filter((r) => r.area > 2.5)
       const candidates = []
-      for (let i = 0; i < refs.current.length; i++) {
+      for (const [i, r] of rooms.entries()) {
         const el = refs.current[i]
         if (!el) continue
-        const r = rooms[i]
-        const v = r && engine.project({ x: r.center[0], y: r.floorY + 0.1, z: r.center[1] })
+        const v = engine.project({ x: r.center[0], y: r.floorY + 0.1, z: r.center[1] })
         if (!v) { el.style.visibility = 'hidden'; continue }
-        const area = `${Math.round(r.area * 10.7639)} sf`
-        const b = el.firstElementChild, s = el.lastElementChild
-        if (b && b.textContent !== r.name) b.textContent = r.name
-        if (s && s.textContent !== area) s.textContent = area
         candidates.push({ el, area: r.area, x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height })
       }
       const placed: { left: number; right: number; top: number; bottom: number }[] = []
@@ -654,12 +655,12 @@ function PlanLabels({ engine }: { engine: Engine | null }) {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [engine])
+  }, [engine, rooms])
   return (
     <div className="plan-labels" ref={layer}>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="plan-label" ref={(el) => { refs.current[i] = el }}>
-          <b /><span />
+      {rooms.map((room, i) => (
+        <div key={room.id} className="plan-label" ref={(el) => { refs.current[i] = el }}>
+          <b>{room.name}</b><span>{Math.round(room.area * 10.7639)} sf</span>
         </div>
       ))}
     </div>

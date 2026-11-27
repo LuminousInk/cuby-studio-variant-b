@@ -72,6 +72,9 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
     : loaded
   const group = new THREE.Group()
   group.name = `scatter:${key}`
+  // Small bed scans often share just two materials across a dozen variant parts.
+  // Bake their placements together on low, keeping the authored variants and their textures.
+  const mergeBedPlants = mobile?.low && opts.variants && !opts.tree
   const names: string[] = opts.variants ? variantNames(root) : []
   if (rockSet) {
     root.traverse((node) => {
@@ -113,6 +116,18 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
       const pm = p.material as THREE.MeshStandardMaterial
       const mat = opts.grade ? gradedMaterial(pm, opts.grade) : p.material
+      if (mergeBedPlants) {
+        for (const matrix of transforms) {
+          const mesh = new THREE.Mesh(geo, mat)
+          mesh.name = p.name
+          mesh.castShadow = opts.castShadow ?? true
+          mesh.receiveShadow = true
+          mesh.matrixAutoUpdate = false
+          mesh.matrix.multiplyMatrices(matrix, p.matrix)
+          group.add(mesh)
+        }
+        continue
+      }
       const im = mobile
         ? createInstanceBatch(geo, mat, transforms.length, mobile.renderer)
         : new THREE.InstancedMesh(geo, mat, transforms.length)
@@ -139,7 +154,7 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       group.add(im)
     }
   }
-  return group
+  return mergeBedPlants ? batchByCluster(group, () => key, { decodeAssets: true }) : group
 }
 
 const reflectedRockGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()

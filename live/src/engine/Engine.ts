@@ -27,6 +27,7 @@ import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, isInstanceBatch } from './instances'
+import { setBatchLevel } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
@@ -37,6 +38,7 @@ import type { PhotoSettings, PhotoShot } from './photoSettings'
 export interface EngineEvents {
   onProgress?: (p: number, label: string) => void
   onModeChange?: (m: NavMode) => void
+  onPlanChange?: (levels: HomeSpec['levels'], levelId: string) => void
   onRoomChange?: (room: string | null) => void
   onViewChange?: (viewId: string | null) => void
   /** time of day changed (hours) */
@@ -117,6 +119,7 @@ export class Engine {
   private lightmapLoad: AbortController | null = null
   private lightmaps: ShellLightmaps | null = null
   private skyBrightness = 0
+  private planLevelId: string | null = null
 
   constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null } = {}) {
     this.canvas = canvas
@@ -144,7 +147,7 @@ export class Engine {
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
-    this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe) : null
+    this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
     this.nav.onModeChange = (m) => {
       this.applyModeVisibility(m)
@@ -333,6 +336,7 @@ export class Engine {
     progress(0.05, 'Preparing site')
     // clear the previous home
     this.clearWorld()
+    if (this.spec?.id !== spec.id) this.planLevelId = null
     this.spec = spec
     const lightmapLoad = this.lightmapLoad = new AbortController()
     const manifestRequest = new URLSearchParams(location.search).get('lightmaps') === 'off'
@@ -357,6 +361,7 @@ export class Engine {
     // camera to the first view immediately so something is on screen
     const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
     this.nav.jumpTo(view, { immediate: true })
+    this.syncPlanLevels()
     progress(0.3, 'Lighting')
     await this.atmosphere.ready
     if (token !== this.loadToken || this.disposed) return
@@ -538,6 +543,8 @@ export class Engine {
     this.buildSolarUpgrade()
     if (finishes) this.lib.applyFinishes(finishes, this.upgrades)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
+    this.syncPlanLevels()
+    this.applyModeVisibility(this.nav.mode)
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
     if (token !== this.loadToken) {
@@ -570,11 +577,14 @@ export class Engine {
     if (this.furnitureRoot) {
       const furniture = new THREE.Group()
       for (const child of this.furnitureRoot.children) {
-        furniture.add(isInstanceBatch(child) ? expandInstanceBatch(child) : child.clone(true))
+        const copy = isInstanceBatch(child) ? expandInstanceBatch(child) : child.clone(true)
+        copy.visible = true
+        furniture.add(copy)
       }
       root.add(furniture)
     }
     root.traverse((o) => {
+      if (o.userData.planLevel) o.visible = true
       const mesh = o as THREE.Mesh
       if (mesh.isMesh && mesh.material === this.lib.m.glass) mesh.material = this.lib.physicalGlass
     })
@@ -993,7 +1003,30 @@ export class Engine {
     this.events.onTourChange?.(null, finalView)
   }
 
-  /** dollhouse / plan: hide roofs + ceilings and cut the walls */
+  setPlanLevel(levelId: string): void {
+    const levels = this.spec?.levels
+    if (!levels?.some((level) => level.id === levelId) || levelId === this.planLevelId) return
+    this.planLevelId = levelId
+    if (this.nav.mode === 'plan') {
+      this.shadowsDirty = true
+      this.applyModeVisibility('plan')
+    }
+    this.events.onPlanChange?.(levels, levelId)
+  }
+
+  private syncPlanLevels(): void {
+    if (!this.spec) return
+    const { levels } = this.spec
+    const level = levels.find(({ id }) => id === this.planLevelId) ?? levels[0]
+    this.planLevelId = level.id
+    this.events.onPlanChange?.(levels, level.id)
+  }
+
+  private levelObjects(): THREE.Object3D[] {
+    return [...(this.home?.walls.children ?? []), ...(this.home?.base.children ?? []), ...(this.furnitureRoot?.children ?? [])]
+  }
+
+  /** Show one level in Plan and cut its walls above the floor. */
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
     if (this.contacts) this.contacts.visible = m === 'walk'
@@ -1003,13 +1036,20 @@ export class Engine {
     if (this.home.roofs.visible === cut) this.shadowsDirty = true
     this.home.roofs.visible = !cut
     this.home.ceilings.visible = !cut
+    const levels = this.spec?.levels
+    const level = cut ? levels?.find(({ id }) => id === this.planLevelId) ?? levels?.[0] : undefined
+    for (const object of this.levelObjects()) {
+      const visible = setBatchLevel(object, level?.id)
+      if (object.visible !== visible) this.shadowsDirty = true
+      object.visible = visible
+    }
     this.renderer.localClippingEnabled = cut
-    const plane = cut ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), (this.spec?.levels[0].elevation ?? 0) + 1.25)] : []
+    const plane = level ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), level.elevation + 1.25)] : null
     this.home.walls.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh) return
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-      for (const mat of mats) mat.clippingPlanes = plane.length ? plane : null
+      for (const mat of mats) mat.clippingPlanes = plane
     })
   }
 
@@ -1181,7 +1221,8 @@ export class Engine {
     const photo = new PhotoRenderer(this.renderer, this.scene, this.atmosphere.photoSky, {
       ...profile, shots: cameras, depthOfField: settings.depthOfField,
       tiles: settings.tiles, look: this.post.lookLut, sun: this.sun,
-      visible: shots[0].view ? [this.home.roofs, this.home.ceilings] : [],
+      visible: shots[0].view ? [this.home.roofs, this.home.ceilings, ...this.levelObjects().filter((object) => !object.visible)] : [],
+      planLevel: !shots[0].view && this.nav.mode === 'plan' ? this.planLevelId ?? undefined : undefined,
       glass: [this.lib.m.glass, this.lib.physicalGlass],
     })
     this.photo = photo
