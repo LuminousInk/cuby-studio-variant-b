@@ -1,7 +1,12 @@
 import * as THREE from 'three'
 import { mulberry } from '../builder/geo'
+import { preserveFoliageCoverage } from './foliageMipmaps'
 
 export type CoastalTexture = 'fan' | 'king' | 'fan-bark' | 'king-bark' | 'scrub' | 'lavender' | 'rosemary'
+
+export function coastalAlphaCutoff(kind: CoastalTexture): number {
+  return kind === 'fan' || kind === 'king' ? 0.40 : 0.36
+}
 
 const textures = new Map<CoastalTexture, THREE.CanvasTexture>()
 
@@ -24,6 +29,7 @@ export function coastalTexture(kind: CoastalTexture): THREE.CanvasTexture {
   texture.name = 'coastal-' + kind
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
+  if (!kind.endsWith('-bark')) preserveFoliageCoverage(texture, coastalAlphaCutoff(kind))
   textures.set(kind, texture)
   return texture
 }

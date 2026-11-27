@@ -380,6 +380,10 @@ export const aspen: HomeSpec = {
       ],
     },
   ],
+  roofDetails: {
+    'roof-west-n': { services: [{ kind: 'vent', at: [-0.5, -0.8] }, { kind: 'drain', at: [-2.35, -3.7] }] },
+    'roof-great-e': { services: [{ kind: 'condenser', at: [-1.4, -1.95] }, { kind: 'vent', at: [1.7, 0.75] }, { kind: 'drain', at: [3.5, 3.0] }] },
+  },
   roofs: [
     // west bedroom wing (+14'-3")
     { id: 'roof-west-n', kind: 'flat', x: -9.09, z: -1.565, w: 6.1, d: 9.11, eave: 4.04, ridge: 4.04, dir: 's', thickness: 0.3, soffit: 'white',

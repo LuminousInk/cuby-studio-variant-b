@@ -1,7 +1,7 @@
 {
  "house": {
-  "meshes": 25,
-  "instances": 25,
+  "meshes": 27,
+  "instances": 27,
   "byMat": {
    "baseboard": {
     "meshes": 1,
@@ -35,9 +35,9 @@
    },
    "fascia": {
     "meshes": 2,
-    "tris": 86,
-    "verts": 172,
-    "checksum": 1240.262
+    "tris": 222,
+    "verts": 408,
+    "checksum": 3558.145
    },
    "floorCarpet": {
     "meshes": 1,
@@ -81,6 +81,12 @@
     "verts": 48,
     "checksum": 583.6750000000001
    },
+   "gutter": {
+    "meshes": 1,
+    "tris": 92,
+    "verts": 152,
+    "checksum": 1013.395
+   },
    "post": {
     "meshes": 2,
     "tris": 120,
@@ -95,9 +101,15 @@
    },
    "roof": {
     "meshes": 1,
-    "tris": 6,
-    "verts": 12,
-    "checksum": 78.759
+    "tris": 4,
+    "verts": 8,
+    "checksum": 17.937
+   },
+   "roofCorrugated": {
+    "meshes": 1,
+    "tris": 2,
+    "verts": 4,
+    "checksum": 60.822
    },
    "siding": {
     "meshes": 1,

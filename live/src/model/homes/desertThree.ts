@@ -40,6 +40,7 @@ export const desertThree: HomeSpec = {
     interior: 'walnut',
   },
   plinth: 0.45,
+  openingLight: { sky: 'golden', sunElevation: 11 },
   site: {
     climate: 'palisades',
     sky: 'dusk',
@@ -347,6 +348,9 @@ export const desertThree: HomeSpec = {
       ],
     },
   ],
+  roofDetails: {
+    'roof-main': { services: [{ kind: 'vent', at: [2.3, -1.4] }, { kind: 'condenser', at: [3.3, -2.45] }] },
+  },
   roofs: [
     {
       id: 'roof-main',

@@ -6,6 +6,7 @@ import {
 import type { AerialPerspectiveEffect, PrecomputedTextures } from '@takram/three-atmosphere'
 import { Ellipsoid, Geodetic } from '@takram/three-geospatial'
 import { assetUrl } from './materials'
+import type { HomeSpec } from '../model/spec'
 
 export type TimeKey = 'golden' | 'evening' | 'day' | 'dusk' | 'night'
 
@@ -51,6 +52,10 @@ export function hourForSky(sky: TimeKey, goldenElevation: number): number {
   if (sky === 'evening' || sky === 'dusk') return hourForElevation(2)
   if (sky === 'night') return hourForElevation(-12)
   return hourForElevation(goldenElevation)
+}
+
+export function hourForHome(home: HomeSpec, sky = home.openingLight?.sky ?? home.site.sky): number {
+  return hourForSky(sky, home.openingLight?.sunElevation ?? home.site.sunElevation)
 }
 
 /** Each lot has its own yaw. Its authored axes retain the spec's +Z-toward-+X golden sun azimuth. */
@@ -201,12 +206,12 @@ export class Atmosphere {
   }
 
   /** Sun disk excluded from the probe since direct irradiance is evaluated by the directional light. */
-  captureEnvironment(): void {
+  captureEnvironment(intensity = 2.1): void {
     if (!this.textures || this.disposed) return
     this.cubeCamera.update(this.renderer, this.captureScene)
     this.environment = this.pmrem.fromCubemap(this.skyCube.texture, this.environment)
     this.scene.environment = this.environment.texture
-    this.scene.environmentIntensity = 2.1
+    this.scene.environmentIntensity = intensity
   }
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }
