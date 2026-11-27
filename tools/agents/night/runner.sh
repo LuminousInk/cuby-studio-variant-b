@@ -10,7 +10,7 @@ AG=$MAIN/tools/agents
 MAX=${MAX:-3}
 QUEUE=$AG/night/queue.txt
 EXT_FILE=$AG/night/external.txt          # tasks started outside the runner, integrated when their .done appears
-EXCL=(':!assets-pipeline/node_modules' ':!tools/agents/codex.sh' ':!live/.tmp' ':!live/node_modules')
+EXCL=(':!assets-pipeline/node_modules' ':!tools/agents/codex.sh')
 
 log()   { echo "$(date -u +%H:%M:%S) $*" >> "$N/runner.log"; }
 event() { echo "$(date -u +%FT%TZ) $*" >> "$N/events.log"; log "EVENT $*"; }
@@ -44,7 +44,7 @@ start_task() {
 
 commit_wt() {  # commit whatever the agent left in the worktree
   local t=$1 wt=/home/user/wt/$1
-  git -C "$wt" add -A -- . "${EXCL[@]}" 2>>"$N/runner.log"
+  git -C "$wt" add -A -- . "${EXCL[@]}" >/dev/null 2>&1
   git -C "$wt" commit -q -m "$t: agent work (Codex)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -73,7 +73,9 @@ EOF
   if grep -rlE '^(<<<<<<<|>>>>>>>) ' $(git -C "$wt" diff --name-only --diff-filter=U | sed "s|^|$wt/|") 2>/dev/null | grep -q .; then
     git -C "$wt" merge --abort 2>/dev/null; return 1
   fi
-  git -C "$wt" add -A -- . "${EXCL[@]}" && git -C "$wt" commit -q --no-edit >/dev/null 2>&1
+  git -C "$wt" add -A -- . "${EXCL[@]}" >/dev/null 2>&1
+  git -C "$wt" commit -q --no-edit >/dev/null 2>&1
+  [ -z "$(git -C "$wt" diff --name-only --diff-filter=U)" ] && ! git -C "$wt" rev-parse -q --verify MERGE_HEAD >/dev/null
 }
 
 gate() {  # typecheck, full tests (no new failures vs main), build, headed smoke test with zero console errors
