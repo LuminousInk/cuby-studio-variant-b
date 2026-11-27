@@ -38,7 +38,7 @@ export class RoomProbes {
 
   /** (re)capture every room, progressively; the current room goes first */
   invalidate(rooms: RoomInfo[]): void {
-    this.queue = [...rooms].filter((r) => r.area >= 2).sort((a, b) => (RoomProbes.key(b) === this.current ? 1 : 0) - (RoomProbes.key(a) === this.current ? 1 : 0))
+    this.queue = rooms.filter((r) => r.area >= 2)
   }
 
   get pending(): boolean { return this.queue.length > 0 }
@@ -49,12 +49,11 @@ export class RoomProbes {
    * Returns true when something was captured.
    */
   step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
-    const rooms = currentOnly
-      ? this.queue.filter((room) => RoomProbes.key(room) === this.current).slice(0, budget)
-      : this.queue.slice(0, budget)
+    if (budget < 1) return false
+    const currentIndex = this.queue.findIndex((room) => RoomProbes.key(room) === this.current)
+    const rooms = currentIndex >= 0 ? this.queue.splice(currentIndex, 1) : []
+    if (!currentOnly) rooms.push(...this.queue.splice(0, budget - rooms.length))
     if (!rooms.length) return false
-    if (currentOnly) this.queue = this.queue.filter((room) => !rooms.includes(room))
-    else this.queue.splice(0, rooms.length)
     const r = this.renderer
     const vis = hide.map((o) => o.visible)
     hide.forEach((o) => { o.visible = false })

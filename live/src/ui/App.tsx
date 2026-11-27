@@ -3,7 +3,8 @@ import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
-import { decodeState, encodeState, hourForSky, type AppState, type Panel } from './state'
+import { decodeState, encodeState, type AppState, type Panel } from './state'
+import { hourForSky } from '../engine/sky'
 import {
   CubyMark, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
 } from './icons'
@@ -23,7 +24,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky), viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: q.get('view') }
 }
 
 export function App() {
@@ -31,6 +32,7 @@ export function App() {
   const engineRef = useRef<Engine | null>(null)
   const [state, setState] = useState<AppState>(initialState)
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
+  const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
   const [room, setRoom] = useState<string | null>(null)
   const [progress, setProgress] = useState({ p: 0, label: 'Loading' })
@@ -40,7 +42,7 @@ export function App() {
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
-  const golden = engineRef.current?.presetHour('golden') ?? 19.7
+  const golden = hourForSky('golden', home.site.sunElevation)
 
   // ---- engine lifecycle
   useEffect(() => {
@@ -51,9 +53,14 @@ export function App() {
     engine.events.onModeChange = (m) => setMode(m)
     engine.events.onRoomChange = (r) => setRoom(r)
     engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
+    const resize = new ResizeObserver(() => {
+      engine.renderPaused = engine.canvas.clientWidth === 0
+      if (!engine.renderPaused) engine.resize()
+    })
+    resize.observe(engine.canvas)
     engineRef.current = engine
     ;(window as unknown as { engine: Engine }).engine = engine
-    return () => { engine.dispose(); engineRef.current = null }
+    return () => { resize.disconnect(); engine.dispose(); engineRef.current = null }
   }, [])
 
   // ---- load a home whenever the home changes
@@ -93,7 +100,7 @@ export function App() {
   const goHome = useCallback((id: string) => {
     const h = homeById(id)
     document.body.dataset.ready = '0'
-    setState({ homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky), viewId: null })
+    setState({ homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null })
     setPanel(null)
   }, [])
   const step = (d: number) => goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
@@ -142,7 +149,7 @@ export function App() {
   const interiorViews = home.views.filter((v) => v.mode === 'walk')
 
   return (
-    <div className={`app mode-${mode} ${panel === 'edit' ? 'mode-edit' : ''} ${isTouch ? 'touch' : 'mouse'}`}
+    <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}`}
       data-ui={new URLSearchParams(location.search).get('ui') === '0' ? 'hidden' : undefined}>
       <canvas ref={canvasRef} className="stage" />
 
@@ -168,7 +175,7 @@ export function App() {
             {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
           </button>
           <button className="act glass" onClick={() => setPanel(panel === 'photo' ? null : 'photo')} aria-label="Ray-traced photo"><IconCamera /></button>
-          <button className="act glass" onClick={() => setPanel(panel === 'edit' ? null : 'edit')} aria-label="Edit"><IconEdit /></button>
+          <button className="act glass edit-btn" onClick={() => { setEditorModel(false); setPanel(panel === 'edit' ? null : 'edit') }} aria-label="Edit"><IconEdit /></button>
           <button className="act glass" onClick={share} aria-label="Share"><IconShare /></button>
         </div>
       </header>
@@ -237,9 +244,9 @@ export function App() {
       )}
 
       {/* ---------------- heavy panels, loaded on demand ---------------- */}
-      <Suspense fallback={null}>
+      <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
         {panel === 'photo' && engineRef.current && <PhotoPanel engine={engineRef.current} home={home} onClose={() => setPanel(null)} onToast={flash} />}
-        {panel === 'edit' && engineRef.current && <EditorPanel engine={engineRef.current} home={home} onClose={() => setPanel(null)} onToast={flash} />}
+        {panel === 'edit' && ready && engineRef.current && <EditorPanel engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={() => setPanel(null)} onToast={flash} />}
       </Suspense>
 
       {/* ---------------- time-of-day card ---------------- */}

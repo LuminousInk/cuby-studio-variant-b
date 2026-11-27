@@ -1,0 +1,3 @@
+Bruneton atmosphere lookup tables and stars.bin from @takram/three-atmosphere 0.19.1
+https://github.com/takram-design-engineering/three-geospatial/tree/atmosphere%400.19.1/packages/atmosphere
+The star data is derived from the Yale Bright Star Catalog, version 5.

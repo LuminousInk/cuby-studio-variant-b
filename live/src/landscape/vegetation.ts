@@ -4,10 +4,13 @@ import { loadModelLod, modelLodKey, modelParts, variantNames } from '../engine/m
 import { batchByCluster } from '../engine/batch'
 import { createInstanceBatch, instanceGeometry, isInstanceBatch } from '../engine/instances'
 import { mulberry, pointInPoly } from '../builder/geo'
+import { oceanLevel } from './terrain'
 import type { GroundFn } from './terrain'
 import { makeGrassClump } from './grassClump'
 import { CONIFER_SPECIES, coniferGeometry, coniferMaterials } from './conifer'
 import { PROC_SPECIES, procMaterial, procVariants } from './coastal'
+import type { CoastalDetail } from './coastal'
+import { instanceSpecimenTrees, isSpecimenTree } from './specimenTrees'
 
 // ---------------------------------------------------------------------------------------------
 // Instanced scatter: every model part becomes one InstancedMesh, so a forest is a handful of draws.
@@ -37,12 +40,6 @@ export const PLANTS: Record<string, { keys: string[]; scale: number; variants?: 
   didelta: { keys: ['didelta'], scale: 0.8, variants: true },
 }
 
-/** Poly Haven (CC0) photoscanned trees, reduced offline (assets-pipeline/foliage.mjs + slim.mjs): species -> model, height (m) it is fitted to, foliage grade */
-const MODEL_TREES: Record<string, { key: string; lo?: string; height: number; leaf?: { sat: number; gain: number; tint?: string } }> = {
-  olive: { key: 'olive', lo: 'olive_lo', height: 6.5 },
-  oak: { key: 'oak', lo: 'oak_lo', height: 9 },
-  jacaranda: { key: 'jacaranda', height: 9.5 },
-}
 const baseSpecies = (sp: string) => sp.replace(/_lo$/, '')
 
 interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number }
@@ -52,8 +49,6 @@ interface ModelOptions {
   castShadow?: boolean
   radialNormals?: number
   grade?: { sat: number; gain: number; tint?: string }
-  leafGrade?: { sat: number; gain: number; tint?: string }
-  fit?: number
   tree?: boolean
 }
 
@@ -83,13 +78,11 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
     for (const p of parts) { const gb = p.geometry.boundingBox ?? (p.geometry.computeBoundingBox(), p.geometry.boundingBox!); box.union(gb.clone().applyMatrix4(p.matrix)) }
     const centre = box.getCenter(new THREE.Vector3())
     const recentre = new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z)
-    const fit = opts.fit ? opts.fit / Math.max(0.01, box.max.y - box.min.y) : 1
     for (const [partIndex, p] of parts.entries()) {
       let geo = p.geometry
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
       const pm = p.material as THREE.MeshStandardMaterial
-      const g = opts.grade ?? (opts.leafGrade && pm.alphaTest > 0 ? opts.leafGrade : undefined)
-      const mat = g ? gradedMaterial(pm, g) : p.material
+      const mat = opts.grade ? gradedMaterial(pm, opts.grade) : p.material
       const im = mobile
         ? createInstanceBatch(geo, mat, b.list.length, mobile.renderer)
         : new THREE.InstancedMesh(geo, mat, b.list.length)
@@ -99,7 +92,7 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       b.list.forEach((pl, i) => {
         e.set(pl.tilt ?? 0, pl.rot, 0)
         q.setFromEuler(e)
-        s.setScalar(pl.scale * fit)
+        s.setScalar(pl.scale)
         t.set(pl.x, pl.y, pl.z)
         m4.compose(t, q, s).multiply(recentre).multiply(p.matrix)
         im.setMatrixAt(i, m4)
@@ -177,6 +170,8 @@ export interface VegetationOpts {
   /** areas that must stay clear (house footprint, platforms) */
   clear: V2[][]
   forestScale: number
+  /** Alpha-to-coverage requires a multisampled scene buffer. */
+  foliageMSAA: boolean
   grassCount: number
   mobile?: MobileScatter
   rng?: number
@@ -201,7 +196,8 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   const bySpecies = new Map<TreeSpec['species'], Placement[]>()
   const add = (sp: TreeSpec['species'], p: Placement) => { const l = bySpecies.get(sp) ?? []; l.push(p); bySpecies.set(sp, l) }
   const lite = o.forestScale < 1
-  const hasLo = (sp: string) => sp === 'fir_big' || sp === 'pine_big' || sp === 'tree_small' || !!MODEL_TREES[sp]?.lo
+  const nearDetail = lite ? 'mobile' : 'near'
+  const hasLo = (sp: string) => sp === 'fir_big' || sp === 'pine_big' || sp === 'tree_small'
   const liteOf = (sp: TreeSpec['species']) => (lite && hasLo(sp) ? (`${sp}_lo` as TreeSpec['species']) : sp)
   for (const t of site.trees ?? []) add(liteOf(t.species), { x: t.x, y: o.ground(t.x, t.z) - 0.05, z: t.z, rot: THREE.MathUtils.degToRad(t.rot ?? rnd() * 360), scale: t.scale ?? 1 })
   if (site.forest) {
@@ -215,7 +211,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       if (z > 10 && Math.abs(x) < z * 0.9 && rnd() < 0.75) continue
       if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 17 * 17)) continue
       const sp = site.forest.species[Math.floor(rnd() * site.forest.species.length)]
-      const lo = hasLo(sp) || PROC_SPECIES[sp] ? `${sp}_lo` : sp
+      const lo = hasLo(sp) || PROC_SPECIES[sp] || isSpecimenTree(sp) ? `${sp}_lo` : sp
       add(lo as TreeSpec['species'], { x, y: o.ground(x, z) - 0.1, z, rot: rnd() * Math.PI * 2, scale: 0.75 + rnd() * 0.55 })
       placed++
     }
@@ -224,11 +220,24 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     const far = sp.endsWith('_lo')
     if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !far, rnd)); continue }
     const base = baseSpecies(sp)
-    if (PROC_SPECIES[base]) { group.add(instanceProc(base, list, far, !far, rnd)); continue }
-    const mt = MODEL_TREES[base]
-    if (mt) {
-      const key = far ? (mt.lo ?? mt.key) : mt.key
-      queueModel(key, list, { variants: true, castShadow: !far, radialNormals: 0.6, leafGrade: mt.leaf, fit: mt.height, tree: true })
+    if (isSpecimenTree(base)) {
+      // Pine and gum previously used the scatter PRNG for instance tint. Keep
+      // their three draws per tree so existing bed and rock placements repeat.
+      const tintRng = base === 'stonePine' || base === 'eucalyptus' ? rnd : undefined
+      group.add(instanceSpecimenTrees(base, list, far ? 'forest' : lite ? 'mobile' : 'specimen', o.foliageMSAA, tintRng))
+      continue
+    }
+    if (PROC_SPECIES[base]) {
+      group.add(instanceProc(base, list, far ? 'far' : nearDetail, !far, o.foliageMSAA, rnd))
+      if (base === 'chaparral' && far) {
+        const scrubRng = mulberry((o.rng ?? 11) + 1281)
+        const patches = scrubPatches(site, o, list, scrubRng)
+        if (patches.length) {
+          const scrub = instanceProc(base, patches, 'far', false, o.foliageMSAA, scrubRng)
+          scrub.name = 'proc:chaparral-patches'
+          group.add(scrub)
+        }
+      }
       continue
     }
     queueModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true })
@@ -249,7 +258,11 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       if (kind === 'grassPlume') { group.add(makeGrassClumps(list, rnd, o.mobile?.low)); continue }
       const def = PLANTS[kind]
       if (!def) continue
-      if (def.proc) { group.add(instanceProc(def.proc, list.map((pl) => ({ ...pl, scale: pl.scale * def.scale, y: pl.y + (def.sink ?? 0) })), false, def.shadow ?? true, rnd)); continue }
+      if (def.proc) {
+        const plants = list.map((pl) => ({ ...pl, scale: pl.scale * def.scale, y: pl.y + (def.sink ?? 0) }))
+        group.add(instanceProc(def.proc, plants, nearDetail, def.shadow ?? true, o.foliageMSAA, rnd))
+        continue
+      }
       const keyOf = () => def.keys[Math.floor(rnd() * def.keys.length)]
       // split the list over the variants of the plant palette so beds are not repetitive
       const byKey = new Map<string, Placement[]>()
@@ -329,31 +342,67 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
   }
 }
 
-/** procedural coastal plants/trees (coastal.ts): a few seeded geometry variants per species, one instanced draw each */
-function instanceProc(sp: string, list: Placement[], far: boolean, castShadow: boolean, rnd: () => number): THREE.Group {
-  const variants = procVariants(sp, far)
+/** Expand the original scrub placements into irregular patches separated by open ground. */
+function scrubPatches(site: SiteSpec, o: VegetationOpts, parents: Placement[], rnd: () => number): Placement[] {
+  const patches: Placement[] = []
+  const sea = site.ocean && site.slope ? oceanLevel(site) : -Infinity
+  const nearby = [...parents]
+  for (const parent of parents) {
+    const phase = rnd() * Math.PI * 2
+    const stretch = 0.58 + rnd() * 0.35
+    const cos = Math.cos(phase), sin = Math.sin(phase)
+    let added = 0
+    // Four satellites and their parent fit inside the old solid shrub's triangle budget.
+    for (let attempt = 0; added < 4 && attempt < 12; attempt++) {
+      const angle = attempt * 2.39996 + (rnd() - 0.5) * 0.85
+      const spread = 1.35 + rnd() ** 1.35 * 7.5
+      const u = Math.cos(angle) * spread, v = Math.sin(angle) * spread * stretch
+      const x = parent.x + u * cos - v * sin, z = parent.z + u * sin + v * cos
+      const y = o.ground(x, z)
+      if (y < sea + 0.65 || o.lawnAt(x, z) || o.clear.some((poly) => nearPoly(x, z, poly, 1.2))) continue
+      if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 4 ** 2)) continue
+      if (nearby.some((plant) => (x - plant.x) ** 2 + (z - plant.z) ** 2 < 1.02 ** 2)) continue
+      const scale = parent.scale * (0.40 + rnd() * 0.49)
+      const plant = { x, y: y - 0.055, z, rot: rnd() * Math.PI * 2, scale }
+      patches.push(plant)
+      nearby.push(plant)
+      added++
+    }
+  }
+  return patches
+}
+
+/** Each cached coastal variant shares its instance transforms across bark and foliage. */
+function instanceProc(sp: string, list: Placement[], detail: CoastalDetail, castShadow: boolean,
+  multisample: boolean, rnd: () => number): THREE.Group {
+  const variants = procVariants(sp, detail)
   const g = new THREE.Group()
-  g.name = `proc:${sp}${far ? '_lo' : ''}`
+  g.name = `proc:${sp}${detail === 'far' ? '_lo' : ''}`
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color(), yAxis = new THREE.Vector3(0, 1, 0)
-  variants.forEach((geo, vi) => {
+  variants.forEach((parts, vi) => {
     const mine = list.filter((_, i) => i % variants.length === vi)
     if (!mine.length) return
-    const im = new THREE.InstancedMesh(geo, procMaterial(), mine.length)
+    const meshes = parts.map(({ geometry, texture }) => new THREE.InstancedMesh(geometry, procMaterial(texture, multisample), mine.length))
     mine.forEach((pl, i) => {
       q.setFromAxisAngle(yAxis, pl.rot)
       s.setScalar(pl.scale)
       t.set(pl.x, pl.y, pl.z)
       m4.compose(t, q, s)
-      im.setMatrixAt(i, m4)
       const k = 0.82 + rnd() * 0.28
       c.setRGB(k * (0.97 + rnd() * 0.06), k, k * (0.95 + rnd() * 0.08))
-      im.setColorAt(i, c)
+      for (const mesh of meshes) {
+        mesh.setMatrixAt(i, m4)
+        mesh.setColorAt(i, c)
+      }
     })
-    im.castShadow = castShadow; im.receiveShadow = true
-    im.instanceMatrix.needsUpdate = true
-    if (im.instanceColor) im.instanceColor.needsUpdate = true
-    im.computeBoundingSphere()
-    g.add(im)
+    for (const mesh of meshes) {
+      mesh.castShadow = castShadow
+      mesh.receiveShadow = true
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.computeBoundingSphere()
+      g.add(mesh)
+    }
   })
   return g
 }
