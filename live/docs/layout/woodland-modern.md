@@ -475,10 +475,10 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - pcurtain curtain at (-7.45, 2.96) rot 0 p {"w":3,"h":2.55,"open":0.35} → footprint (-9.05, 2.87) (-5.85, 2.87) (-5.85, 3.02) (-9.05, 3.02), height 2.57
 - pns3 nightstand at (-6.36, -0.73) rot 0 p {"w":0.34} → footprint (-6.53, -0.94) (-6.19, -0.94) (-6.19, -0.53) (-6.53, -0.53), height 0.52
 - plamp3 tableLamp at (-6.36, -0.73) rot 0 y 1.42 → footprint (-6.46, -0.84) (-6.26, -0.84) (-6.26, -0.63) (-6.46, -0.63), height 0.55
-- pvan vanity at (-9.57, -3.00) rot 90 p {"len":1.4,"sinks":2,"mirror":false} → footprint (-9.84, -2.30) (-9.84, -3.70) (-9.31, -3.70) (-9.31, -2.30), height 0.90
+- pvan vanity at (-9.57, -3.00) rot 90 p {"len":1.4,"sinks":2,"mirror":false} → footprint (-9.84, -2.30) (-9.84, -3.70) (-9.31, -3.70) (-9.31, -2.30), height 0.91
 - ptub tub at (-8.70, -4.43) rot 0 → footprint (-9.55, -4.83) (-7.75, -4.83) (-7.75, -4.03) (-9.55, -4.03), height 1.08
 - pshower shower at (-7.91, -2.33) rot -90 p {"w":1,"d":0.9} → footprint (-7.46, -2.83) (-7.46, -1.83) (-8.37, -1.83) (-8.37, -2.83), height 2.13
-- ptoilet toilet at (-8.70, -1.43) rot 180 → footprint (-8.51, -1.08) (-8.89, -1.08) (-8.89, -1.74) (-8.51, -1.74), height 0.95
+- ptoilet toilet at (-8.70, -1.43) rot 180 → footprint (-8.51, -1.08) (-8.89, -1.08) (-8.89, -1.74) (-8.51, -1.74), height 0.75
 - pward wardrobe at (-5.67, -3.00) rot -90 p {"len":2.4} → footprint (-5.36, -4.20) (-5.36, -1.80) (-5.99, -1.80) (-5.99, -4.20), height 2.40
 - b2bed bed at (10.19, 0.93) rot 90 p {"size":"queen"} → footprint (8.57, 1.80) (8.57, 0.05) (11.27, 0.05) (11.27, 1.80), height 1.16
 - b2ns nightstand at (8.77, 2.10) rot 90 p {"w":0.45} → footprint (8.56, 2.32) (8.56, 1.88) (8.97, 1.88) (8.97, 2.32), height 0.52
@@ -491,8 +491,8 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - b3lamp1 tableLamp at (11.67, 2.20) rot 0 y 1.42 → footprint (11.57, 2.10) (11.77, 2.10) (11.77, 2.30) (11.57, 2.30), height 0.55
 - b3lamp2 tableLamp at (11.67, -0.04) rot 0 y 1.42 → footprint (11.57, -0.14) (11.77, -0.14) (11.77, 0.06) (11.57, 0.06), height 0.55
 - b3dresser dresser at (13.90, -0.90) rot 0 → footprint (13.15, -1.14) (14.65, -1.14) (14.65, -0.66) (13.15, -0.66), height 0.78
-- bvan vanity at (13.80, -3.55) rot 0 p {"len":1.2,"sinks":1,"mirror":false} → footprint (13.20, -3.82) (14.40, -3.82) (14.40, -3.29) (13.20, -3.29), height 0.90
+- bvan vanity at (13.80, -3.55) rot 0 p {"len":1.2,"sinks":1,"mirror":false} → footprint (13.20, -3.82) (14.40, -3.82) (14.40, -3.29) (13.20, -3.29), height 0.91
 - bshower shower at (13.70, -1.75) rot 180 p {"w":1,"d":0.9} → footprint (14.20, -1.30) (13.20, -1.30) (13.20, -2.21) (14.20, -2.21), height 2.13
-- btoilet toilet at (14.60, -1.65) rot 180 → footprint (14.79, -1.30) (14.41, -1.30) (14.41, -1.96) (14.79, -1.96), height 0.95
+- btoilet toilet at (14.60, -1.65) rot 180 → footprint (14.79, -1.30) (14.41, -1.30) (14.41, -1.96) (14.79, -1.96), height 0.75
 
 ## Lint violations now (0)

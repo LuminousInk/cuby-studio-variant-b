@@ -336,8 +336,8 @@ legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blam
 - mdresser dresser at (14.80, -5.74) rot 0 → footprint (14.05, -5.98) (15.55, -5.98) (15.55, -5.50) (14.05, -5.50), height 0.78
 - mrug rug at (14.20, -4.04) rot 180 p {"len":2.65,"wid":2.15} → footprint (15.52, -2.97) (12.87, -2.97) (12.87, -5.12) (15.52, -5.12), height 0.01
 - mart art at (14.30, -2.06) rot 180 y 1.81 p {"w":1.5,"h":0.7,"seed":8} → footprint (14.75, -2.06) (13.84, -2.06) (13.84, -2.09) (14.75, -2.09), height 0.70
-- bvan vanity at (8.50, -2.78) rot 90 p {"len":0.9,"depth":0.45,"sinks":1} → footprint (8.26, -2.33) (8.26, -3.23) (8.72, -3.23) (8.72, -2.33), height 1.63
-- btoilet toilet at (9.54, -1.98) rot -90 → footprint (9.89, -2.17) (9.89, -1.79) (9.23, -1.79) (9.23, -2.17), height 0.95
+- bvan vanity at (8.50, -2.78) rot 90 p {"len":0.9,"depth":0.45,"sinks":1} → footprint (8.26, -2.33) (8.26, -3.23) (8.72, -3.23) (8.72, -2.33), height 1.64
+- btoilet toilet at (9.54, -1.98) rot -90 → footprint (9.89, -2.17) (9.89, -1.79) (9.23, -1.79) (9.23, -2.17), height 0.75
 - bshower shower at (9.07, -1.32) rot 180 p {"w":1.6,"d":0.9} → footprint (9.88, -0.88) (8.27, -0.88) (8.27, -1.78) (9.88, -1.78), height 2.13
 - dsofa outdoorSofa at (9.00, -6.15) rot 0 p {"len":2.1} → footprint (7.95, -6.58) (10.05, -6.58) (10.05, -5.72) (7.95, -5.72), height 0.88
 - dchair1 outdoorChair at (8.30, -5.05) rot 90 → footprint (7.87, -4.62) (7.87, -5.48) (8.73, -5.48) (8.73, -4.62), height 0.88

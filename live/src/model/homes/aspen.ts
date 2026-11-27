@@ -63,6 +63,8 @@ export const aspen: HomeSpec = {
           poly: [[-15.25, 2.75], [-5.54, 2.75], [-5.54, 5.53], [7.75, 5.53], [7.75, 12.16], [28, 12.16], [28, 60], [-28, 60], [-28, 9.15], [-15.25, 9.15]],
           y: -2.95, batter: 1.0, mode: 'cut', walls: [0, 1, 2, 3, 9],
         },
+        // The lower lawn continues across the walk-out terrace before banking into the bluff.
+        { poly: [[-23, 22], [12, 22], [14, 33], [5, 38], [-11, 40], [-23, 41]], y: -3.25, batter: 0.32 },
       ],
     },
     ocean: true,
@@ -74,7 +76,7 @@ export const aspen: HomeSpec = {
       [[-28, -15], [-20, -17.4], [-10, -15.7], [-4, -20.2], [6, -22.7], [15, -18.2], [24, -13],
         [26, -4], [23, 3], [15, 8.6], [4, 9], [-15, 7], [-26, 7.3]],
       [[-25.5, 9.1], [-16, 9], [-7, 6.5], [8.1, 9.9], [18.4, 12.5], [18, 19.5],
-        [13.1, 26.1], [3.5, 30.4], [-7.4, 28.5], [-17, 23.8], [-25, 17.6]],
+        [15, 31], [4, 38.5], [-9, 41], [-20, 43], [-25.5, 35.5], [-26, 23]],
     ],
     beds: [
       { id: 'court', poly: [[-13.25, -3.2], [-12.45, -3.2], [-12.45, 1.9], [-14.7, 1.9]], ground: 'mulch', density: 0.55, plants: ['grassPlume', 'searsia', 'succulent', 'othonna'], rocks: 3 },
@@ -458,10 +460,11 @@ export const aspen: HomeSpec = {
     // ---- great room: sofa group round the fireplace ----
     { id: 'fire', type: 'fireplace', x: 3.55, z: -5.86, rot: 0, p: { len: 2.4, h: 2.7 } },
     { id: 'lrug', type: 'rug', x: 3.55, z: -3.5, p: { len: 3.6, wid: 2.9 } },
-    { id: 'sofa', type: 'sofa', x: 3.55, z: -2.15, rot: 180, p: { len: 2.8 } },
-    { id: 'ctable', type: 'coffeeTable', x: 3.55, z: -3.65, rot: 0, p: { len: 1.3, wid: 0.7 } },
-    { id: 'chairL', type: 'armchair', x: 1.65, z: -3.65, rot: 90 },
-    { id: 'chairR', type: 'armchair', x: 5.45, z: -3.65, rot: -90 },
+    { id: 'sofa', type: 'sofa', x: 3.75, z: -2.30, rot: 195, p: { style: 'track', len: 2.8, legs: true } },
+    { id: 'ctable', type: 'coffeeTable', x: 3.55, z: -3.65, rot: 0, p: { style: 'plinth', shape: 'rect', material: 'stone', len: 1.3, wid: 0.7 } },
+    { id: 'chairL', type: 'armchair', x: 1.64, z: -2.45, rot: 119, p: { style: 'track', fabricFinish: 'olive', legs: true } },
+    { id: 'chairR', type: 'armchair', x: 4.98, z: -3.67, rot: -127, p: { style: 'track', fabricFinish: 'olive', legs: true } },
+    { id: 'living-art', type: 'art', x: 3.02, z: 2.83, y: 1.04, rot: 180, p: { w: 0.85, h: 0.98, seed: 17 } },
     { id: 'flamp', type: 'floorLamp', x: 5.55, z: -1.7 },
     // ---- great room: reading corner by the east window ----
     { id: 'reading-rug', type: 'rug', x: 4.55, z: 1.62, p: { len: 2.45, wid: 1.85 } },
@@ -629,11 +632,11 @@ export const aspen: HomeSpec = {
     { id: 'dl-entry', kind: 'downlight', pos: [1.02, 4.4, -9.8] },
   ],
   views: [
-    { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-13, 2.2, 36], target: [-4.2, 0.45, 4.2], fov: 47, fitHouseInPortrait: true },
+    { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-13, 0.05, 36], target: [-4.2, 0.45, 4.2], fov: 47, fitHouseInPortrait: true },
     { id: 'front', name: 'Entry', mode: 'orbit', pos: [7.5, 4.2, -40], target: [2.0, 1.75, -8.2], fov: 51 },
     { id: 'deckview', name: 'Deck', mode: 'orbit', pos: [19, 5.8, 29], target: [-0.9, 0.5, 5.0], fov: 48 },
-    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23.5, 30, -36], target: [-0.8, 0.5, 9.0], fov: 57 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-0.65, 1.55, -4.8], target: [3.55, 1.10, -4.03], fov: 75 },
+    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [25, 54, -49], target: [-0.8, 0.5, 8], fov: 49 },
+    { id: 'great', name: 'Great Room', mode: 'walk', pos: [5.52, 1.62, -5.28], target: [2.28, 1.22, 0.7], fov: 65 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-0.75, 1.62, 0.7], target: [-3.65, 1.55, -4.7], fov: 68 },
     { id: 'master', name: 'Primary Suite', mode: 'walk', pos: [-10.15, 1.62, 5.42], target: [-8.12, 1.18, 3.62], fov: 63 },
     { id: 'suite', name: 'Lower Suite', mode: 'walk', pos: [3.0, L + 1.62, 10.5], target: [4.5, L + 1.0, 7.2], fov: 64 },

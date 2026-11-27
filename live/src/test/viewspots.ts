@@ -4,7 +4,7 @@ import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh'
 import { buildHome } from '../builder/buildHome'
 import { pointInPoly } from '../builder/geo'
 import { MaterialLibrary } from '../engine/materials'
-import { placeFurniture } from '../furniture/catalog'
+import { baseHeight, placeFurniture } from '../furniture/catalog'
 import { clearWalkSpawn, walkViewFov } from '../nav/walkSpawn'
 import type { TourObstacle } from '../nav/tourPath'
 import { makeGround } from './fixtures/ground'
@@ -73,19 +73,38 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
       obstacles.push({ bounds, inverse: holder.matrixWorld.clone().invert(), baseY: holder.position.y })
     },
   })
+  // Node doesn't decode streamed glTF views. Use their authored collision boxes for spawn clearance.
+  for (const item of spec.furniture ?? []) {
+    if (!item.type.startsWith('model:') || furniture.getObjectByName(`item:${item.id}`)) continue
+    const bounds = box(item.type, item.p ?? {})
+    if (!bounds) continue
+    const baseY = typeof item.y === 'number' ? item.y : baseHeight(spec, home, ground, item.x, item.z, item.level)
+    const matrix = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(item.rot ?? 0))
+    matrix.setPosition(item.x, baseY, item.z)
+    obstacles.push({ bounds, inverse: matrix.invert(), baseY })
+  }
   home.root.updateMatrixWorld(true)
   furniture.updateMatrixWorld(true)
   const subjects: Record<string, Record<string, string>> = {
     'woodland-modern': { great: 'fire', kitchen: 'krun' },
-    aspen: { great: 'fire', kitchen: 'krun' },
+    aspen: { kitchen: 'krun' },
     'la-rebuild': { great: 'lfire', kitchen: 'krun' },
     'desert-694': { living: 'sofa', kitchen: 'krun', bedroom: 'bed' },
     'desert-1118': { great: 'living-sofa', kitchen: 'k-run' },
   }
   const opaque: THREE.Mesh[] = []
+  const shell: THREE.Mesh[] = []
+  const seating = new Set((spec.furniture ?? [])
+    .filter(({ type }) => ['sofa', 'armchair', 'model:lounge_chair'].includes(type))
+    .map(({ id }) => `item:${id}`))
+  const seats = new Map<THREE.Mesh, THREE.Object3D>()
   for (const root of [home.root, furniture]) root.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || [object.material].flat().some((m) => m.transparent || m.name === 'glass')) return
     opaque.push(object)
+    if (root === home.root) shell.push(object)
+    for (let node = object.parent; node && node !== root; node = node.parent) {
+      if (seating.has(node.name)) { seats.set(object, node); break }
+    }
     if (object.geometry.attributes.position.count >= 120) {
       object.geometry.boundsTree ??= new MeshBVH(object.geometry, { indirect: true })
       object.raycast = acceleratedRaycast
@@ -93,6 +112,8 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   })
   const ray = new THREE.Raycaster()
   ray.firstHitOnly = true
+  const greatWindows: Record<string, string> = { aspen: 'gr-slider', 'desert-1118': 'gw-front' }
+  const localEye = new THREE.Vector3()
   const failures: string[] = []
   for (const view of spec.views.filter((view) => view.mode === 'walk')) {
     const [x, y, z] = view.pos
@@ -107,21 +128,76 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
       camera.updateMatrixWorld(true)
       const screen = new THREE.Vector2()
       let nearHits = 0
-      ray.far = 1
-      for (let j = 0; j < 6; j++) {
-        for (let i = 0; i < 10; i++) {
-          screen.set(-1 + (i + 0.5) * 0.2, -1 + (j + 0.5) * 0.2)
+      const columns = 12, rows = 16
+      const bottom = format === 'phone' ? -0.56 : -1
+      const mid = (bottom + 1) / 2
+      const near = new Map<THREE.Object3D, number>()
+      const backs = new Map<THREE.Object3D, number>()
+      let lowerSamples = 0
+      ray.far = Infinity
+      for (let j = 0; j < rows; j++) {
+        const y = THREE.MathUtils.lerp(-1, 1, (j + 0.5) / rows)
+        for (let i = 0; i < columns; i++) {
+          screen.set(-1 + 2 * (i + 0.5) / columns, y)
           ray.setFromCamera(screen, camera)
-          if (ray.intersectObjects(opaque, false).length) nearHits++
+          const hit = ray.intersectObjects(opaque, false)[0]
+          if (hit && hit.distance < 1) {
+            near.set(hit.object, (near.get(hit.object) ?? 0) + 1)
+            if (y < 0.2) nearHits++
+          }
+          if (y < bottom || y >= mid) continue
+          lowerSamples++
+          const seat = hit && seats.get(hit.object as THREE.Mesh)
+          if (seat && seat.worldToLocal(localEye.copy(eye)).z < -0.2) {
+            backs.set(seat, (backs.get(seat) ?? 0) + 1)
+          }
         }
       }
       const label = `${view.id} on ${format}`
-      if (nearHits > 6) failures.push(`${label}: ${nearHits}/60 lower-frustum rays hit geometry within 1 m`)
+      if (nearHits > columns * 0.6 * rows * 0.1) failures.push(`${label}: lower frustum blocked within 1 m (${nearHits} rays)`)
+      for (const [mesh, hits] of near) {
+        if (hits / (columns * rows) > 0.12) failures.push(`${label}: ${mesh.name || mesh.parent?.name} blocks ${hits}/${columns * rows} rays within 1 m`)
+      }
+      for (const [seat, hits] of backs) {
+        if (hits / lowerSamples > 0.30) failures.push(`${label}: ${seat.name} back covers ${hits}/${lowerSamples} lower-frame rays`)
+      }
 
       const id = subjects[spec.id]?.[view.id]
       const subject = id && furniture.getObjectByName(`item:${id}`)
-      if (!subject) continue
-      const center = new THREE.Box3().setFromObject(subject).getCenter(new THREE.Vector3())
+      const bounds = subject ? new THREE.Box3().setFromObject(subject) : null
+      const opening = view.id === 'great'
+        ? home.daylightOpenings.find(({ id }) => id === greatWindows[spec.id]) : undefined
+      const focal = opening ? new THREE.Box3().setFromCenterAndSize(opening.pos,
+        new THREE.Vector3(
+          Math.abs(opening.inward.z) * opening.width + Math.abs(opening.inward.x) * 0.05, opening.height,
+          Math.abs(opening.inward.x) * opening.width + Math.abs(opening.inward.z) * 0.05,
+        )) : bounds
+      if (view.id === 'great' && focal) {
+        const corners = [focal.min.x, focal.max.x].flatMap((x) =>
+          [focal.min.y, focal.max.y].flatMap((y) => [focal.min.z, focal.max.z].map((z) =>
+            new THREE.Vector3(x, y, z).project(camera))))
+        if (corners.some(({ x, y, z }) => Math.abs(x) >= 1 || y <= bottom || y >= 1 || Math.abs(z) >= 1)) {
+          failures.push(`${label}: ${opening?.id ?? id} is cut by a frame edge`)
+        }
+        if (subject && !opening) {
+          const left = Math.min(...corners.map((p) => p.x)), right = Math.max(...corners.map((p) => p.x))
+          const low = Math.min(...corners.map((p) => p.y)), high = Math.max(...corners.map((p) => p.y))
+          let subjectRays = 0, clippedRays = 0
+          for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+            screen.set(THREE.MathUtils.lerp(left, right, (i + 0.5) / 8), THREE.MathUtils.lerp(low, high, (j + 0.5) / 8))
+            ray.far = Infinity
+            ray.setFromCamera(screen, camera)
+            const hit = ray.intersectObject(subject, true)[0]
+            if (!hit) continue
+            subjectRays++
+            ray.far = hit.distance - 0.02
+            if (ray.intersectObjects(shell, false).length) clippedRays++
+          }
+          if (clippedRays > subjectRays * 0.12) failures.push(`${label}: shell obscures ${clippedRays}/${subjectRays} rays to ${id}`)
+        }
+      }
+      if (!bounds || !subject) continue
+      const center = bounds.getCenter(new THREE.Vector3())
       const projected = center.clone().project(camera)
       if (Math.max(Math.abs(projected.x), Math.abs(projected.y), Math.abs(projected.z)) >= 1) {
         failures.push(`${label}: ${id} is outside the frustum`)

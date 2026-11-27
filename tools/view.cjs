@@ -126,7 +126,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
     let meshes = 0, instanced = 0, instances = 0;
     e.scene.traverse((o) => { if (o.isMesh) { meshes++; if (o.isInstancedMesh) { instanced++; instances += o.count; } } });
-    return { fps: +(frames * 1000 / (performance.now() - t)).toFixed(1), calls: info.render.calls, triangles: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures, programs: (info.programs || []).length, heapMB: mem, meshes, instanced, instances, tier: e.quality && e.quality.tier, canvas: [r.domElement.width, r.domElement.height] };
+    const gl = r.getContext();
+    return { fps: +(frames * 1000 / (performance.now() - t)).toFixed(1), calls: info.render.calls, triangles: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures, programs: (info.programs || []).length, heapMB: mem, meshes, instanced, instances, tier: e.quality && e.quality.tier, canvas: [r.domElement.width, r.domElement.height], drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], dprScale: e.dprScale };
   }, fpsMs).catch((err) => ({ error: String(err) }));
   // one frame's totals across every pass (scene, shadows, AO, post)
   const frame = readyOnly ? null : await f.evaluate(async (profile) => {

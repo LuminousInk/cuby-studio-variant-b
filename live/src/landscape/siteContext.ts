@@ -1,28 +1,77 @@
 import * as THREE from 'three'
-import { mulberry } from '../builder/geo'
+import { mulberry, pointInPoly } from '../builder/geo'
 import type { V2, ViewSpec } from '../model/spec'
-import type { Coast } from './coastalSite'
+import { STREET_END, STREET_HALF_WIDTH, type Coast } from './coastalSite'
+import { assetTexture, setTextureDependencies } from '../engine/materials'
 import type { GroundFn } from './terrain'
 
-export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean) {
+export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean, daylight: THREE.Uniform<number>, parcel: readonly V2[][]) {
   const group = new THREE.Group()
   group.name = 'hillside neighbourhood'
   const rnd = mulberry(Math.round(coast.phase * 7413))
   const box = new THREE.BoxGeometry()
   const stucco = new THREE.MeshStandardMaterial({ roughness: 0.94 })
+  const plaster = assetTexture('tex/stucco_exterior/color.webp')
+  setTextureDependencies(stucco, [plaster])
+  stucco.customProgramCacheKey = () => roadMesh ? 'neighbour-stucco' : 'neighbour-stucco-and-parapet'
   stucco.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'varying vec3 vWall;\nvarying vec3 vWallNormal;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWall = position; vWallNormal = normal;')
-    shader.fragmentShader = 'varying vec3 vWall;\nvarying vec3 vWallNormal;\n' + shader.fragmentShader
+    shader.uniforms.uNeighbourDay = daylight
+    shader.uniforms.uNeighbourPlaster = { value: plaster }
+    shader.vertexShader = `
+      attribute vec3 facade;
+      varying vec3 vWall, vWallNormal, vFacade;
+      varying vec2 vWallMeters;
+    ` + shader.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vWall = position;
+        vWallNormal = normal;
+        vFacade = facade;
+        vWallMeters = vec2(abs(normal.x) > 0.5 ? position.z * length(instanceMatrix[2].xyz)
+          : position.x * length(instanceMatrix[0].xyz), position.y * length(instanceMatrix[1].xyz));`)
+    shader.fragmentShader = `
+      uniform float uNeighbourDay;
+      uniform sampler2D uNeighbourPlaster;
+      varying vec3 vWall, vWallNormal, vFacade;
+      varying vec2 vWallMeters;
+      float windowPanel(vec2 p, vec2 halfSize, vec2 aa) {
+        vec2 edge = 1.0 - smoothstep(halfSize - aa, halfSize + aa, abs(p));
+        return edge.x * edge.y;
+      }
+      float facadeHash(vec2 p) {
+        return fract(sin(dot(p, vec2(97.41, 63.17))) * 4321.18);
+      }
+    ` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float x = abs(vWallNormal.x) > 0.5 ? vWall.z : vWall.x;
-        float bay = abs(fract((x + 0.5) * 3.0) - 0.5);
-        float aa = max(0.005, fwidth(x));
-        float panel = (1.0 - smoothstep(0.28 - aa, 0.28 + aa, bay))
-          * smoothstep(-0.07 - aa, -0.07 + aa, vWall.y) * (1.0 - smoothstep(0.28 - aa, 0.28 + aa, vWall.y));
-        float window = panel * (1.0 - abs(vWallNormal.y));
-        diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(-0.5, -0.12, vWall.y));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.054, 0.063, 0.066), window * 0.80);`)
+        float wallSide = 1.0 - abs(vWallNormal.y);
+        float bays = 2.0 + step(0.42, vFacade.x) + step(0.82, vFacade.x);
+        float bayCoord = (x + 0.5) * bays;
+        float center = vFacade.y > 0.5 && vWall.y < 0.10 ? -0.04 : 0.23;
+        vec2 local = vec2(fract(bayCoord) - 0.5, vWall.y - center);
+        vec2 aa = clamp(fwidth(vec2(bayCoord, vWall.y)), vec2(0.004), vec2(0.14));
+        float baySeed = facadeHash(vec2(floor(bayCoord) + vFacade.x * 81.6, center * 7.7 + vWallNormal.z));
+        vec2 paneSize = vec2(0.22 + 0.16 * baySeed, 0.075 + vFacade.y * 0.037);
+        float activeBay = step(0.16, baySeed) * wallSide * (1.0 - vFacade.z);
+        float window = windowPanel(local, paneSize, aa) * activeBay;
+        float trim = windowPanel(local, paneSize + vec2(0.049, 0.016), aa) * activeBay;
+        float gDoor = windowPanel(vec2(x, vWall.y + 0.04), vec2(0.37, 0.31), aa)
+          * vFacade.z * step(0.5, abs(vWallNormal.z));
+        float panel = (0.78 + 0.12 * smoothstep(0.08, 0.25, fract(vWall.y * 8.0)));
+        vec3 plaster = texture2D(uNeighbourPlaster, vWallMeters * 0.38 + vFacade.x).rgb;
+        diffuseColor.rgb *= (0.72 + 0.33 * plaster) * mix(0.59, 1.0, smoothstep(-0.5, -0.18, vWall.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.30, 0.25), gDoor * panel);
+        vec3 frame = mix(vec3(0.065, 0.061, 0.051), vec3(0.51, 0.48, 0.40), step(0.56, vFacade.x));
+        diffuseColor.rgb = mix(diffuseColor.rgb, frame, trim);
+        vec3 glass = mix(vec3(0.03, 0.047, 0.054), vec3(0.13, 0.16, 0.17), baySeed * baySeed);
+        diffuseColor.rgb = mix(diffuseColor.rgb, glass, window);
+        ${roadMesh ? '' : `
+        float parapet = max(step(0.5, vWallNormal.y), smoothstep(0.440, 0.485, vWall.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.36, 0.34), parapet);`}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.11, window);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float warm = step(0.66, baySeed) * (1.0 - uNeighbourDay) * window;
+        totalEmissiveRadiance += vec3(0.23, 0.105, 0.028) * warm;`)
   }
   const roof = new THREE.BoxGeometry(1, 1, 1, 2, 1, 1)
   const roofVertices = roof.getAttribute('position')
@@ -31,9 +80,19 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   }
   roof.computeVertexNormals()
   const tile = new THREE.MeshStandardMaterial({ roughness: 0.88 })
-  const asphalt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, side: THREE.DoubleSide })
-  const roadPositions: number[] = [], roadColors: number[] = [], roadIndices: number[] = []
-  const addStrip = (centres: V2[], halfWidth: number, tint: string) => {
+  const asphalt = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.98, side: THREE.DoubleSide,
+    map: assetTexture('tex/sandy_gravel/color.webp', true, 1.3),
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  })
+  asphalt.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      float aggregate = texture2D(map, vMapUv).r;
+      diffuseColor.rgb *= 0.67 + aggregate * 0.57;
+    `)
+  }
+  const roadPositions: number[] = [], roadColors: number[] = [], roadUV: number[] = [], roadIndices: number[] = []
+  const addStrip = (centres: V2[], halfWidth: number, tint: string, lift: number) => {
     if (!roadMesh) return
     const colour = new THREE.Color(tint)
     for (let i = 0; i < centres.length; i++) {
@@ -46,7 +105,8 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
       for (const k of [-1, 0, 1]) {
         const px = x + k * width * nx, pz = z + k * width * nz
         const edge = k === 0 ? 1 : 0.79
-        roadPositions.push(px, ground(px, pz) + 0.07, pz)
+        roadPositions.push(px, ground(px, pz) + lift, pz)
+        roadUV.push(px, -pz)
         roadColors.push(colour.r * edge, colour.g * edge, colour.b * edge)
       }
       if (i) for (let k = 0; k < 2; k++) {
@@ -56,62 +116,74 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
     }
   }
 
-  const homes: { x: number; z: number; y: number; w: number; d: number; h: number; yaw: number }[] = []
+  const homes: { x: number; z: number; y: number; w: number; d: number; h: number; yaw: number; garage: boolean }[] = []
+  addStrip(Array.from({ length: 219 }, (_, i) => {
+    const u = (i / 218 * 2 - 1) * STREET_END
+    return coast.point(u, coast.street(u))
+  }), STREET_HALF_WIDTH, '#777574', 0.13)
   for (const side of [-1, 1]) {
-    addStrip(Array.from({ length: 89 }, (_, i) => {
-      const u = side * (37 + i * 1.7)
-      return coast.point(u, coast.street(u))
-    }), 3.25, '#767475')
     for (const row of [-1, 1]) {
-      let distance = 42 + rnd() * 7
-      for (let i = 0; i < 7 && distance < 178; i++) {
-        const u = side * distance, v = coast.street(u) + row * (10 + rnd() * 6.5)
-        distance += 13.5 + rnd() * 10
+      let distance = (row > 0 ? 35 : 13) + rnd() * 5
+      for (let i = 0; i < 8 && distance < STREET_END - 10; i++) {
+        const u = side * distance, v = coast.street(u) + row * (11 + rnd() * 4)
+        distance += 15.5 + rnd() * 7
         const [x, z] = coast.point(u, v)
-        if (views.some(({ pos, target, mode }) => mode === 'orbit' && [1, 1.35].some((pullback) =>
-          Math.hypot(x - target[0] - (pos[0] - target[0]) * pullback, z - target[2] - (pos[2] - target[2]) * pullback) < 31))) continue
-        const w = 7.2 + rnd() * 5.5, d = 6.8 + rnd() * 4.8
-        const h = rnd() < 0.27 ? 5.4 + rnd() * 1.2 : 2.9 + rnd() * 1.3
-        const heights = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => ground(...coast.point(u + dx * w * 0.5, v + dz * d * 0.5))))
-        if (Math.max(...heights) - Math.min(...heights) > 2.8) continue
-        const yaw = coast.angle - Math.atan((coast.street(u + 3) - coast.street(u - 3)) / 6) + (rnd() - 0.5) * 0.12
-        homes.push({ x, z, y: ground(x, z), w, d, h, yaw })
-        const [driveX, driveZ] = coast.point(u + w * 0.29, v)
-        const road = coast.street(u + w * 0.29) + row * 2.5
-        addStrip(Array.from({ length: 12 }, (_, i) => {
-          const t = i / 11
-          const end = coast.point(u + w * 0.29, road)
-          return [THREE.MathUtils.lerp(driveX, end[0], t), THREE.MathUtils.lerp(driveZ, end[1], t)]
-        }), 1.25, '#aaa193')
+        if (views.some(({ pos, mode, id }) => mode === 'orbit' && id !== 'aerial' &&
+          Math.hypot(x - pos[0], z - pos[2]) < 15)) continue
+        const w = 7.2 + rnd() * 4.7, d = 6.4 + rnd() * 3.7
+        const h = rnd() < 0.29 ? 5.2 + rnd() * 0.9 : 2.85 + rnd() * 1.1
+        const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => coast.point(u + dx * w * 0.57, v + dz * d * 0.57)))
+        if (corners.some(([x, z]) => parcel.some((poly) => pointInPoly(x, z, poly)))) continue
+        const heights = corners.map(([x, z]) => ground(x, z))
+        if (Math.max(...heights) - Math.min(...heights) > 2.15) continue
+        const yaw = coast.angle - Math.atan((coast.street(u + 3) - coast.street(u - 3)) / 6) + (rnd() - 0.5) * 0.16
+        homes.push({ x, z, y: ground(x, z), w, d, h, yaw, garage: false })
+        const garageU = u - side * w * 0.32
+        const garageV = v - row * (d * 0.44 + 0.9)
+        const [gx, gz] = coast.point(garageU, garageV)
+        homes.push({ x: gx, z: gz, y: ground(gx, gz), w: w * 0.43, d: 3.7, h: 2.6, yaw, garage: true })
+        const pavement = coast.street(garageU) + row * (STREET_HALF_WIDTH - 0.45)
+        addStrip(Array.from({ length: 10 }, (_, i) =>
+          coast.point(garageU, THREE.MathUtils.lerp(garageV - row, pavement, i / 9))), w * 0.20, '#a69b8e', 0.045)
       }
     }
   }
-
+  const facade = new Float32Array(homes.length * 3)
+  box.setAttribute('facade', new THREE.InstancedBufferAttribute(facade, 3))
   const walls = new THREE.InstancedMesh(box, stucco, homes.length)
   const roofs = new THREE.InstancedMesh(roof, tile, homes.length)
   walls.name = 'neighbour stucco'
   roofs.name = 'neighbour roofs'
-  const wallColours = ['#d6c9b7', '#b9aa91', '#e1d9cf', '#ac9c84', '#b7b4a7']
+  const wallColours = ['#dfd5c5', '#b9aa91', '#e5ddd1', '#a79884', '#b7b4a7', '#d2c0ab']
   const roofColours = ['#514d49', '#565450', '#686361', '#855e4c', '#43484a']
   const matrix = new THREE.Matrix4(), pos = new THREE.Vector3(), scale = new THREE.Vector3()
   const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), color = new THREE.Color()
-  homes.forEach(({ x, y, z, w, d, h, yaw }, i) => {
+  let wallTone = wallColours[0], roofTone = roofColours[0]
+  homes.forEach(({ x, y, z, w, d, h, yaw, garage }, i) => {
     q.setFromAxisAngle(up, yaw)
-    // Carry the walls into the uphill side of the terrace.
-    walls.setMatrixAt(i, matrix.compose(pos.set(x, y + h * 0.5 - 0.8, z), q, scale.set(w, h + 1.6, d)))
-    roofs.setMatrixAt(i, matrix.compose(pos.set(x, y + h, z), q, scale.set(w + 0.72, i % 5 === 0 ? 0.45 : 0.17 + rnd() * 0.24, d + 0.72)))
-    walls.setColorAt(i, color.set(wallColours[Math.floor(rnd() * wallColours.length)]))
-    roofs.setColorAt(i, color.set(roofColours[Math.floor(rnd() * roofColours.length)]))
+    const skirt = garage ? 0.45 : 0.95
+    walls.setMatrixAt(i, matrix.compose(pos.set(x, y + h * 0.5 - skirt * 0.5, z), q, scale.set(w, h + skirt, d)))
+    const pitch = garage ? 0.09 : 0.08 + rnd() ** 2 * 0.50
+    const overhang = garage ? 0.49 : 0.86
+    roofs.setMatrixAt(i, matrix.compose(pos.set(x, y + h + 0.02, z), q, scale.set(w + overhang, pitch, d + overhang)))
+    if (!garage) {
+      wallTone = wallColours[Math.floor(rnd() * wallColours.length)]
+      roofTone = roofColours[Math.floor(rnd() * roofColours.length)]
+    }
+    walls.setColorAt(i, color.set(wallTone))
+    roofs.setColorAt(i, color.set(roofTone))
+    facade.set([rnd(), Number(h > 4.9), Number(garage)], i * 3)
   })
   const roads = new THREE.BufferGeometry()
   roads.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3))
   roads.setAttribute('color', new THREE.Float32BufferAttribute(roadColors, 3))
+  roads.setAttribute('uv', new THREE.Float32BufferAttribute(roadUV, 2))
   roads.setIndex(roadIndices)
   roads.computeVertexNormals()
   const street = new THREE.Mesh(roads, asphalt)
   street.name = 'neighbourhood street'
-  group.add(walls, roofs)
-  if (roadMesh) group.add(street)
+  group.add(walls)
+  if (roadMesh) group.add(roofs, street)
 
   return { group, dispose: () => {
     walls.dispose()

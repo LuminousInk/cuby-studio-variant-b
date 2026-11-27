@@ -28,10 +28,23 @@ export class RoomProbes {
   /** ambient strength of the captured room light */
   private intensity = 1.7
   private daylight = 0
+  private windowFill = false
+  private readonly floorProjection = {
+    floorProbeOn: new THREE.Uniform(0),
+    floorProbeMin: new THREE.Uniform(new THREE.Vector3()),
+    floorProbeMax: new THREE.Uniform(new THREE.Vector3()),
+    floorProbeCenter: new THREE.Uniform(new THREE.Vector3()),
+  }
 
   setDaylight(daylight: number): void {
     this.daylight = daylight
     this.intensity = THREE.MathUtils.lerp(0.48, 2.25, daylight)
+    if (this.appliedEnv) this.applyIntensity()
+  }
+
+  setWindowFill(active: boolean): void {
+    if (this.windowFill === active) return
+    this.windowFill = active
     if (this.appliedEnv) this.applyIntensity()
   }
 
@@ -43,6 +56,33 @@ export class RoomProbes {
       this.cam.updateCoordinateSystem()
     }
     this.pmrem = new THREE.PMREMGenerator(renderer)
+  }
+
+  /** Reproject oak reflections to the room's capture point using its envelope as a proxy. */
+  projectFloorReflections(material: THREE.MeshStandardMaterial): void {
+    if (this.sliceCapture) return
+    const env = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
+      'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
+      `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+        if (floorProbeOn > 0.5) {
+          vec3 worldPoint = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
+          if (all(greaterThanEqual(worldPoint, floorProbeMin)) && all(lessThanEqual(worldPoint, floorProbeMax))) {
+            vec3 boxFace = mix(floorProbeMin, floorProbeMax, step(vec3(0.0), reflectVec));
+            vec3 signRay = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), reflectVec));
+            vec3 distances = (boxFace - worldPoint) / (signRay * max(abs(reflectVec), vec3(0.0001)));
+            float distanceToWall = min(min(distances.x, distances.y), distances.z);
+            reflectVec = normalize(worldPoint + distanceToWall * reflectVec - floorProbeCenter);
+          }
+        }`,
+    )
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.floorProjection)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>', `
+        uniform float floorProbeOn;
+        uniform vec3 floorProbeMin, floorProbeMax, floorProbeCenter;
+        ${env}`)
+    }
+    material.customProgramCacheKey = () => 'oak-room-projection'
   }
 
   static key(r: { level: string; name: string }): string { return `${r.level}:${r.name}` }
@@ -135,14 +175,22 @@ export class RoomProbes {
     this.applyIntensity()
     this.applied = key
     this.appliedEnv = env
+    const room = this.rooms.get(key!)
+    if (room && !this.sliceCapture) {
+      const xs = room.poly.map(([x]) => x), zs = room.poly.map(([, z]) => z)
+      this.floorProjection.floorProbeMin.value.set(Math.min(...xs), room.floorY - 0.02, Math.min(...zs))
+      this.floorProjection.floorProbeMax.value.set(Math.max(...xs), room.floorY + 2.9, Math.max(...zs))
+      this.floorProjection.floorProbeCenter.value.set(room.center[0], room.floorY + 1.3, room.center[1])
+      this.floorProjection.floorProbeOn.value = 1
+    }
   }
 
   private applyIntensity(): void {
     for (const e of this.mats) {
       const key = e.m.name
-      const fill = key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.85, this.daylight)
-        : key === 'wallInt' ? 1.28 : key === 'floorWood' ? 1.12 : 1
-      e.m.envMapIntensity = this.intensity * fill
+      const fill = key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.06, this.daylight)
+        : key === 'wallInt' ? 1.28 : key === 'floorWood' ? THREE.MathUtils.lerp(1.12, 0.82, this.daylight) : 1
+      e.m.envMapIntensity = this.intensity * fill * (1 - (this.windowFill ? 0.30 * this.daylight : 0))
     }
   }
 
@@ -151,6 +199,7 @@ export class RoomProbes {
     for (const e of this.mats) { e.m.envMap = e.env; e.m.envMapIntensity = e.k }
     this.applied = null
     this.appliedEnv = null
+    this.floorProjection.floorProbeOn.value = 0
   }
 
   clear(): void {

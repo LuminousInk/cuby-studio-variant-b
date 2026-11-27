@@ -10,15 +10,64 @@ export interface FloorFurniture {
   tabletop?: boolean
 }
 
+const CELL_SIZE = 0.035
+
+/** Join the low edges of each foot before fitting its contact patch. */
+function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number): THREE.Vector2[][] {
+  const cells = new Map<string, THREE.Vector2>()
+  const local = new THREE.Matrix4()
+  const a = new THREE.Vector3(), b = new THREE.Vector3()
+  const mark = (x: number, z: number) => {
+    const u = Math.floor(x / CELL_SIZE), v = Math.floor(z / CELL_SIZE)
+    const key = `${u},${v}`
+    if (!cells.has(key)) cells.set(key, new THREE.Vector2(u, v))
+  }
+  holder.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    const geometry = object.geometry
+    local.multiplyMatrices(inverse, object.matrixWorld)
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    if (!geometry.boundingBox || geometry.boundingBox.clone().applyMatrix4(local).min.y > bottom) return
+    const vertices = geometry.getAttribute('position')
+    const index = geometry.index
+    const at = (i: number) => index ? index.getX(i) : i
+    for (let i = 0, count = index?.count ?? vertices.count; i < count; i += 3) {
+      for (let corner = 0; corner < 3; corner++) {
+        a.fromBufferAttribute(vertices, at(i + corner)).applyMatrix4(local)
+        if (a.y > bottom) continue
+        mark(a.x, a.z)
+        b.fromBufferAttribute(vertices, at(i + (corner + 1) % 3)).applyMatrix4(local)
+        if (b.y > bottom) continue
+        const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL_SIZE / 2))
+        for (let step = 1; step < steps; step++) {
+          mark(THREE.MathUtils.lerp(a.x, b.x, step / steps), THREE.MathUtils.lerp(a.z, b.z, step / steps))
+        }
+      }
+    }
+  })
+  const clusters: THREE.Vector2[][] = []
+  for (const [key, cell] of cells) {
+    cells.delete(key)
+    const cluster = [cell]
+    for (const point of cluster) {
+      for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) {
+        const neighbor = `${point.x + du},${point.y + dv}`
+        const sample = cells.get(neighbor)
+        if (sample) { cluster.push(sample); cells.delete(neighbor) }
+      }
+    }
+    clusters.push(cluster)
+  }
+  return clusters
+}
+
 /** A single batch covers recessed bases, individual feet and the rug pile. */
 export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THREE.Mesh | null {
-  const strengthScale = withAo ? 0.78 : 1
-  const positions: number[] = [], uvs: number[] = [], strengths: number[] = []
+  const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = []
   const meshes = items.filter(({ rug }) => !rug)
   const rugs = items.filter(({ rug }) => rug)
   const worldToRug = new THREE.Matrix4()
   const p = new THREE.Vector3()
-  const sample = new THREE.Vector3()
 
   for (const { holder, bounds, tabletop } of meshes) {
     const { min, max } = bounds
@@ -28,10 +77,11 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
     const floorY = holder.getWorldPosition(p).y
     const inverse = holder.matrixWorld.clone().invert()
 
-    const patch = (x: number, z: number, hw: number, hd: number, strength: number): void => {
-      const corners: V2[] = [[x - hw, z - hd], [x - hw, z + hd], [x + hw, z + hd], [x + hw, z - hd]]
+    const patch = (x: number, z: number, hw: number, hd: number, strength: number, angle = 0, segment = 0): void => {
+      const c = Math.cos(angle), s = Math.sin(angle)
+      const corners: V2[] = [[-hw, -hd], [-hw, hd], [hw, hd], [hw, -hd]]
       const polygon = corners.map(([px, pz]): V2 => {
-        p.set(px, 0, pz).applyMatrix4(holder.matrixWorld)
+        p.set(x + px * c - pz * s, 0, z + px * s + pz * c).applyMatrix4(holder.matrixWorld)
         return [p.x, p.z]
       })
       const append = (poly: V2[], y: number): void => {
@@ -39,8 +89,10 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
           for (const [px, pz] of [poly[0], poly[i], poly[i + 1]]) {
             positions.push(px, y, pz)
             p.set(px, y, pz).applyMatrix4(inverse)
-            uvs.push((p.x - x) / hw, (p.z - z) / hd)
-            strengths.push(strength * strengthScale)
+            const dx = p.x - x, dz = p.z - z
+            uvs.push((dx * c + dz * s) / hw, (-dx * s + dz * c) / hd)
+            strengths.push(strength)
+            capsules.push(segment / hw)
           }
         }
       }
@@ -74,30 +126,28 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
       continue
     }
 
-    const cells = new Map<number, THREE.Vector2>()
-    const grid = 8
-    holder.traverse((object) => {
-      const mesh = object as THREE.Mesh
-      if (!mesh.isMesh) return
-      const local = new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld)
-      const geometry = mesh.geometry
-      if (!geometry.boundingBox) geometry.computeBoundingBox()
-      if (!geometry.boundingBox || geometry.boundingBox.clone().applyMatrix4(local).min.y > min.y + 0.035) return
-      const vertices = geometry.getAttribute('position')
-      for (let i = 0; i < vertices.count; i++) {
-        sample.fromBufferAttribute(vertices, i).applyMatrix4(local)
-        if (sample.y > min.y + 0.025) continue
-        const u = THREE.MathUtils.clamp(Math.floor((sample.x - min.x) / width * grid), 0, grid - 1)
-        const v = THREE.MathUtils.clamp(Math.floor((sample.z - min.z) / depth * grid), 0, grid - 1)
-        const key = u + v * grid
-        if (!cells.has(key)) cells.set(key, new THREE.Vector2(sample.x, sample.z))
+    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + 0.16, depth * 0.5 + 0.16, 0.44)
+    if (Math.min(width, depth) < 0.13) continue
+    for (const cluster of contactClusters(holder, inverse, min.y + 0.025)) {
+      const center = cluster.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(cluster.length)
+      let xx = 0, zz = 0, xz = 0
+      for (const point of cluster) {
+        const dx = point.x - center.x, dz = point.y - center.y
+        xx += dx * dx; zz += dz * dz; xz += dx * dz
       }
-    })
-
-    const solidBase = cells.size >= 15
-    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + 0.09, depth * 0.5 + 0.09, solidBase ? 0.48 : 0.29)
-    if (!solidBase && Math.min(width, depth) > 0.13) {
-      for (const foot of cells.values()) patch(foot.x, foot.y, 0.072, 0.072, 0.36)
+      const angle = 0.5 * Math.atan2(2 * xz, xx - zz)
+      const c = Math.cos(angle), s = Math.sin(angle)
+      let along = 0, across = 0
+      for (const point of cluster) {
+        const dx = point.x - center.x, dz = point.y - center.y
+        along = Math.max(along, Math.abs(dx * c + dz * s))
+        across = Math.max(across, Math.abs(-dx * s + dz * c))
+      }
+      if (across * CELL_SIZE > 0.18) continue // The footprint already covers broad, solid bases.
+      const elongated = along > 2 * (across + 0.5)
+      const radius = Math.max(0.044, 1.5 * ((elongated ? across : Math.max(along, across)) + 0.5) * CELL_SIZE)
+      const segment = elongated ? Math.max(0, (along - across) * CELL_SIZE) : 0
+      patch((center.x + 0.5) * CELL_SIZE, (center.y + 0.5) * CELL_SIZE, radius + segment, radius, 0.36, angle, segment)
     }
   }
 
@@ -106,15 +156,19 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1))
+  geometry.setAttribute('capsule', new THREE.Float32BufferAttribute(capsules, 1))
   const material = new THREE.ShaderMaterial({
     uniforms: { daylight: new THREE.Uniform(0) },
     vertexShader: `
       attribute float strength;
+      attribute float capsule;
       varying vec2 shadowUv;
       varying float shadowStrength;
+      varying float shadowCapsule;
       void main() {
         shadowUv = uv;
         shadowStrength = strength;
+        shadowCapsule = capsule;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -122,9 +176,11 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
       uniform float daylight;
       varying vec2 shadowUv;
       varying float shadowStrength;
+      varying float shadowCapsule;
       void main() {
         vec2 shape = abs(shadowUv);
-        float radius = sqrt(dot(shape * shape, shape * shape));
+        shape.x = max(0.0, shape.x - shadowCapsule) / (1.0 - shadowCapsule);
+        float radius = length(shape);
         float contact = shadowStrength * mix(1.0, 1.45, daylight);
         gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.45, 1.0, radius)));
       }

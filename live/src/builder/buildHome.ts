@@ -29,6 +29,7 @@ export interface BuiltHome {
   /** sconce light positions (world) for night lighting */
   sconces: { pos: THREE.Vector3; dir: THREE.Vector3 }[]
   glazedOpenings: { pos: THREE.Vector3; dir: THREE.Vector3; width: number }[]
+  daylightOpenings: { id: string; level: string; pos: THREE.Vector3; inward: THREE.Vector3; width: number; height: number }[]
   dispose: () => void
 }
 
@@ -42,6 +43,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const foundationContacts: BuiltHome['foundationContacts'] = []
   const sconces: BuiltHome['sconces'] = []
   const glazedOpenings: BuiltHome['glazedOpenings'] = []
+  const daylightOpenings: BuiltHome['daylightOpenings'] = []
   const skirt = 0.14
   const receivers: { level: string; walls: GeoBuilder; floors: GeoBuilder; ceilings: GeoBuilder }[] = []
 
@@ -127,6 +129,18 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       if (f.exterior) {
         for (const op of f.wall.openings ?? []) {
           const out = f.nOut!
+          if (op.kind === 'window' || op.kind === 'slider') {
+            const inset = f.t / 2 + 0.035
+            daylightOpenings.push({
+              id: op.id,
+              level: level.id,
+              pos: v3(f.a[0] + f.dir[0] * op.at - out[0] * inset,
+                level.elevation + (op.sill + op.head) / 2, f.a[1] + f.dir[1] * op.at - out[1] * inset),
+              inward: v3(-out[0], 0, -out[1]),
+              width: Math.max(0.15, op.width - 0.09),
+              height: Math.max(0.15, op.head - op.sill - 0.09),
+            })
+          }
           if ((op.kind === 'slider' || op.kind === 'window') && op.width >= 1.5 && op.sill <= 0.9) {
             const inset = f.t / 2 + 0.16
             const pos = v3(f.a[0] + f.dir[0] * op.at + out[0] * inset,
@@ -225,7 +239,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, rooms, bounds, footprint, foundationContacts, sconces, glazedOpenings, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, rooms, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {
