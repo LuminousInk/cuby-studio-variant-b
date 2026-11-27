@@ -187,7 +187,7 @@ export async function placeFurniture(
       const inside = home.rooms.some((r) => (!transparent || r.level === level) && pointInPoly(p.x, p.z, r.poly))
       const cluster = inside ? 'inside' : outdoorCell(p)
       return transparent ? `${level}/${cluster}` : cluster
-    }, batchOptions)
+    }, { ...batchOptions, keepPartBounds: true })
     for (const mesh of [...batched.children]) root.add(mesh)
   } else {
     for (const [level, group] of movable) {
