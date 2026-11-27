@@ -43,15 +43,15 @@
   "byMat": {
    "blackMetal": {
     "meshes": 1,
-    "tris": 112,
-    "verts": 336,
-    "checksum": 239.21
+    "tris": 136,
+    "verts": 408,
+    "checksum": 507.988
    },
    "brass": {
     "meshes": 1,
     "tris": 1648,
     "verts": 4944,
-    "checksum": 5986.424
+    "checksum": 6061.078
    },
    "cabinet": {
     "meshes": 1,
@@ -96,7 +96,7 @@
    -0.32,
    1.8,
    2.3000000000000003,
-   0.332
+   0.338
   ]
  },
  "kitchenRun{\"length\":3.6}": {
@@ -105,15 +105,15 @@
   "byMat": {
    "blackMetal": {
     "meshes": 1,
-    "tris": 112,
-    "verts": 336,
-    "checksum": 239.21
+    "tris": 136,
+    "verts": 408,
+    "checksum": 507.988
    },
    "brass": {
     "meshes": 1,
     "tris": 1648,
     "verts": 4944,
-    "checksum": 5986.424
+    "checksum": 6061.078
    },
    "cabinet": {
     "meshes": 1,
@@ -158,7 +158,7 @@
    -0.32,
    1.8,
    2.3000000000000003,
-   0.332
+   0.338
   ]
  }
 }

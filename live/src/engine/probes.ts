@@ -21,8 +21,10 @@ export class RoomProbes {
   current: string | null = null
   /** ambient strength of the captured room light */
   private intensity = 1.7
+  private daylight = 0
 
   setDaylight(daylight: number): void {
+    this.daylight = daylight
     this.intensity = THREE.MathUtils.lerp(1.45, 2.25, daylight)
     if (this.appliedEnv) this.applyIntensity()
   }
@@ -113,7 +115,8 @@ export class RoomProbes {
   private applyIntensity(): void {
     for (const e of this.mats) {
       const key = e.m.name
-      const fill = key === 'ceiling' || key === 'wallInt' ? 1.28 : key === 'floorWood' ? 1.12 : 1
+      const fill = key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.85, this.daylight)
+        : key === 'wallInt' ? 1.28 : key === 'floorWood' ? 1.12 : 1
       e.m.envMapIntensity = this.intensity * fill
     }
   }

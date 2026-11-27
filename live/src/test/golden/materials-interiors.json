@@ -5643,7 +5643,7 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "ffffff",
+    "color": "d9bd9e",
     "emissive": "000000",
     "roughness": 1,
     "metalness": 0,
@@ -5669,7 +5669,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "srgb",
      "wrap": [
       1000,
@@ -5686,7 +5686,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "",
      "wrap": [
       1000,
@@ -5703,7 +5703,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "",
      "wrap": [
       1000,
@@ -5720,7 +5720,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "",
      "wrap": [
       1000,
@@ -6659,7 +6659,7 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "b9906c",
+    "color": "d6d5d1",
     "emissive": "000000",
     "roughness": 0.57,
     "metalness": 0,
@@ -8560,7 +8560,7 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "ffffff",
+    "color": "d9bd9e",
     "emissive": "000000",
     "roughness": 1,
     "metalness": 0,
@@ -9295,7 +9295,7 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "ffffff",
+    "color": "d9bd9e",
     "emissive": "000000",
     "roughness": 1,
     "metalness": 0,
@@ -9321,7 +9321,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "srgb",
      "wrap": [
       1000,
@@ -9338,7 +9338,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "",
      "wrap": [
       1000,
@@ -9355,7 +9355,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "",
      "wrap": [
       1000,
@@ -9372,7 +9372,7 @@
       0,
       0
      ],
-     "rot": 0,
+     "rot": 1.5708,
      "cs": "",
      "wrap": [
       1000,

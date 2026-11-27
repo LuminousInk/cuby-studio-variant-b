@@ -308,8 +308,8 @@ export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
     fabric: '#e9e3d8', fabricAccent: '#7d8a6a', metal: '#b08d57', rug: '#d8ccb6',
   },
   'walnut': {
-    label: 'Walnut & Travertine', floor: 'oak_floor', floorTint: '#b9906c', wall: '#ede5d9', ceiling: '#f1ece4',
-    cabinet: 'walnut_veneer', cabinetTint: '#ffffff', counter: 'travertine_warm', counterTint: '#ffffff', tile: 'travertine_warm', tileTint: '#ffffff',
+    label: 'Walnut & Travertine', floor: 'light_oak_floor', floorTint: '#d6d5d1', wall: '#ede5d9', ceiling: '#f1ece4',
+    cabinet: 'walnut_veneer', cabinetTint: '#d9bd9e', counter: 'travertine_warm', counterTint: '#ffffff', tile: 'travertine_warm', tileTint: '#ffffff',
     fabric: '#ddd2c2', fabricAccent: '#8c5a3c', metal: '#9b7b4c', rug: '#c7b398',
   },
   'ash': {
@@ -469,6 +469,11 @@ export class MaterialLibrary {
     // interior
     m.wallInt = pbr('plaster', { color: '#efebe3', normalScale: 0.25, tile: 3, aoIntensity: 0.4 })
     m.ceiling = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
+    // The first solid face along the light ray should cast at a shell join, including the outer cladding.
+    for (const key of [
+      'roof', 'roofMembrane', 'roofGravel', 'ceiling', 'soffit', 'wallInt',
+      'siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'boardConcrete',
+    ] as const) m[key].shadowSide = THREE.DoubleSide
     m.floorWood = pbr('light_oak_floor', { tile: 2.0, roughness: 0.57, normalScale: 0.35, aoIntensity: 0.4 })
     m.floorTile = pbr('travertine', { tile: 1.6, roughness: 0.75, normalScale: 0.55 })
     m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
@@ -587,7 +592,7 @@ export class MaterialLibrary {
       const kitchen = upgrades.kitchen === 'natural' ? INTERIOR_PALETTES['light-oak'] : palette
       const dark = upgrades.kitchen === 'dark'
       const { cabinet, counter, tile } = this.kitchenMaterials
-      swapTex(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet)
+      swapTex(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet, dark || kitchen.cabinet === 'walnut_veneer' ? Math.PI / 2 : 0)
       cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
       swapTex(counter, dark ? 'concrete' : kitchen.counter)
       counter.color.set(dark ? '#57534e' : kitchen.counterTint)
@@ -604,7 +609,7 @@ export class MaterialLibrary {
     m.wallInt.color.set(p.wall)
     m.ceiling.color.set(p.ceiling)
     m.baseboard.color.set(p.wall).multiplyScalar(0.98)
-    swapTex(m.cabinet, p.cabinet)
+    swapTex(m.cabinet, p.cabinet, p.cabinet === 'walnut_veneer' ? Math.PI / 2 : 0)
     m.cabinet.color.set(p.cabinetTint)
     swapTex(m.counter, p.counter)
     m.counter.color.set(p.counterTint)
@@ -619,9 +624,9 @@ export class MaterialLibrary {
   }
 }
 
-function swapTex(mat: THREE.MeshStandardMaterial, key: TexKey | null): void {
-  if ((mat.userData.tex ?? null) === key) return
-  const ts = key ? texSet(key) : null
+function swapTex(mat: THREE.MeshStandardMaterial, key: TexKey | null, rotation = 0): void {
+  if ((mat.userData.tex ?? null) === key && (mat.map?.rotation ?? 0) === rotation) return
+  const ts = key ? texSet(key, undefined, rotation) : null
   mat.map = ts?.map ?? null
   mat.normalMap = ts?.normalMap ?? null
   mat.aoMap = ts?.arm ?? null

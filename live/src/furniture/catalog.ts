@@ -5,7 +5,7 @@ import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { FurnMats, Generator, Params } from './kit'
-import { generateFurniture } from './kit'
+import { box, generateFurniture, mergeByMaterial, num, str } from './kit'
 import type { Quality } from '../engine/quality'
 import { loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
@@ -95,7 +95,7 @@ export async function placeFurniture(
   const items = opts.bakeOnly ? all.filter((it) => BAKED_FIXTURES.has(it.type)) : all
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
-  const objs = await Promise.all(items.map((it) => makeObject(it, it.type === 'kitchenRun' || it.type === 'island' ? kitchen : m,
+  const objs = await Promise.all(items.map((it) => makeObject(resolvePendant(it, spec), it.type === 'kitchenRun' || it.type === 'island' ? kitchen : m,
     splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)))
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
@@ -122,7 +122,7 @@ export async function placeFurniture(
   final.forEach((it, i) => {
     const object = objs[i]
     if (!object) return
-    const holder = placeObject(it, object, spec, home, ground)
+    const holder = placeObject(it, object, spec, home, ground, kitchen.cabinet)
     if (splitFixtures && BAKED_FIXTURES.has(it.type)) {
       const props = object.children.slice(fixtureChildCounts[i])
       if (props.length) fixtureDressing.push({ holder, object, props })
@@ -192,6 +192,27 @@ const FIT_BY_HEIGHT = new Set(['plantPot', 'vase', 'tableLamp', 'floorLamp', 'bo
 const SMALL_LOD = new Set([...FIT_BY_HEIGHT, 'diningChair', 'barStool', 'model:aircon'])
 const FRONT_TURN: Record<string, number> = { '+z': 0, '-z': Math.PI, '+x': -Math.PI / 2, '-x': Math.PI / 2 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+const sofaFinishes = new WeakMap<THREE.MeshStandardMaterial, WeakMap<THREE.Material, THREE.MeshStandardMaterial>>()
+
+/** The scan's baked brown colour is nearly black. Keep the seam and leather normals over the live palette. */
+function sofaFinish(source: THREE.MeshStandardMaterial, fabric: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  let variants = sofaFinishes.get(source)
+  if (!variants) sofaFinishes.set(source, variants = new WeakMap())
+  const existing = variants.get(fabric)
+  if (existing) return existing
+  const finish = source.clone()
+  finish.map = null
+  finish.color = fabric.color
+  // The packed leather map still carries occlusion around stitches and folds in its red channel.
+  finish.aoMap = source.roughnessMap
+  finish.aoMapIntensity = 0.7
+  finish.roughnessMap = null
+  finish.roughness = 0.55
+  finish.metalnessMap = null
+  finish.metalness = 0
+  variants.set(fabric, finish)
+  return finish
+}
 
 function hashId(id: string): number { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return Math.abs(h) }
 
@@ -251,32 +272,68 @@ async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']
   const options = assetsOn ? ASSET_MODELS[it.type] : undefined
   if (!proc || !options?.length) return proc
   const pick = options[hashId(it.id) % options.length]
-  try { return fitModel((await loadModelLod(pick.key, lod)).clone(true), proc, it.type, pick.front) } catch { return proc }
+  try {
+    const model = (await loadModelLod(pick.key, lod)).clone(true)
+    if (pick.key === 'f_sofa' && m.fabric instanceof THREE.MeshStandardMaterial) {
+      const fabric = m.fabric
+      model.traverse((node) => {
+        if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial) {
+          node.material = sofaFinish(node.material, fabric)
+        }
+      })
+    }
+    return fitModel(model, proc, it.type, pick.front)
+  } catch { return proc }
 }
 
 /** one item, snapped on its own (editor drops); whole layouts go through placeFurniture */
 export async function placeOne(it: FurnitureItem, spec: HomeSpec, home: BuiltHome, ground: GroundFn, m: FurnMats): Promise<THREE.Object3D | null> {
-  const obj = await makeObject(it, m)
+  const obj = await makeObject(resolvePendant(it, spec), m)
   if (!obj) return null
   const b = new THREE.Box3().setFromObject(obj)
   const level = normalizeLevel(spec.levels.find((l) => l.id === it.level) ?? spec.levels[0])
   const s = b.isEmpty() ? null : snapToWall(level, it, b.min.z, (b.max.x - b.min.x) / 2)
-  return placeObject(s ? { ...it, ...s } : it, obj, spec, home, ground)
+  return placeObject(s ? { ...it, ...s } : it, obj, spec, home, ground, m.cabinet)
 }
 
-function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, home: BuiltHome, ground: GroundFn): THREE.Group {
+function ceilingAt(spec: HomeSpec, level: HomeSpec['levels'][number], x: number, z: number): number {
+  const room = level.rooms.find((r) => pointInPoly(x, z, r.poly.map((id) => level.corners[id])))
+  return room ? roomCeilingAt(level, room, spec.roofs, x, z) : level.elevation + level.ceiling
+}
+
+function resolvePendant(it: FurnitureItem, spec: HomeSpec): FurnitureItem {
+  const p = it.p ?? {}
+  if (it.type !== 'pendant' || it.y !== 'ceiling' || str(p, 'style', '') !== 'globe' || typeof p.table !== 'string') return it
+  const table = spec.furniture?.find(({ id, type }) => id === p.table && (type === 'diningTable' || type === 'diningSet'))
+  if (!table) return it
   const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
-  let y: number
-  if (it.y === 'ceiling') {
-    const room = level.rooms.find((r) => pointInPoly(it.x, it.z, r.poly.map((id) => level.corners[id])))
-    y = room ? roomCeilingAt(level, room, spec.roofs, it.x, it.z) : level.elevation + level.ceiling
-  } else y = it.y ?? baseHeight(spec, home, ground, it.x, it.z, it.level)
+  const tableTop = (typeof table.y === 'number' ? table.y : level.elevation) + num(table.p ?? {}, 'h', 0.75)
+  const drop = ceilingAt(spec, level, it.x, it.z) - tableTop - 0.8 - Math.max(0.24, num(p, 'dia', 0.4))
+  return { ...it, p: { ...p, drop: Math.max(0.04, drop) } }
+}
+
+function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, home: BuiltHome, ground: GroundFn, cabinet: THREE.Material): THREE.Group {
+  const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
+  const y = it.y === 'ceiling' ? ceilingAt(spec, level, it.x, it.z) : it.y ?? baseHeight(spec, home, ground, it.x, it.z, it.level)
   const holder = new THREE.Group()
   holder.name = `item:${it.id}`
   holder.userData.item = it.id
   holder.position.set(it.x, y, it.z)
   holder.rotation.y = THREE.MathUtils.degToRad(it.rot ?? 0)
   holder.add(obj)
+  const chimney = obj.userData.chimney as { x: number; z: number; width: number; depth: number; bottom: number } | undefined
+  if (chimney) {
+    holder.updateMatrix()
+    const { x, z, width, depth, bottom } = chimney
+    let top = bottom
+    for (const dx of [-width / 2, width / 2]) {
+      for (const dz of [-depth / 2, depth / 2]) {
+        const p = new THREE.Vector3(x + dx, 0, z + dz).applyMatrix4(holder.matrix)
+        top = Math.max(top, ceilingAt(spec, level, p.x, p.z) - y + 0.015)
+      }
+    }
+    if (top > bottom + 0.02) obj.add(mergeByMaterial([box(width, top - bottom, depth, x, (bottom + top) / 2, z, cabinet)], 'hood-duct'))
+  }
   obj.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true } })
   return holder
 }
