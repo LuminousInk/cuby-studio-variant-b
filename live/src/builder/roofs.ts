@@ -192,12 +192,8 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
     if (!p.ridgeEdge) edge(cB, tA, cA, tA) // high edge, faces -t (a gable ridge is closed by the other half)
     edge(cA, tA, cA, tB) // side at cA, faces -c
     edge(cB, tB, cB, tA) // side at cB, faces +c
-    const dirDown = new THREE.Vector3(p.t[0], (p.lo - p.hi) / p.span, p.t[1]).normalize()
     const up = new THREE.Vector3(0, 1, 0)
     const cross = v3(p.c[0], 0, p.c[1])
-    const nrm = new THREE.Vector3().crossVectors(cross, dirDown).normalize()
-    if (nrm.dot(up) < 0) nrm.negate()
-    const basis = new THREE.Matrix4().makeBasis(cross, nrm, dirDown)
     // The standing ribs are in the filtered normal/AO maps. Ridge caps retain their raised profile.
     if (p.ridgeEdge) {
       const center = top((cA + cB) / 2, 0, 0.03)
@@ -236,8 +232,8 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
         spout(foot, outlet)
       }
     }
-    if (r.solar) buildSolar(gb, p, r.solar, top, cA, cB, tA, tB, basis)
   }
+  if (r.solar) buildRoofSolar(gb, r, r.solar)
   // posts for open covers
   if (r.posts) {
     const ps = r.postSize ?? 0.12
@@ -249,11 +245,23 @@ export function buildRoof(r: RoofSpec, ctx: RoofBuildCtx): void {
   }
 }
 
-function buildSolar(gb: GeoBuilder, p: RoofPlane, s: SolarSpec, top: (c: number, t: number, lift?: number) => THREE.Vector3,
-  cA: number, cB: number, tA: number, tB: number, basis: THREE.Matrix4): void {
+export function buildRoofSolar(gb: GeoBuilder, roof: RoofSpec, solar: SolarSpec): void {
+  for (const p of roofPlanes(roof)) buildSolar(gb, p, solar)
+}
+
+function buildSolar(gb: GeoBuilder, p: RoofPlane, s: SolarSpec): void {
   const pw = 1.05, pl = 1.75, gap = 0.025
   const slope = (p.hi - p.lo) / p.span
   const cosA = 1 / Math.sqrt(1 + slope * slope)
+  const dTop = (p.roof.thickness ?? 0.28) / cosA
+  const top = (c: number, t: number, lift: number) => planToWorld(p, c, t, planeY(p, t) + dTop + lift)
+  const cA = p.c0 - p.ohC0, cB = p.c1 + p.ohC1
+  const tA = -p.ohHigh, tB = p.span + p.ohLow
+  const dirDown = v3(p.t[0], (p.lo - p.hi) / p.span, p.t[1]).normalize()
+  const cross = v3(p.c[0], 0, p.c[1])
+  const normal = new THREE.Vector3().crossVectors(cross, dirDown).normalize()
+  if (normal.y < 0) normal.negate()
+  const basis = new THREE.Matrix4().makeBasis(cross, normal, dirDown)
   const arrW = s.cols * pw + (s.cols - 1) * gap
   const cMid = (cA + cB) / 2 + (s.shift ?? 0)
   const tStart = tA + (s.fromTop ?? 0.6) * cosA

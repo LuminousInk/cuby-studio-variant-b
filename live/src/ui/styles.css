@@ -299,7 +299,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .modes button { flex: 1; flex-direction: column; gap: 3px; height: 56px; padding: 0 4px; font-size: 11px; letter-spacing: 0.025em; justify-content: center; }
   .design-btn { flex-direction: column; gap: 3px; height: 56px; padding: 0 10px; font-size: 10.5px; justify-content: center; }
   .dock-sep { display: none; }
-  .app[data-sheet='open'] :is(.bottom, .joystick) { visibility: hidden; }
+  .app[data-sheet='open'] .bottom, .app[data-sheet='open']:not([data-configuring]) .joystick { visibility: hidden; }
   .drawer, .photo { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 64vh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .collection { padding: calc(var(--safe-t) + 15px) 14px calc(var(--safe-b) + 18px); }
   .filters { margin-top: 17px; gap: 6px; }

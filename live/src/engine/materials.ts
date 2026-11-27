@@ -1,3 +1,4 @@
+import type { Upgrades } from '../model/configuration'
 import * as THREE from 'three'
 import type { Finishes, FrameColor } from '../model/spec'
 
@@ -504,18 +505,26 @@ export class MaterialLibrary {
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }
 
+  private kitchenMaterials: Record<'cabinet' | 'counter' | 'tile', THREE.MeshStandardMaterial> | null = null
+
+  get kitchenCounter(): THREE.MeshStandardMaterial { return this.kitchenMaterials?.counter ?? this.m.counter }
+
   /** the material set handed to furniture generators */
-  furn(): import('../furniture/kit').FurnMats {
+  furn(kitchen = false): import('../furniture/kit').FurnMats {
     const m = this.m
+    if (kitchen && !this.kitchenMaterials) {
+      this.kitchenMaterials = { cabinet: m.cabinet.clone(), counter: m.counter.clone(), tile: m.tile.clone() }
+    }
     return {
       fabric: m.fabric, fabricAccent: m.fabricAccent, linen: m.linen, mattress: m.mattress, leather: m.leather,
       wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
       ceramic: m.ceramic, rug: m.rug, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
+      ...(kitchen ? this.kitchenMaterials : null),
     }
   }
 
-  applyFinishes(f: Finishes): void {
+  applyFinishes(f: Finishes, upgrades: Upgrades = {}): void {
     this.finishes = f
     const m = this.m
     const sd = SIDING_FINISHES[f.siding] ?? SIDING_FINISHES['natural-cedar']
@@ -562,6 +571,22 @@ export class MaterialLibrary {
     m.door.roughness = dr.wood ? 0.73 : 0.45
     swapTex(m.door, dr.wood ? 'white_oak_veneer' : null)
     this.applyInterior(f.interior)
+    if (upgrades.flooring) {
+      swapTex(m.floorWood, 'oak_floor')
+      m.floorWood.color.set(upgrades.flooring === 'honey' ? '#dec098' : '#806454')
+    }
+    if (this.kitchenMaterials) {
+      const palette = INTERIOR_PALETTES[f.interior] ?? INTERIOR_PALETTES['light-oak']
+      const kitchen = upgrades.kitchen === 'natural' ? INTERIOR_PALETTES['light-oak'] : palette
+      const dark = upgrades.kitchen === 'dark'
+      const { cabinet, counter, tile } = this.kitchenMaterials
+      swapTex(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet)
+      cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
+      swapTex(counter, dark ? 'concrete' : kitchen.counter)
+      counter.color.set(dark ? '#57534e' : kitchen.counterTint)
+      swapTex(tile, dark ? 'concrete' : kitchen.tile)
+      tile.color.set(dark ? '#68625b' : kitchen.tileTint)
+    }
   }
 
   applyInterior(key: string): void {

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
 import { INTERIOR_MATS, MaterialLibrary, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
@@ -11,7 +12,8 @@ import type { Look } from './looks'
 import { pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } from './sky'
 import { buildHome, type BuiltHome } from '../builder/buildHome'
-import { pointInPoly } from '../builder/geo'
+import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
+import { buildRoofSolar } from '../builder/roofs'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
@@ -62,6 +64,13 @@ function halton(i: number, b: number): number {
   return r
 }
 
+export interface ComparisonStills {
+  before: string
+  after: string
+  width: number
+  height: number
+}
+
 export class Engine {
   readonly canvas: HTMLCanvasElement
   renderPaused = false
@@ -96,6 +105,9 @@ export class Engine {
   private lawnObj: THREE.Object3D | null = null
   private lodEye = new THREE.Vector3(1e9, 0, 0)
   private vegObj: THREE.Object3D | null = null
+  private gardenUpgrade: THREE.Group | null = null
+  private solarUpgrade: THREE.Group | null = null
+  private upgrades: Upgrades = {}
   private hourChangedAt = 0
   private tour: TourPlayer | null = null
   private tourOrigin: { camera: NavSnapshot; hour: number } | null = null
@@ -162,7 +174,7 @@ export class Engine {
     this.shadowsDirty = true
     const spec = this.spec
     const hour = this.hour
-    if (spec) void this.loadHome(spec, this.lib.finishes ?? undefined).then(() => {
+    if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, undefined, this.upgrades).then(() => {
       this.applyHour(hour)
       this.updateSkyEnvironment()
       this.events.onContextLost?.(false)
@@ -188,15 +200,15 @@ export class Engine {
     if (this.contextLost || (this.renderPaused && !this.capturing)) return
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
-    if (!(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
+    if (!this.comparing && !(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
     if (!this.capturing) {
       this.tour?.update(dt)
       this.nav.update(dt)
       this.terrain?.ocean?.advance(dt)
     }
     const touring = this.tour?.moving ?? false
-    this.post.setAccumulationEnabled(!touring)
-    if (touring && this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() }
+    this.post.setAccumulationEnabled(!touring && !this.comparing)
+    if ((touring || this.comparing) && this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() }
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
@@ -212,7 +224,7 @@ export class Engine {
       (currentRoomOnly ? probes.currentPending : probes.pending)
     if (this.shadowsDirty || pending > 0) this.post.accum?.reset()
     if (this.shadowsDirty) { this.renderer.shadowMap.needsUpdate = true; this.shadowsDirty = false }
-    if (probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
+    if (!this.comparing && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
       const currentPending = probes.currentPending
       const hidden = [this.lawnObj, this.vegObj, this.contacts].filter((o): o is THREE.Object3D => !!o)
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
@@ -223,10 +235,10 @@ export class Engine {
     const indoorGain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.88, this.practicals)
     const target = this.baseExposure * (interiorWalk ? indoorGain : 1)
     const adaptation = target > this.exposureNow ? 2.2 : 4.5
-    this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
+    if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
-    this.post.render(dt, this.nav.mode === 'plan')
+    this.post.render(this.comparing ? 0 : dt, this.nav.mode === 'plan')
     // the sub-pixel shear belongs to the render only: raycasts, labels and photo mode see the true projection
     if (this.stillFrames > 2) this.camera.updateProjectionMatrix()
     this.adaptResolution(dt)
@@ -303,7 +315,7 @@ export class Engine {
   }
 
   // ------------------------------------------------------------------------------------------
-  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string): Promise<void> {
+  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}): Promise<void> {
     const token = ++this.loadToken
     const progress = (p: number, l: string) => { if (token === this.loadToken) this.events.onProgress?.(p, l) }
     progress(0.05, 'Preparing site')
@@ -313,7 +325,9 @@ export class Engine {
     const lightmapLoad = this.lightmapLoad = new AbortController()
     const manifestRequest = new URLSearchParams(location.search).get('lightmaps') === 'off'
       ? null : fetchLightmapManifest(spec, lightmapLoad.signal)
-    this.lib.applyFinishes(finishes ?? spec.finishes)
+    this.upgrades = upgrades
+    this.lib.furn(true)
+    this.lib.applyFinishes(finishes ?? spec.finishes, upgrades)
     this.ground = makeGround(spec.site)
     const manifest = await manifestRequest
     if (token !== this.loadToken || this.disposed) return
@@ -321,6 +335,7 @@ export class Engine {
     progress(0.15, 'Building the house')
     this.home = buildHome(spec, this.lib, this.ground, manifest !== null)
     this.world.add(this.home.root)
+    this.buildSolarUpgrade()
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
@@ -375,14 +390,26 @@ export class Engine {
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     const mobile = this.mobileRenderer ? { renderer: this.mobileRenderer, low: this.quality.tier === 'low' } : undefined
     try {
-      const veg = await buildVegetation(spec.site, {
+      const planting = {
         ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
-      })
+      }
+      const veg = await buildVegetation(spec.site, planting)
       if (token !== this.loadToken) { this.disposeBatches(veg); return }
       this.world.add(veg)
       this.vegObj = veg
+      const beds = [...(spec.site.beds ?? [])]
+        .sort((a, b) => Math.abs(signedArea(b.poly)) - Math.abs(signedArea(a.poly))).slice(0, 2)
+        .map((bed) => ({ ...bed, density: 0.65, rocks: 0, plants: ['grassPlume', 'rosemary', 'lavender'] }))
+      if (beds.length) {
+        const { climate, ground, sky, sunAzimuth, sunElevation } = spec.site
+        const garden = await buildVegetation({ climate, ground, sky, sunAzimuth, sunElevation, beds }, { ...planting, rng: 379 })
+        if (token !== this.loadToken) { this.disposeBatches(garden); return }
+        garden.visible = !!this.upgrades.landscaping
+        veg.add(garden)
+        this.gardenUpgrade = garden
+      }
     } catch (e) {
       // the house is still worth showing without its garden
       console.warn('planting failed', e)
@@ -399,6 +426,20 @@ export class Engine {
     progress(1, 'Ready')
   }
 
+  private buildSolarUpgrade(): void {
+    this.solarUpgrade = null
+    if (!this.spec || !this.home) return
+    const option = OPTIONAL_SOLAR[this.spec.id]
+    const roof = option && this.spec.roofs.find(({ id }) => id === option.roof)
+    if (!roof) return
+    const geometry = new GeoBuilder()
+    buildRoofSolar(geometry, roof, option.array)
+    const group = geometry.build(this.lib.m, { name: 'optional-solar', castShadow: false })
+    group.visible = !!this.upgrades.solar
+    this.home.roofs.add(group)
+    this.solarUpgrade = group
+  }
+
   private furnitureRoot: THREE.Group | null = null
   private contacts: THREE.Mesh | null = null
 
@@ -406,6 +447,7 @@ export class Engine {
     return {
       renderer: this.mobileRenderer,
       tier: this.quality.tier,
+      configurableKitchen: true,
       onFloorFurniture: (items) => { result.mesh = furnitureContacts(items, this.quality.ao) },
       onFurnitureBounds: (holder, bounds) => {
         holder.updateWorldMatrix(true, false)
@@ -445,7 +487,8 @@ export class Engine {
     old.dispose()
     this.home = next
     this.world.add(next.root)
-    if (finishes) this.lib.applyFinishes(finishes)
+    this.buildSolarUpgrade()
+    if (finishes) this.lib.applyFinishes(finishes, this.upgrades)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
@@ -500,7 +543,7 @@ export class Engine {
   private refreshRoomLight(): void {
     if (!this.home) return
     const { floorWood, floorStone, floorTile, counter, stainless, brass } = this.lib.m
-    const reflective = [floorWood, floorStone, floorTile, counter, stainless, brass]
+    const reflective = [floorWood, floorStone, floorTile, counter, this.lib.kitchenCounter, stainless, brass]
     this.post.reflections?.setReceivers([this.home.root, ...(this.furnitureRoot ? [this.furnitureRoot] : [])],
       [...reflective, ...(this.lightmaps?.variantsOf(reflective) ?? [])])
     if (!this.probes) return
@@ -554,6 +597,8 @@ export class Engine {
     this.clearLightmaps()
     this.lawnObj = null
     this.vegObj = null
+    this.gardenUpgrade = null
+    this.solarUpgrade = null
     if (this.home) {
       this.world.remove(this.home.root)
       this.home.dispose()
@@ -742,10 +787,20 @@ export class Engine {
 
   setLook(look: Look): void { this.post.setLook(look) }
 
-  setFinishes(f: Finishes): void {
-    this.lib.applyFinishes(f)
-    this.lightmaps?.syncFinishes()
+  setFinishes(finishes: Finishes, upgrades = this.upgrades): void {
+    this.upgrades = upgrades
+    this.applyConfiguration(finishes, upgrades)
     if (this.home) this.probes?.invalidate(this.home.rooms)
+  }
+
+  private applyConfiguration(finishes: Finishes, upgrades: Upgrades): void {
+    this.lib.applyFinishes(finishes, upgrades)
+    this.lightmaps?.syncFinishes()
+    if (this.solarUpgrade) this.solarUpgrade.visible = !!upgrades.solar
+    if (this.gardenUpgrade && this.gardenUpgrade.visible !== !!upgrades.landscaping) {
+      this.gardenUpgrade.visible = !!upgrades.landscaping
+      this.shadowsDirty = true
+    }
     this.post.accum?.reset()
   }
 
@@ -821,6 +876,57 @@ export class Engine {
   screenshot(): string { return this.canvas.toDataURL('image/jpeg', 0.92) }
 
   private capturing = false
+  private comparing = false
+  private comparisonOrigin: Finishes | null = null
+
+  /** Freeze the current camera, light level and animation while rendering both finish sets. */
+  async captureComparison(baseline: Finishes): Promise<ComparisonStills> {
+    const finishes = this.lib.finishes
+    if (!finishes || !this.home || this.capturing || this.contextLost || this.tour || this.photo) {
+      throw new Error('Comparison is unavailable')
+    }
+    const upgrades = this.upgrades
+    const token = this.loadToken
+    const marker = this.nav.marker.visible
+    const aspect = this.camera.aspect
+    const width = Math.min(this.canvas.width, Math.round(1280 * Math.min(1, aspect)))
+    const height = Math.round(width / aspect)
+    const checkScene = () => {
+      if (token !== this.loadToken || this.disposed || this.contextLost) throw new Error('Comparison interrupted')
+    }
+    const still = async () => {
+      const deadline = performance.now() + 20_000
+      while (texturesPending()) {
+        if (performance.now() >= deadline) throw new Error('Comparison textures timed out')
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        checkScene()
+      }
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      checkScene()
+      return this.screenshot()
+    }
+
+    this.capturing = this.comparing = true
+    this.comparisonOrigin = finishes
+    this.nav.marker.visible = false
+    try {
+      this.renderer.setPixelRatio(1)
+      this.post.setSize(width, height)
+      if (this.hourChangedAt) this.updateSkyEnvironment()
+      const after = await still()
+      this.applyConfiguration(baseline, {})
+      const before = await still()
+      return { before, after, width, height }
+    } finally {
+      this.capturing = this.comparing = false
+      this.comparisonOrigin = null
+      if (token === this.loadToken && !this.disposed) {
+        this.applyConfiguration(finishes, upgrades)
+        this.nav.marker.visible = marker
+      }
+      if (!this.disposed && !this.contextLost) this.resize()
+    }
+  }
 
   /**
    * Render one authored view off-screen at an exact pixel size for the brochure and return a JPEG data URL.

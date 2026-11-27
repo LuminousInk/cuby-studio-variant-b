@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } 
 import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
+import type { Upgrades } from '../model/configuration'
 import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
@@ -15,7 +16,8 @@ import {
 } from './icons'
 import { Joystick } from './Joystick'
 import { framed } from './save'
-import { Collection, DesignDrawer, TimeControl } from './parts'
+import { Collection, TimeControl } from './parts'
+import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { LoadingScene } from './LoadingScene'
 import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
@@ -34,7 +36,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
 }
 
 export function App() {
@@ -55,6 +57,7 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [timeOpen, setTimeOpen] = useState(false)
   const [brochureBusy, setBrochureBusy] = useState(false)
+  const [hasSaved, setHasSaved] = useState(false)
   const [tour, setTour] = useState<TourStatus | null>(null)
   const tourPause = useRef<HTMLButtonElement>(null)
   const tourLaunch = useRef<HTMLButtonElement>(null)
@@ -69,6 +72,15 @@ export function App() {
     ?? home.views.find((v) => v.mode === selectedMode)
   const canvasCovered = useRef(false)
   const golden = hourForSky('golden', home.site.sunElevation)
+  const storageKey = `cuby.configuration.${home.id}`
+  const shareCode = encodeState(state)
+  const shareLink = new URL(location.href)
+  shareLink.hash = shareCode
+
+  useEffect(() => {
+    try { setHasSaved(!!localStorage.getItem(storageKey)) }
+    catch { setHasSaved(false) }
+  }, [storageKey])
 
   useLayoutEffect(() => {
     canvasCovered.current = collectionOpen && ready
@@ -120,7 +132,7 @@ export function App() {
       engine.events.onProgress = (p, label) => {
         if (current && p < 1) setProgress({ p, label })
       }
-      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined).then(() => {
+      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades).then(() => {
         if (!current) return
         engine.setHour(state.hour)
         const q = new URLSearchParams(location.search)
@@ -143,9 +155,8 @@ export function App() {
 
   // ---- keep the share code in the address bar
   useEffect(() => {
-    const code = encodeState(state)
-    history.replaceState(null, '', location.pathname + location.search + '#' + code)
-  }, [state])
+    history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
+  }, [shareCode])
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
 
@@ -188,7 +199,7 @@ export function App() {
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
-      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
+      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
     }
     closePanel()
   }
@@ -197,10 +208,36 @@ export function App() {
     goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
   }
 
-  const setFinish = (k: keyof Finishes, v: string) => {
-    const f = { ...state.finishes, [k]: v } as Finishes
-    engineRef.current?.setFinishes(f)
-    setState((s) => ({ ...s, finishes: f }))
+  const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
+    engineRef.current?.setFinishes(finishes, upgrades)
+    setState((s) => ({ ...s, finishes, upgrades }))
+  }
+
+  const flyToView = (view: ViewSpec) => {
+    const engine = engineRef.current
+    engine?.flyTo(view)
+    setRequestedMode(engine?.nav.mode === view.mode ? null : view.mode)
+  }
+
+  function saveConfiguration(): boolean {
+    try {
+      localStorage.setItem(storageKey, shareCode)
+      setHasSaved(true)
+      return true
+    } catch { return false }
+  }
+
+  function restoreConfiguration(): boolean {
+    try {
+      const saved = decodeState(localStorage.getItem(storageKey) ?? '', HOMES)
+      if (!saved || saved.homeId !== home.id) return false
+      engineRef.current?.setFinishes(saved.finishes, saved.upgrades)
+      void engineRef.current?.setHour(saved.hour)
+      const view = home.views.find(({ id }) => id === saved.viewId)
+      if (view) flyToView(view)
+      setState(saved)
+      return true
+    } catch { return false }
   }
 
   const setLook = (look: Look) => setState((s) => ({ ...s, look }))
@@ -229,9 +266,7 @@ export function App() {
   }, [])
 
   const goView = (v: ViewSpec) => {
-    const engine = engineRef.current
-    engine?.flyTo(v)
-    setRequestedMode(engine?.nav.mode === v.mode ? null : v.mode)
+    flyToView(v)
     setState((s) => ({ ...s, viewId: v.id }))
   }
 
@@ -272,11 +307,17 @@ export function App() {
     return () => window.removeEventListener('keydown', close)
   }, [touring])
 
+  const copyConfigurationLink = async (): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(shareLink.href)
+      return true
+    } catch { return false }
+  }
+
   const share = async () => {
-    // inside claude.ai the artifact's own Share > Copy link carries this page's #design code
-    if (framed) { flash('This design is in the page link — use Share › Copy link to send it'); return }
-    try { await navigator.clipboard.writeText(location.href); flash('Link copied — it opens this exact design') }
-    catch { flash('Copy the address bar to share this design') }
+    // The artifact viewer's Share action carries the design hash.
+    if (framed) { flash('Use Share › Copy link to send this configuration'); return }
+    flash(await copyConfigurationLink() ? 'Configuration link copied' : 'Copy the address bar to share this configuration')
   }
 
   const brochure = async () => {
@@ -304,6 +345,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
+          data-configuring={panel === 'design' ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
           <div className="viewer-ui" inert={collectionOpen || showingPoster || touring} onKeyDown={(event) => {
             if (event.key === 'Escape' && (panel || timeOpen)) {
@@ -384,7 +426,7 @@ export function App() {
                   ))}
                 </div>
                 <span className="dock-sep" />
-                <button className="design-btn" aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
+                <button className="design-btn" disabled={!ready || brochureBusy} aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
                   <IconDesign size={18} /><span>Design</span>
                 </button>
                 <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
@@ -403,8 +445,14 @@ export function App() {
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
               <AnimatePresence>
                 {panel === 'design' && (
-                  <DesignDrawer key="design" home={home} finishes={state.finishes} hour={state.hour} golden={golden} look={state.look}
-                    onSetFinish={setFinish} onHour={setHour} onLook={setLook} onClose={closePanel} />
+                  <DesignDrawer key={`design-${home.id}`} home={home} state={state} golden={golden} ready={ready} shareLink={shareLink.href}
+                    hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
+                    onChange={setConfiguration} onHour={setHour} onLook={setLook} onClose={closePanel}
+                    onCompare={async () => {
+                      const engine = engineRef.current
+                      if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')
+                      return engine.captureComparison(home.finishes)
+                    }} />
                 )}
                 {panel === 'photo' && engineRef.current && <PhotoPanel key="photo" engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
                 {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} />}

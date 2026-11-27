@@ -1,4 +1,5 @@
 import type { Finishes, HomeSpec } from '../model/spec'
+import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
 import { HOUR_MAX, HOUR_MIN, hourForSky } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
@@ -8,6 +9,7 @@ export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'int
 export interface AppState {
   homeId: string
   finishes: Finishes
+  upgrades: Upgrades
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
   look: Look
@@ -27,16 +29,18 @@ export const OPTIONS: Record<keyof Finishes, string[]> = {
   interior: Object.keys(INTERIOR_PALETTES),
 }
 
-/** Plain share code with an optional color look after the tilde. */
+/** Legacy code and look, followed by an optional package suffix in fixed category order. */
 export function encodeState(s: AppState): string {
   const digits = FINISH_KEYS.map((k) => Math.max(0, OPTIONS[k].indexOf(s.finishes[k] as string)).toString(36)).join('')
   const hour = 'h' + Math.round(s.hour * 12).toString(36)
   const look = s.look === 'Natural' ? '' : '~' + s.look.toLowerCase()
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}`
+  const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${fields ? '!' + fields : ''}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [c, lookId] = code.replace(/^#/, '').split('~', 2)
+  const [legacy, packages = ''] = code.replace(/^#/, '').split('!', 2)
+  const [c, lookId] = legacy.split('~', 2)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
   // home ids contain dashes: match the longest known id prefix
@@ -52,7 +56,12 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     if (v) (finishes as Record<string, string>)[k] = v
   })
   const look = LOOKS.find((value) => value.toLowerCase() === lookId) ?? 'Natural'
-  return { homeId: home.id, finishes, hour: decodeHour(rest[1] ?? '', home), look, viewId: rest.slice(2).join('-') || null }
+  const fields = packages.split('.')
+  const upgrades: Upgrades = {}
+  for (const [index, key] of UPGRADE_KEYS.entries()) {
+    if (validUpgrade(home, key, fields[index])) Object.assign(upgrades, { [key]: fields[index] })
+  }
+  return { homeId: home.id, finishes, upgrades, hour: decodeHour(rest[1] ?? '', home), look, viewId: rest.slice(2).join('-') || null }
 }
 
 /** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */
