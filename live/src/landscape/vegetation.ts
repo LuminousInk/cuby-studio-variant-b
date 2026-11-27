@@ -6,6 +6,7 @@ import { createInstanceBatch, instanceGeometry, isInstanceBatch } from '../engin
 import { mulberry, pointInPoly } from '../builder/geo'
 import { oceanLevel } from './terrain'
 import type { GroundFn } from './terrain'
+import { segmentDistance } from './groundMaterial'
 import { makeGrassClump } from './grassClump'
 import { CONIFER_SPECIES, coniferGeometry, coniferMaterials } from './conifer'
 import { PROC_SPECIES, procMaterial, procVariants } from './coastal'
@@ -229,7 +230,8 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     }
     if (PROC_SPECIES[base]) {
       group.add(instanceProc(base, list, far ? 'far' : nearDetail, !far, o.foliageMSAA, rnd))
-      if (base === 'chaparral' && far) {
+      // The low tier keeps the existing forest batches on gravel lots; the terrain shader fills in the scrub color.
+      if (base === 'chaparral' && far && (!o.mobile?.low || site.ground === 'lawn')) {
         const scrubRng = mulberry((o.rng ?? 11) + 1281)
         const patches = scrubPatches(site, o, list, scrubRng)
         if (patches.length) {
@@ -293,6 +295,11 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     }
     queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE })
   }
+  if (site.climate === 'palisades' && site.slope && !o.mobile?.low) {
+    const { outcrops, boulders } = hillsideRocks(site, o)
+    queueModel('coastal_outcrop', outcrops, { castShadow: false })
+    queueModel('coastal_boulder', boulders, { castShadow: false })
+  }
   // one plant that fails to load (network, decoder) must not stop the rest of the planting
   if (o.mobile) batchProceduralPlants(group, o.mobile.renderer)
   const settled = await Promise.allSettled([...models.values()].map(({ key, placements, options }) =>
@@ -343,6 +350,43 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
 }
 
 /** Expand the original scrub placements into irregular patches separated by open ground. */
+function hillsideRocks(site: SiteSpec, o: VegetationOpts) {
+  const outcrops: Placement[] = [], boulders: Placement[] = []
+  const rnd = mulberry((o.rng ?? 11) + 3514)
+  const sea = site.ocean ? oceanLevel(site) : -Infinity
+  const safe = (x: number, z: number, radius: number) => {
+    const y = o.ground(x, z)
+    if (y < sea + 0.85 || o.lawnAt(x, z) || o.clear.some((p) => nearPoly(x, z, p, radius + 1))) return false
+    if (site.beds?.some((b) => nearPoly(x, z, b.poly, radius))) return false
+    return !site.paths?.some((p) => p.pts.some((b, i) =>
+      i > 0 && segmentDistance(x, z, p.pts[i - 1], b) < p.width * 0.5 + radius))
+  }
+  for (let i = 0; i < 52; i++) {
+    const a = i * 2.39996 + rnd() * 0.32
+    const r = 24 + rnd() ** 1.35 * 41
+    const x = Math.cos(a) * r, z = Math.sin(a) * r
+    const dx = (o.ground(x + 1, z) - o.ground(x - 1, z)) * 0.5
+    const dz = (o.ground(x, z + 1) - o.ground(x, z - 1)) * 0.5
+    const slope = Math.hypot(dx, dz)
+    if (slope < 0.13 || !safe(x, z, 2.4)) continue
+    const y = o.ground(x, z)
+    if (slope > 0.24 && rnd() < 0.63 && outcrops.length < 11) {
+      const scale = 0.68 + rnd() * 0.8
+      // Set the scan into the bank with its broad face oriented downhill.
+      outcrops.push({ x, y: y - 0.85 * scale, z, rot: Math.atan2(-dx, -dz) + (rnd() - 0.5) * 0.44, scale, tilt: -0.20 })
+    }
+    if (boulders.length >= 27) continue
+    for (let j = 0; j < 2; j++) {
+      const a = rnd() * Math.PI * 2, r = 1.2 + rnd() * 2.5
+      const bx = x + Math.cos(a) * r, bz = z + Math.sin(a) * r
+      if (!safe(bx, bz, 1.3)) continue
+      const scale = 0.22 + rnd() ** 1.5 * 0.52
+      boulders.push({ x: bx, y: o.ground(bx, bz) - 0.46 * scale, z: bz, rot: rnd() * Math.PI * 2, scale, tilt: (rnd() - 0.5) * 0.36 })
+    }
+  }
+  return { outcrops, boulders }
+}
+
 function scrubPatches(site: SiteSpec, o: VegetationOpts, parents: Placement[], rnd: () => number): Placement[] {
   const patches: Placement[] = []
   const sea = site.ocean && site.slope ? oceanLevel(site) : -Infinity

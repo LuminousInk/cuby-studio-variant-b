@@ -271,7 +271,7 @@ export class Engine {
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low')
+    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts)
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
@@ -469,7 +469,7 @@ export class Engine {
       this.world.remove(this.home.root)
       this.home.dispose()
     }
-    this.terrain?.ocean?.dispose()
+    this.terrain?.dispose()
     this.terrain = null
     this.furnitureRoot = null
     for (const c of [...this.world.children]) {

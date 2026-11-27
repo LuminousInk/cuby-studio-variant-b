@@ -65,3 +65,27 @@ Notes:
 - `f_outdoorChair` is a single chair (`..._chair_01` node) extracted from the 3-object set and recentered at the origin.
 - `f_books` floors at ~21k triangles (many small components); kept under the 1.2 MB budget.
 - Skipped `floorLamp`: no floor lamp model exists in the Poly Haven catalogue (only `industrial_pipe_lamp`, a table lamp).
+
+## Palisades terrain
+
+The terrain materials and scans below are CC0 1.0. New maps are generated with
+`fetch.mjs tex coastal_turf coastal_dry coastal_rock` and are at most 1024 px.
+The rock scans use `fetch.mjs models coastal_boulder coastal_outcrop` and
+`pack.mjs` for the same-origin glTF JSON and WebP files.
+
+| Key | Source | Use |
+|---|---|---|
+| `coastal_turf` | [ambientCG Grass 004](https://ambientcg.com/view?id=Grass004) | Irrigated turf, color and normal |
+| `coastal_dry` | [Poly Haven Grass Ground](https://polyhaven.com/a/grass_ground) | Dry grass and exposed thatch, color |
+| `coastal_rock` | [Poly Haven Rock 06](https://polyhaven.com/a/rock_06) | Striated sandstone on steep banks, color |
+| `coastal_boulder` | [Poly Haven Namaqualand Boulder 03](https://polyhaven.com/a/namaqualand_boulder_03) | 1,620 triangles, 185 KB packed |
+| `coastal_outcrop` | [Poly Haven Rock Face 02](https://polyhaven.com/a/rock_face_02) | 543 triangles, 235 KB packed |
+
+Reused surfaces are [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01),
+[Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01),
+[Dry River Pebbles](https://polyhaven.com/a/dry_river_pebbles),
+[Clean Pebbles](https://polyhaven.com/a/clean_pebbles),
+[Sandy Gravel](https://polyhaven.com/a/sandy_gravel),
+[Gravel Floor 02](https://polyhaven.com/a/gravel_floor_02),
+[Grey Stone Path](https://polyhaven.com/a/grey_stone_path),
+and [ambientCG Concrete 034](https://ambientcg.com/view?id=Concrete034).

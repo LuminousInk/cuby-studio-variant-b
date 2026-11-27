@@ -72,7 +72,7 @@ function bladeMaterial(mobile: boolean): THREE.MeshStandardMaterial {
     }
     sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= mix(vec3(0.38, 0.46, 0.2), vec3(1.0, 1.04, 0.66), vH);`)
+        diffuseColor.rgb *= mix(vec3(0.38, 0.46, 0.2), vec3(0.78, 0.90, 0.57), vH);`)
   }
   mat.customProgramCacheKey = () => mobile ? 'lawnBlades-mobile' : 'lawnBlades'
   return mat
@@ -151,16 +151,14 @@ export function buildLawn(o: LawnOpts): THREE.Group {
   return group
 }
 
-/**
- * Distance LOD: near chunks draw every clump, far ones a shrinking share (instances are in random placement order,
- * so drawing the first n thins a chunk evenly). The lawn texture carries the look at distance.
- */
-export function updateLawnLod(lawn: THREE.Object3D, eye: THREE.Vector3, near = 14, far = 45, minShare = 0.2): void {
+/** Thin and cull desktop grass in 3D so the aerial views rely on the texture. */
+export function updateLawnLod(lawn: THREE.Object3D, eye: THREE.Vector3): void {
   for (const c of lawn.children) {
     const im = c as THREE.InstancedMesh
     if (!im.isInstancedMesh || !im.boundingSphere || im.userData.full === undefined) continue
-    const d = Math.max(0, Math.hypot(im.boundingSphere.center.x - eye.x, im.boundingSphere.center.z - eye.z) - im.boundingSphere.radius * 0.5)
-    const share = d <= near ? 1 : d >= far ? minShare : 1 - (1 - minShare) * ((d - near) / (far - near))
-    im.count = Math.max(1, Math.round((im.userData.full as number) * share))
+    const d = Math.max(0, im.boundingSphere.center.distanceTo(eye) - im.boundingSphere.radius)
+    const share = 1 - THREE.MathUtils.smoothstep(d, 12, 25)
+    im.count = Math.round((im.userData.full as number) * share)
+    im.visible = im.count > 0
   }
 }
