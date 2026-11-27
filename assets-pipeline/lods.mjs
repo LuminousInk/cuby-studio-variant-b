@@ -21,7 +21,8 @@ for (const file of files) {
   const input = join(dir, file)
   const source = JSON.parse(await readFile(input, 'utf8'))
   const textureNames = new Map(await Promise.all(source.images.map(async ({ uri }) => [await readFile(join(dir, uri)).then((b) => b.toString('base64')), uri])))
-  for (const ratio of key === 'quiver_tree' ? [0.5, 0.15, 0.05] : [0.5, 0.15]) {
+  const ratios = key.startsWith('f_staging') ? [0.15] : key === 'quiver_tree' ? [0.5, 0.15, 0.05] : [0.5, 0.15]
+  for (const ratio of ratios) {
     const doc = await io.read(input)
     const result = { before: 0, after: 0 }
     for (const mesh of doc.getRoot().listMeshes()) {

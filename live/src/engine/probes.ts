@@ -17,8 +17,14 @@ export class RoomProbes {
   private mats: { m: THREE.MeshStandardMaterial; env: THREE.Texture | null; k: number }[] = []
   private applied: string | null = null
   private appliedEnv: THREE.Texture | null = null
+  private occupied: string | null = null
+  private nextFace = 0
   /** Currently occupied room, if any. */
-  current: string | null = null
+  get current(): string | null { return this.occupied }
+  set current(key: string | null) {
+    if (key !== this.occupied) this.nextFace = 0
+    this.occupied = key
+  }
   /** ambient strength of the captured room light */
   private intensity = 1.7
   private daylight = 0
@@ -29,9 +35,13 @@ export class RoomProbes {
     if (this.appliedEnv) this.applyIntensity()
   }
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, size: number) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, size: number, private readonly sliceCapture = false) {
     this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false })
     this.cam = new THREE.CubeCamera(0.05, 120, this.rt)
+    if (sliceCapture) {
+      this.cam.coordinateSystem = renderer.coordinateSystem
+      this.cam.updateCoordinateSystem()
+    }
     this.pmrem = new THREE.PMREMGenerator(renderer)
   }
 
@@ -45,6 +55,7 @@ export class RoomProbes {
   }
 
   invalidate(rooms: RoomInfo[]): void {
+    this.nextFace = 0
     this.rooms = new Map(rooms.map((room) => [RoomProbes.key(room), room]))
     this.stale = new Set(this.rooms.keys())
     for (const [key, target] of this.envs) {
@@ -59,12 +70,12 @@ export class RoomProbes {
   get currentPending(): boolean { return this.pending && this.current !== null && this.stale.has(this.current) }
   get active(): boolean { return this.appliedEnv !== null }
 
-  /** Capture up to `budget` rooms using the scene environment, with the occupied room first. */
+  /** Advance capture using the scene environment. Returns true when a room's map is ready. */
   step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
     if (!this.pending || budget < 1) return false
     const keys: string[] = []
     if (this.current !== null && this.stale.has(this.current)) keys.push(this.current)
-    if (!currentOnly) {
+    if (!currentOnly && !this.sliceCapture) {
       for (const key of this.stale) {
         if (keys.length >= budget) break
         if (key !== this.current) keys.push(key)
@@ -73,26 +84,40 @@ export class RoomProbes {
     if (!keys.length) return false
     const r = this.renderer
     const vis = hide.map((o) => o.visible)
-    const prev = { target: r.getRenderTarget(), tone: r.toneMapping, auto: r.shadowMap.autoUpdate, needs: r.shadowMap.needsUpdate }
+    const prev = {
+      target: r.getRenderTarget(), face: r.getActiveCubeFace(), mip: r.getActiveMipmapLevel(),
+      tone: r.toneMapping, auto: r.shadowMap.autoUpdate, needs: r.shadowMap.needsUpdate, xr: r.xr.enabled,
+    }
     const applied = this.applied
     this.restore()
     hide.forEach((o) => { o.visible = false })
     r.toneMapping = THREE.NoToneMapping
     r.shadowMap.autoUpdate = false
     r.shadowMap.needsUpdate = false
+    r.xr.enabled = false
     try {
       for (const key of keys) {
         const room = this.rooms.get(key)!
         this.cam.position.set(room.center[0], room.floorY + 1.3, room.center[1])
-        this.cam.update(r, scene)
+        if (!this.sliceCapture) this.cam.update(r, scene)
+        else if (this.nextFace < this.cam.children.length) {
+          // Leave the previous environment (or the sky fallback) active until every face is complete.
+          this.cam.updateMatrixWorld()
+          r.setRenderTarget(this.rt, this.nextFace)
+          r.render(scene, this.cam.children[this.nextFace] as THREE.Camera)
+          this.nextFace++
+          return false
+        }
         const env = this.pmrem.fromCubemap(this.rt.texture)
         this.envs.get(key)?.dispose()
         this.envs.set(key, env)
         this.stale.delete(key)
+        this.nextFace = 0
       }
     } finally {
-      r.setRenderTarget(prev.target)
+      r.setRenderTarget(prev.target, prev.face, prev.mip)
       r.toneMapping = prev.tone
+      r.xr.enabled = prev.xr
       r.shadowMap.autoUpdate = prev.auto
       r.shadowMap.needsUpdate = prev.needs
       hide.forEach((o, i) => { o.visible = vis[i] })

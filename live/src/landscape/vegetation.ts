@@ -71,6 +71,9 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
     : loaded
   const group = new THREE.Group()
   group.name = `scatter:${key}`
+  // Small bed scans often share just two materials across a dozen variant parts.
+  // Bake their placements together on low, keeping the authored variants and their textures.
+  const mergeBedPlants = mobile?.low && opts.variants && !opts.tree
   const names: string[] = opts.variants ? variantNames(root) : []
   if (rockSet) {
     root.traverse((node) => {
@@ -109,12 +112,9 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
       const pm = p.material as THREE.MeshStandardMaterial
       const mat = opts.grade ? gradedMaterial(pm, opts.grade) : p.material
-      const im = mobile
+      const im = mergeBedPlants ? null : mobile
         ? createInstanceBatch(geo, mat, b.list.length, mobile.renderer)
         : new THREE.InstancedMesh(geo, mat, b.list.length)
-      im.name = `${key}:${p.name}`
-      im.castShadow = opts.castShadow ?? true
-      im.receiveShadow = true
       b.list.forEach((pl, i) => {
         e.set(pl.tilt ?? 0, pl.rot, 0)
         q.setFromEuler(e)
@@ -122,8 +122,21 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
         else s.setScalar(pl.scale)
         t.set(pl.x, pl.y, pl.z)
         m4.compose(t, q, s).multiply(recentre).multiply(p.matrix)
-        im.setMatrixAt(i, m4)
+        if (im) im.setMatrixAt(i, m4)
+        else {
+          const mesh = new THREE.Mesh(geo, mat)
+          mesh.name = p.name
+          mesh.castShadow = opts.castShadow ?? true
+          mesh.receiveShadow = true
+          mesh.matrixAutoUpdate = false
+          mesh.matrix.copy(m4)
+          group.add(mesh)
+        }
       })
+      if (!im) continue
+      im.name = `${key}:${p.name}`
+      im.castShadow = opts.castShadow ?? true
+      im.receiveShadow = true
       if (isInstanceBatch(im)) {
         const lowerPart = lowerParts[partIndex]
         if (lowerPart?.name === p.name && lowerPart.matrix.equals(p.matrix)) {
@@ -143,7 +156,7 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       group.add(im)
     }
   }
-  return group
+  return mergeBedPlants ? batchByCluster(group, () => key, { decodeAssets: true }) : group
 }
 
 const reflectedRockGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
