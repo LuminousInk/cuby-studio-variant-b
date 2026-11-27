@@ -14,6 +14,7 @@ import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } fro
 import { buildHome, type BuiltHome } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
+import { exteriorForegrounds } from '../landscape/coastalSite'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms } from '../landscape/lawn'
@@ -350,7 +351,7 @@ export class Engine {
     this.buildLightPool()
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts)
+    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts, spec.views)
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
@@ -392,7 +393,12 @@ export class Engine {
     progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
-      const lawn = buildLawn({ ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius: 30, renderer: this.mobileRenderer })
+      const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(spec.views) : []
+      const radius = Math.max(30, ...foregrounds.map(([, b]) => Math.hypot(b[0] - centre[0], b[1] - centre[1]) + 9))
+      const lawn = buildLawn({
+        ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
+        renderer: this.mobileRenderer, compact: this.quality.tier === 'low',
+      })
       this.world.add(lawn)
       this.lawnObj = lawn
       this.lodEye.set(1e9, 0, 0)
@@ -404,6 +410,7 @@ export class Engine {
       const planting = {
         ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
+        exteriorViews: spec.views.filter((v) => v.mode === 'orbit'),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
       }
       const veg = await buildVegetation(spec.site, planting)
@@ -585,7 +592,10 @@ export class Engine {
   private disposeBatches(root: THREE.Object3D): void {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
-      if (mesh.isMesh && mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
+      if (mesh.isMesh && mesh.userData.ownsBatchGeometry) {
+        mesh.geometry.dispose()
+        if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
+      }
       if (!isInstanceBatch(o)) return
       if (!o.parent || !isInstanceBatch(o.parent)) o.dispose()
       o.geometry.dispose()

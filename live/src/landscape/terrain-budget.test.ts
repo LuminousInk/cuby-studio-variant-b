@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { FIXTURE_HOMES as HOMES } from '../test/fixtures'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
-import { makeGround, buildTerrain } from './terrain'
+import { makeGround, buildTerrain, oceanLevel } from './terrain'
+import { makeCoast } from './coastalSite'
 
 // Acceptance test for the adaptive terrain grid: far fewer triangles, identical detail around the house.
 describe('terrain budget', () => {
@@ -26,6 +27,21 @@ describe('terrain budget', () => {
   })
 
   for (const spec of HOMES) {
+    it(`${spec.id}: connects the beach and surf across the site`, () => {
+      const ground = makeGround(spec.site)
+      const coast = makeCoast(spec.site)
+      if (!coast) return
+      const sea = oceanLevel(spec.site)
+      for (const across of [-115, -50, -7, 0, 34, 88, 147]) {
+        const shore = coast.shore(across)
+        const at = (metresInland: number) => ground(...coast.point(across, shore - metresInland))
+        expect(at(-6)).toBeLessThan(sea - 0.4)
+        expect(at(0)).toBeCloseTo(sea, 5)
+        expect(at(10)).toBeCloseTo(sea + 0.91, 5)
+        expect(at(73) - at(63)).toBeGreaterThan(6)
+      }
+    })
+
     it(`${spec.id}: keeps near detail, follows the ground far out, uses <= 35% of the triangles`, () => {
       const ground = makeGround(spec.site)
       const home = buildHome(spec, lib, ground)

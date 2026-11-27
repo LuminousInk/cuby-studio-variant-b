@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { shorelineGLSL, type Coast } from './coastalSite'
 
 // A small periodic slope map. The second, rotated sample breaks up the repeating swell.
 function swellNormals(): THREE.DataTexture {
@@ -31,14 +32,14 @@ export class OceanMaterial extends THREE.ShaderMaterial {
   private readonly normals = swellNormals()
   readonly photoMaterial = new THREE.MeshStandardMaterial({ color: '#244b59', roughness: 0.19 })
 
-  constructor() {
+  constructor(coast: Coast | null = null, seaOrigin = 0) {
     super({
       name: 'ocean',
       vertexShader: /* glsl */ `
         varying vec3 vWorldPosition;
-        varying float vOffshore;
+        varying vec2 vCoast;
         void main() {
-          vOffshore = position.z;
+          vCoast = position.xz;
           vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
           gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPosition, 1.0);
         }
@@ -50,19 +51,25 @@ export class OceanMaterial extends THREE.ShaderMaterial {
         uniform vec3 sunIrradiance;
         uniform float time;
         uniform float marineHaze;
+        uniform float shoreBase;
+        uniform float phase;
+
+        float foamCrest(float d, float width, float aa) {
+          return 1.0 - smoothstep(width * 0.25, width + aa, abs(d));
+        }
         varying vec3 vWorldPosition;
-        varying float vOffshore;
+        varying vec2 vCoast;
 
         void main() {
           vec3 eye = cameraPosition - vWorldPosition;
           float distanceToEye = length(eye);
           vec3 V = eye / distanceToEye;
           vec2 p = vWorldPosition.xz * 0.0046;
-          vec2 phase = texture2D(swell, p * 0.31 + vec2(0.27, 0.09)).rg - 0.5;
-          vec2 longSwell = texture2D(swell, p + phase * 0.33 + time * vec2(0.008, -0.029)).rg * 2.0 - 1.0;
+          vec2 waveWarp = texture2D(swell, p * 0.31 + vec2(0.27, 0.09)).rg - 0.5;
+          vec2 longSwell = texture2D(swell, p + waveWarp * 0.33 + time * vec2(0.008, -0.029)).rg * 2.0 - 1.0;
           mat2 crossWind = mat2(0.8, -0.6, 0.6, 0.8);
           vec2 ripples = texture2D(swell, crossWind * p * 4.7 + time * vec2(0.036, -0.048)).rg * 2.0 - 1.0;
-          vec2 slope = 0.056 * longSwell + 0.027 * ripples;
+          vec2 slope = 0.112 * longSwell + 0.027 * ripples;
           vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
           float NoV = clamp(dot(N, V), 0.0, 1.0);
           float fresnel = 0.0204 + 0.9796 * pow(1.0 - NoV, 5.0);
@@ -71,15 +78,34 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           vec3 reflection = textureCube(sky, R).rgb;
           vec3 skyLight = textureCube(sky, vec3(0.0, 1.0, 0.0)).rgb;
           vec3 illumination = skyLight * 2.2 + sunIrradiance * 0.17 * max(sunDirection.y, 0.0);
-          float shallows = 1.0 - smoothstep(8.0, 75.0, vOffshore);
-          vec3 water = mix(vec3(0.022, 0.073, 0.089), vec3(0.065, 0.13, 0.136), shallows) * illumination;
+          ${coast ? `
+          float across = vCoast.x;
+          float offshore = vCoast.y - shoreBase - (${shorelineGLSL});` : 'float offshore = vCoast.y;'}
+          float shallows = 1.0 - smoothstep(1.0, 52.0, offshore);
+          vec3 water = mix(vec3(0.012, 0.056, 0.085), vec3(0.043, 0.159, 0.157), shallows) * illumination;
+          water *= 1.0 + 0.23 * longSwell.x + 0.09 * ripples.y;
           // GGX microfacets broaden the reflection of the finite sun into a glitter path.
           vec3 H = normalize(V + sunDirection);
           float NoH = max(dot(N, H), 0.0);
           float a2 = 0.0025;
           float d = 1.0 + NoH * NoH * (a2 - 1.0);
           float glitter = min(9.0, 0.038 * a2 / (d * d)) * smoothstep(0.0, 0.065, sunDirection.y);
-          vec3 color = mix(water, reflection, fresnel) + sunIrradiance * glitter;
+          vec3 color = mix(water, reflection, fresnel * 0.66) + sunIrradiance * glitter;
+          ${coast ? `
+          // Shoaling waves break in several staggered lines over the sand shelf.
+          float aa = clamp(fwidth(offshore) * 0.5, 0.05, 0.65);
+          vec2 foamNoise = texture2D(swell, vCoast * vec2(0.019, 0.056) + vec2(time * 0.018, 0.03)).rg;
+          float runup = 1.25 + 0.6 * sin(time * 0.55 + across * 0.081) + (foamNoise.r - 0.5) * 1.7;
+          float swellPhase = offshore + 0.85 * time + 2.4 * sin(across * 0.08) + 1.1 * sin(across * 0.31);
+          float breaker = mod(swellPhase + 5.0, 10.0) - 5.0;
+          float lace = smoothstep(0.39, 0.66, foamNoise.r * 0.8 + 0.28 * foamNoise.g);
+          float swash = foamCrest(offshore - runup, 1.35 + 1.2 * lace, aa);
+          float wrapping = foamCrest(breaker, 0.55 + 1.20 * lace, aa);
+          float breaking = smoothstep(0.43, 0.60, foamNoise.r + 0.045 * sin(across * 0.47));
+          float insideSurf = smoothstep(2.0, 6.0, offshore) * (1.0 - smoothstep(12.0, 31.0, offshore));
+          float backwash = (1.0 - smoothstep(1.2, 4.5, abs(offshore - runup))) * lace * 0.25;
+          float foam = clamp(swash * (0.47 + 0.45 * lace) + wrapping * breaking * insideSurf * 0.76 + backwash, 0.0, 0.91);
+          color = mix(color, illumination * vec3(0.60, 0.71, 0.71), foam);` : ''}
           // Coastal aerosol evens out the far water as the view approaches the horizon.
           vec3 horizon = textureCube(sky, vec3(-V.x, 0.009, -V.z)).rgb;
           color = mix(color, horizon, 1.0 - exp(-distanceToEye * marineHaze));
@@ -95,6 +121,8 @@ export class OceanMaterial extends THREE.ShaderMaterial {
         sunIrradiance: { value: new THREE.Color(0) },
         time: { value: 0 },
         marineHaze: { value: 0 },
+        phase: { value: coast?.phase ?? 0 },
+        shoreBase: { value: (coast?.shoreBase ?? seaOrigin) - seaOrigin },
       },
     })
     this.uniforms.swell.value = this.normals
