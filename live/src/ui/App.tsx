@@ -160,11 +160,21 @@ export function App() {
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
 
-  const closePanel = () => {
+  const closePanel = useCallback(() => {
     if (collectionOpen && !opener.current) opener.current = brandRef.current
     setPanel(null)
     setTimeOpen(false)
-  }
+  }, [collectionOpen])
+
+  // During tracing, a focused render control can disappear as the panel updates.
+  useEffect(() => {
+    if (panel !== 'photo') return
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) closePanel()
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [panel, closePanel])
 
   const togglePanel = (next: Panel, trigger: HTMLElement) => {
     if (panel === next) { closePanel(); return }
@@ -374,7 +384,7 @@ export function App() {
                 <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day">
                   {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
                 </button>
-                <button className="act" onClick={(e) => togglePanel('photo', e.currentTarget)} aria-expanded={panel === 'photo'} aria-haspopup="dialog" aria-label="Ray-traced photo"><IconCamera /></button>
+                <button className="act photo-btn" disabled={!ready || brochureBusy} onClick={(e) => togglePanel('photo', e.currentTarget)} aria-expanded={panel === 'photo'} aria-haspopup="dialog" aria-label="Ray-traced photo"><IconCamera /></button>
                 <button className="act edit-btn" onClick={(e) => { setEditorModel(false); togglePanel('edit', e.currentTarget) }} aria-expanded={panel === 'edit'} aria-haspopup="dialog" aria-label="Edit"><IconEdit /></button>
                 <button className="act brochure-btn" onClick={brochure} disabled={brochureBusy} aria-label="Download the brochure" aria-busy={brochureBusy}><IconBrochure /></button>
                 <button className="act" onClick={share} aria-label="Share"><IconShare /></button>
@@ -454,7 +464,7 @@ export function App() {
                       return engine.captureComparison(home.finishes)
                     }} />
                 )}
-                {panel === 'photo' && engineRef.current && <PhotoPanel key="photo" engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
+                {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
                 {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} />}
                 {timeOpen && (
                   <PanelSurface key="time" id="time-panel" className="timecard glass" label="Time of day" side="bottom">

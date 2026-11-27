@@ -9,7 +9,7 @@ import type { LightmapMesh } from './lightmapFormat'
 import { Post } from './post'
 import { LandscapeLights } from './landscapeLights'
 import type { Look } from './looks'
-import { pickQuality, type Quality } from './quality'
+import { isTouchDevice, pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForSky, lookFor, type TimeKey } from './sky'
 import { buildHome, type BuiltHome } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
@@ -25,7 +25,9 @@ import { expandInstanceBatch, isInstanceBatch } from './instances'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
-import type { PhotoRenderer } from './photo'
+import type { PhotoCamera, PhotoRenderer } from './photo'
+import { photoProfile } from './photoSettings'
+import type { PhotoSettings, PhotoShot } from './photoSettings'
 
 // three r187 rotates its PCF kernel per pixel with interleaved gradient noise (meant to be averaged by TAA); without
 // temporal accumulation that reads as speckled shadow edges and sun patches. Use a fixed tent-weighted 3x3 kernel.
@@ -100,6 +102,7 @@ export class Engine {
   events: EngineEvents = {}
   private disposed = false
   photo: PhotoRenderer | null = null
+  private photoRequest = 0
   /** Per-room light capture, sized by tier. */
   readonly probes: RoomProbes | null
   private lawnObj: THREE.Object3D | null = null
@@ -166,6 +169,7 @@ export class Engine {
   private onContextLost = (e: Event): void => {
     e.preventDefault()
     this.contextLost = true
+    this.stopPhoto()
     this.stopTour()
     this.events.onContextLost?.(true)
   }
@@ -183,7 +187,7 @@ export class Engine {
 
   // ------------------------------------------------------------------------------------------
   resize = (): void => {
-    if (this.capturing) return
+    if (this.capturing || this.photo?.active) return
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight
     const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr) * this.dprScale
     this.renderer.setPixelRatio(dpr)
@@ -232,8 +236,7 @@ export class Engine {
     const interiorWalk = this.indoors && this.nav.mode === 'walk'
     this.post.setInterior(interiorWalk)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
-    const indoorGain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.88, this.practicals)
-    const target = this.baseExposure * (interiorWalk ? indoorGain : 1)
+    const target = this.viewExposure(interiorWalk)
     const adaptation = target > this.exposureNow ? 2.2 : 4.5
     if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
     this.post.exposure.exposure = this.exposureNow
@@ -316,6 +319,7 @@ export class Engine {
 
   // ------------------------------------------------------------------------------------------
   async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}): Promise<void> {
+    this.stopPhoto()
     const token = ++this.loadToken
     const progress = (p: number, l: string) => { if (token === this.loadToken) this.events.onProgress?.(p, l) }
     progress(0.05, 'Preparing site')
@@ -649,6 +653,11 @@ export class Engine {
   private indoors = false
   setIndoors(v: boolean): void { this.indoors = v }
 
+  private viewExposure(interior: boolean): number {
+    const gain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.88, this.practicals)
+    return this.baseExposure * (interior ? gain : 1)
+  }
+
   /** Time of day in local civil hours. */
   hour = 17.5
 
@@ -936,6 +945,7 @@ export class Engine {
   async captureView(view: ViewSpec, width: number, height: number, opts: { frames?: number; timeout?: number } = {}): Promise<string> {
     if (this.capturing) throw new Error('A view capture is already in progress')
     this.stopTour()
+    this.stopPhoto()
     const target = opts.frames ?? 16
     const timeout = opts.timeout ?? 8000
     const before = this.nav.snapshot()
@@ -984,38 +994,89 @@ export class Engine {
     return v
   }
 
-  /** start progressive path tracing of the current view */
-  private photoRequest = 0
+  photoProfile() {
+    return photoProfile(isTouchDevice() && this.quality.tier === 'high' ? 'medium' : this.quality.tier)
+  }
 
-  async startPhoto(onProgress?: (p: number) => void): Promise<void> {
+  private photoCamera(view: ViewSpec | undefined, aspect: number, autofocus: boolean): PhotoCamera {
+    const camera = this.camera.clone()
+    const focusPoint = new THREE.Vector3()
+    if (view) {
+      camera.position.set(...view.pos)
+      focusPoint.set(...view.target)
+      camera.lookAt(focusPoint)
+      camera.fov = view.fov ?? 50
+      camera.zoom = 1
+    } else if (autofocus && this.nav.mode !== 'walk') {
+      focusPoint.copy(this.nav.snapshot().orbitTarget)
+    }
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const forward = camera.getWorldDirection(new THREE.Vector3())
+    let focus = focusPoint.sub(camera.position).dot(forward)
+    if (!view && autofocus && this.nav.mode === 'walk') {
+      const ray = new THREE.Raycaster(camera.position, forward, 0.65, 40)
+      const subject = ray.intersectObjects([this.home!.root, ...(this.furnitureRoot ? [this.furnitureRoot] : [])])
+        .find(({ object }) => (object as THREE.Mesh).material !== this.lib.m.glass)
+      focus = subject?.distance ?? 5
+    }
+    const interior = view ? view.mode === 'walk' : this.indoors && this.nav.mode === 'walk'
+    // Taper the diffuse fill and the indoor exposure compensation as the practicals come on.
+    const indoorCompensation = interior ? THREE.MathUtils.lerp(1.5, 1, this.practicals) : 1
+    const fill = interior ? THREE.MathUtils.lerp(0.85, 0.18, this.practicals) : 0
+    return { camera, focus: Math.max(0.65, focus), exposure: this.viewExposure(interior) * indoorCompensation, fill }
+  }
+
+  /** Build once for the requested shots, then progressively render the first camera. */
+  async startPhoto(shots: PhotoShot[], settings: PhotoSettings): Promise<PhotoRenderer | null> {
+    if (!shots.length || !this.home || this.capturing || this.contextLost || this.disposed || !this.renderer.extensions.has('EXT_color_buffer_float')) {
+      throw new Error('Photo mode is unavailable on this device or while the scene loads')
+    }
     this.stopTour()
     this.stopPhoto()
     const request = this.photoRequest
-    const mobile = this.quality.tier !== 'high'
+    const profile = this.photoProfile()
+    const edge = profile.resolutions.includes(settings.longEdge) ? settings.longEdge : profile.longEdge
+    const aspect = shots[0].view ? 1.5 : this.camera.aspect
+    const width = Math.max(1, Math.round(edge * Math.min(1, aspect)))
+    const height = Math.max(1, Math.round(edge / Math.max(1, aspect)))
+    const cameras = shots.map(({ view }) => this.photoCamera(view, width / height, settings.depthOfField))
     const { PhotoRenderer } = await import('./photo')
-    if (request !== this.photoRequest || this.disposed) return
+    // Let the preparation state paint before the CPU builds the BVH.
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    if (request !== this.photoRequest || this.capturing) return null
     if (this.hourChangedAt) this.updateSkyEnvironment()
-    const photo = new PhotoRenderer(this.renderer, this.scene, this.camera, this.atmosphere.reflection, {
-      scale: mobile ? 0.6 : 1, bounces: mobile ? 3 : 5, radius: mobile ? 30 : 55,
+    const photo = new PhotoRenderer(this.renderer, this.scene, this.atmosphere.photoSky, {
+      ...profile, shots: cameras, depthOfField: settings.depthOfField,
+      tiles: settings.tiles, look: this.post.lookLut, sun: this.sun,
+      visible: shots[0].view ? [this.home.roofs, this.home.ceilings] : [],
       glass: [this.lib.m.glass, this.lib.physicalGlass],
     })
     this.photo = photo
-    photo.setCamera(this.camera)
-    await photo.build(onProgress)
-    if (this.photo !== photo) return
-    this.renderer.toneMapping = THREE.AgXToneMapping
-    this.renderer.toneMappingExposure = this.exposureNow * 1.3 // traced shadows get no ambient fill
-    photo.active = true
+    try {
+      photo.build()
+      this.renderer.setPixelRatio(1)
+      this.renderer.setSize(width, height, false)
+      this.canvas.dataset.photoPreview = 'true'
+      photo.active = true
+      return photo
+    } catch (error) {
+      this.stopPhoto()
+      throw error
+    }
   }
 
   stopPhoto(): void {
     this.photoRequest++
     if (!this.photo) return
-    this.photo.active = false
+    const resize = this.photo.active
     this.photo.dispose()
     this.photo = null
-    this.renderer.toneMapping = THREE.NoToneMapping
-    this.renderer.toneMappingExposure = 1
+    delete this.canvas.dataset.photoPreview
+    if (resize && !this.disposed && !this.contextLost) this.resize()
+    this.post.accum?.reset()
+    this.stillFrames = 0
   }
 
   photoSamples(): number { return this.photo?.samples ?? 0 }
