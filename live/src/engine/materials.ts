@@ -125,6 +125,21 @@ function rng(seed: number): () => number {
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
 }
 
+/** Fine directional roughness shared by brushed brass and stainless steel. */
+function brushedMetalRoughness(): THREE.CanvasTexture {
+  return canvasTex(256, 256, (g) => {
+    const r = rng(7)
+    g.fillStyle = 'rgb(255,150,0)'
+    g.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 2400; i++) {
+      const roughness = 120 + Math.floor(r() * 70)
+      g.fillStyle = `rgba(255,${roughness},0,0.10)`
+      const x = r() * 256, y = r() * 256
+      g.fillRect(x, y, 1 + r() * 3, 8 + r() * 60)
+    }
+  }, false)
+}
+
 const sheetCache = new Map<string, TexSet>()
 
 /** Paint, normals and packed AO/roughness for roll-formed sheet or welded membrane. */
@@ -467,7 +482,7 @@ export class MaterialLibrary {
     // Pair neutral woven albedo with the linen's finer physical surface maps.
     m.linen = pbr('linen', { colorTexture: 'fabric_weave', color: '#f6f3ee', tile: 0.35, roughness: 1, normalScale: 0.32, aoIntensity: 0.22 })
     m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.62, normalScale: 0.66, aoIntensity: 0.55 })
-    const brushedRoughness = metalRoughTex()
+    const brushedRoughness = brushedMetalRoughness()
     m.brass = solid('#b08d57', 0.4, 1, { roughnessMap: brushedRoughness })
     m.chrome = solid('#d8dadc', 0.12, 1)
     m.blackMetal = solid('#151515', 0.45, 0.7)
