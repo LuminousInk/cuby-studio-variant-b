@@ -446,6 +446,14 @@ export class Engine {
     this.sun.target.position.copy(c)
     const cam = this.sun.shadow.camera
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r
+    if (this.quality.tier === 'low') {
+      // Use the full shadow map for the projected house and its near landscape.
+      cam.position.copy(this.sun.position)
+      cam.lookAt(c)
+      cam.updateMatrixWorld()
+      b.applyMatrix4(cam.matrixWorldInverse)
+      cam.left = b.min.x; cam.right = b.max.x; cam.bottom = b.min.y; cam.top = b.max.y
+    }
     cam.near = 0.5; cam.far = r * 4.5
     cam.updateProjectionMatrix()
     this.sun.shadow.needsUpdate = true
@@ -509,6 +517,9 @@ export class Engine {
     this.atmosphere.captureEnvironment()
     const env = new URLSearchParams(location.search).get('env')
     if (env !== null) this.scene.environmentIntensity = Number(env)
+    // three uses the scene's intensity for an inherited environment. The panes have their own coating.
+    this.lib.m.glass.envMap = this.scene.environment
+    this.lib.m.glass.envMapIntensity = this.scene.environmentIntensity * 1.28
     if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)
   }
 

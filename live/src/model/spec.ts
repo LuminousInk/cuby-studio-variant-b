@@ -127,6 +127,8 @@ export interface RoofSpec {
   thickness?: number
   /** fascia depth exposed at the edges */
   fascia?: number
+  /** Finish for a flat roof. Unspecified flat roofs use a welded membrane. */
+  flatSurface?: 'membrane' | 'gravel'
   soffit?: 'wood' | 'dark' | 'white'
   solar?: SolarSpec
   /** open-sided cover (porch) - no walls under it, posts carry it */

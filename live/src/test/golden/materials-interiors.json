@@ -49,6 +49,190 @@
      1
     ]
    },
+   "board": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "ffffff",
+    "emissive": "000000",
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.8,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.78,
+     0.78
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
+   "boardConcrete": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "ffffff",
+    "emissive": "000000",
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.6,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.8,
+     0.8
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
    "brass": {
     "type": "MeshStandardMaterial",
     "side": 0,
@@ -1274,7 +1458,7 @@
     }
    },
    "frame": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
@@ -1282,11 +1466,22 @@
     "custom": true,
     "color": "121314",
     "emissive": "000000",
-    "roughness": 0.38,
-    "metalness": 0.55,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.36,
+    "metalness": 0.38,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.24,
+    "clearcoatRoughness": 0.28,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -1328,14 +1523,14 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "eef3f2",
+    "color": "f1f6f5",
     "emissive": "000000",
     "sheenColor": "000000",
     "specularColor": "ffffff",
-    "attenuationColor": "cfe0dc",
-    "roughness": 0.015,
+    "attenuationColor": "e4eeeb",
+    "roughness": 0.044,
     "metalness": 0,
-    "envMapIntensity": 1.25,
+    "envMapIntensity": 1.65,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
     "transmission": 1,
@@ -1729,19 +1924,30 @@
     }
    },
    "metal": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 0.48,
-    "metalness": 0.55,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -1751,11 +1957,62 @@
      1,
      1
     ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
     "roughnessMap": {
      "src": "CanvasTexture:256",
      "repeat": [
-      1,
-      1
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
      ],
      "offset": [
       0,
@@ -1768,30 +2025,6 @@
       1000
      ]
     }
-   },
-   "metalSeam": {
-    "type": "MeshStandardMaterial",
-    "side": 0,
-    "transparent": false,
-    "opacity": 1,
-    "alphaTest": 0,
-    "custom": true,
-    "color": "2a2c2e",
-    "emissive": "000000",
-    "roughness": 0.62,
-    "metalness": 0.35,
-    "envMapIntensity": 1,
-    "emissiveIntensity": 1,
-    "aoMapIntensity": 1,
-    "polygonOffsetFactor": 0,
-    "flatShading": false,
-    "vertexColors": false,
-    "polygonOffset": false,
-    "depthWrite": true,
-    "normalScale": [
-     1,
-     1
-    ]
    },
    "mirror": {
     "type": "MeshStandardMaterial",
@@ -1818,33 +2051,44 @@
     ]
    },
    "panel": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "c4c0b8",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 1,
-    "metalness": 0,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.35,
-     0.35
+     1,
+     1
     ],
     "map": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -1858,10 +2102,10 @@
      ]
     },
     "normalMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -1875,10 +2119,10 @@
      ]
     },
     "roughnessMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -1892,10 +2136,10 @@
      ]
     },
     "aoMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -2074,19 +2318,30 @@
     ]
    },
    "roof": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 0.5,
-    "metalness": 0.6,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -2096,11 +2351,62 @@
      1,
      1
     ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
     "roughnessMap": {
      "src": "CanvasTexture:256",
      "repeat": [
-      1,
-      1
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
      ],
      "offset": [
       0,
@@ -2114,17 +2420,109 @@
      ]
     }
    },
-   "roofSeam": {
+   "roofGravel": {
     "type": "MeshStandardMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "d6d0c4",
     "emissive": "000000",
-    "roughness": 0.42,
-    "metalness": 0.65,
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.5,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.56,
+     0.56
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
+   "roofMembrane": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "93918a",
+    "emissive": "000000",
+    "roughness": 0.94,
+    "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
@@ -2136,7 +2534,75 @@
     "normalScale": [
      1,
      1
-    ]
+    ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
    },
    "rug": {
     "type": "MeshStandardMaterial",
@@ -2243,21 +2709,21 @@
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 1,
+    "aoMapIntensity": 0.8,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     1.1,
-     1.1
+     0.9,
+     0.9
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2273,8 +2739,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2290,8 +2756,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2307,8 +2773,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2342,14 +2808,14 @@
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.8,
-     0.8
+     0.65,
+     0.65
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2365,8 +2831,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2382,8 +2848,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2399,8 +2865,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -2711,21 +3177,21 @@
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 0.7,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     1,
-     1
+     0.55,
+     0.55
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -2741,8 +3207,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -2758,8 +3224,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -2775,8 +3241,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -2799,25 +3265,25 @@
     "custom": true,
     "color": "ebe7dd",
     "emissive": "000000",
-    "roughness": 1,
+    "roughness": 0.97,
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 0.45,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.6,
-     0.6
+     0.45,
+     0.45
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -2833,8 +3299,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -2850,8 +3316,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -2867,8 +3333,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -3747,14 +4213,14 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "eef3f2",
+    "color": "f1f6f5",
     "emissive": "000000",
     "sheenColor": "000000",
     "specularColor": "ffffff",
-    "attenuationColor": "cfe0dc",
-    "roughness": 0.015,
+    "attenuationColor": "e4eeeb",
+    "roughness": 0.044,
     "metalness": 0,
-    "envMapIntensity": 1.25,
+    "envMapIntensity": 1.65,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
     "transmission": 1,
@@ -4706,6 +5172,190 @@
      1,
      1
     ]
+   },
+   "board": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "ffffff",
+    "emissive": "000000",
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.8,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.78,
+     0.78
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
+   "boardConcrete": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "ffffff",
+    "emissive": "000000",
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.6,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.8,
+     0.8
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
    },
    "brass": {
     "type": "MeshStandardMaterial",
@@ -5932,7 +6582,7 @@
     }
    },
    "frame": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
@@ -5940,11 +6590,22 @@
     "custom": true,
     "color": "121314",
     "emissive": "000000",
-    "roughness": 0.38,
-    "metalness": 0.55,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.36,
+    "metalness": 0.38,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.24,
+    "clearcoatRoughness": 0.28,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -5986,14 +6647,14 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "eef3f2",
+    "color": "f1f6f5",
     "emissive": "000000",
     "sheenColor": "000000",
     "specularColor": "ffffff",
-    "attenuationColor": "cfe0dc",
-    "roughness": 0.015,
+    "attenuationColor": "e4eeeb",
+    "roughness": 0.044,
     "metalness": 0,
-    "envMapIntensity": 1.25,
+    "envMapIntensity": 1.65,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
     "transmission": 1,
@@ -6387,19 +7048,30 @@
     }
    },
    "metal": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 0.48,
-    "metalness": 0.55,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -6409,11 +7081,62 @@
      1,
      1
     ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
     "roughnessMap": {
      "src": "CanvasTexture:256",
      "repeat": [
-      1,
-      1
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
      ],
      "offset": [
       0,
@@ -6426,30 +7149,6 @@
       1000
      ]
     }
-   },
-   "metalSeam": {
-    "type": "MeshStandardMaterial",
-    "side": 0,
-    "transparent": false,
-    "opacity": 1,
-    "alphaTest": 0,
-    "custom": true,
-    "color": "2a2c2e",
-    "emissive": "000000",
-    "roughness": 0.62,
-    "metalness": 0.35,
-    "envMapIntensity": 1,
-    "emissiveIntensity": 1,
-    "aoMapIntensity": 1,
-    "polygonOffsetFactor": 0,
-    "flatShading": false,
-    "vertexColors": false,
-    "polygonOffset": false,
-    "depthWrite": true,
-    "normalScale": [
-     1,
-     1
-    ]
    },
    "mirror": {
     "type": "MeshStandardMaterial",
@@ -6476,33 +7175,44 @@
     ]
    },
    "panel": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "c4c0b8",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 1,
-    "metalness": 0,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.35,
-     0.35
+     1,
+     1
     ],
     "map": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -6516,10 +7226,10 @@
      ]
     },
     "normalMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -6533,10 +7243,10 @@
      ]
     },
     "roughnessMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -6550,10 +7260,10 @@
      ]
     },
     "aoMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -6732,19 +7442,30 @@
     ]
    },
    "roof": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 0.5,
-    "metalness": 0.6,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -6754,11 +7475,62 @@
      1,
      1
     ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
     "roughnessMap": {
      "src": "CanvasTexture:256",
      "repeat": [
-      1,
-      1
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
      ],
      "offset": [
       0,
@@ -6772,17 +7544,109 @@
      ]
     }
    },
-   "roofSeam": {
+   "roofGravel": {
     "type": "MeshStandardMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "d6d0c4",
     "emissive": "000000",
-    "roughness": 0.42,
-    "metalness": 0.65,
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.5,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.56,
+     0.56
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
+   "roofMembrane": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "93918a",
+    "emissive": "000000",
+    "roughness": 0.94,
+    "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
@@ -6794,7 +7658,75 @@
     "normalScale": [
      1,
      1
-    ]
+    ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
    },
    "rug": {
     "type": "MeshStandardMaterial",
@@ -6901,21 +7833,21 @@
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 1,
+    "aoMapIntensity": 0.8,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     1.1,
-     1.1
+     0.9,
+     0.9
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -6931,8 +7863,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -6948,8 +7880,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -6965,8 +7897,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -7000,14 +7932,14 @@
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.8,
-     0.8
+     0.65,
+     0.65
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -7023,8 +7955,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -7040,8 +7972,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -7057,8 +7989,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -7369,21 +8301,21 @@
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 0.7,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     1,
-     1
+     0.55,
+     0.55
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -7399,8 +8331,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -7416,8 +8348,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -7433,8 +8365,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -7457,25 +8389,25 @@
     "custom": true,
     "color": "ebe7dd",
     "emissive": "000000",
-    "roughness": 1,
+    "roughness": 0.97,
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 0.45,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.6,
-     0.6
+     0.45,
+     0.45
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -7491,8 +8423,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -7508,8 +8440,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -7525,8 +8457,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -8405,14 +9337,14 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "eef3f2",
+    "color": "f1f6f5",
     "emissive": "000000",
     "sheenColor": "000000",
     "specularColor": "ffffff",
-    "attenuationColor": "cfe0dc",
-    "roughness": 0.015,
+    "attenuationColor": "e4eeeb",
+    "roughness": 0.044,
     "metalness": 0,
-    "envMapIntensity": 1.25,
+    "envMapIntensity": 1.65,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
     "transmission": 1,
@@ -9364,6 +10296,190 @@
      1,
      1
     ]
+   },
+   "board": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "ffffff",
+    "emissive": "000000",
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.8,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.78,
+     0.78
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.625,
+      0.625
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
+   "boardConcrete": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "ffffff",
+    "emissive": "000000",
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.6,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.8,
+     0.8
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      0.5556,
+      0.5556
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 1.5708,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
    },
    "brass": {
     "type": "MeshStandardMaterial",
@@ -10590,7 +11706,7 @@
     }
    },
    "frame": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
@@ -10598,11 +11714,22 @@
     "custom": true,
     "color": "121314",
     "emissive": "000000",
-    "roughness": 0.38,
-    "metalness": 0.55,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.36,
+    "metalness": 0.38,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.24,
+    "clearcoatRoughness": 0.28,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -10644,14 +11771,14 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "eef3f2",
+    "color": "f1f6f5",
     "emissive": "000000",
     "sheenColor": "000000",
     "specularColor": "ffffff",
-    "attenuationColor": "cfe0dc",
-    "roughness": 0.015,
+    "attenuationColor": "e4eeeb",
+    "roughness": 0.044,
     "metalness": 0,
-    "envMapIntensity": 1.25,
+    "envMapIntensity": 1.65,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
     "transmission": 1,
@@ -11045,19 +12172,30 @@
     }
    },
    "metal": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 0.48,
-    "metalness": 0.55,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -11067,11 +12205,62 @@
      1,
      1
     ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
     "roughnessMap": {
      "src": "CanvasTexture:256",
      "repeat": [
-      1,
-      1
+      0.5952,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5952,
+      0.1667
      ],
      "offset": [
       0,
@@ -11084,30 +12273,6 @@
       1000
      ]
     }
-   },
-   "metalSeam": {
-    "type": "MeshStandardMaterial",
-    "side": 0,
-    "transparent": false,
-    "opacity": 1,
-    "alphaTest": 0,
-    "custom": true,
-    "color": "2a2c2e",
-    "emissive": "000000",
-    "roughness": 0.62,
-    "metalness": 0.35,
-    "envMapIntensity": 1,
-    "emissiveIntensity": 1,
-    "aoMapIntensity": 1,
-    "polygonOffsetFactor": 0,
-    "flatShading": false,
-    "vertexColors": false,
-    "polygonOffset": false,
-    "depthWrite": true,
-    "normalScale": [
-     1,
-     1
-    ]
    },
    "mirror": {
     "type": "MeshStandardMaterial",
@@ -11134,33 +12299,44 @@
     ]
    },
    "panel": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "c4c0b8",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 1,
-    "metalness": 0,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.35,
-     0.35
+     1,
+     1
     ],
     "map": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -11174,10 +12350,10 @@
      ]
     },
     "normalMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -11191,10 +12367,10 @@
      ]
     },
     "roughnessMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -11208,10 +12384,10 @@
      ]
     },
     "aoMap": {
-     "src": "Texture:0",
+     "src": "CanvasTexture:256",
      "repeat": [
-      0.3333,
-      0.3333
+      0.2604,
+      0.1667
      ],
      "offset": [
       0,
@@ -11390,19 +12566,30 @@
     ]
    },
    "roof": {
-    "type": "MeshStandardMaterial",
+    "type": "MeshPhysicalMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "343638",
     "emissive": "000000",
-    "roughness": 0.5,
-    "metalness": 0.6,
+    "sheenColor": "000000",
+    "specularColor": "ffffff",
+    "attenuationColor": "ffffff",
+    "roughness": 0.49,
+    "metalness": 0.42,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
+    "transmission": 0,
+    "thickness": 0,
+    "ior": 1.5,
+    "clearcoat": 0.16,
+    "clearcoatRoughness": 0.42,
+    "sheen": 0,
+    "sheenRoughness": 1,
+    "specularIntensity": 1,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
@@ -11412,11 +12599,62 @@
      1,
      1
     ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
     "roughnessMap": {
      "src": "CanvasTexture:256",
      "repeat": [
-      1,
-      1
+      0.5435,
+      0.1667
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.5435,
+      0.1667
      ],
      "offset": [
       0,
@@ -11430,17 +12668,109 @@
      ]
     }
    },
-   "roofSeam": {
+   "roofGravel": {
     "type": "MeshStandardMaterial",
     "side": 0,
     "transparent": false,
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "2a2c2e",
+    "color": "d6d0c4",
     "emissive": "000000",
-    "roughness": 0.42,
-    "metalness": 0.65,
+    "roughness": 1,
+    "metalness": 0,
+    "envMapIntensity": 1,
+    "emissiveIntensity": 1,
+    "aoMapIntensity": 0.5,
+    "polygonOffsetFactor": 0,
+    "flatShading": false,
+    "vertexColors": false,
+    "polygonOffset": false,
+    "depthWrite": true,
+    "normalScale": [
+     0.56,
+     0.56
+    ],
+    "map": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "Texture:0",
+     "repeat": [
+      1.3333,
+      1.3333
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
+   },
+   "roofMembrane": {
+    "type": "MeshStandardMaterial",
+    "side": 0,
+    "transparent": false,
+    "opacity": 1,
+    "alphaTest": 0,
+    "custom": true,
+    "color": "93918a",
+    "emissive": "000000",
+    "roughness": 0.94,
+    "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
@@ -11452,7 +12782,75 @@
     "normalScale": [
      1,
      1
-    ]
+    ],
+    "map": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "srgb",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "normalMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "roughnessMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    },
+    "aoMap": {
+     "src": "CanvasTexture:256",
+     "repeat": [
+      0.3289,
+      0.2
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "rot": 0,
+     "cs": "",
+     "wrap": [
+      1000,
+      1000
+     ]
+    }
    },
    "rug": {
     "type": "MeshStandardMaterial",
@@ -11559,21 +12957,21 @@
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 1,
+    "aoMapIntensity": 0.8,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     1.1,
-     1.1
+     0.9,
+     0.9
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11589,8 +12987,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11606,8 +13004,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11623,8 +13021,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5,
-      0.5
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11658,14 +13056,14 @@
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.8,
-     0.8
+     0.65,
+     0.65
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11681,8 +13079,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11698,8 +13096,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -11715,8 +13113,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4167,
-      0.4167
+      0.9091,
+      0.9091
      ],
      "offset": [
       0,
@@ -12027,21 +13425,21 @@
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 0.7,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     1,
-     1
+     0.55,
+     0.55
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -12057,8 +13455,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -12074,8 +13472,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -12091,8 +13489,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.5556,
-      0.5556
+      0.5,
+      0.5
      ],
      "offset": [
       0,
@@ -12115,25 +13513,25 @@
     "custom": true,
     "color": "ebe7dd",
     "emissive": "000000",
-    "roughness": 1,
+    "roughness": 0.97,
     "metalness": 0,
     "envMapIntensity": 1,
     "emissiveIntensity": 1,
-    "aoMapIntensity": 0.8,
+    "aoMapIntensity": 0.45,
     "polygonOffsetFactor": 0,
     "flatShading": false,
     "vertexColors": false,
     "polygonOffset": false,
     "depthWrite": true,
     "normalScale": [
-     0.6,
-     0.6
+     0.45,
+     0.45
     ],
     "map": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -12149,8 +13547,8 @@
     "normalMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -12166,8 +13564,8 @@
     "roughnessMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -12183,8 +13581,8 @@
     "aoMap": {
      "src": "Texture:0",
      "repeat": [
-      0.4,
-      0.4
+      0.5556,
+      0.5556
      ],
      "offset": [
       0,
@@ -13063,14 +14461,14 @@
     "opacity": 1,
     "alphaTest": 0,
     "custom": true,
-    "color": "eef3f2",
+    "color": "f1f6f5",
     "emissive": "000000",
     "sheenColor": "000000",
     "specularColor": "ffffff",
-    "attenuationColor": "cfe0dc",
-    "roughness": 0.015,
+    "attenuationColor": "e4eeeb",
+    "roughness": 0.044,
     "metalness": 0,
-    "envMapIntensity": 1.25,
+    "envMapIntensity": 1.65,
     "emissiveIntensity": 1,
     "aoMapIntensity": 1,
     "transmission": 1,

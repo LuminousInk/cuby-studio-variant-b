@@ -1,7 +1,7 @@
 {
  "house": {
-  "meshes": 27,
-  "instances": 27,
+  "meshes": 26,
+  "instances": 26,
   "byMat": {
    "baseboard": {
     "meshes": 1,
@@ -13,7 +13,7 @@
     "meshes": 1,
     "tris": 360,
     "verts": 720,
-    "checksum": 2034.7820000000002
+    "checksum": 2029.438
    },
    "ceiling": {
     "meshes": 1,
@@ -29,15 +29,15 @@
    },
    "door": {
     "meshes": 1,
-    "tris": 96,
-    "verts": 192,
-    "checksum": 575.202
+    "tris": 204,
+    "verts": 408,
+    "checksum": 1066.727
    },
    "fascia": {
     "meshes": 2,
-    "tris": 90,
-    "verts": 180,
-    "checksum": 1480.617
+    "tris": 178,
+    "verts": 356,
+    "checksum": 2719.654
    },
    "floorTile": {
     "meshes": 1,
@@ -59,15 +59,15 @@
    },
    "frame": {
     "meshes": 1,
-    "tris": 1152,
-    "verts": 2304,
-    "checksum": 11892.427
+    "tris": 2380,
+    "verts": 4080,
+    "checksum": 20920.905
    },
    "glass": {
     "meshes": 1,
-    "tris": 54,
-    "verts": 108,
-    "checksum": 607.638
+    "tris": 48,
+    "verts": 96,
+    "checksum": 579.2040000000001
    },
    "glow": {
     "meshes": 1,
@@ -77,21 +77,15 @@
    },
    "gutter": {
     "meshes": 1,
-    "tris": 432,
-    "verts": 864,
-    "checksum": 3596.315
+    "tris": 528,
+    "verts": 1008,
+    "checksum": 4562.252
    },
    "metal": {
     "meshes": 1,
     "tris": 164,
     "verts": 238,
     "checksum": 1541.932
-   },
-   "metalSeam": {
-    "meshes": 1,
-    "tris": 2184,
-    "verts": 4368,
-    "checksum": 31461.593
    },
    "pavers": {
     "meshes": 1,
@@ -117,12 +111,6 @@
     "verts": 24,
     "checksum": 183.233
    },
-   "roofSeam": {
-    "meshes": 1,
-    "tris": 1416,
-    "verts": 2832,
-    "checksum": 21619.169
-   },
    "siding": {
     "meshes": 1,
     "tris": 20,
@@ -147,18 +135,24 @@
     "verts": 672,
     "checksum": 5707.744
    },
+   "trim": {
+    "meshes": 1,
+    "tris": 346,
+    "verts": 692,
+    "checksum": 3322.449
+   },
    "wallInt": {
     "meshes": 1,
     "tris": 494,
     "verts": 812,
-    "checksum": 3893.868
+    "checksum": 3893.523
    }
   },
   "bounds": [
    -15.1195,
    -0.4,
    -6.085,
-   15.595,
+   15.590000000000002,
    6.8251,
    6.7
   ]
