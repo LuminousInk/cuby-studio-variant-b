@@ -1,5 +1,6 @@
 import type { Finishes, HomeSpec } from '../model/spec'
 import { HOUR_MAX, HOUR_MIN, hourForSky } from '../engine/sky'
+import { LOOKS, type Look } from '../engine/looks'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
 
 export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro'
@@ -9,6 +10,7 @@ export interface AppState {
   finishes: Finishes
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
+  look: Look
   viewId: string | null
 }
 
@@ -25,15 +27,16 @@ export const OPTIONS: Record<keyof Finishes, string[]> = {
   interior: Object.keys(INTERIOR_PALETTES),
 }
 
-/** plain, artifact-safe share code: #cuby-<home>-<finish digits base36>-<h + hour in base-36 5-min steps>-<view> */
+/** Plain share code with an optional color look after the tilde. */
 export function encodeState(s: AppState): string {
   const digits = FINISH_KEYS.map((k) => Math.max(0, OPTIONS[k].indexOf(s.finishes[k] as string)).toString(36)).join('')
   const hour = 'h' + Math.round(s.hour * 12).toString(36)
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}`
+  const look = s.look === 'Natural' ? '' : '~' + s.look.toLowerCase()
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const c = code.replace(/^#/, '')
+  const [c, lookId] = code.replace(/^#/, '').split('~', 2)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
   // home ids contain dashes: match the longest known id prefix
@@ -48,7 +51,8 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     const v = OPTIONS[k][parseInt(d, 36)]
     if (v) (finishes as Record<string, string>)[k] = v
   })
-  return { homeId: home.id, finishes, hour: decodeHour(rest[1] ?? '', home), viewId: rest.slice(2).join('-') || null }
+  const look = LOOKS.find((value) => value.toLowerCase() === lookId) ?? 'Natural'
+  return { homeId: home.id, finishes, hour: decodeHour(rest[1] ?? '', home), look, viewId: rest.slice(2).join('-') || null }
 }
 
 /** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */

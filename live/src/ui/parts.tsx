@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { HOMES } from '../model/homes'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
+import { LOOKS, type Look } from '../engine/looks'
 import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS } from './state'
 import { IconClose } from './icons'
 
@@ -33,13 +34,15 @@ export function TimeControl({ hour, golden, onHour }: { hour: number; golden: nu
   )
 }
 
-export function DesignDrawer({ home, finishes, hour, golden, onSetFinish, onHour, onClose }: {
+export function DesignDrawer({ home, finishes, hour, golden, look, onSetFinish, onHour, onLook, onClose }: {
   home: HomeSpec
   finishes: Finishes
   hour: number
   golden: number
+  look: Look
   onSetFinish: (k: keyof Finishes, v: string) => void
   onHour: HourFn
+  onLook: (look: Look) => void
   onClose: () => void
 }) {
   return (
@@ -49,6 +52,14 @@ export function DesignDrawer({ home, finishes, hour, golden, onSetFinish, onHour
         <div className="group">
           <div className="group-title">Light</div>
           <TimeControl hour={hour} golden={golden} onHour={onHour} />
+        </div>
+        <div className="group">
+          <div id="design-look" className="group-title">Look</div>
+          <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
+            {LOOKS.map((value) => (
+              <button key={value} className={look === value ? 'on' : ''} aria-pressed={look === value} onClick={() => onLook(value)}>{value}</button>
+            ))}
+          </div>
         </div>
         {home.finishOptions.map((k) => (
           <div className="group" key={k}>
