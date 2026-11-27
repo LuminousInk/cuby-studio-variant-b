@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { decodeAtmosphereLookup, hourForElevation, siteFrame, solarDirection, solarElevation } from './sky'
+import { marineStrength } from './weather'
 
 describe('Pacific Palisades sun', () => {
   it('follows the real September solar arc in local daylight time', () => {
@@ -21,6 +22,16 @@ describe('Pacific Palisades sun', () => {
     expect(frame.determinant()).toBeCloseTo(1)
     expect(THREE.MathUtils.radToDeg(Math.atan2(direction.x, direction.z))).toBeCloseTo(azimuth, 2)
     expect(THREE.MathUtils.radToDeg(Math.asin(direction.y))).toBeCloseTo(elevation, 2)
+  })
+})
+
+describe('Pacific Palisades marine layer', () => {
+  it('fades through the morning and clears by 11:00', () => {
+    expect(marineStrength(7)).toBe(1)
+    expect(marineStrength(9)).toBeGreaterThan(0)
+    expect(marineStrength(9)).toBeLessThan(1)
+    expect(marineStrength(11)).toBe(0)
+    expect(marineStrength(20)).toBe(0)
   })
 })
 

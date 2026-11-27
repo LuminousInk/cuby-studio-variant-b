@@ -20,9 +20,8 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
   readonly weatherVisible = new THREE.Uniform(1)
   readonly weatherSheet = new THREE.Uniform(1)
 
-  constructor(camera: THREE.PerspectiveCamera, weather: SkyWeather, marineOnTerrain: boolean) {
+  constructor(camera: THREE.PerspectiveCamera, weather: SkyWeather) {
     super(camera, { correctGeometricError: false, moon: false })
-    if (marineOnTerrain) this.defines.set('MARINE_ON_TERRAIN', '1')
     const uniforms = this.uniforms as Map<string, THREE.Uniform>
     for (const [key, uniform] of Object.entries(weather.uniforms)) uniforms.set(key, uniform)
     uniforms.set('weatherVisible', this.weatherVisible)
@@ -74,12 +73,10 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
     ).replace(
       '  #endif // HAS_OVERLAY\n}',
       `  #endif // HAS_OVERLAY
-      #ifdef MARINE_ON_TERRAIN
       if (weatherVisible > 0.0 && weatherMarine > 0.0) {
         vec3 eye = inverseViewMatrix[3].xyz;
         outputColor.rgb = marineClouds(outputColor.rgb, eye, weatherToWorld * rayDirection, length(worldPosition - eye));
       }
-      #endif
     }`,
     ))
   }
@@ -276,7 +273,7 @@ export class Post {
     this.grade = new LUT3DEffect(this.looks[0])
     this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.32, offset: 0.32 })
     this.weather = q.aerialPerspective ? new SkyWeather() : null
-    this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather, q.tier === 'high') : null
+    this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather) : null
     this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial) : null
     const effects: Effect[] = []
     if (this.bloom) effects.push(this.bloom)

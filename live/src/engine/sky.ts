@@ -102,6 +102,12 @@ function makeSky(sun: boolean): SkyMaterial {
   return material
 }
 
+function makeSkyCube(size: number): THREE.WebGLCubeRenderTarget {
+  return new THREE.WebGLCubeRenderTarget(size, {
+    type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false,
+  })
+}
+
 async function loadLookup(): Promise<PrecomputedTextures> {
   const response = await fetch(assetUrl('atmosphere/lookup.bin'))
   if (!response.ok) throw new Error(`Atmosphere lookup: ${response.status}`)
@@ -160,7 +166,9 @@ export class Atmosphere {
   private readonly skyGeometry = new THREE.PlaneGeometry(2, 2)
   private readonly skyMesh = new THREE.Mesh(this.skyGeometry, this.sky)
   private readonly captureScene = new THREE.Scene()
+  private readonly captureFair = new THREE.Uniform(0)
   private readonly skyCube: THREE.WebGLCubeRenderTarget
+  private clearSkyCube: THREE.WebGLCubeRenderTarget | null = null
   private readonly cubeCamera: THREE.CubeCamera
   private readonly pmrem: THREE.PMREMGenerator
   private environment: ReturnType<THREE.PMREMGenerator['fromCubemap']> | null = null
@@ -189,20 +197,18 @@ export class Atmosphere {
     capture.frustumCulled = false
     this.captureScene.add(capture)
     if (weather) {
-      // A sunless, single-sheet approximation also gives the ocean and the photo renderer a cloudy sky probe.
+      // Capture fair clouds for lighting and reflections. The marine bank depends on the viewer's position.
       Object.assign(this.ambientSky.uniforms, weather.uniforms)
+      this.ambientSky.uniforms.weatherFair = this.captureFair
       this.ambientSky.fragmentShader = this.ambientSky.fragmentShader.replace(
         'void main() {', `${weatherGLSL}\nvoid main() {`,
       ).replace('  outputColor.a = 1.0;', `
         vec3 weatherRay = weatherToWorld * rayDirection;
         outputColor.rgb = fairClouds(outputColor.rgb, vec3(0.0), weatherRay);
-        outputColor.rgb = marineClouds(outputColor.rgb, vec3(0.0), weatherRay, 45000.0);
         outputColor.a = 1.0;`,
       )
     }
-    this.skyCube = new THREE.WebGLCubeRenderTarget(probeSize, {
-      type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false,
-    })
+    this.skyCube = makeSkyCube(probeSize)
     this.cubeCamera = new THREE.CubeCamera(0.1, 100, this.skyCube)
     this.pmrem = new THREE.PMREMGenerator(renderer)
     this.starMaterial.depthWrite = false
@@ -279,15 +285,33 @@ export class Atmosphere {
   }
 
   /** Sun disk excluded from the probe since direct irradiance is evaluated by the directional light. */
-  captureEnvironment(intensity = 2.1): void {
+  captureEnvironment(intensity = 2.1, ocean = false): void {
     if (!this.textures || this.disposed) return
+    const cloudCover = this.weather?.uniforms.weatherFair.value ?? 0
+    this.captureFair.value = cloudCover
     this.cubeCamera.update(this.renderer, this.captureScene)
+    if (ocean && cloudCover > 0) {
+      // Retain the underlying sky color for the water's reflection and horizon fog.
+      this.clearSkyCube ??= makeSkyCube(this.skyCube.width)
+      this.cubeCamera.renderTarget = this.clearSkyCube
+      this.captureFair.value = 0
+      try {
+        this.cubeCamera.update(this.renderer, this.captureScene)
+      } finally {
+        this.captureFair.value = cloudCover
+        this.cubeCamera.renderTarget = this.skyCube
+      }
+    }
     this.environment = this.pmrem.fromCubemap(this.skyCube.texture, this.environment)
     this.scene.environment = this.environment.texture
     this.scene.environmentIntensity = intensity
   }
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }
+  get clearReflection(): THREE.CubeTexture {
+    return (this.captureFair.value > 0 ? this.clearSkyCube?.texture : null) ?? this.reflection
+  }
+  get filteredReflection(): THREE.CubeTexture | null { return this.environment?.texture ?? null }
 
   /** Photo lighting uses the same scene-linear atmosphere, with a finite disk for direct sunlight. */
   get photoSky() {
@@ -309,6 +333,7 @@ export class Atmosphere {
     this.ambientSky.dispose()
     this.pmrem.dispose()
     this.environment?.dispose()
+    this.clearSkyCube?.dispose()
     this.skyCube.dispose()
     if (this.textures) for (const texture of Object.values(this.textures)) texture?.dispose()
   }
