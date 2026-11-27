@@ -1517,9 +1517,9 @@
    "custom": true,
    "color": "3c4044",
    "emissive": "000000",
-   "roughness": 0.45,
-   "metalness": 0.429,
-   "envMapIntensity": 1,
+   "roughness": 0.62,
+   "metalness": 0.12,
+   "envMapIntensity": 0.55,
    "emissiveIntensity": 1,
    "aoMapIntensity": 1,
    "polygonOffsetFactor": 0,
@@ -2019,15 +2019,15 @@
    "sheenColor": "000000",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
-   "roughness": 0.45,
-   "metalness": 0.429,
-   "envMapIntensity": 1,
+   "roughness": 0.62,
+   "metalness": 0.12,
+   "envMapIntensity": 0.55,
    "emissiveIntensity": 1,
    "aoMapIntensity": 1,
    "transmission": 0,
    "thickness": 0,
    "ior": 1.5,
-   "clearcoat": 0.16,
+   "clearcoat": 0,
    "clearcoatRoughness": 0.42,
    "sheen": 0,
    "sheenRoughness": 1,
@@ -2059,23 +2059,6 @@
     ]
    },
    "normalMap": {
-    "src": "CanvasTexture:256",
-    "repeat": [
-     0.5952,
-     0.1667
-    ],
-    "offset": [
-     0,
-     0
-    ],
-    "rot": 0,
-    "cs": "",
-    "wrap": [
-     1000,
-     1000
-    ]
-   },
-   "roughnessMap": {
     "src": "CanvasTexture:256",
     "repeat": [
      0.5952,
@@ -2146,15 +2129,15 @@
    "sheenColor": "000000",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
-   "roughness": 0.45,
-   "metalness": 0.429,
-   "envMapIntensity": 1,
+   "roughness": 0.62,
+   "metalness": 0.12,
+   "envMapIntensity": 0.55,
    "emissiveIntensity": 1,
    "aoMapIntensity": 1,
    "transmission": 0,
    "thickness": 0,
    "ior": 1.5,
-   "clearcoat": 0.16,
+   "clearcoat": 0,
    "clearcoatRoughness": 0.42,
    "sheen": 0,
    "sheenRoughness": 1,
@@ -2186,23 +2169,6 @@
     ]
    },
    "normalMap": {
-    "src": "CanvasTexture:256",
-    "repeat": [
-     0.2604,
-     0.1667
-    ],
-    "offset": [
-     0,
-     0
-    ],
-    "rot": 0,
-    "cs": "",
-    "wrap": [
-     1000,
-     1000
-    ]
-   },
-   "roughnessMap": {
     "src": "CanvasTexture:256",
     "repeat": [
      0.2604,
@@ -2414,7 +2380,7 @@
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.48,
-   "metalness": 0.473,
+   "metalness": 0.15,
    "envMapIntensity": 1,
    "emissiveIntensity": 1,
    "aoMapIntensity": 1,

@@ -525,11 +525,21 @@ export class MaterialLibrary {
     }
     const mt = METAL_FINISHES[f.metal] ?? METAL_FINISHES.charcoal
     for (const k of ['metal', 'panel', 'garage'] as const) {
-      m[k].color.set(mt.color); m[k].metalness = mt.metal * 0.78; m[k].roughness = mt.rough
+      // painted panels (charcoal, graphite, bronze, sage, white) are a dielectric coat over steel: mostly diffuse, so
+      // they keep their colour under a bright sky instead of mirroring it; only bare galvalume reads as metal
+      m[k].color.set(mt.color); m[k].metalness = mt.metal >= 0.8 ? mt.metal * 0.78 : 0.12; m[k].roughness = mt.rough
+      if (mt.metal < 0.8) {
+        // satin coil coating: without this the near-mirror sheen reflected the bright horizon of the physical sky and
+        // washed charcoal/graphite walls out to light grey
+        const pm = m[k] as THREE.MeshPhysicalMaterial
+        pm.roughness = Math.max(mt.rough, 0.62); pm.roughnessMap = null; pm.envMapIntensity = 0.55
+        if (pm.isMeshPhysicalMaterial) { pm.clearcoat = 0; pm.anisotropy = 0 }
+        pm.needsUpdate = true
+      }
     }
     const rf = METAL_FINISHES[f.roof] ?? METAL_FINISHES.charcoal
     m.roof.color.set(rf.color)
-    m.roof.metalness = rf.metal * 0.86
+    m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
     m.roof.roughness = rf.rough
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
     m.roofGravel.color.set('#d6d0c4').lerp(m.roof.color, 0.22)
