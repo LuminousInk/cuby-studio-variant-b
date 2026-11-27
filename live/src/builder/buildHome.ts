@@ -35,7 +35,7 @@ export interface BuiltHome {
 export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number, lightmaps = false): BuiltHome {
   const spec = normalizeSpec(authored)
   const mats = lib.m as unknown as Record<string, THREE.Material>
-  const gbWalls = new GeoBuilder(), gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder(), gbBase = new GeoBuilder()
+  const gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder()
   const colliders: Collider[] = []
   const rooms: RoomInfo[] = []
   const footprint: V2[][] = []
@@ -56,7 +56,9 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const supportAt = (x: number, z: number) => platformAt(x, z) ?? groundAt(x, z)
 
   const levels = [...spec.levels].sort((a, b) => a.elevation - b.elevation)
+  const batches = new Map(levels.map(({ id }) => [id, { walls: new GeoBuilder(), base: new GeoBuilder() }]))
   for (const [li, level] of levels.entries()) {
+    const { walls: gbWalls, base: gbBase } = batches.get(level.id)!
     const above = levels[li + 1]
     const receiver = lightmaps ? { level: level.id, walls: new GeoBuilder(), floors: new GeoBuilder(), ceilings: new GeoBuilder() } : null
     if (receiver) receivers.push(receiver)
@@ -170,7 +172,8 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   }
   for (const r of spec.roofs) buildRoof(r, { gb: gbRoof, groundAt: supportAt, roofs: spec.roofs, detail: spec.roofDetails?.[r.id] })
   for (const p of spec.platforms ?? []) {
-    buildPlatform(gbBase, p, groundAt)
+    const batch = batches.get(p.level ?? spec.levels[0].id) ?? batches.get(spec.levels[0].id)!
+    buildPlatform(batch.base, p, groundAt)
     for (const ei of p.railings ?? []) {
       const a = p.poly[ei % p.poly.length], b = p.poly[(ei + 1) % p.poly.length]
       colliders.push({ a, b, r: 0.05, y0: p.top, y1: p.top + 1 })
@@ -178,10 +181,21 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   }
 
   const root = new THREE.Group(); root.name = 'home'
-  const walls = gbWalls.build(mats, { name: 'walls' })
+  const walls = new THREE.Group(); walls.name = 'walls'
   const roofs = gbRoof.build(mats, { name: 'roofs' })
   const ceilings = gbCeil.build(mats, { name: 'ceilings', castShadow: true })
-  const base = gbBase.build(mats, { name: 'base' })
+  const base = new THREE.Group(); base.name = 'base'
+  for (const [level, batch] of batches) {
+    for (const parent of [walls, base]) {
+      const kind = parent === walls ? 'walls' : 'base'
+      const name = levels.length > 1 ? `${level}/${kind}` : kind
+      const group = batch[kind].build(mats, { name })
+      for (const mesh of [...group.children]) {
+        mesh.userData.planLevel = level
+        parent.add(mesh)
+      }
+    }
+  }
   const lightmapMeshes: BuiltHome['lightmapMeshes'] = []
   for (const receiver of receivers) {
     for (const [kind, builder, parent] of [
@@ -193,6 +207,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       for (const child of [...group.children]) {
         const mesh = child as BuiltHome['lightmapMeshes'][number]
         mesh.userData.lightmapLevel = receiver.level
+        mesh.userData.planLevel = receiver.level
         lightmapMeshes.push(mesh)
         parent.add(mesh)
       }

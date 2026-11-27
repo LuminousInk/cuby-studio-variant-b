@@ -50,7 +50,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   box-shadow: var(--glass-shadow);
 }
 
-.top .glass, .card, .views, .dock, .room-label, .hint-chip, .timecard, .tools-sheet, .toast {
+.top .glass, .card, .views, .dock, .plan-level, .room-label, .hint-chip, .timecard, .tools-sheet, .toast {
   --glass: linear-gradient(145deg, rgba(46, 46, 46, 0.85), rgba(33, 33, 33, 0.87));
   --glass-blur: blur(17px) saturate(35%) brightness(0.6);
   --glass-border: rgba(255, 255, 255, 0.15);
@@ -120,6 +120,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .view-scroll[data-scroll-end] { --fade-end: transparent; }
 .view-scroll::-webkit-scrollbar { display: none; }
 .mode-plan .views { display: none; }
+.plan-level { align-self: center; max-width: 100%; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  color: var(--text); color-scheme: dark; font: inherit; font-size: 12px; }
 .chip { flex: none; display: flex; align-items: center; height: 34px; padding: 0 13px; border-radius: 999px; font-size: 12px;
   letter-spacing: 0.025em; color: var(--text); white-space: nowrap; }
 .chip:hover { background-color: rgba(255, 255, 255, 0.10); }
@@ -212,7 +214,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .stage[data-photo-preview] { pointer-events: none; }
 .photo-review { position: absolute; inset: 0; width: 100%; height: 100%; }
 .viewer-ui:has(> .photo-review) > .stage { display: none; }
-.viewer-ui:has(> :is(.stage[data-photo-preview], .photo-review)) > :is(.top, .card, .bottom, .room-label, .joystick, .plan-labels, .hint) { visibility: hidden; }
+.viewer-ui:has(> :is(.stage[data-photo-preview], .photo-review)) > :is(.top, .card, .bottom, .room-label, .joystick, .hint) { visibility: hidden; }
+.viewer-ui:has(> :is(.stage[data-photo-preview], .photo-review)) > .plan-labels { display: none; }
 .photo .drawer-head { flex-shrink: 0; }
 .photo-body { padding: 16px 18px 18px; overflow-y: auto; font-size: 13.5px; line-height: 1.5; font-weight: 400; }
 .photo-settings { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; }
@@ -347,6 +350,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .facts { padding-top: 6px; font-size: 11px; }
   .bottom { left: 8px; right: 8px; transform: none; max-width: none; align-items: stretch; gap: 5px; }
   .views { max-width: 100vw; }
+  .plan-level { min-height: 44px; }
   .view-scroll { padding: 1px 8px; scroll-padding-inline: 8px; scroll-snap-type: x proximity; }
   .chip { height: 30px; scroll-snap-align: start; }
   .dock { justify-content: space-between; padding: 3px; }
