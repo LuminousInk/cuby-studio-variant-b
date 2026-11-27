@@ -14,6 +14,9 @@ import { roomCeilingAt } from '../builder/rooms'
 import { snapAll, snapToWall, type LocalBox } from './snap'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
+import { dressRooms, tuckStools } from './staging'
+import type { StageEntry } from './staging'
+import type { LoadProp } from './stagingProps'
 
 // Every procedural module in ./procedural exports `makeXxx(p, m)` generators; they are discovered here,
 // so new modules (written by the worker models or by hand) plug in without touching this file.
@@ -90,6 +93,15 @@ export async function placeFurniture(
   const levelOf = (it: FurnitureItem) => normalizeLevel(spec.levels.find((l) => l.id === it.level) ?? spec.levels[0])
   const floorFurniture: FloorFurniture[] = []
   const final = snapAll(items, levelOf, (it) => boxes.get(it) ?? null)
+  const staged: StageEntry[] = final.flatMap((item, i) => {
+    const object = objs[i], box = bounds[i]
+    if (!object || !box || box.isEmpty()) return []
+    const level = item.level ?? spec.levels[0].id
+    const room = home.rooms.find((r) => r.level === level && pointInPoly(item.x, item.z, r.poly))
+    return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
+  })
+  tuckStools(staged)
+  await dressRooms(staged, m, loadStagingModel, () => makeItem('tableLamp', {}, m, opts.tier))
   final.forEach((it, i) => {
     const object = objs[i]
     if (!object) return
@@ -99,6 +111,17 @@ export async function placeFurniture(
     if (!opts.onFloorFurniture || !box || box.isEmpty() || it.y === 'ceiling') return
     const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
     if (onFloor) floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug' })
+    holder.traverse((node) => {
+      const size = node.userData.tabletopContact as [number, number, number] | undefined
+      if (!size || !(node instanceof THREE.Group)) return
+      const [w, h, d] = size
+      floorFurniture.push({
+        holder: node,
+        bounds: new THREE.Box3(new THREE.Vector3(-w / 2, 0, -d / 2), new THREE.Vector3(w / 2, h, d / 2)),
+        rug: false,
+        tabletop: true,
+      })
+    })
   })
   opts.onFloorFurniture?.(floorFurniture)
   if (opts.batch === false) return root
@@ -131,6 +154,13 @@ const FRONT_TURN: Record<string, number> = { '+z': 0, '-z': Math.PI, '+x': -Math
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
 function hashId(id: string): number { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return Math.abs(h) }
+
+const loadStagingModel: LoadProp = async (prop) => {
+  const type = `staging${prop[0].toUpperCase()}${prop.slice(1)}`
+  const asset = assetsOn ? ASSET_MODELS[type]?.[0] : undefined
+  if (!asset) return null
+  try { return (await loadModelLod(asset.key)).clone(true) } catch { return null }
+}
 
 function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, front: AssetModel['front']): THREE.Object3D {
   const turn = new THREE.Group()
@@ -176,7 +206,8 @@ async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']
       return model
     } catch { return null }
   }
-  const proc = makeItem(it.type, it.p ?? {}, m, tier)
+  const p = it.type === 'art' ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`) } : it.p ?? {}
+  const proc = makeItem(it.type, p, m, tier)
   const options = assetsOn ? ASSET_MODELS[it.type] : undefined
   if (!proc || !options?.length) return proc
   const pick = options[hashId(it.id) % options.length]

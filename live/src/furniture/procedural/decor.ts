@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { assetTexture } from '../../engine/materials'
+import artworks from '../artworks.json'
 import {
   type FurnMats,
   type Params,
@@ -39,96 +41,16 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t)
 }
 
-// ---------------------------------------------------------------------------------------------
-// Painted canvas: abstract layered landscape in muted sage / sand / clay.
-// ---------------------------------------------------------------------------------------------
-function makeArtTexture(seed: number, aspect: number): THREE.CanvasTexture {
-  const cw = 512
-  const ch = Math.max(160, Math.min(1024, Math.round(512 / Math.max(0.05, aspect))))
-  const canvas = document.createElement('canvas')
-  canvas.width = cw
-  canvas.height = ch
-  const ctx = canvas.getContext('2d')
+const printMaterials = new Map<number, THREE.MeshStandardMaterial>()
 
-  if (ctx) {
-    const rand = prng(seed)
-    const horizon = ch * 0.62
-
-    // sky
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon)
-    sky.addColorStop(0, '#adbec4')
-    sky.addColorStop(0.45, '#ccd7d2')
-    sky.addColorStop(1, '#efe5d3')
-    ctx.fillStyle = sky
-    ctx.fillRect(0, 0, cw, Math.ceil(horizon) + 2)
-
-    // low soft sun
-    const sx = cw * (0.55 + rand() * 0.25)
-    const sy = horizon * (0.26 + rand() * 0.26)
-    const sun = ctx.createRadialGradient(sx, sy, 0, sx, sy, ch * 0.24)
-    sun.addColorStop(0, 'rgba(255,246,218,0.85)')
-    sun.addColorStop(0.4, 'rgba(255,238,205,0.24)')
-    sun.addColorStop(1, 'rgba(255,238,205,0)')
-    ctx.fillStyle = sun
-    ctx.fillRect(0, 0, cw, ch)
-
-    // ground plane
-    const ground = ctx.createLinearGradient(0, horizon, 0, ch)
-    ground.addColorStop(0, '#d9c8a9')
-    ground.addColorStop(1, '#bda684')
-    ctx.fillStyle = ground
-    ctx.fillRect(0, horizon, cw, ch - horizon)
-
-    // layered hills, far to near
-    ctx.globalAlpha = 0.92
-    const layers: [number, number, string, number][] = [
-      [horizon - ch * 0.01, ch * 0.14, '#b3bfae', 1.2],
-      [horizon + ch * 0.03, ch * 0.1, '#9baa91', 1.8],
-      [horizon + ch * 0.11, ch * 0.07, '#86967d', 2.6],
-      [horizon + ch * 0.22, ch * 0.05, '#c3a98c', 3.4],
-      [horizon + ch * 0.34, ch * 0.04, '#ac8971', 4.2],
-    ]
-    for (const [base, amp, col, freq] of layers) {
-      const ph = rand() * 9
-      ctx.beginPath()
-      ctx.moveTo(0, ch)
-      ctx.lineTo(0, base)
-      for (let i = 0; i <= 72; i++) {
-        const t = i / 72
-        const yv =
-          base -
-          Math.sin(t * Math.PI * freq + ph) * amp -
-          Math.sin(t * Math.PI * freq * 2.7 + ph * 1.6) * amp * 0.32
-        ctx.lineTo(t * cw, yv)
-      }
-      ctx.lineTo(cw, ch)
-      ctx.closePath()
-      ctx.fillStyle = col
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-
-    // gentle grain
-    for (let i = 0; i < 5200; i++) {
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(48,44,36,0.05)'
-      ctx.fillRect(rand() * cw, rand() * ch, 0.6 + rand() * 1.8, 0.6 + rand() * 1.8)
-    }
-
-    // vignette
-    const vig = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.25, cw / 2, ch / 2, Math.max(cw, ch) * 0.72)
-    vig.addColorStop(0, 'rgba(0,0,0,0)')
-    vig.addColorStop(1, 'rgba(38,33,26,0.2)')
-    ctx.fillStyle = vig
-    ctx.fillRect(0, 0, cw, ch)
+function artMaterial(id: number): THREE.MeshStandardMaterial {
+  let material = printMaterials.get(id)
+  if (!material) {
+    material = new THREE.MeshStandardMaterial({ map: assetTexture(`art/${id}.webp`), roughness: 0.9 })
+    material.name = `AIC ${id}`
+    printMaterials.set(id, material)
   }
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.wrapS = THREE.ClampToEdgeWrapping
-  tex.wrapT = THREE.ClampToEdgeWrapping
-  tex.anisotropy = 4
-  tex.needsUpdate = true
-  return tex
+  return material
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -136,31 +58,35 @@ function makeArtTexture(seed: number, aspect: number): THREE.CanvasTexture {
 //    painted side faces +Z. The caller positions it at the desired height.
 // ---------------------------------------------------------------------------------------------
 export function makeArt(p: Params, m: FurnMats): THREE.Group {
-  const w = Math.max(0.2, num(p, 'w', 1.2))
-  const h = Math.max(0.2, num(p, 'h', 0.8))
-  const frame = str(p, 'frame', 'oak')
-  const seed = num(p, 'seed', 1)
+  const maxW = Math.max(0.2, num(p, 'w', 1.2))
+  const maxH = Math.max(0.2, num(p, 'h', 0.8))
+  const seed = Math.abs(Math.trunc(num(p, 'seed', 1)))
+  const frame = str(p, 'frame', (seed >>> 5) % 3 === 0 ? 'black' : 'oak')
   const hasFrame = frame !== 'none'
   const frameMat = frame === 'black' ? m.blackMetal : m.wood
-  const fw = 0.035 // frame face width
-  const fd = 0.03 // frame depth
+  const fw = 0.018 // slim face
+  const fd = 0.024
   const backT = 0.008
-  const innerW = Math.max(0.08, w - 2 * fw)
-  const innerH = Math.max(0.08, h - 2 * fw)
   const parts: Part[] = []
 
-  // backing board, 1 mm inside the frame's rear face so nothing is coplanar
+  // Match the format of the print to the frame, then fit it inside the mat at native aspect ratio.
+  const aspect = maxW / maxH
+  const options = artworks.map((work) => ({ ...work, mismatch: Math.abs(Math.log((work.width / work.height) / aspect)) }))
+  const best = Math.min(...options.map((work) => work.mismatch))
+  const suitable = options.filter((work) => work.mismatch <= best + 0.24)
+  const work = suitable[seed % suitable.length]
+  const matBorder = hasFrame ? Math.min(maxW, maxH) * 0.065 : 0
+  const border = hasFrame ? fw + matBorder : 0
+  const artAspect = work.width / work.height
+  const artW = Math.min(maxW - 2 * border, (maxH - 2 * border) * artAspect)
+  const artH = artW / artAspect
+  const w = artW + 2 * border, h = artH + 2 * border
+  const innerW = artW + 2 * matBorder, innerH = artH + 2 * matBorder
+  // A linen surround fills the space between the frame and the undistorted print.
   const backZ0 = hasFrame ? 0.001 : 0
-  parts.push(box(Math.min(w, innerW + 0.008), Math.min(h, innerH + 0.008), backT, 0, h / 2, backZ0 + backT / 2, m.linen))
+  parts.push(box(hasFrame ? innerW + 0.008 : artW, hasFrame ? innerH + 0.008 : artH, backT, 0, h / 2, backZ0 + backT / 2, m.linen))
 
-  let artW = w
-  let artH = h
   if (hasFrame) {
-    // white mat with a rectangular window
-    const mb = Math.max(0.008, Math.min(Math.min(innerW, innerH) * 0.11, (Math.min(innerW, innerH) - 0.06) / 2))
-    artW = Math.max(0.04, innerW - 2 * mb)
-    artH = Math.max(0.04, innerH - 2 * mb)
-
     const matW = innerW + 0.004
     const matH = innerH + 0.004
     const shape = new THREE.Shape()
@@ -170,10 +96,11 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
     shape.lineTo(-matW / 2, matH / 2)
     shape.closePath()
     const hole = new THREE.Path()
-    hole.moveTo(-artW / 2, -artH / 2)
-    hole.lineTo(-artW / 2, artH / 2)
-    hole.lineTo(artW / 2, artH / 2)
-    hole.lineTo(artW / 2, -artH / 2)
+    const hw = artW / 2 - 0.001, hh = artH / 2 - 0.001
+    hole.moveTo(-hw, -hh)
+    hole.lineTo(-hw, hh)
+    hole.lineTo(hw, hh)
+    hole.lineTo(hw, -hh)
     hole.closePath()
     shape.holes.push(hole)
     parts.push({
@@ -191,8 +118,8 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
 
   // the painted surface (UV 0..1 by design — this one texture is intentionally not metre-mapped)
   parts.push({
-    geo: new THREE.PlaneGeometry(artW + 0.002, artH + 0.002).translate(0, h / 2, 0.0105),
-    mat: new THREE.MeshStandardMaterial({ map: makeArtTexture(seed, artW / artH), roughness: 0.9, metalness: 0 }),
+    geo: new THREE.PlaneGeometry(artW, artH).translate(0, h / 2, 0.0105),
+    mat: artMaterial(work.id),
   })
 
   return mergeByMaterial(parts, 'art')

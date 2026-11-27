@@ -41,6 +41,26 @@ const STEP = 0.42
 const GROUND_CLEARANCE = 0.35
 const { ACTION } = CameraControls
 
+export interface NavSnapshot {
+  mode: NavMode
+  position: THREE.Vector3
+  rotation: THREE.Quaternion
+  fov: number
+  zoom: number
+  orbitPosition: THREE.Vector3
+  orbitTarget: THREE.Vector3
+  orbitEndPosition: THREE.Vector3
+  orbitEndTarget: THREE.Vector3
+  orbitFov: number
+  feet: THREE.Vector3
+  yaw: number
+  pitch: number
+  vYaw: number
+  vPitch: number
+  walkTarget: THREE.Vector3 | null
+  walkFlight: WalkFlight | null
+}
+
 /** never written to: one shared instance is enough and keeps hot paths allocation free */
 const DOWN = new THREE.Vector3(0, -1, 0)
 const NO_COLLIDERS: Collider[] = []
@@ -166,16 +186,54 @@ export class Navigator {
     return { ...v, fov, pos: [p.x + off.x, p.y + off.y, p.z + off.z] }
   }
 
-  jumpTo(view: ViewSpec, { immediate = false } = {}): void {
-    this.goToView(view, 1.1, immediate)
+  /** Save the rendered pose and navigation targets before an off-screen capture. */
+  snapshot(): NavSnapshot {
+    return {
+      mode: this.mode, position: this.camera.position.clone(), rotation: this.camera.quaternion.clone(),
+      fov: this.camera.fov, zoom: this.camera.zoom, orbitFov: this.orbitFov,
+      orbitPosition: this.controls.getPosition(this.vA, false).clone(),
+      orbitTarget: this.controls.getTarget(this.vA, false).clone(),
+      orbitEndPosition: this.controls.getPosition(this.vA).clone(),
+      orbitEndTarget: this.controls.getTarget(this.vA).clone(),
+      feet: this.feet.clone(), yaw: this.yaw, pitch: this.pitch, vYaw: this.vYaw, vPitch: this.vPitch,
+      walkTarget: this.walkTarget, walkFlight: this.walkFlight,
+    }
+  }
+
+  restore(s: NavSnapshot): void {
+    this.controls.cancel()
+    this.walkFlight = s.walkFlight
+    this.walkTarget = s.walkTarget
+    this.feet.copy(s.feet)
+    this.yaw = s.yaw; this.pitch = s.pitch
+    this.vYaw = s.vYaw; this.vPitch = s.vPitch
+    this.orbitFov = s.orbitFov
+    this.configureControls(s.mode)
+    const p = s.orbitPosition, t = s.orbitTarget
+    void this.controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z)
+    void this.controls.zoomTo(s.zoom)
+    this.controls.update(0)
+    const end = s.orbitEndPosition, target = s.orbitEndTarget
+    void this.controls.setLookAt(end.x, end.y, end.z, target.x, target.y, target.z, true)
+    this.controls.normalizeRotations()
+    this.camera.position.copy(s.position)
+    this.camera.quaternion.copy(s.rotation)
+    this.camera.zoom = s.zoom
+    this.camera.fov = s.fov
+    this.camera.updateProjectionMatrix()
+    this.setModeRaw(s.mode)
+    if (s.mode === 'walk') this.updateRoom()
+  }
+
+  jumpTo(view: ViewSpec, { immediate = false, fit = true } = {}): void {
+    this.goToView(fit ? this.fitView(view) : view, 1.1, immediate)
   }
 
   flyTo(view: ViewSpec, dur = 1.1): void {
-    this.goToView(view, dur, dur <= 0)
+    this.goToView(this.fitView(view), dur, dur <= 0)
   }
 
-  private goToView(view: ViewSpec, duration: number, immediate: boolean): void {
-    const v = this.fitView(view)
+  private goToView(v: ViewSpec, duration: number, immediate: boolean): void {
     const fromWalk = this.mode === 'walk' || this.walkFlight !== null
     this.walkFlight = null
     this.walkTarget = null

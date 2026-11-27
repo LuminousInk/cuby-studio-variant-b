@@ -11,7 +11,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, weld, simplify, textureCompress, resample, flatten, meshopt, compactPrimitive, getBounds } from '@gltf-transform/functions'
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer'
 
-const OUT = join(dirname(new URL(import.meta.url).pathname), '../live/public/assets')
+const OUT = process.env.ASSET_OUTPUT_DIR ?? join(dirname(new URL(import.meta.url).pathname), '../live/public/assets')
 const CACHE = join(dirname(new URL(import.meta.url).pathname), '.cache')
 const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36' }
 
@@ -231,6 +231,16 @@ export const MODELS = {
   f_tableLamp: ['industrial_pipe_lamp', 512, 0.8],
   f_books: ['book_encyclopedia_set_01', 512, 0.03, 0.2],
   f_outdoorChair: ['outdoor_table_chair_set_01', 1024, 0.9, 0.002, /chair_01/],
+  // Small staging props use compact, single-detail meshes on every quality tier.
+  f_stagingBook: ['book_encyclopedia_set_01', 256, 0.16, 0.04, /book14$/],
+  f_stagingPillow: ['throw_pillows_01', 256, 0.12, 0.025, /pillow02$/],
+  f_stagingVase: ['ceramic_vase_04', 384, 0.12, 0.015],
+  f_stagingBowl: ['wooden_bowl_01', 384, 0.16, 0.012],
+  f_stagingBasket: ['wicker_basket_01', 384, 0.15, 0.025],
+  f_stagingBoard: ['wooden_cutting_board', 384, 0.16, 0.02],
+  f_stagingKettle: ['vintage_electric_kettle', 384, 0.12, 0.02],
+  f_stagingLemon: ['lemon', 256, 0.08, 0.03],
+  f_stagingPlant: ['potted_plant_04', 256, 0.28, 0.025],
 }
 
 async function doModel(key) {

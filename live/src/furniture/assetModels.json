@@ -167,5 +167,14 @@
    "kb": 267,
    "front": "-z"
   }
- ]
+ ],
+ "stagingBook": [{ "key": "f_stagingBook", "id": "book_encyclopedia_set_01" }],
+ "stagingPillow": [{ "key": "f_stagingPillow", "id": "throw_pillows_01" }],
+ "stagingVase": [{ "key": "f_stagingVase", "id": "ceramic_vase_04" }],
+ "stagingBowl": [{ "key": "f_stagingBowl", "id": "wooden_bowl_01" }],
+ "stagingBasket": [{ "key": "f_stagingBasket", "id": "wicker_basket_01" }],
+ "stagingBoard": [{ "key": "f_stagingBoard", "id": "wooden_cutting_board" }],
+ "stagingKettle": [{ "key": "f_stagingKettle", "id": "vintage_electric_kettle" }],
+ "stagingLemon": [{ "key": "f_stagingLemon", "id": "lemon" }],
+ "stagingPlant": [{ "key": "f_stagingPlant", "id": "potted_plant_04" }]
 }

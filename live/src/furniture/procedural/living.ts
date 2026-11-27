@@ -190,24 +190,6 @@ export function makeCoffeeTable(p: Params, m: FurnMats): THREE.Group {
     parts.push(disc(R - inset, plinthH, 0.01, 0, 0, 0, 1, sz, topMat, 48))
   }
 
-  // styling: two stacked books + a ceramic bowl
-  const k = shape === 'round' ? Math.min(len, wid) / len : 1
-  parts.push(rbox(0.3, 0.026, 0.22, 0.003, -0.17 * k, h + 0.0125, 0.05, m.fabricAccent, 0.14))
-  parts.push(rbox(0.26, 0.022, 0.19, 0.003, -0.155 * k, h + 0.036, 0.045, m.linen, -0.09))
-  parts.push(
-    lathe(
-      [
-        [0, 0], [0.045, 0], [0.075, 0.012], [0.1, 0.038], [0.112, 0.058], [0.112, 0.064],
-        [0.1, 0.058], [0.078, 0.036], [0.048, 0.012], [0, 0.008],
-      ],
-      0.27 * k,
-      h - 0.0005,
-      -0.03,
-      m.ceramic,
-      40,
-    ),
-  )
-
   return mergeByMaterial(parts, 'coffeeTable')
 }
 
