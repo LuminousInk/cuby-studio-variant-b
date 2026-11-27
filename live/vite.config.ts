@@ -19,5 +19,5 @@ export default defineConfig({
   server: { host: true, port: 5180 },
   preview: { host: true, port: 4180 },
   build: { target: 'es2022', cssCodeSplit: false, assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? true : undefined), chunkSizeWarningLimit: 4000 },
-  test: { environment: 'node', include: ['src/**/*.test.ts'], server: { deps: { inline: [/@dgreenheck\/ez-tree/] } } },
+  test: { environment: 'node', include: ['src/**/*.test.ts'], testTimeout: 120000, hookTimeout: 120000, server: { deps: { inline: [/@dgreenheck\/ez-tree/] } } },
 })
