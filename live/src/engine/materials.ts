@@ -474,6 +474,12 @@ export class MaterialLibrary {
     m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
     m.floorCarpet = pbr('jute', { tile: 0.8 })
     m.baseboard = solid('#eeeae2', 0.6)
+    // Include the sun-facing envelope in the depth map. Its back faces alone leave the filter
+    // sampling past roof joins and opening edges, especially on the coarse phone shadow map.
+    for (const key of [
+      'siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'boardConcrete', 'wallInt',
+      'roof', 'roofMembrane', 'roofGravel', 'fascia', 'soffit', 'ceiling', 'frame', 'trim', 'door', 'garage',
+    ] as const) m[key].shadowSide = THREE.DoubleSide
     m.stair = pbr('white_oak_veneer', { tile: 1.2 })
     m.cabinet = pbr('white_oak_veneer', { tile: 1.2, color: '#f2e6d6' })
     m.counter = pbr('marble', { tile: 1.4, roughness: 0.51, normalScale: 0.55 })
@@ -491,6 +497,7 @@ export class MaterialLibrary {
     m.mirror = solid('#ffffff', 0.02, 1)
     m.glow = solid('#000000', 1, 0, { emissive: new THREE.Color('#ffd9a8'), emissiveIntensity: 2.5 })
     m.lampShade = pbr('linen', { colorTexture: 'fabric_weave', color: '#f1e9dc', tile: 0.35, normalScale: 0.25, aoIntensity: 0.2, side: THREE.DoubleSide })
+    m.lampShade.emissiveMap = m.lampShade.map
     m.lampShade.emissive.set('#ffcf94')
     m.lampShade.emissiveIntensity = 0
     m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.3, normalScale: 0.45, aoIntensity: 0.25 })
