@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Layer, Shape, Stage } from 'react-konva/lib/ReactKonvaCore.js'
-import type { HomeSpec, LevelSpec, OpeningSpec, V2 } from '../model/spec'
+import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, V2 } from '../model/spec'
 import { pointInPoly } from '../builder/geo'
 import { normalizeLevel } from '../builder/normalize'
 import { wallFrames, wallThickness } from '../builder/walls'
-import { CATALOG } from '../furniture/catalog'
-import { snapAll } from '../furniture/snap'
-import { inWallHits, mayOverlap, NON_BLOCKING, overlap, rect, SURFACE_ITEMS, unrot, WALL_ITEMS, walls } from '../model/lint'
-import { addFurniture, addOpening, level, nearestCorner, nearestWall, snap, splitWall, updateFurniture, updateOpening } from './ops'
+import { snapAll, WALL_HUNG, worldPoint } from '../furniture/snap'
+import { rect, unrot } from '../model/lint'
+import { addOpening, level, nearestCorner, nearestWall, snap, splitWall, updateFurniture, updateOpening } from './ops'
 import type { furnitureBounds } from './furnitureBounds'
+import type { FurniturePreview, PlanTarget } from './furnitureEditing'
 import { delta, distance, drawWall, facadeDimensions, lerp, openingPlacement, project, reshapeWalls, roomGeometry, wallAnchor, wallJunctions } from './planGeometry'
 import type { WallAnchor } from './planGeometry'
 import { drawPlan } from './planDrawing'
@@ -27,7 +27,7 @@ const TOOLS: { id: Exclude<Tool, 'furniture'>; label: string }[] = [
 type Junctions = ReturnType<typeof wallJunctions>
 type Placement = { wallId: string; at: number; width: number }
 type Gesture =
-  | { kind: 'press'; origin: V2; view: PlanView; hit: Selection | null; edit: boolean; pan: boolean; base: HomeSpec; joins: Junctions; furnitureOrigin?: [number, number, number]; moved: boolean }
+  | { kind: 'press'; origin: V2; view: PlanView; hit: Selection | null; edit: boolean; pan: boolean; base: HomeSpec; joins: Junctions; furnitureOrigin?: [number, number, number]; rotate?: boolean; moved: boolean }
   | { kind: 'pinch'; meters: V2; span: number; scale: number }
 type PaletteDrag = { id: number; tool: OpeningTool; origin: V2; moved: boolean }
 
@@ -35,7 +35,13 @@ interface Props {
   spec: HomeSpec
   levelId: string
   tool: Tool
-  furnitureType: string
+  target: React.RefObject<PlanTarget | null>
+  focusRoom: React.RefObject<((roomId: string) => void) | null>
+  catalogPreview: FurniturePreview | null
+  roomPreview: FurnitureItem[]
+  inspectFurniture: (item: FurnitureItem) => FurniturePreview
+  onPlaceFurniture: (p: V2) => void
+  onAimFurniture: (p: V2 | null) => void
   bounds: ReturnType<typeof furnitureBounds>
   selection: Selection | null
   onSelect: (selection: Selection | null) => void
@@ -52,8 +58,7 @@ const toWorld = (p: V2, v: PlanView): V2 => [(p[0] - v.x) / v.scale, (p[1] - v.y
 const limitScale = (scale: number) => Math.max(3, Math.min(260, scale))
 const isOpening = (tool: Tool): tool is OpeningTool => tool !== 'select' && tool !== 'wall' && tool !== 'furniture'
 const sameSelection = (a: Selection | null, b: Selection | null) => a?.id === b?.id && a?.kind === b?.kind
-const nonBlocking = (f: PlanItem) => f.item.y === 'ceiling' || NON_BLOCKING.has(f.item.type) || WALL_ITEMS.has(f.item.type) ||
-  SURFACE_ITEMS.has(f.item.type) || (f.item.type === 'plantPot' && typeof f.item.y === 'number')
+const angle = (x: number, z: number) => Math.atan2(x, z) * 180 / Math.PI
 
 function hitTest(L: LevelSpec, items: PlanItem[], rooms: PlanRoom[], p: V2, u: number): Selection | null {
   const corner = nearestCorner(L, p, Math.min(0.52, 8 * u))
@@ -121,22 +126,31 @@ export function PlanCanvas(props: Props) {
     })
     return snapped.map((item) => ({ item, box: bounds(item) }))
   }, [displayed, L.id, normalized, bounds])
-  const collision = useMemo(() => {
-    if (selection?.kind !== 'furniture') return false
-    const f = items.find(({ item }) => item.id === selection.id)
-    if (!f || nonBlocking(f)) return false
-    const shape = rect(f.item, f.box, 0.015)
-    return inWallHits(f.item, f.box, walls(normalized)).length > 0 || items.some((q) => (
-      q !== f && !nonBlocking(q) && !mayOverlap(f.item.type, q.item.type) && overlap(shape, rect(q.item, q.box, 0.015))
-    ))
-  }, [items, normalized, selection])
+  const selectedPiece = selection?.kind === 'furniture' ? items.find(({ item }) => item.id === selection.id) : undefined
+  const selectedHint = selectedPiece ? props.inspectFurniture(selectedPiece.item) : undefined
+  const collision = selectedHint?.warning ?? false
+  const rotationPoint = selectedPiece && !WALL_HUNG.has(selectedPiece.item.type) ? worldPoint(
+    selectedPiece.item, (selectedPiece.box.min[0] + selectedPiece.box.max[0]) / 2, selectedPiece.box.min[2] - 26 / camera.scale,
+  ) : null
+  const rotationPixel = rotationPoint ? [camera.x + rotationPoint[0] * camera.scale, camera.y + rotationPoint[1] * camera.scale] as V2 : null
+
+  useLayoutEffect(() => {
+    props.target.current = (x, y) => {
+      const el = wrap.current
+      if (!el || !el.clientWidth || !el.clientHeight) return null
+      const r = el.getBoundingClientRect()
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null
+      return { point: toWorld([x - r.left, y - r.top], view.current) }
+    }
+    return () => { props.target.current = null }
+  }, [props.target])
 
   const setView = (next: PlanView) => { view.current = next; renderCamera(next) }
-  const fitData = useRef({ L, displayed, items })
-  fitData.current = { L, displayed, items }
-  const fit = (width: number, height: number) => {
-    const { L: target, displayed: home, items: placed } = fitData.current
-    const points = Object.values(target.corners)
+  const fitData = useRef({ L, displayed, items, rooms })
+  fitData.current = { L, displayed, items, rooms }
+  const fit = (width: number, height: number, roomId?: string) => {
+    const { L: target, displayed: home, items: placed, rooms: spaces } = fitData.current
+    const points = spaces.find(({ room }) => room.id === roomId)?.poly ?? Object.values(target.corners)
     const fallback = [...placed.flatMap((f) => rect(f.item, f.box)), ...(home.platforms ?? []).flatMap((p) => p.poly)]
     const coords = points.length > 1 ? points : [...points, ...fallback]
     if (!coords.length) { setView({ x: width / 2, y: height / 2, scale: 45 }); return }
@@ -145,6 +159,14 @@ export function PlanCanvas(props: Props) {
     const s = Math.min(72, limitScale(Math.min((width - 66) / Math.max(1, x1 - x0), (height - 104) / Math.max(1, y1 - y0))))
     setView({ scale: s, x: width / 2 - (x0 + x1) * s / 2, y: height / 2 - (y0 + y1) * s / 2 })
   }
+
+  useLayoutEffect(() => {
+    props.focusRoom.current = (roomId) => {
+      const el = wrap.current
+      if (el?.clientWidth && el.clientHeight) fit(el.clientWidth, el.clientHeight, roomId)
+    }
+    return () => { props.focusRoom.current = null }
+  }, [props.focusRoom])
 
   useLayoutEffect(() => {
     const el = wrap.current!
@@ -236,12 +258,7 @@ export function PlanCanvas(props: Props) {
       }
       setEnd(null)
     } else if (tool === 'furniture') {
-      const p0 = CATALOG.find((f) => f.type === props.furnitureType)?.p
-      const params = p0 && Object.fromEntries(Object.entries(p0).flatMap(([key, value]) => value === undefined ? [] : [[key, value]]))
-      const { spec: next, id } = addFurniture(spec, { type: props.furnitureType, x: snap(p[0]), z: snap(p[1]), rot: 0, level: levelId, p: params })
-      onChange(next)
-      onTool('select')
-      onSelect({ kind: 'furniture', id })
+      props.onPlaceFurniture(p)
     } else {
       const target = openingAt(p, tool)
       if (target) placeOpening(target, tool)
@@ -265,7 +282,12 @@ export function PlanCanvas(props: Props) {
     } else if (hit.kind === 'furniture') {
       // Preserve the grabbed point even when the authored pose was snapped by the builder.
       const origin = g.furnitureOrigin!
-      next = updateFurniture(g.base, hit.id, { x: snap(origin[0] + dx), z: snap(origin[1] + dz), rot: origin[2] })
+      if (g.rotate) {
+        const turn = angle(p[0] - origin[0], p[1] - origin[1]) - angle(start[0] - origin[0], start[1] - origin[1])
+        next = updateFurniture(g.base, hit.id, { x: origin[0], z: origin[1], rot: ((Math.round((origin[2] + turn) / 5) * 5) % 360 + 360) % 360 })
+      } else {
+        next = updateFurniture(g.base, hit.id, { x: snap(origin[0] + dx), z: snap(origin[1] + dz), rot: origin[2] })
+      }
     } else if (hit.kind === 'opening') {
       const w = baseLevel.walls.find((w) => w.id === hit.wallId)!
       const o = w.openings!.find(({ id }) => id === hit.id)!
@@ -280,12 +302,13 @@ export function PlanCanvas(props: Props) {
     }
     pending.current = next
     setPreview(next)
-    onPreview(next)
+    if (hit.kind !== 'furniture') onPreview(next)
   }
 
   function pointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button > 2 || (e.pointerType === 'mouse' && e.button === 2)) return
-    if (e.target instanceof HTMLElement && e.target.closest('button')) return
+    const rotate = tool === 'select' && selectedPiece && e.target instanceof HTMLElement && !!e.target.closest('.plan-rotate')
+    if (!rotate && e.target instanceof HTMLElement && e.target.closest('button')) return
     const p = location(e)
     wrap.current!.focus({ preventScroll: true })
     // Synthetic pointer events exercise the same path and have no browser-owned capture.
@@ -300,7 +323,7 @@ export function PlanCanvas(props: Props) {
       gesture.current = { kind: 'pinch', meters: toWorld(lerp(a, b, 0.5), view.current), span: Math.max(1, distance(a, b)), scale: view.current.scale }
       return
     }
-    const hit = tool === 'select' ? hitTest(L, items, rooms, toWorld(p, view.current), 1 / view.current.scale) : null
+    const hit = rotate ? selection : tool === 'select' ? hitTest(L, items, rooms, toWorld(p, view.current), 1 / view.current.scale) : null
     const wall = selection?.kind === 'wall' ? L.walls.find(({ id }) => id === selection.id) : undefined
     const handle = hit?.kind === 'corner' && (hit.id === wall?.a || hit.id === wall?.b)
     const edit = e.button === 0 && !!hit && hit.kind !== 'room' && (e.pointerType === 'mouse' || sameSelection(hit, selection) || handle)
@@ -310,9 +333,9 @@ export function PlanCanvas(props: Props) {
     const joins = base === spec ? joints : wallJunctions(baseLevel, wallFrames(normalizeLevel(baseLevel), []), new Set(baseLevel.walls.map((w) => w.id)))
     gesture.current = {
       kind: 'press', origin: p, view: view.current, hit, edit, pan: e.button === 1 || tool === 'select', base, joins,
-      furnitureOrigin: f ? [f.x, f.z, f.rot ?? 0] : undefined, moved: false,
+      furnitureOrigin: f ? [f.x, f.z, f.rot ?? 0] : undefined, moved: false, rotate: !!rotate,
     }
-    if (e.pointerType !== 'mouse' && hit) hold.current = window.setTimeout(() => {
+    if (e.pointerType !== 'mouse' && hit && !rotate) hold.current = window.setTimeout(() => {
       longPressed.current = true
       onSelect(hit)
       setContext(p)
@@ -344,6 +367,7 @@ export function PlanCanvas(props: Props) {
     }
     if (e.pointerType !== 'mouse' || e.target instanceof HTMLElement && e.target.closest('button')) return
     const world = toWorld(p, view.current)
+    if (tool === 'furniture') props.onAimFurniture(world)
     if (tool === 'wall') setEnd(wallAnchor(L, world, Math.min(0.65, 11 / view.current.scale), chain?.point).point)
     if (isOpening(tool)) setPlacement(openingAt(world, tool))
     if (tool === 'select') {
@@ -364,6 +388,8 @@ export function PlanCanvas(props: Props) {
       pending.current = null
       setPreview(null)
       onChange(next)
+    } else if (g?.kind === 'press' && g.rotate && !g.moved) {
+      props.onRotate(15)
     } else if (g?.kind === 'press' && !g.moved && !longPressed.current && e.button === 0) {
       const p = toWorld(location(e), view.current)
       tap(g.hit, p)
@@ -391,7 +417,10 @@ export function PlanCanvas(props: Props) {
     if (target) placeOpening(target, drag.tool)
   }
 
-  const scene = { spec: displayed, level: L, rooms, items, frames, dimensions, wallIds, selection, hover, view: camera, ...size,
+  const ghosts = props.roomPreview.map((item) => ({ item, box: bounds(item), warning: false }))
+  if (props.catalogPreview) ghosts.push(props.catalogPreview)
+  const scene = { spec: displayed, level: L, rooms, items, ghosts, frames,
+    dimensions: props.showTools && !props.roomPreview.length ? dimensions : [], wallIds, selection, hover, view: camera, ...size,
     chain: chain?.point ?? null, end, opening: placement, collision, roof: props.roof }
   const canDelete = selection && ['wall', 'opening', 'furniture'].includes(selection.kind)
   const cursor = tool !== 'select' ? 'crosshair' : hover && hover.kind !== 'room' ? 'move' : 'grab'
@@ -416,7 +445,7 @@ export function PlanCanvas(props: Props) {
         style={{ cursor }}
         onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(e) => pointerEnd(e)}
         onPointerCancel={(e) => pointerEnd(e, true)} onLostPointerCapture={(e) => pointerEnd(e, true)}
-        onPointerLeave={() => { setHover(null); setEnd(null); setPlacement(null) }}
+        onPointerLeave={() => { setHover(null); setEnd(null); setPlacement(null); if (tool === 'furniture') props.onAimFurniture(null) }}
         onDoubleClick={() => { setChain(null); setEnd(null) }}
         onContextMenu={(e) => {
           e.preventDefault()
@@ -427,7 +456,7 @@ export function PlanCanvas(props: Props) {
           if (hit) { onSelect(hit); setContext(p) }
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') { cancelPreview(); gesture.current = null; setChain(null); setContext(null); onTool('select') }
+          if (e.key === 'Escape') { cancelPreview(); props.onAimFurniture(null); gesture.current = null; setChain(null); setContext(null); onTool('select') }
           if ((e.key === 'Delete' || e.key === 'Backspace') && canDelete) { e.preventDefault(); props.onDelete() }
         }}>
         {size.width > 0 && <Stage width={size.width} height={size.height} listening={false}>
@@ -440,7 +469,10 @@ export function PlanCanvas(props: Props) {
           <button title="Fit plan" aria-label="Fit plan" onClick={() => fit(size.width, size.height)}>Fit</button>
           <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom([size.width / 2, size.height / 2], 1.35)}>+</button>
         </div>
-        {collision && <span className="plan-warning" role="status">Overlaps a wall or furniture</span>}
+        {rotationPixel && tool === 'select' && <button className="plan-rotate" type="button" aria-label="Rotate furniture" title="Drag to rotate"
+          style={{ left: rotationPixel[0], top: rotationPixel[1] }} onClick={(e) => { if (e.detail === 0) props.onRotate(15) }}>↻</button>}
+        {(props.catalogPreview || collision) && <span className={`plan-warning ${props.catalogPreview && !props.catalogPreview.warning ? 'clear' : ''}`}
+          role="status">{props.catalogPreview?.hint ?? selectedHint?.hint}</span>}
         {context && canDelete && <div className="plan-context glass" style={{ left: Math.max(4, Math.min(context[0], size.width - 160)), top: Math.max(4, Math.min(context[1], size.height - 44)) }}>
           {selection.kind === 'furniture' && <button onClick={() => { props.onRotate(15); setContext(null) }}>Rotate 15°</button>}
           <button onClick={() => { props.onDelete(); setContext(null) }}>Delete</button>

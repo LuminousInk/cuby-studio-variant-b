@@ -259,7 +259,7 @@ export class Engine {
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
     // The underside of the ceiling receives warm diffuse light reflected off the floor.
-    this.floorBounce.intensity = interiorWalk ? 0.7 * this.skyBrightness : 0
+    this.floorBounce.intensity = this.nav.editingPlan && this.nav.mode === 'plan' ? 0.65 : interiorWalk ? 0.7 * this.skyBrightness : 0
     this.post.setInterior(interiorWalk)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
     const target = this.walkExposure(interiorWalk)
@@ -1119,6 +1119,14 @@ export class Engine {
       this.setHour(origin.hour)
     }
     this.events.onTourChange?.(null, finalView)
+  }
+
+  get activePlanLevel(): string | null { return this.planLevelId }
+
+  setEditingPlan(active: boolean): void {
+    this.nav.editingPlan = active
+    this.floorBounce.color.set(active ? '#d9e6f2' : '#423d35')
+    this.floorBounce.groundColor.set(active ? '#e6d6c5' : '#fff1e2')
   }
 
   setPlanLevel(levelId: string): void {
