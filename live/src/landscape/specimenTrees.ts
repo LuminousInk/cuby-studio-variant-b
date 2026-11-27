@@ -3,6 +3,7 @@ import { Billboard, Tree, TreePreset } from '@dgreenheck/ez-tree'
 import { mulberry } from '../builder/geo'
 import { windUniforms } from './lawn'
 import { LEAF_ALPHA } from './treeTextures'
+import { addLeafTransmission } from './coastal'
 import type { ClearsPlanting } from './plantingClearance'
 
 type BranchOptions = Tree['options']['branch']
@@ -171,16 +172,7 @@ function animateTree(material: THREE.MeshStandardMaterial, leaf = false) {
         float sway = sin(uTime * 1.25 + phase) * 0.68 + sin(uTime * 2.7 + phase + position.y * 0.61) * 0.32;
         float flex = max(0.0, position.y) * 0.09;
         transformed.xz += vec2(0.084, 0.045) * sway * flex * flex * uWind;`)
-    if (leaf) {
-      // Thin leaves pass some direct light through their shaded face.
-      const lighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-        'vec3 irradiance = dotNL * directLight.color;',
-        `vec3 irradiance = dotNL * directLight.color;
-        float transmitted = saturate(-dot(geometryNormal, directLight.direction));
-        reflectedLight.directDiffuse += 0.24 * transmitted * directLight.color * BRDF_Lambert(material.diffuseColor);`,
-      )
-      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', lighting)
-    }
+    if (leaf) addLeafTransmission(shader)
   }
   material.customProgramCacheKey = () => leaf ? 'tree-leaf' : 'tree-bark'
 }
@@ -213,12 +205,13 @@ function treeBatch(species: Species, detail: Detail, alphaToCoverage: boolean): 
     name: `${species} bark`, color: trunk.color, map: trunk.map,
     normalMap: trunk.normalMap, normalScale: new THREE.Vector2(0.68, 0.68), roughness: 0.89,
   })
+  if (crown.map?.colorSpace !== THREE.SRGBColorSpace) throw new Error(`Expected an sRGB leaf atlas for ${species}`)
+  const albedo = species === 'olive' ? 0.39 : species === 'eucalyptus' ? 0.52 : 0.68
   const foliage = new THREE.MeshStandardMaterial({
-    name: `${species} foliage`, color: crown.color, map: crown.map, roughness: 0.84,
+    name: `${species} foliage`, color: crown.color.clone().multiplyScalar(albedo), map: crown.map, roughness: 0.94,
     side: THREE.DoubleSide, alphaTest: crown.alphaTest, alphaToCoverage,
-    emissive: 0xffffff, emissiveIntensity: 0.07, emissiveMap: crown.map, vertexColors: true,
+    vertexColors: true,
   })
-  foliage.userData.daylightEmissive = foliage.emissiveIntensity
   animateTree(bark)
   animateTree(foliage, true)
   const variants = generators.map((tree, index) => {
@@ -267,17 +260,24 @@ function styleLeaves(geo: THREE.BufferGeometry, height: number, seed: number, bi
   const colors = new Float32Array(pos.count * 3)
   const random = mulberry(seed)
   const stride = billboard === Billboard.Double ? 8 : 4
+  geo.computeBoundingBox()
+  const bounds = geo.boundingBox!
+  const center = bounds.getCenter(new THREE.Vector3())
+  const radius = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5)
+  const sample = new THREE.Vector3()
   for (let first = 0; first < pos.count; first += stride) {
     const h = THREE.MathUtils.clamp(pos.getY(first + 1) / height, 0, 1)
-    const light = 0.71 + 0.25 * h + random() * 0.22
+    const light = 0.55 + 0.30 * h + random() * 0.15
+    const depth = sample.fromBufferAttribute(pos, first + 1).sub(center).divide(radius).length()
+    const occlusion = THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(depth, 0.2, 1))
     const tone = 0.95 + random() * 0.10
     // The jacaranda atlas contains both flowering and green sprays.
     const atlasOffset = bloomAtlas && random() < 0.46 - h * 0.27 ? 0.5 : 0
     for (let i = first; i < first + stride; i++) {
       if (bloomAtlas) uv.setX(i, uv.getX(i) * 0.5 + atlasOffset)
-      colors[i * 3] = light * tone
-      colors[i * 3 + 1] = light
-      colors[i * 3 + 2] = light / tone
+      colors[i * 3] = occlusion * light * tone
+      colors[i * 3 + 1] = occlusion * light
+      colors[i * 3 + 2] = occlusion * light / tone
     }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))

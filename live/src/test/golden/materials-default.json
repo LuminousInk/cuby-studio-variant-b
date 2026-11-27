@@ -1544,14 +1544,14 @@
    "sheenColor": "000000",
    "specularColor": "ffffff",
    "attenuationColor": "e4eeeb",
-   "roughness": 0.044,
+   "roughness": 0.022,
    "metalness": 0,
    "envMapIntensity": 1.65,
    "emissiveIntensity": 1,
    "aoMapIntensity": 1,
    "transmission": 0.96,
    "thickness": 0.012,
-   "ior": 1.5,
+   "ior": 1.52,
    "clearcoat": 0,
    "clearcoatRoughness": 0,
    "sheen": 0,
@@ -2631,27 +2631,27 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d6d0c4",
+   "color": "ede8dc",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
    "envMapIntensity": 1,
    "emissiveIntensity": 1,
-   "aoMapIntensity": 0.5,
+   "aoMapIntensity": 0.6,
    "polygonOffsetFactor": 0,
    "flatShading": false,
    "vertexColors": false,
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.56,
-    0.56
+    0.75,
+    0.75
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     1.3333,
-     1.3333
+     0.9091,
+     0.9091
     ],
     "offset": [
      0,
@@ -2667,8 +2667,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     1.3333,
-     1.3333
+     0.9091,
+     0.9091
     ],
     "offset": [
      0,
@@ -2684,8 +2684,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     1.3333,
-     1.3333
+     0.9091,
+     0.9091
     ],
     "offset": [
      0,
@@ -2701,8 +2701,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     1.3333,
-     1.3333
+     0.9091,
+     0.9091
     ],
     "offset": [
      0,
@@ -2742,7 +2742,7 @@
    "map": {
     "src": "CanvasTexture:256",
     "repeat": [
-     0.3289,
+     0.4386,
      0.2
     ],
     "offset": [
@@ -2759,7 +2759,7 @@
    "normalMap": {
     "src": "CanvasTexture:256",
     "repeat": [
-     0.3289,
+     0.4386,
      0.2
     ],
     "offset": [
@@ -2776,7 +2776,7 @@
    "roughnessMap": {
     "src": "CanvasTexture:256",
     "repeat": [
-     0.3289,
+     0.4386,
      0.2
     ],
     "offset": [
@@ -2793,7 +2793,7 @@
    "aoMap": {
     "src": "CanvasTexture:256",
     "repeat": [
-     0.3289,
+     0.4386,
      0.2
     ],
     "offset": [
@@ -4548,14 +4548,14 @@
    "sheenColor": "000000",
    "specularColor": "ffffff",
    "attenuationColor": "e4eeeb",
-   "roughness": 0.044,
+   "roughness": 0.022,
    "metalness": 0,
    "envMapIntensity": 1.65,
    "emissiveIntensity": 1,
    "aoMapIntensity": 1,
    "transmission": 0.96,
    "thickness": 0.012,
-   "ior": 1.5,
+   "ior": 1.52,
    "clearcoat": 0,
    "clearcoatRoughness": 0,
    "sheen": 0,

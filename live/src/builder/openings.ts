@@ -50,7 +50,14 @@ function frameMember(gb: GeoBuilder, F: OFrame, cx: number, cy: number, cz: numb
 }
 
 function glassPane(gb: GeoBuilder, F: OFrame, x0: number, x1: number, y0: number, y1: number, z: number): void {
-  gb.quad('glass', P(F, x0, y0, z), P(F, x1, y0, z), P(F, x1, y1, z), P(F, x0, y1, z), [x0, y0, x1, y0, x1, y1, x0, y1])
+  const a = P(F, x0, y0, z), b = P(F, x1, y0, z)
+  const c = P(F, x1, y1, z), d = P(F, x0, y1, z)
+  // Keep the front face on the site side regardless of the authored direction of the wall.
+  if (-F.x.z * F.z.x + F.x.x * F.z.z >= 0) {
+    gb.quad('glass', a, b, c, d, [x0, y0, x1, y0, x1, y1, x0, y1])
+  } else {
+    gb.quad('glass', b, a, d, c, [x1, y0, x0, y0, x0, y1, x1, y1])
+  }
 }
 
 export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev: number, exterior: boolean): void {
