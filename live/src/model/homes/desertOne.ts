@@ -99,8 +99,9 @@ export const desertOne: HomeSpec = {
       },
     ],
     paths: [
-      { id: 'front-path', pts: [[3.5, 6.14], [3.6, 8.2], [2.9, 10.4], [2.2, 13.2]], width: 1.15, kind: 'gravel' },
-      { id: 'west-path', pts: [[-7.6, 4.04], [-8.4, 6.4], [-9.0, 9.0], [-9.4, 12.0]], width: 0.95, kind: 'gravel' },
+      { id: 'front-path', pts: [[3.5, 6.14], [3.6, 8.2], [2.9, 10.4], [2.2, 13.2], [1.4, 16.1], [1.0, 18.6]], width: 1.15, kind: 'gravel' },
+      { id: 'west-path', pts: [[-7.6, 4.04], [-8.4, 6.4], [-9.0, 9.0], [-9.4, 12.0], [-9.1, 15.8], [-8.3, 18.6]], width: 0.95, kind: 'gravel' },
+      { id: 'arrival-drive', pts: [[-11.5, 18.65], [-5.0, 18.25], [2.9, 18.8], [9.5, 20.1]], width: 3.7, kind: 'gravel' },
     ],
     trees: [
       { species: 'olive', x: -14.5, z: 9.5, scale: 1.0, rot: 40 },

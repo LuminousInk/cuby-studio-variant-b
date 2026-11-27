@@ -2,13 +2,23 @@ import * as THREE from 'three'
 import { createInstanceBatch } from '../engine/instances'
 import { mulberry } from '../builder/geo'
 import type { GroundFn } from './terrain'
+import type { V2 } from '../model/spec'
 
 // Lawn: instanced clumps of real blades with per-instance colour and a vertex-shader breeze.
 // Density is highest around the house and the hero lawn, fading toward the forest edge.
 // The clumps are partitioned into 8 m chunks so each InstancedMesh gets a tight bounding sphere and the
 // renderer can frustum-cull the parts of the lawn that are off screen (a single 70k-clump mesh never culls).
 
-export interface LawnOpts { ground: GroundFn; lawnAt: (x: number, z: number) => boolean; count: number; centre: [number, number]; radius: number; renderer?: THREE.WebGLRenderer }
+export interface LawnOpts {
+  ground: GroundFn
+  lawnAt: (x: number, z: number) => number | boolean
+  count: number
+  centre: V2
+  radius: number
+  foregrounds?: [V2, V2][]
+  renderer?: THREE.WebGLRenderer
+  compact?: boolean
+}
 
 /** chunk edge in metres: small enough to cull, large enough to keep the draw-call count sane */
 const CHUNK = 8
@@ -87,22 +97,27 @@ export function buildLawn(o: LawnOpts): THREE.Group {
   const col = new THREE.Color()
   const chunks = new Map<string, Chunk>()
   let n = 0, guard = 0
-  // place first, bucket afterwards: the random sequence (and therefore every transform) stays exactly as it was
+  const foregrounds = o.foregrounds ?? []
   while (n < o.count && guard++ < o.count * 8) {
-    // density: sqrt distribution around the centre, with a bias toward the front lawn (+z)
-    const a = rnd() * Math.PI * 2
-    const r = Math.sqrt(rnd()) * o.radius
-    const x = o.centre[0] + Math.cos(a) * r
-    const z = o.centre[1] + Math.sin(a) * r * 0.9 + (rnd() < 0.35 ? 6 : 0)
-    if (!o.lawnAt(x, z)) continue
+    const angle = rnd() * Math.PI * 2, radius = Math.sqrt(rnd())
+    let x = o.centre[0] + Math.cos(angle) * radius * o.radius
+    let z = o.centre[1] + Math.sin(angle) * radius * o.radius * 0.9 + (rnd() < 0.35 ? 6 : 0)
+    if (foregrounds.length && rnd() < 0.47) {
+      const [a, b] = foregrounds[Math.floor(rnd() * foregrounds.length)]
+      const t = rnd()
+      x = THREE.MathUtils.lerp(a[0], b[0], t) + Math.cos(angle) * radius * 7
+      z = THREE.MathUtils.lerp(a[1], b[1], t) + Math.sin(angle) * radius * 7
+    }
+    const cover = Number(o.lawnAt(x, z))
+    if (cover <= 0 || (cover < 1 && rnd() > cover)) continue
     q.setFromAxisAngle(axis, rnd() * Math.PI * 2)
     const sc = 0.8 + rnd() * 0.7
-    s.set(sc, sc * (0.8 + rnd() * 0.6), sc)
+    s.set(sc, sc * (0.8 + rnd() * 0.6) * (0.37 + 0.63 * cover), sc)
     t.set(x, o.ground(x, z) - 0.01, z)
     m4.compose(t, q, s)
     // per-clump colour variation: lush green with occasional yellowed patches
     const k = rnd()
-    col.setHSL(0.22 + k * 0.04, 0.5 + rnd() * 0.18, 0.3 + rnd() * 0.1)
+    col.setHSL(0.22 + k * 0.04 - (1 - cover) * 0.09, (0.5 + rnd() * 0.18) * (0.72 + cover * 0.28), 0.3 + rnd() * 0.1)
     const key = o.renderer ? 'lawn' : `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
     let chunk = chunks.get(key)
     if (!chunk) { chunk = { m: [], c: [] }; chunks.set(key, chunk) }
@@ -114,7 +129,7 @@ export function buildLawn(o: LawnOpts): THREE.Group {
   const group = new THREE.Group()
   group.name = 'lawn'
   if (n === 0) return group
-  const geo = bladeClump(o.renderer ? 6 : 9)
+  const geo = bladeClump(o.compact ? 4 : o.renderer ? 6 : 9)
   const mat = bladeMaterial(!!o.renderer)
 
   for (const chunk of chunks.values()) {

@@ -50,7 +50,7 @@ export const laRebuild: HomeSpec = {
     trees: [
       { species: 'olive', x: 17.8, z: 7.2, scale: 1.0, rot: 30 },
       { species: 'palm', x: -6.4, z: 6.4, scale: 0.95, rot: 120 },
-      { species: 'oak', x: 21, z: -6, scale: 1.0, rot: 60 },
+      { species: 'oak', x: 26.2, z: -7.1, scale: 1.0, rot: 60 },
       { species: 'eucalyptus', x: -9, z: -11, scale: 0.9, rot: 140 },
       { species: 'stonePine', x: 16, z: -14, scale: 0.9, rot: 10 },
     ],
