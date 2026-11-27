@@ -17,7 +17,8 @@ const home = opt('home', 'woodland-modern'), view = opt('view', '_'), q = opt('q
 const qs = opt('qs', ''); // extra query string, e.g. --qs 'tm=neutral&exp=1.2'
 const phone = !!opt('phone', false), framed = !opt('noframe', false);
 const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps', 4000), jsonOut = opt('json', null);
-// --actions '[{"click":".sel"},{"eval":"js"},{"wait":ms},{"shot":"out.png"}]' run in the app frame after loading
+// --actions '[{"click":".sel"},{"eval":"js"},{"wait":ms},{"shot":"out.png"}]' run in the app frame after loading.
+// {"touch":[[[x,y]],[[x2,y2]],[]]} dispatches a touch gesture in viewport CSS pixels. Each frame can include multiple fingers.
 const actions = JSON.parse(opt('actions', '[]'));
 const CSP = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:";
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
@@ -79,10 +80,19 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     r.info.autoReset = true; return o;
   }).catch(() => null);
   const results = [];
+  let input;
   for (const a of actions) {
     const g = await app();
     if (a.click) results.push(await g.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return 'missing ' + sel; el.click(); return 'clicked ' + sel; }, a.click).catch((e) => String(e)));
     if (a.eval) results.push(await g.evaluate(a.eval).catch((e) => 'error ' + String(e)));
+    if (a.touch) {
+      input ??= await context.newCDPSession(page);
+      for (const [i, points] of a.touch.entries()) {
+        const type = points.length === 0 ? 'touchEnd' : i === 0 ? 'touchStart' : 'touchMove';
+        const touchPoints = points.map(([x, y], id) => ({ x, y, id }));
+        await input.send('Input.dispatchTouchEvent', { type, touchPoints });
+      }
+    }
     if (a.wait) await page.waitForTimeout(a.wait);
     if (a.shot) await page.screenshot({ path: a.shot, timeout: 120000 });
   }
