@@ -6,6 +6,7 @@ import type { BuiltHome, Collider } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from '../engine/quality'
 import { pointInPoly } from '../builder/geo'
+import type { TourPose } from './tourPath'
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree
@@ -92,6 +93,7 @@ export class Navigator {
   private readonly keys = new Set<string>()
   // transitions
   private walkFlight: WalkFlight | null = null
+  private tourActive = false
   // world
   private home: BuiltHome | null = null
   private spec: HomeSpec | null = null
@@ -158,9 +160,13 @@ export class Navigator {
     this.home = w.home
     this.spec = w.spec
     this.walkables = [...w.home.walkables, w.terrain]
-    for (const m of this.walkables) if (!m.geometry.boundsTree) m.geometry.computeBoundsTree()
+    if (!w.terrain.geometry.boundsTree) w.terrain.geometry.computeBoundsTree()
     this.pickables = [w.home.root, w.terrain]
-    w.home.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.geometry.boundsTree) m.geometry.computeBoundsTree() })
+    w.home.root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      // Lightmap remaps refer to the builder's original triangle order.
+      if (mesh.isMesh && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
+    })
     w.home.root.add(this.marker)
     const bounds = w.home.bounds
     this.homeSpan = Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
@@ -178,7 +184,7 @@ export class Navigator {
   // ------------------------------------------------------------------------------------------
 
   /** adapt authored (landscape) views to tall phone screens: widen + pull back so the house still fits */
-  private fitView(v: ViewSpec): ViewSpec {
+  fitView(v: ViewSpec): ViewSpec {
     const aspect = this.camera.aspect || 1.6
     if (aspect >= 1.25 || v.mode === 'plan') return v
     const k = 1.25 / aspect
@@ -234,6 +240,36 @@ export class Navigator {
 
   flyTo(view: ViewSpec, dur = 1.1): void {
     this.goToView(this.fitView(view), dur, dur <= 0 || !!this.reducedMotion?.matches)
+  }
+
+  startTour(): void {
+    this.tourActive = true
+    this.controls.cancel()
+    this.controls.enabled = false
+    this.walkFlight = this.walkTarget = null
+    this.ptrs.clear()
+    this.lastTap = null
+    this.keys.clear()
+    this.joy = { x: 0, y: 0 }
+    this.markerMat.opacity = 0
+    this.camera.zoom = 1
+    this.camera.updateProjectionMatrix()
+  }
+
+  setTourPose(pose: TourPose): void {
+    this.camera.position.copy(pose.position)
+    this.camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+    this.setFov(pose.fov)
+    this.setModeRaw(pose.mode)
+    if (pose.mode === 'walk') {
+      this.feet.copy(pose.position).y -= EYE
+      this.updateRoom()
+    }
+  }
+
+  endTour(): void {
+    this.tourActive = false
+    this.configureControls(this.mode)
   }
 
   private goToView(v: ViewSpec, duration: number, immediate: boolean): void {
@@ -375,6 +411,7 @@ export class Navigator {
   // ------------------------------------------------------------------------------------------
 
   update(dt: number): void {
+    if (this.tourActive) return
     const a = this.walkFlight
     if (a) {
       a.elapsed += dt
@@ -556,7 +593,7 @@ export class Navigator {
   }
 
   private onDown = (e: PointerEvent): void => {
-    if (this.walkFlight) return
+    if (this.walkFlight || this.tourActive) return
     this.el.setPointerCapture?.(e.pointerId)
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false })
     if (this.mode === 'orbit' && e.pointerType === 'mouse') {
@@ -623,6 +660,7 @@ export class Navigator {
   }
 
   private onWheel = (e: WheelEvent): void => {
+    if (this.tourActive) return
     if (this.mode === 'orbit' && e.deltaY !== 0) this.onGesture?.('zoom')
     if (this.mode !== 'walk' || this.walkFlight) return
     e.preventDefault()
@@ -633,7 +671,7 @@ export class Navigator {
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.type === 'keyup') { this.keys.delete(e.code); return }
-    if (e.defaultPrevented || this.el.closest('[inert]')) return
+    if (this.tourActive || e.defaultPrevented || this.el.closest('[inert]')) return
     if ((e.target as HTMLElement)?.closest('input, select, textarea, [contenteditable]')) return
     this.keys.add(e.code)
   }

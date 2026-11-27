@@ -4,8 +4,9 @@ import { motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { HOMES } from '../model/homes'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
+import { LOOKS, type Look } from '../engine/looks'
 import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS } from './state'
-import { CubyMark, IconClose, IconNext } from './icons'
+import { CubyMark, IconClose, IconNext, IconPlay } from './icons'
 import { homePoster, posterLayout } from './LoadingScene'
 import { fade, PanelSurface, Selection, spring } from './motion'
 
@@ -42,15 +43,18 @@ export function TimeControl({ hour, golden, onHour }: { hour: number; golden: nu
   )
 }
 
-export function DesignDrawer({ home, finishes, hour, golden, onSetFinish, onHour, onClose }: {
+export function DesignDrawer({ home, finishes, hour, golden, look, onSetFinish, onHour, onLook, onClose }: {
   home: HomeSpec
   finishes: Finishes
   hour: number
   golden: number
+  look: Look
   onSetFinish: (k: keyof Finishes, v: string) => void
   onHour: HourFn
+  onLook: (look: Look) => void
   onClose: () => void
 }) {
+  const lookSelectionId = useId()
   return (
     <PanelSurface id="design-panel" className="drawer glass" label="Design">
       <div className="drawer-head"><span>Design · {home.name}</span><button onClick={onClose} aria-label="Close design" data-panel-focus><IconClose /></button></div>
@@ -58,6 +62,16 @@ export function DesignDrawer({ home, finishes, hour, golden, onSetFinish, onHour
         <div className="group">
           <div className="group-title">Light</div>
           <TimeControl hour={hour} golden={golden} onHour={onHour} />
+        </div>
+        <div className="group">
+          <div id="design-look" className="group-title">Look</div>
+          <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
+            {LOOKS.map((value) => (
+              <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>
+                {look === value && <Selection id={lookSelectionId} />}<span>{value}</span>
+              </button>
+            ))}
+          </div>
         </div>
         {home.finishOptions.map((k) => (
           <div className="group" key={k}>
@@ -80,7 +94,9 @@ export function DesignDrawer({ home, finishes, hour, golden, onSetFinish, onHour
 const collections = [...new Set(HOMES.map((h) => h.collection))]
 const showFilters = collections.length > 1
 
-export function Collection({ current, onPick, onClose }: { current: string; onPick: (id: string) => void; onClose: () => void }) {
+export function Collection({ current, intro, onPick, onClose, onTour }: {
+  current: string; intro: boolean; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
+}) {
   const [filter, setFilter] = useState('All')
   const dialog = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
@@ -116,7 +132,12 @@ export function Collection({ current, onPick, onClose }: { current: string; onPi
       <div className="col-head">
         <div>
           <div className="col-brand"><CubyMark size={17} /> CUBY HOMES</div>
-          <h2 id="collection-title" ref={title} tabIndex={-1}>{showFilters ? 'Home collection' : collections[0]}</h2>
+          <h2 id="collection-title" ref={title} tabIndex={-1}>
+            {intro ? 'Choose a home to explore' : showFilters ? 'Home collection' : collections[0]}
+          </h2>
+          {intro && onTour && <button className="tour-launch collection-tour" onClick={onTour}>
+            <IconPlay size={16} /> Tour {HOMES.find((home) => home.id === current)?.name}
+          </button>}
         </div>
         <button className="col-close glass" onClick={onClose} aria-label="Close collection"><IconClose /></button>
       </div>

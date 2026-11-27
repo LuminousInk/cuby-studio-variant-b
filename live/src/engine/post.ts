@@ -1,13 +1,17 @@
 import * as THREE from 'three'
 import {
-  Effect, Pass,
-  BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, SMAAEffect, SMAAPreset,
+  AdaptiveLuminanceMaterial, AdaptiveLuminancePass, BloomEffect, Effect, EffectComposer, EffectPass,
+  LuminancePass, LUT3DEffect, Pass, RenderPass, SMAAEffect, SMAAPreset,
   ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
+import { GodraysPass, GodraysUpsampleQuality } from 'three-good-godrays'
 import { AerialPerspectiveEffect } from '@takram/three-atmosphere'
 import { N8AOPostPass } from 'n8ao'
+import { createLookLut, LOOKS, type Look } from './looks'
 import { InteriorReflections } from './reflections'
 import type { Quality } from './quality'
+
+const NEUTRAL_SHAFT_COLOR = new THREE.Color(1, 1, 1)
 
 /** Keep the atmospheric lookup on the terrain beyond the house. */
 class TerrainAerialPerspective extends AerialPerspectiveEffect {
@@ -28,15 +32,53 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
   }
 }
 
-/** linear exposure before tone mapping (the tone mapping effect ignores renderer.toneMappingExposure) */
+/** Use the same luminance meter as adaptive Reinhard, with a bounded correction before AgX. */
 class ExposureEffect extends Effect {
-  constructor() {
+  private readonly luminance: LuminancePass | null = null
+  private readonly adapted: AdaptiveLuminancePass | null = null
+
+  constructor(meter: boolean) {
     super('Exposure', `uniform float exposure;
-      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = vec4(inputColor.rgb * exposure, inputColor.a); }`,
-    { uniforms: new Map([['exposure', new THREE.Uniform(1)]]) })
+      #ifdef METER
+      uniform highp sampler2D meterTexture;
+      uniform float metering;
+      #endif
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        float gain = exposure;
+        #ifdef METER
+        float sceneLuminance = unpackRGBAToDepth(texture2D(meterTexture, vec2(0.5)));
+        float correction = clamp(pow(0.20 / max(sceneLuminance, 0.02), 0.32), 0.78, 1.29);
+        gain *= mix(1.0, correction, metering);
+        #endif
+        outputColor = vec4(inputColor.rgb * gain, inputColor.a);
+      }`, { uniforms: new Map<string, THREE.Uniform>([['exposure', new THREE.Uniform(1)]]) })
+    if (meter) {
+      // The 8-bit input clips the sun disc before averaging, so a bright window can't dominate exposure.
+      const size = 64
+      const target = new THREE.WebGLRenderTarget(size, size, {
+        minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false,
+      })
+      target.texture.name = 'Exposure.Meter'
+      this.luminance = new LuminancePass({ renderTarget: target, resolutionX: size, resolutionY: size })
+      this.adapted = new AdaptiveLuminancePass(target.texture, { minLuminance: 0.02, adaptationRate: 2.5 })
+      ;(this.adapted.fullscreenMaterial as AdaptiveLuminanceMaterial).mipLevel1x1 = Math.log2(size)
+      this.defines.set('METER', '1')
+      this.uniforms.set('meterTexture', new THREE.Uniform(this.adapted.texture))
+      this.uniforms.set('metering', new THREE.Uniform(1))
+    }
   }
-  get exposure(): number { return (this.uniforms.get('exposure') as THREE.Uniform<number>).value }
-  set exposure(v: number) { (this.uniforms.get('exposure') as THREE.Uniform<number>).value = v }
+
+  set exposure(v: number) { this.uniforms.get('exposure')!.value = v }
+  set metering(v: number) {
+    const uniform = this.uniforms.get('metering')
+    if (uniform) uniform.value = v
+  }
+
+  override update(renderer: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, dt: number): void {
+    if (!this.uniforms.get('metering')?.value) return
+    this.luminance?.render(renderer, input, null)
+    this.adapted?.render(renderer, null, null, dt)
+  }
 }
 
 /**
@@ -95,23 +137,31 @@ class AccumulatePass extends Pass {
 }
 
 export class Post {
-  readonly exposure = new ExposureEffect()
+  readonly exposure: ExposureEffect
   readonly aerial: AerialPerspectiveEffect | null
   composer: EffectComposer
   ao: N8AOPostPass | null = null
   readonly reflections: InteriorReflections | null
-  private readonly vignette: VignetteEffect
+  private readonly vignette: VignetteEffect | null
   private indoors = false
-  bloom: BloomEffect
-  tone: ToneMappingEffect
-  grade: BrightnessContrastEffect
-  sat: HueSaturationEffect
+  private readonly bloom: BloomEffect | null
+  private readonly looks = LOOKS.map(createLookLut)
+  private readonly grade: LUT3DEffect
+  private shafts: GodraysPass | null = null
+  private elevation = -90
+  private shaftStrength = -1
+  private readonly shaftColor = new THREE.Color()
+  private readonly viewDirection = new THREE.Vector3()
+  private readonly sunDirection = new THREE.Vector3()
   /** still-camera accumulation (null on the low tier or with ?acc=0) */
   accum: AccumulatePass | null = null
   private renderPass: RenderPass
   private effectPass: EffectPass
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, q: Quality) {
+  constructor(
+    renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.PerspectiveCamera, q: Quality,
+    private readonly sun: THREE.DirectionalLight,
+  ) {
     // hardware MSAA where the GPU allows it (cheap on tiled mobile GPUs, crisper than post-process AA)
     const samples = Math.min(q.msaa, renderer.capabilities.maxSamples)
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: samples })
@@ -133,17 +183,24 @@ export class Post {
     const query = new URLSearchParams(location.search)
     this.reflections = q.tier === 'high' && query.get('ssr') !== '0' ? new InteriorReflections(camera) : null
     if (this.reflections) this.composer.addPass(this.reflections)
-    // Keep a small highlight glow on phones without the full eight-level blur pyramid.
-    const bloomLevels = { low: 3, medium: 4, high: 8 }[q.tier]
-    this.bloom = new BloomEffect({ luminanceThreshold: 1.6, luminanceSmoothing: 0.3, intensity: 0.28, mipmapBlur: true, radius: 0.7, levels: bloomLevels })
+    if (q.tier === 'high' && query.get('shafts') !== '0') {
+      this.shafts = this.createShafts()
+      this.composer.addPass(this.shafts)
+    }
+    this.bloom = q.tier === 'low' ? null : new BloomEffect({
+      luminanceThreshold: 1.45, luminanceSmoothing: 0.5, intensity: 0.16,
+      mipmapBlur: true, radius: 0.45, levels: q.tier === 'high' ? 6 : 4,
+    })
     const tm = query.get('tm')
     const mode = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
-    this.tone = new ToneMappingEffect({ mode })
-    this.grade = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.07 })
-    this.sat = new HueSaturationEffect({ saturation: 0.08 })
-    this.vignette = new VignetteEffect({ darkness: 0.38, offset: 0.32 })
+    this.exposure = new ExposureEffect(q.tier === 'high' && !query.has('exp'))
+    this.grade = new LUT3DEffect(this.looks[0])
+    this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.32, offset: 0.32 })
     this.aerial = q.aerialPerspective ? new TerrainAerialPerspective(camera) : null
-    const effects: Effect[] = [this.exposure, this.bloom, this.tone, this.grade, this.sat, this.vignette]
+    const effects: Effect[] = []
+    if (this.bloom) effects.push(this.bloom)
+    effects.push(this.exposure, new ToneMappingEffect({ mode }), this.grade)
+    if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
     if (this.aerial) effects.unshift(this.aerial)
     this.effectPass = new EffectPass(camera, ...effects)
@@ -159,12 +216,79 @@ export class Post {
     this.effectPass.mainCamera = camera
     this.reflections?.setCamera(camera)
     if (this.ao) (this.ao as unknown as { camera: THREE.Camera }).camera = camera
+    if (this.shafts && this.camera !== camera) {
+      const index = this.composer.passes.indexOf(this.shafts)
+      this.composer.removePass(this.shafts)
+      this.shafts.dispose()
+      this.camera = camera
+      this.shafts = this.createShafts()
+      this.composer.addPass(this.shafts, index)
+      this.shaftStrength = -1
+    }
+    this.camera = camera
   }
 
-  setInterior(active: boolean, daylightContrast: number): void {
-    this.grade.contrast = (active ? 0.05 : 0.07) * daylightContrast
+  setAccumulationEnabled(enabled: boolean): void {
+    if (!this.accum || this.accum.enabled === enabled) return
+    this.accum.reset()
+    this.accum.enabled = enabled
+    this.accum.renderToScreen = enabled
+    this.effectPass.renderToScreen = !enabled
+  }
+
+  setLook(look: Look): void {
+    this.grade.lut = this.looks[LOOKS.indexOf(look)]
+    this.accum?.reset()
+  }
+
+  setLight(elevation: number, practicals: number): void {
+    this.elevation = elevation
+    this.shaftStrength = -1
+    if (this.bloom) {
+      this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(1.45, 0.88, practicals)
+      this.bloom.intensity = THREE.MathUtils.lerp(0.16, 0.30, practicals)
+    }
+    // Preserve the night adaptation set by the sky instead of exposing moonless scenes as daylight.
+    this.exposure.metering = THREE.MathUtils.smoothstep(elevation, -8, 7)
+    this.accum?.reset()
+  }
+
+  private createShafts(): GodraysPass {
+    const pass = new GodraysPass(this.sun, this.camera)
+    pass.enabled = false
+    return pass
+  }
+
+  private updateShafts(plan: boolean): void {
+    if (!this.shafts) return
+    const height = this.elevation
+    const sunlight = THREE.MathUtils.smoothstep(height, 0, 7)
+    const lowSun = 1 - THREE.MathUtils.smoothstep(height, 9, 42)
+    let forwardScatter = 1
+    if (!this.indoors && sunlight > 0) {
+      this.camera.getWorldDirection(this.viewDirection)
+      this.sunDirection.subVectors(this.sun.position, this.sun.target.position).normalize()
+      // Haze is strongest looking toward the sun, where shadows in the air read as shafts.
+      forwardScatter = 0.08 + 0.92 * THREE.MathUtils.smoothstep(this.viewDirection.dot(this.sunDirection), 0.15, 0.87)
+    }
+    const density = sunlight * (this.indoors
+      ? THREE.MathUtils.lerp(0.002, 0.014, lowSun)
+      : THREE.MathUtils.lerp(0.00035, 0.0022, lowSun) * forwardScatter)
+    this.shafts.enabled = !plan && this.sun.intensity > 0 && this.sun.shadow.map !== null && density > 0.0001
+    if (!this.shafts.enabled || density === this.shaftStrength) return
+    this.shaftStrength = density
+    this.shaftColor.copy(this.sun.color).lerp(NEUTRAL_SHAFT_COLOR, 0.28).multiplyScalar(0.66)
+    this.shafts.setParams({
+      density, color: this.shaftColor, maxDensity: this.indoors ? 0.11 : 0.025, distanceAttenuation: 2,
+      gammaCorrection: false, resolutionScale: 0.33, upsampleQuality: GodraysUpsampleQuality.LOW,
+      adaptiveSteps: { stepSize: 0.85, minSteps: 12, maxSteps: 64 },
+    })
+  }
+
+  setInterior(active: boolean): void {
     if (active === this.indoors) return
     this.indoors = active
+    this.shaftStrength = -1
     if (this.reflections) this.reflections.enabled = active
     if (this.ao) {
       this.ao.configuration.aoRadius = active ? 0.48 : 1.1
@@ -172,7 +296,7 @@ export class Post {
       this.ao.configuration.intensity = active ? 3.0 : 2.2
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }
-    this.vignette.darkness = active ? 0.18 : 0.38
+    if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.32
     this.accum?.reset()
   }
 
@@ -180,9 +304,13 @@ export class Post {
     this.composer.setSize(w, h, false)
   }
 
-  render(dt: number): void {
+  render(dt: number, plan = false): void {
+    this.updateShafts(plan)
     this.composer.render(dt)
   }
 
-  dispose(): void { this.composer.dispose() }
+  dispose(): void {
+    this.composer.dispose()
+    this.looks.forEach((lut) => lut.dispose())
+  }
 }

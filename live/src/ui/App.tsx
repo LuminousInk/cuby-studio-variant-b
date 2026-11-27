@@ -3,12 +3,15 @@ import type { KeyboardEvent } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
+import type { TourStatus } from '../nav/TourPlayer'
 import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForSky } from '../engine/sky'
+import type { Look } from '../engine/looks'
 import {
-  CubyMark, IconBrochure, IconCamera, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPlan, IconPrev, IconShare, IconSun, IconWalk,
+  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconNext, IconPause,
+  IconPlan, IconPlay, IconPrev, IconShare, IconSkip, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
 import { framed } from './save'
@@ -31,7 +34,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
 }
 
 export function App() {
@@ -52,6 +55,10 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [timeOpen, setTimeOpen] = useState(false)
   const [brochureBusy, setBrochureBusy] = useState(false)
+  const [tour, setTour] = useState<TourStatus | null>(null)
+  const tourPause = useRef<HTMLButtonElement>(null)
+  const tourLaunch = useRef<HTMLButtonElement>(null)
+  const touring = tour !== null
   const home = homeById(state.homeId)
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
@@ -77,6 +84,10 @@ export function App() {
     engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
     engine.nav.onGesture = markUsed
     engine.events.onRoomChange = (r) => setRoom(r)
+    engine.events.onTourChange = (status, view) => {
+      setTour(status)
+      if (view) setState((s) => ({ ...s, viewId: view.id, hour: engine.hour }))
+    }
     engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
     const resize = new ResizeObserver(() => {
       engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
@@ -87,6 +98,8 @@ export function App() {
     ;(window as unknown as { engine: Engine }).engine = engine
     return () => { resize.disconnect(); engine.dispose(); engineRef.current = null }
   }, [markUsed])
+
+  useEffect(() => { engineRef.current?.setLook(state.look) }, [state.look])
 
   // Hold the poster until the updated lighting and camera have reached the canvas.
   useEffect(() => {
@@ -157,10 +170,10 @@ export function App() {
   }
 
   useLayoutEffect(() => {
-    if (panel || timeOpen || showingPoster) return
+    if (panel || timeOpen || showingPoster || touring) return
     opener.current?.focus({ preventScroll: true })
     opener.current = null
-  }, [panel, timeOpen, showingPoster])
+  }, [panel, timeOpen, showingPoster, touring])
 
   useEffect(() => {
     if (!handoffHome) return
@@ -175,7 +188,7 @@ export function App() {
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
-      setState({ homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null })
+      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
     }
     closePanel()
   }
@@ -189,6 +202,8 @@ export function App() {
     engineRef.current?.setFinishes(f)
     setState((s) => ({ ...s, finishes: f }))
   }
+
+  const setLook = (look: Look) => setState((s) => ({ ...s, look }))
 
   // ---- time of day: engine.setHour is safe on every input; React state commits only when the drag ends.
   // While dragging, at most one engine call per animation frame; no React state is set from the rAF callback.
@@ -241,6 +256,22 @@ export function App() {
     event.currentTarget.querySelectorAll('button')[next]?.focus()
   }
 
+  const startTour = () => {
+    pendingHour.current = null
+    if (!engineRef.current?.startTour()) { flash('A tour is unavailable for this layout'); return }
+    opener.current = tourLaunch.current
+    setRequestedMode(null)
+    closePanel()
+  }
+
+  useEffect(() => {
+    if (!touring) return
+    tourPause.current?.focus({ preventScroll: true })
+    const close = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') engineRef.current?.stopTour() }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [touring])
+
   const share = async () => {
     // inside claude.ai the artifact's own Share > Copy link carries this page's #design code
     if (framed) { flash('This design is in the page link — use Share › Copy link to send it'); return }
@@ -272,9 +303,9 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
-        <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}`}
+        <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
-          <div className="viewer-ui" inert={collectionOpen || showingPoster} onKeyDown={(event) => {
+          <div className="viewer-ui" inert={collectionOpen || showingPoster || touring} onKeyDown={(event) => {
             if (event.key === 'Escape' && (panel || timeOpen)) {
               event.preventDefault()
               closePanel()
@@ -356,19 +387,24 @@ export function App() {
                 <button className="design-btn" aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
                   <IconDesign size={18} /><span>Design</span>
                 </button>
+                <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
+                  disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}>
+                  <IconPlay size={16} /><span>Tour</span>
+                </button>
               </div>
             </nav>
 
             {/* ---------------- walk HUD ---------------- */}
-            {mode === 'walk' && room && <div className="room-label">{room}</div>}
-            {mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
-            <GestureHints mode={mode} touch={isTouch} visible={ready && !panel && !timeOpen} used={gestures} />
-            {mode === 'plan' && <PlanLabels engine={engineRef.current} />}
+            {!touring && mode === 'walk' && room && <div className="room-label">{room}</div>}
+            {!touring && mode === 'walk' && isTouch && <Joystick onChange={(x, y) => { if (engineRef.current) engineRef.current.nav.joy = { x, y } }} />}
+            <GestureHints mode={mode} touch={isTouch} visible={ready && !panel && !timeOpen && !touring} used={gestures} />
+            {!touring && mode === 'plan' && <PlanLabels engine={engineRef.current} />}
 
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
               <AnimatePresence>
                 {panel === 'design' && (
-                  <DesignDrawer key="design" home={home} finishes={state.finishes} hour={state.hour} golden={golden} onSetFinish={setFinish} onHour={setHour} onClose={closePanel} />
+                  <DesignDrawer key="design" home={home} finishes={state.finishes} hour={state.hour} golden={golden} look={state.look}
+                    onSetFinish={setFinish} onHour={setHour} onLook={setLook} onClose={closePanel} />
                 )}
                 {panel === 'photo' && engineRef.current && <PhotoPanel key="photo" engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
                 {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} />}
@@ -382,8 +418,30 @@ export function App() {
             {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
+          {!hideUi && tour && (
+            <section className="tour-card glass" aria-label="Guided tour">
+              <progress className="tour-progress" value={tour.index + 1} max={tour.count} aria-label="Tour stops" />
+              <div className="tour-caption" aria-live="polite">
+                <h2>{tour.title}</h2>
+                <p>{tour.caption}</p>
+              </div>
+              <div className="tour-controls">
+                <button ref={tourPause} onClick={() => engineRef.current?.toggleTourPause()}>
+                  {tour.paused ? <><IconPlay /> Play</> : <><IconPause /> Pause</>}
+                </button>
+                <button onClick={() => engineRef.current?.skipTour()}>
+                  <IconSkip /> {tour.index + 1 === tour.count ? 'Finish' : 'Skip'}
+                </button>
+                <button className="tour-close" onClick={() => engineRef.current?.stopTour()} aria-label="Exit guided tour">
+                  <IconClose />
+                </button>
+              </div>
+            </section>
+          )}
+
           <AnimatePresence>
-            {collectionOpen && <Collection key="collection" current={home.id} onPick={(id) => goHome(id, true)} onClose={closePanel} />}
+            {collectionOpen && <Collection key="collection" current={home.id} intro={panel === 'intro'}
+              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready ? startTour : undefined} />}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
           </AnimatePresence>
           {!hideUi && toast && <div className="toast glass" role="status">{toast}</div>}

@@ -155,11 +155,15 @@ export function makeSunLounger(_: Params, m: FurnMats): THREE.Group {
   return mergeByMaterial(parts, 'sunLounger')
 }
 
+export function hotTubWater(porcelain: THREE.Material): THREE.MeshStandardMaterial {
+  return tinted(porcelain, '#67a8a4') as THREE.MeshStandardMaterial
+}
+
 export function makeHotTub(p: Params, m: FurnMats): THREE.Group {
   const w = num(p, 'w', 2.2), d = num(p, 'd', 2.1)
   const h = 0.82
   const acrylic = tinted(m.porcelain, '#d5d8d2')
-  const water = tinted(m.porcelain, '#67a8a4')
+  const water = hotTubWater(m.porcelain)
   const outline = new THREE.Shape([
     new THREE.Vector2(-w / 2, -d / 2), new THREE.Vector2(w / 2, -d / 2),
     new THREE.Vector2(w / 2, d / 2), new THREE.Vector2(-w / 2, d / 2),

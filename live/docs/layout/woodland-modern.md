@@ -451,7 +451,8 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - pchair2 outdoorChair at (-8.90, 4.40) rot -20 → footprint (-9.16, 3.85) (-8.35, 4.14) (-8.64, 4.95) (-9.45, 4.66), height 0.88
 - rug-living rug at (-2.18, 1.35) rot -90 p {"len":3,"wid":2.5} → footprint (-0.93, -0.15) (-0.93, 2.85) (-3.43, 2.85) (-3.43, -0.15), height 0.01
 - sofa sofa at (-0.74, 1.35) rot -90 p {"len":2.6} → footprint (-0.25, 0.05) (-0.25, 2.65) (-1.23, 2.65) (-1.23, 0.05), height 0.84
-- ctable coffeeTable at (-2.08, 1.35) rot -90 p {"shape":"oval"} → footprint (-1.73, 0.73) (-1.73, 1.98) (-2.43, 1.98) (-2.43, 0.73), height 0.42
+- ctable coffeeTable at (-2.08, 1.35) rot -90 p {"shape":"oval"} → footprint (-1.73, 0.73) (-1.73, 1.98) (-2.43, 1.98) (-2.43, 0.73), height 0.36
+- living-art art at (1.12, 3.28) rot 180 y 1.99 p {"w":1.14,"h":0.82,"frame":"oak"} → footprint (1.61, 3.28) (0.63, 3.28) (0.63, 3.26) (1.61, 3.26), height 0.82
 - chair2 armchair at (-1.64, -0.29) rot -15 → footprint (-1.93, -0.86) (-1.11, -0.64) (-1.36, 0.28) (-2.18, 0.06), height 0.84
 - flamp floorLamp at (-0.44, -0.25) rot -90 → footprint (-0.25, -0.44) (-0.25, -0.07) (-0.63, -0.07) (-0.63, -0.44), height 1.60
 - fire fireplace at (-4.86, 1.35) rot 90 p {"len":2.4,"h":2.9} → footprint (-5.04, 2.55) (-5.04, 0.15) (-4.46, 0.15) (-4.46, 2.55), height 2.90
@@ -463,13 +464,14 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - pend1 pendant at (-2.85, -2.40) rot 0 y ceiling p {"style":"dome","drop":1.35} → footprint (-3.05, -2.60) (-2.65, -2.60) (-2.65, -2.20) (-3.05, -2.20), height 1.52
 - pend2 pendant at (-2.85, -3.60) rot 0 y ceiling p {"style":"dome","drop":1.35} → footprint (-3.05, -3.80) (-2.65, -3.80) (-2.65, -3.40) (-3.05, -3.40), height 1.52
 - dining diningSet at (5.60, 1.01) rot 0 p {"len":2.2,"wid":1,"chairs":6} → footprint (4.12, 0.14) (7.07, 0.14) (7.07, 1.88) (4.12, 1.88), height 0.78
+- dining-art art at (8.29, 1.00) rot -90 y 1.96 p {"w":1.35,"h":0.87,"frame":"black"} → footprint (8.29, 0.47) (8.29, 1.53) (8.27, 1.53) (8.27, 0.47), height 0.87
 - pend3 pendant at (5.60, 1.01) rot 0 y ceiling p {"style":"globe","drop":1.6,"dia":0.5} → footprint (5.35, 0.76) (5.85, 0.76) (5.85, 1.26) (5.35, 1.26), height 2.10
 - shelves shelving at (3.40, -1.30) rot 0 p {"len":1.4} → footprint (2.70, -1.47) (4.10, -1.47) (4.10, -1.13) (2.70, -1.13), height 2.24
 - pbed bed at (-7.59, 0.69) rot 0 p {"size":"king"} → footprint (-8.64, -0.93) (-6.55, -0.93) (-6.55, 1.77) (-8.64, 1.77), height 1.16
 - pns2 nightstand at (-8.83, -0.73) rot 0 p {"w":0.34} → footprint (-9.00, -0.94) (-8.66, -0.94) (-8.66, -0.53) (-9.00, -0.53), height 0.52
 - plamp2 tableLamp at (-8.83, -0.73) rot 0 y 1.42 → footprint (-8.93, -0.84) (-8.73, -0.84) (-8.73, -0.63) (-8.93, -0.63), height 0.55
-- prug rug at (-7.59, 1.12) rot 0 p {"len":3,"wid":2.3} → footprint (-9.10, -0.04) (-6.09, -0.04) (-6.09, 2.27) (-9.10, 2.27), height 0.01
-- part art at (-7.59, -0.93) rot 0 y 2.26 p {"w":1.5,"h":0.7,"seed":2} → footprint (-8.34, -0.93) (-6.84, -0.93) (-6.84, -0.91) (-8.34, -0.91), height 0.70
+- prug rug at (-7.59, 1.12) rot 0 p {"len":3,"wid":2.3} → footprint (-9.09, -0.03) (-6.09, -0.03) (-6.09, 2.26) (-9.09, 2.26), height 0.01
+- part art at (-7.59, -0.93) rot 0 y 2.26 p {"w":1.5,"h":0.7,"seed":4,"frame":"oak"} → footprint (-8.07, -0.94) (-7.12, -0.94) (-7.12, -0.91) (-8.07, -0.91), height 0.70
 - pcurtain curtain at (-7.45, 2.96) rot 0 p {"w":3,"h":2.55,"open":0.35} → footprint (-9.05, 2.87) (-5.85, 2.87) (-5.85, 3.02) (-9.05, 3.02), height 2.57
 - pns3 nightstand at (-6.36, -0.73) rot 0 p {"w":0.34} → footprint (-6.53, -0.94) (-6.19, -0.94) (-6.19, -0.53) (-6.53, -0.53), height 0.52
 - plamp3 tableLamp at (-6.36, -0.73) rot 0 y 1.42 → footprint (-6.46, -0.84) (-6.26, -0.84) (-6.26, -0.63) (-6.46, -0.63), height 0.55

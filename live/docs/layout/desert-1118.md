@@ -135,7 +135,7 @@ legend: a=living-rug(rug), b=entry-rug(rug), c=b2-rug(rug), d=k-run(kitchenRun),
   0.9  ##......#ff
   1.1  ##......#ff
   1.3  ##......#ff
-  1.5  ##aaaaaa#ff
+  1.5  ##......#ff
   1.7  ##aaaacc#
   1.9  DDaaaacc#
   2.1  DDaaaacc#
@@ -144,7 +144,7 @@ legend: a=living-rug(rug), b=entry-rug(rug), c=b2-rug(rug), d=k-run(kitchenRun),
   2.7  DDaaaacc#
   2.9  DDaaaaaa#
   3.1  ##aaaaaa#
-  3.3  ##aaaaaa#
+  3.3  ##......#
   3.5  ##......# e
   3.7 b##......# e
   3.9 b##......# e
@@ -164,7 +164,7 @@ legend: a=entry-rug(rug), b=living-plant2(plantPot), c=entry-bench(bench), d=ent
   0.9  ##fffff..#
   1.1  ##fffff..#
   1.3  ##fffff..#
-  1.5 a##fffff..#
+  1.5  ##fffff..#
   1.7 b##.......#
   1.9 b##.......#
   2.1 b##.......#gg
@@ -173,7 +173,7 @@ legend: a=entry-rug(rug), b=living-plant2(plantPot), c=entry-bench(bench), d=ent
   2.7 b##.......#gg
   2.9 a##....ddd#gg
   3.1 a##....ddd#gg
-  3.3 a##....ddd#gg
+  3.3  ##....ddd#gg
   3.5  ##ee..ddd#gg
   3.7  ##ee..ddd#
   3.9  ##ee.....#
@@ -241,7 +241,7 @@ legend: a=hall-art(art on wall), b=hall-plant(plantPot), c=b2-shower(shower), d=
  -1.5 D#########DDDD##
  -1.3   ............##
  -1.1   ............##
- -0.9  a............##
+ -0.9   ............##
  -0.7  a............WW
  -0.5  addddd.......WW
  -0.3  addddd.......WW
@@ -328,16 +328,16 @@ legend: a=pri-rug(rug), b=b2-bed(bed), c=b2-ns1(nightstand), d=b2-ns2(nightstand
 - dining-pend pendant at (-3.62, -0.65) rot 0 y ceiling p {"style":"globe","drop":2.5,"dia":0.45} → footprint (-3.85, -0.87) (-3.40, -0.87) (-3.40, -0.43) (-3.85, -0.43), height 2.95
 - living-rug rug at (-4.87, 2.55) rot -90 p {"len":3,"wid":2.4} → footprint (-3.67, 1.05) (-3.67, 4.05) (-6.08, 4.05) (-6.08, 1.05), height 0.01
 - living-sofa sofa at (-3.68, 2.55) rot -90 p {"len":2.6} → footprint (-3.19, 1.25) (-3.19, 3.85) (-4.18, 3.85) (-4.18, 1.25), height 0.84
-- living-table coffeeTable at (-5.03, 2.55) rot -90 p {"shape":"oval"} → footprint (-4.68, 1.92) (-4.68, 3.18) (-5.37, 3.18) (-5.37, 1.92), height 0.42
-- living-art art at (-6.08, -2.87) rot 90 y 1.55 p {"w":1,"h":0.8,"seed":11} → footprint (-6.08, -2.37) (-6.08, -3.37) (-6.06, -3.37) (-6.06, -2.37), height 0.80
+- living-table coffeeTable at (-5.03, 2.55) rot -90 p {"shape":"oval"} → footprint (-4.68, 1.92) (-4.68, 3.18) (-5.37, 3.18) (-5.37, 1.92), height 0.36
+- living-art art at (-6.08, -2.87) rot 90 y 1.55 p {"w":1,"h":0.8,"seed":11} → footprint (-6.09, -2.39) (-6.09, -3.36) (-6.06, -3.36) (-6.06, -2.39), height 0.80
 - living-chair armchair at (-4.58, 0.91) rot -15 → footprint (-4.87, 0.34) (-4.05, 0.56) (-4.30, 1.48) (-5.12, 1.26), height 0.84
 - living-lamp floorLamp at (-3.87, 0.88) rot 0 → footprint (-4.06, 0.69) (-3.69, 0.69) (-3.69, 1.06) (-4.06, 1.06), height 1.60
 - living-plant1 plantPot at (-5.89, 3.73) rot 180 p {"h":1.6} → footprint (-5.62, 4.03) (-6.09, 4.03) (-6.09, 3.51) (-5.62, 3.51), height 1.36
 - living-plant2 plantPot at (-1.31, 3.88) rot -90 p {"h":1.1} → footprint (-1.08, 3.66) (-1.08, 4.03) (-1.52, 4.03) (-1.52, 3.66), height 0.95
 - entry-bench bench at (0.20, 2.20) rot -90 p {"len":1.3} → footprint (0.39, 1.57) (0.39, 2.83) (0.01, 2.83) (0.01, 1.57), height 0.45
-- entry-art art at (0.52, 2.20) rot -90 y 1.40 p {"w":1,"h":1.1,"seed":8} → footprint (0.52, 1.70) (0.52, 2.70) (0.49, 2.70) (0.49, 1.70), height 1.10
+- entry-art art at (0.52, 2.20) rot -90 y 1.40 p {"w":1,"h":1.1,"seed":8} → footprint (0.52, 1.79) (0.52, 2.61) (0.50, 2.61) (0.50, 1.79), height 1.10
 - entry-rug rug at (-0.20, 2.40) rot 0 p {"len":1.2,"wid":1.8} → footprint (-0.80, 1.50) (0.40, 1.50) (0.40, 3.30) (-0.80, 3.30), height 0.01
-- hall-art art at (3.52, -0.40) rot -90 y 1.50 p {"w":1,"h":0.8,"seed":11} → footprint (3.52, -0.90) (3.52, 0.10) (3.49, 0.10) (3.49, -0.90), height 0.80
+- hall-art art at (3.52, -0.40) rot -90 y 1.50 p {"w":1,"h":0.8,"seed":11} → footprint (3.52, -0.89) (3.52, 0.09) (3.50, 0.09) (3.50, -0.89), height 0.80
 - hall-plant plantPot at (-0.65, -1.05) rot 0 p {"h":1} → footprint (-0.86, -1.28) (-0.50, -1.28) (-0.50, -0.85) (-0.86, -0.85), height 0.87
 - b2-vanity vanity at (1.86, 3.30) rot -90 p {"len":1.1,"sinks":1,"mirror":false} → footprint (2.13, 2.75) (2.13, 3.85) (1.60, 3.85) (1.60, 2.75), height 0.90
 - b2-toilet toilet at (0.95, 3.69) rot 180 → footprint (1.14, 4.03) (0.76, 4.03) (0.76, 3.37) (1.14, 3.37), height 0.95
@@ -351,8 +351,8 @@ legend: a=pri-rug(rug), b=b2-bed(bed), c=b2-ns1(nightstand), d=b2-ns2(nightstand
 - b3-lamp1 tableLamp at (5.46, 3.84) rot 0 y 0.97 → footprint (5.36, 3.73) (5.56, 3.73) (5.56, 3.94) (5.36, 3.94), height 0.55
 - b3-lamp2 tableLamp at (3.16, 3.84) rot 0 y 0.97 → footprint (3.06, 3.73) (3.26, 3.73) (3.26, 3.94) (3.06, 3.94), height 0.55
 - b3-dresser dresser at (2.51, 2.77) rot 90 p {"len":1.5} → footprint (2.27, 3.52) (2.27, 2.02) (2.75, 2.02) (2.75, 3.52), height 0.78
-- b3-rug rug at (4.33, 2.23) rot 180 p {"len":2.65,"wid":1.8} → footprint (5.66, 3.14) (3.01, 3.14) (3.01, 1.33) (5.66, 1.33), height 0.01
-- b3-art art at (4.33, 4.04) rot 180 y 1.81 p {"w":1.2,"h":0.8,"seed":6} → footprint (4.93, 4.03) (3.73, 4.03) (3.73, 4.01) (4.93, 4.01), height 0.80
+- b3-rug rug at (4.33, 2.23) rot 180 p {"len":2.65,"wid":1.8} → footprint (5.66, 3.13) (3.01, 3.13) (3.01, 1.33) (5.66, 1.33), height 0.01
+- b3-art art at (4.33, 4.04) rot 180 y 1.81 p {"w":1.2,"h":0.8,"seed":6} → footprint (4.85, 4.04) (3.81, 4.04) (3.81, 4.01) (4.85, 4.01), height 0.80
 - b3-plant plantPot at (5.87, 0.89) rot -90 p {"h":0.9} → footprint (6.08, 0.70) (6.08, 1.04) (5.68, 1.04) (5.68, 0.70), height 0.79
 - b2-bed bed at (0.71, -3.31) rot -90 p {"size":"queen"} → footprint (2.33, -4.19) (2.33, -2.43) (-0.37, -2.43) (-0.37, -4.19), height 1.16
 - b2-ns1 nightstand at (2.13, -4.46) rot -90 p {"w":0.5} → footprint (2.34, -4.71) (2.34, -4.21) (1.93, -4.21) (1.93, -4.71), height 0.52
@@ -360,14 +360,14 @@ legend: a=pri-rug(rug), b=b2-bed(bed), c=b2-ns1(nightstand), d=b2-ns2(nightstand
 - b2-lamp1 tableLamp at (2.13, -4.46) rot 0 y 0.97 → footprint (2.03, -4.56) (2.24, -4.56) (2.24, -4.36) (2.03, -4.36), height 0.55
 - b2-lamp2 tableLamp at (2.13, -2.14) rot 0 y 0.97 → footprint (2.03, -2.24) (2.24, -2.24) (2.24, -2.04) (2.03, -2.04), height 0.55
 - b2-rug rug at (0.43, -3.31) rot -90 p {"len":2.65,"wid":2} → footprint (1.43, -4.64) (1.43, -1.98) (-0.57, -1.98) (-0.57, -4.64), height 0.01
-- b2-art art at (2.34, -3.31) rot -90 y 1.81 p {"w":1.2,"h":0.8,"seed":6} → footprint (2.33, -3.91) (2.33, -2.71) (2.31, -2.71) (2.31, -3.91), height 0.80
+- b2-art art at (2.34, -3.31) rot -90 y 1.81 p {"w":1.2,"h":0.8,"seed":6} → footprint (2.34, -3.83) (2.34, -2.79) (2.31, -2.79) (2.31, -3.83), height 0.80
 - pri-bed bed at (4.53, -3.46) rot 0 p {"size":"king"} → footprint (3.48, -5.08) (5.57, -5.08) (5.57, -2.38) (3.48, -2.38), height 1.16
 - pri-ns1 nightstand at (3.12, -4.88) rot 0 p {"w":0.5} → footprint (2.87, -5.09) (3.37, -5.09) (3.37, -4.68) (2.87, -4.68), height 0.52
 - pri-ns2 nightstand at (5.84, -4.88) rot 0 p {"w":0.5} → footprint (5.59, -5.09) (6.09, -5.09) (6.09, -4.68) (5.59, -4.68), height 0.52
 - pri-lamp1 tableLamp at (3.12, -4.88) rot 0 y 0.97 → footprint (3.02, -4.99) (3.22, -4.99) (3.22, -4.78) (3.02, -4.78), height 0.55
 - pri-lamp2 tableLamp at (5.84, -4.88) rot 0 y 0.97 → footprint (5.74, -4.99) (5.94, -4.99) (5.94, -4.78) (5.74, -4.78), height 0.55
-- pri-rug rug at (4.53, -3.38) rot 0 p {"len":3,"wid":2} → footprint (3.02, -4.38) (6.03, -4.38) (6.03, -2.38) (3.02, -2.38), height 0.01
-- pri-art art at (2.47, -3.28) rot 90 y 1.60 p {"w":1.4,"h":0.7,"seed":3} → footprint (2.47, -2.58) (2.47, -3.98) (2.49, -3.98) (2.49, -2.58), height 0.70
+- pri-rug rug at (4.53, -3.38) rot 0 p {"len":3,"wid":2} → footprint (3.03, -4.38) (6.03, -4.38) (6.03, -2.38) (3.03, -2.38), height 0.01
+- pri-art art at (2.47, -3.28) rot 90 y 1.60 p {"w":1.4,"h":0.7,"seed":3} → footprint (2.46, -2.83) (2.46, -3.73) (2.49, -3.73) (2.49, -2.83), height 0.70
 - pri-plant plantPot at (2.70, -4.83) rot 0 p {"h":1.2} → footprint (2.47, -5.09) (2.86, -5.09) (2.86, -4.63) (2.47, -4.63), height 1.03
 - p-sofa outdoorSofa at (2.00, 5.25) rot 180 p {"len":2.1} → footprint (3.05, 5.68) (0.95, 5.68) (0.95, 4.82) (3.05, 4.82), height 0.88
 - p-table outdoorCoffeeTable at (2.00, 6.05) rot 0 → footprint (1.46, 5.77) (2.54, 5.77) (2.54, 6.33) (1.46, 6.33), height 0.72
