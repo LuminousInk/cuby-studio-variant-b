@@ -211,6 +211,15 @@ export class Atmosphere {
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }
 
+  /** Photo lighting uses the same scene-linear atmosphere, with a finite disk for direct sunlight. */
+  get photoSky() {
+    return {
+      ambient: this.skyCube.texture,
+      sunDirection: this.sunDirection.clone(),
+      sunAngularRadius: AtmosphereParameters.DEFAULT.sunAngularRadius,
+    }
+  }
+
   dispose(): void {
     this.disposed = true
     this.skyMesh.removeFromParent()

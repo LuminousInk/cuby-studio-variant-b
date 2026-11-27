@@ -198,7 +198,7 @@ export function App() {
           <button className="act glass time-btn" onClick={() => setTimeOpen((o) => !o)} aria-label="Time of day">
             {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
           </button>
-          <button className="act glass" onClick={() => setPanel(panel === 'photo' ? null : 'photo')} aria-label="Ray-traced photo"><IconCamera /></button>
+          <button className="act glass photo-btn" disabled={!ready} onClick={() => { setTimeOpen(false); setPanel(panel === 'photo' ? null : 'photo') }} aria-label="Ray-traced photo"><IconCamera /></button>
           <button className="act glass edit-btn" onClick={() => { setEditorModel(false); setPanel(panel === 'edit' ? null : 'edit') }} aria-label="Edit"><IconEdit /></button>
           <button className="act glass brochure-btn" onClick={brochure} disabled={brochureBusy} aria-label="Download the brochure" aria-busy={brochureBusy}><IconBrochure /></button>
           <button className="act glass" onClick={share} aria-label="Share"><IconShare /></button>
@@ -271,7 +271,7 @@ export function App() {
 
       {/* ---------------- heavy panels, loaded on demand ---------------- */}
       <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
-        {panel === 'photo' && engineRef.current && <PhotoPanel engine={engineRef.current} home={home} onClose={() => setPanel(null)} onToast={flash} />}
+        {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={home.id} engine={engineRef.current} home={home} onClose={() => setPanel(null)} onToast={flash} />}
         {panel === 'edit' && ready && engineRef.current && <EditorPanel engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={() => setPanel(null)} onToast={flash} />}
       </Suspense>
 

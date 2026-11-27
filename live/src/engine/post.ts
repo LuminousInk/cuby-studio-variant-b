@@ -233,6 +233,8 @@ export class Post {
     this.accum?.reset()
   }
 
+  get lookLut(): THREE.Texture { return this.grade.lut }
+
   setLight(elevation: number, practicals: number): void {
     this.elevation = elevation
     this.shaftStrength = -1
