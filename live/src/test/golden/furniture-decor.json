@@ -3,32 +3,32 @@
   "meshes": 3,
   "instances": 3,
   "byMat": {
-   "MeshStandardMaterial": {
+   "AIC 14620": {
     "meshes": 1,
     "tris": 2,
     "verts": 6,
     "checksum": 3.253
    },
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 432,
+    "verts": 1296,
+    "checksum": 706.009
+   },
    "linen": {
     "meshes": 1,
     "tris": 44,
     "verts": 132,
-    "checksum": 71.373
-   },
-   "wood": {
-    "meshes": 1,
-    "tris": 432,
-    "verts": 1296,
-    "checksum": 712.735
+    "checksum": 71.516
    }
   },
   "bounds": [
-   -0.6,
+   -0.48250000000000004,
    0,
    0,
-   0.6,
+   0.48250000000000004,
    0.8,
-   0.030000000000000002
+   0.024
   ]
  },
  "books": {

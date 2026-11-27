@@ -73,10 +73,19 @@ const SURFACE = new Set(['tableLamp', 'vase', 'books'])
 const onTop = (it: FurnitureItem) => SURFACE.has(it.type) || (it.type === 'plantPot' && typeof it.y === 'number')
 
 /** is world point (x, z) inside item q's footprint (local box at q's pose)? */
-function covers(q: FurnitureItem, b: LocalBox, x: number, z: number): boolean {
+export function localPoint(q: FurnitureItem, x: number, z: number): [number, number] {
   const t = ((q.rot ?? 0) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t)
   const dx = x - q.x, dz = z - q.z
-  const lx = dx * c - dz * s, lz = dx * s + dz * c
+  return [dx * c - dz * s, dx * s + dz * c]
+}
+
+export function worldPoint(q: FurnitureItem, x: number, z: number): [number, number] {
+  const t = ((q.rot ?? 0) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t)
+  return [q.x + x * c + z * s, q.z - x * s + z * c]
+}
+
+function covers(q: FurnitureItem, b: LocalBox, x: number, z: number): boolean {
+  const [lx, lz] = localPoint(q, x, z)
   return lx >= b.minX - 0.02 && lx <= b.maxX + 0.02 && lz >= b.minZ - 0.02 && lz <= b.maxZ + 0.02
 }
 

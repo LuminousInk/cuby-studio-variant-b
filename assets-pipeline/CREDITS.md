@@ -65,3 +65,50 @@ Notes:
 - `f_outdoorChair` is a single chair (`..._chair_01` node) extracted from the 3-object set and recentered at the origin.
 - `f_books` floors at ~21k triangles (many small components); kept under the 1.2 MB budget.
 - Skipped `floorLamp`: no floor lamp model exists in the Poly Haven catalogue (only `industrial_pipe_lamp`, a table lamp).
+
+## Listing staging props
+
+Poly Haven scans under [CC0 1.0](https://polyhaven.com/license). The `f_staging*` recipes in `fetch.mjs` extract the individual book and cushion and simplify the small props. Pack the resulting GLBs with `pack.mjs` as for the base furniture. The app uses procedural linen throws and folded towels and a walnut tray.
+
+| Packed key | Source | Size (JSON + WebPs) |
+|---|---|---:|
+| `f_stagingBasket` | [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01) | 154 KB |
+| `f_stagingBoard` | [Wooden Cutting Board](https://polyhaven.com/a/wooden_cutting_board) | 61 KB |
+| `f_stagingBook` | [Book Encyclopedia Set 01](https://polyhaven.com/a/book_encyclopedia_set_01) | 62 KB |
+| `f_stagingBowl` | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) | 82 KB |
+| `f_stagingKettle` | [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle) | 124 KB |
+| `f_stagingLemon` | [Lemon](https://polyhaven.com/a/lemon) | 45 KB |
+| `f_stagingPillow` | [Throw Pillows 01](https://polyhaven.com/a/throw_pillows_01) | 70 KB |
+| `f_stagingPlant` | [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | 93 KB |
+| `f_stagingVase` | [Ceramic Vase 04](https://polyhaven.com/a/ceramic_vase_04) | 55 KB |
+
+## Framed art
+
+The Art Institute of Chicago supplies the images under CC0. Each API record has `is_public_domain=true`. The app ships 800 px (long edge) WebPs made from the museum’s IIIF images. Rebuild them with `node art.mjs`. [AIC Open Access](https://www.artic.edu/open-access/open-access-images)
+
+| AIC ID | Work | Artist |
+|---|---|---|
+| [16568](https://www.artic.edu/artworks/16568) | Water Lilies | Claude Monet |
+| [64818](https://www.artic.edu/artworks/64818) | Stacks of Wheat (End of Summer) | Claude Monet |
+| [14620](https://www.artic.edu/artworks/14620) | Cliff Walk at Pourville | Claude Monet |
+| [87088](https://www.artic.edu/artworks/87088) | Water Lily Pond | Claude Monet |
+| [14598](https://www.artic.edu/artworks/14598) | The Beach at Sainte-Adresse | Claude Monet |
+| [81537](https://www.artic.edu/artworks/81537) | Bordighera | Claude Monet |
+| [16564](https://www.artic.edu/artworks/16564) | Branch of the Seine near Giverny (Mist) | Claude Monet |
+| [20530](https://www.artic.edu/artworks/20530) | Rabbit Warren at Pontoise, Snow | Camille Pissarro |
+| [56905](https://www.artic.edu/artworks/56905) | Nocturne: Blue and Gold—Southampton Water | James McNeill Whistler |
+| [81574](https://www.artic.edu/artworks/81574) | Grey and Silver: Old Battersea Reach | James McNeill Whistler |
+| [16487](https://www.artic.edu/artworks/16487) | The Bay of Marseille, Seen from L'Estaque | Paul Cezanne |
+| [14556](https://www.artic.edu/artworks/14556) | Auvers, Panoramic View | Paul Cezanne |
+| [14561](https://www.artic.edu/artworks/14561) | The Vase of Tulips | Paul Cezanne |
+| [8980](https://www.artic.edu/artworks/8980) | Landscape with Two Poplars | Vasily Kandinsky |
+| [8987](https://www.artic.edu/artworks/8987) | Painting with Green Center | Vasily Kandinsky |
+| [65937](https://www.artic.edu/artworks/65937) | Landscape No. 3, Cash Entry Mines, New Mexico | Marsden Hartley |
+| [65925](https://www.artic.edu/artworks/65925) | The Last of New England—The Beginning of New Mexico | Marsden Hartley |
+| [65920](https://www.artic.edu/artworks/65920) | Provincetown | Marsden Hartley |
+| [90207](https://www.artic.edu/artworks/90207) | Movement No. 10 | Marsden Hartley |
+| [64729](https://www.artic.edu/artworks/64729) | Early Morning, Tarpon Springs | George Inness |
+| [87045](https://www.artic.edu/artworks/87045) | Still Life with Geranium | Henri Matisse |
+| [100476](https://www.artic.edu/artworks/100476) | Beach at Cabasson (Baigne-Cul) | Henri Edmond Cross |
+| [109926](https://www.artic.edu/artworks/109926) | Landscape: Window Overlooking the Woods | Édouard Jean Vuillard |
+| [16821](https://www.artic.edu/artworks/16821) | Prout's Neck, Evening | Winslow Homer |
