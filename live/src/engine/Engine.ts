@@ -284,7 +284,7 @@ export class Engine {
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     try {
-      const veg = await buildVegetation(spec.site, { ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest, grassCount: 0, stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2) })
+      const veg = await buildVegetation(spec.site, { ground: this.ground, lawnAt: this.terrain.lawnAt, clear: excl, forestScale: this.quality.forest, foliageMSAA: this.quality.msaa > 0, grassCount: 0, stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2) })
       if (token !== this.loadToken) return
       this.world.add(veg)
       this.vegObj = veg

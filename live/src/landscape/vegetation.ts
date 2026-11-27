@@ -6,6 +6,7 @@ import type { GroundFn } from './terrain'
 import { makeGrassClump } from './grassClump'
 import { CONIFER_SPECIES, coniferGeometry, coniferMaterials } from './conifer'
 import { PROC_SPECIES, procMaterial, procVariants } from './coastal'
+import { instanceSpecimenTrees, isSpecimenTree } from './specimenTrees'
 
 // ---------------------------------------------------------------------------------------------
 // Instanced scatter: every model part becomes one InstancedMesh, so a forest is a handful of draws.
@@ -35,17 +36,11 @@ export const PLANTS: Record<string, { keys: string[]; scale: number; variants?: 
   didelta: { keys: ['didelta'], scale: 0.8, variants: true },
 }
 
-/** Poly Haven (CC0) photoscanned trees, reduced offline (assets-pipeline/foliage.mjs + slim.mjs): species -> model, height (m) it is fitted to, foliage grade */
-const MODEL_TREES: Record<string, { key: string; lo?: string; height: number; leaf?: { sat: number; gain: number; tint?: string } }> = {
-  olive: { key: 'olive', lo: 'olive_lo', height: 6.5 },
-  oak: { key: 'oak', lo: 'oak_lo', height: 9 },
-  jacaranda: { key: 'jacaranda', height: 9.5 },
-}
 const baseSpecies = (sp: string) => sp.replace(/_lo$/, '')
 
 interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number }
 
-async function instanceModel(key: string, place: Placement[], opts: { variants?: boolean; castShadow?: boolean; radialNormals?: number; grade?: { sat: number; gain: number; tint?: string }; leafGrade?: { sat: number; gain: number; tint?: string }; fit?: number } = {}): Promise<THREE.Group> {
+async function instanceModel(key: string, place: Placement[], opts: { variants?: boolean; castShadow?: boolean; radialNormals?: number; grade?: { sat: number; gain: number; tint?: string } } = {}): Promise<THREE.Group> {
   const root = await loadModel(key)
   const group = new THREE.Group()
   group.name = `scatter:${key}`
@@ -61,13 +56,10 @@ async function instanceModel(key: string, place: Placement[], opts: { variants?:
     for (const p of parts) { const gb = p.geometry.boundingBox ?? (p.geometry.computeBoundingBox(), p.geometry.boundingBox!); box.union(gb.clone().applyMatrix4(p.matrix)) }
     const centre = box.getCenter(new THREE.Vector3())
     const recentre = new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z)
-    const fit = opts.fit ? opts.fit / Math.max(0.01, box.max.y - box.min.y) : 1
     for (const p of parts) {
       let geo = p.geometry
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
-      const pm = p.material as THREE.MeshStandardMaterial
-      const g = opts.grade ?? (opts.leafGrade && pm.alphaTest > 0 ? opts.leafGrade : undefined)
-      const mat = g ? gradedMaterial(pm, g) : p.material
+      const mat = opts.grade ? gradedMaterial(p.material as THREE.MeshStandardMaterial, opts.grade) : p.material
       const im = new THREE.InstancedMesh(geo, mat, b.list.length)
       im.name = `${key}:${p.name}`
       im.castShadow = opts.castShadow ?? true
@@ -75,7 +67,7 @@ async function instanceModel(key: string, place: Placement[], opts: { variants?:
       b.list.forEach((pl, i) => {
         e.set(pl.tilt ?? 0, pl.rot, 0)
         q.setFromEuler(e)
-        s.setScalar(pl.scale * fit)
+        s.setScalar(pl.scale)
         t.set(pl.x, pl.y, pl.z)
         m4.compose(t, q, s).multiply(recentre).multiply(p.matrix)
         im.setMatrixAt(i, m4)
@@ -138,6 +130,8 @@ export interface VegetationOpts {
   /** areas that must stay clear (house footprint, platforms) */
   clear: V2[][]
   forestScale: number
+  /** Alpha-to-coverage requires a multisampled scene buffer. */
+  foliageMSAA: boolean
   grassCount: number
   rng?: number
   /** exterior camera stations: forest trees keep a clear radius around them so no crown fills the frame */
@@ -154,7 +148,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   const bySpecies = new Map<TreeSpec['species'], Placement[]>()
   const add = (sp: TreeSpec['species'], p: Placement) => { const l = bySpecies.get(sp) ?? []; l.push(p); bySpecies.set(sp, l) }
   const lite = o.forestScale < 1
-  const hasLo = (sp: string) => sp === 'fir_big' || sp === 'pine_big' || sp === 'tree_small' || !!MODEL_TREES[sp]?.lo
+  const hasLo = (sp: string) => sp === 'fir_big' || sp === 'pine_big' || sp === 'tree_small'
   const liteOf = (sp: TreeSpec['species']) => (lite && hasLo(sp) ? (`${sp}_lo` as TreeSpec['species']) : sp)
   for (const t of site.trees ?? []) add(liteOf(t.species), { x: t.x, y: o.ground(t.x, t.z) - 0.05, z: t.z, rot: THREE.MathUtils.degToRad(t.rot ?? rnd() * 360), scale: t.scale ?? 1 })
   if (site.forest) {
@@ -168,7 +162,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       if (z > 10 && Math.abs(x) < z * 0.9 && rnd() < 0.75) continue
       if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 17 * 17)) continue
       const sp = site.forest.species[Math.floor(rnd() * site.forest.species.length)]
-      const lo = hasLo(sp) || PROC_SPECIES[sp] ? `${sp}_lo` : sp
+      const lo = hasLo(sp) || PROC_SPECIES[sp] || isSpecimenTree(sp) ? `${sp}_lo` : sp
       add(lo as TreeSpec['species'], { x, y: o.ground(x, z) - 0.1, z, rot: rnd() * Math.PI * 2, scale: 0.75 + rnd() * 0.55 })
       placed++
     }
@@ -177,13 +171,14 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     const far = sp.endsWith('_lo')
     if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !far, rnd)); continue }
     const base = baseSpecies(sp)
-    if (PROC_SPECIES[base]) { group.add(instanceProc(base, list, far, !far, rnd)); continue }
-    const mt = MODEL_TREES[base]
-    if (mt) {
-      const key = far ? (mt.lo ?? mt.key) : mt.key
-      jobs.push(instanceModel(key, list, { variants: true, castShadow: !far, radialNormals: 0.6, leafGrade: mt.leaf, fit: mt.height }))
+    if (isSpecimenTree(base)) {
+      // Pine and gum previously used the scatter PRNG for instance tint. Keep
+      // their three draws per tree so existing bed and rock placements repeat.
+      const tintRng = base === 'stonePine' || base === 'eucalyptus' ? rnd : undefined
+      group.add(instanceSpecimenTrees(base, list, far ? 'forest' : lite ? 'mobile' : 'specimen', o.foliageMSAA, tintRng))
       continue
     }
+    if (PROC_SPECIES[base]) { group.add(instanceProc(base, list, far, !far, rnd)); continue }
     jobs.push(instanceModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62 }))
   }
 
