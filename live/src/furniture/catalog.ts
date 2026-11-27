@@ -116,7 +116,7 @@ export async function placeFurniture(
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
-    await dressRooms(staged, m, loadStagingModel, () => makeItem('tableLamp', {}, m, opts.tier))
+    await dressRooms(staged, m, (prop) => loadStagingModel(prop, opts.tier), () => makeItem('tableLamp', {}, m, opts.tier))
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[] }[] = []
   final.forEach((it, i) => {
@@ -156,11 +156,24 @@ export async function placeFurniture(
     root.add(new THREE.Group().copy(holder, false).add(dressing))
   }
   if (opts.batch === false) return root
-  // One merged mesh per (level, material) indoors, per plot cell outdoors. Room-level granularity was
-  // tried first but a furnished house still cost ~100 draw calls that way; the house shell itself is
-  // merged globally per material by GeoBuilder, so furniture follows the same granularity.
-  const batched = batchByCluster(root, (p) => {
-    for (const r of home.rooms) if (pointInPoly(p.x, p.z, r.poly)) return `in:${r.level}`
+  const compact = opts.tier === 'low' && !!opts.renderer && !opts.bakeOnly
+  if (compact) {
+    // Fixture hardware shares materials with loose furniture. Only the surfaces with atlas
+    // coordinates need to stay in the per-level fixture batches.
+    for (const group of fixed.values()) {
+      const hardware: THREE.Mesh[] = []
+      group.traverse((object) => {
+        const mesh = object as THREE.Mesh
+        if (mesh.isMesh && !Array.isArray(mesh.material) && !FIXTURE_RECEIVERS.has(mesh.material.name)) hardware.push(mesh)
+      })
+      for (const mesh of hardware) root.attach(mesh)
+    }
+  }
+  // Keep outdoor furniture in plot cells. On low, share indoor batches across levels so
+  // materials common to several floors take one draw.
+  const batched = batchByCluster(root, (p, mesh) => {
+    const shareFloors = compact && !(mesh.material as THREE.Material).transparent
+    for (const r of home.rooms) if (pointInPoly(p.x, p.z, r.poly)) return shareFloors ? 'inside' : `in:${r.level}`
     return `out:${Math.floor(p.x / 24)},${Math.floor(p.z / 24)}`
   }, { decodeAssets: !!opts.renderer, renderer: opts.renderer })
   for (const [level, group] of fixed) {
@@ -189,7 +202,7 @@ const assetsOn = typeof location === 'undefined' || !new URLSearchParams(locatio
 // These scans support other objects authored at the procedural tabletop height.
 const TABLETOP_MODELS = new Set(['nightstand', 'coffeeTable', 'diningTable'])
 const FIT_BY_HEIGHT = new Set(['plantPot', 'vase', 'tableLamp', 'floorLamp', 'books'])
-const SMALL_LOD = new Set([...FIT_BY_HEIGHT, 'diningChair', 'barStool', 'model:aircon'])
+const SMALL_LOD = new Set([...FIT_BY_HEIGHT, 'diningChair', 'barStool', 'coffeeTable', 'nightstand', 'model:aircon'])
 const FRONT_TURN: Record<string, number> = { '+z': 0, '-z': Math.PI, '+x': -Math.PI / 2, '-x': Math.PI / 2 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const sofaFinishes = new WeakMap<THREE.MeshStandardMaterial, WeakMap<THREE.Material, THREE.MeshStandardMaterial>>()
@@ -216,11 +229,22 @@ function sofaFinish(source: THREE.MeshStandardMaterial, fabric: THREE.MeshStanda
 
 function hashId(id: string): number { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return Math.abs(h) }
 
-const loadStagingModel: LoadProp = async (prop) => {
+const compactStagePlants = new WeakMap<THREE.Group, THREE.Group>()
+async function loadStagingModel(prop: Parameters<LoadProp>[0], tier?: Quality['tier']): ReturnType<LoadProp> {
   const type = `staging${prop[0].toUpperCase()}${prop.slice(1)}`
   const asset = assetsOn ? ASSET_MODELS[type]?.[0] : undefined
   if (!asset) return null
-  try { return (await loadModelLod(asset.key)).clone(true) } catch { return null }
+  try {
+    const source = await loadModelLod(asset.key, tier === 'low' ? 15 : undefined)
+    if (prop !== 'plant' || tier !== 'low') return source.clone(true)
+    // The tabletop plant's pot, soil and leaves share a material. Instance the assembled scan.
+    let compact = compactStagePlants.get(source)
+    if (!compact) {
+      compact = batchByCluster(source.clone(true), () => asset.key, { decodeAssets: true })
+      compactStagePlants.set(source, compact)
+    }
+    return compact.clone(true)
+  } catch { return null }
 }
 
 function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, front: AssetModel['front']): THREE.Object3D {

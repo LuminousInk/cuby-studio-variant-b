@@ -75,13 +75,13 @@ function mergedMesh(geo: THREE.BufferGeometry, mat: THREE.Material, cluster: str
 
 /**
  * Merge static meshes under `root` into one mesh per (cluster, material).
- * `clusterOf` receives the mesh's world bounding-box centre (a reused vector — copy it if you keep it).
+ * `clusterOf` receives the source mesh and its world bounding-box centre (a reused vector).
  */
 interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer }
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
 
 export function batchByCluster(
-  root: THREE.Object3D, clusterOf: (worldPos: THREE.Vector3) => string, options: BatchOptions = {},
+  root: THREE.Object3D, clusterOf: (worldPos: THREE.Vector3, mesh: THREE.Mesh) => string, options: BatchOptions = {},
 ): THREE.Group {
   root.updateMatrixWorld(true)
   const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert()
@@ -136,7 +136,7 @@ export function batchByCluster(
     const g = mesh.geometry
     if (!g.boundingBox) g.computeBoundingBox()
     box.copy(g.boundingBox!).applyMatrix4(world).getCenter(centre)
-    const name = clusterOf(centre)
+    const name = clusterOf(centre, mesh)
     const mat = mesh.material as THREE.Material
     const cast = mesh.castShadow, receive = mesh.receiveShadow
     const decoded = options.decodeAssets ? floatGeometry(g) : g

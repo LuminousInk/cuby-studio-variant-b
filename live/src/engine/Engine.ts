@@ -143,7 +143,7 @@ export class Engine {
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
-    this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe) : null
+    this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
     this.nav.onModeChange = (m) => {
       this.applyModeVisibility(m)
