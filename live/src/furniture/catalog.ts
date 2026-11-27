@@ -89,14 +89,15 @@ export async function placeFurniture(
   const root = new THREE.Group()
   root.name = 'furniture'
   const m = lib.furn()
-  const kitchen = opts.configurableKitchen ? lib.furn(true) : m
+  const wet = lib.furn(false, true)
+  const kitchen = opts.configurableKitchen ? lib.furn(true) : wet
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
   const all = spec.furniture ?? []
   const items = opts.bakeOnly ? all.filter((it) => BAKED_FIXTURES.has(it.type)) : all
   const movable = new Map(spec.levels.map(({ id }) => [id, new THREE.Group()]))
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
-  const objs = await Promise.all(items.map((it) => makeObject(resolvePendant(it, spec), it.type === 'kitchenRun' || it.type === 'island' ? kitchen : m,
+  const objs = await Promise.all(items.map((it) => makeObject(resolvePendant(it, spec), it.type === 'kitchenRun' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m,
     splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)))
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
@@ -117,7 +118,7 @@ export async function placeFurniture(
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
-    await dressRooms(staged, m, (prop) => loadStagingModel(prop, opts.tier), () => makeItem('tableLamp', {}, m, opts.tier))
+    await dressRooms(staged, m, kitchen, (prop) => loadStagingModel(prop, opts.tier), () => makeItem('tableLamp', {}, m, opts.tier))
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
   final.forEach((it, i) => {
@@ -388,6 +389,9 @@ function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, hom
     }
     if (top > bottom + 0.02) obj.add(mergeByMaterial([box(width, top - bottom, depth, x, (bottom + top) / 2, z, cabinet)], 'hood-duct'))
   }
-  obj.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true } })
+  obj.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (mesh.isMesh && it.type !== 'shower') { mesh.castShadow = true; mesh.receiveShadow = true }
+  })
   return holder
 }

@@ -136,3 +136,9 @@ Reused surfaces are [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01
 [Gravel Floor 02](https://polyhaven.com/a/gravel_floor_02),
 [Grey Stone Path](https://polyhaven.com/a/grey_stone_path),
 and [ambientCG Concrete 034](https://ambientcg.com/view?id=Concrete034).
+
+## Kitchen and bath
+
+[ambientCG Tiles 010](https://ambientcg.com/view?id=Tiles010) (CC0 1.0) supplies the
+glazed backsplash in kitchens and vanities. The 512 px set uses the existing
+WebP color and OpenGL normal maps plus packed ambient occlusion and roughness.
