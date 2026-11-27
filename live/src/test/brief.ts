@@ -3,7 +3,7 @@ import type { FurnitureItem, HomeSpec } from '../model/spec'
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 import { MaterialLibrary } from '../engine/materials'
 import { normalizeSpec } from '../builder/normalize'
-import { lintSpec, makeItem } from './lintHarness'
+import { lintSpec, makeItem, modelBox } from './lintHarness'
 
 // Per-home layout brief for the layout workers: rooms / walls / openings / furniture in world coordinates plus the
 // current lint violations (walls shown after normalization, exactly as built).
@@ -11,7 +11,7 @@ const f = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
 const mats = new MaterialLibrary().furn()
 const boxCache = new Map<string, THREE.Box3 | null>()
 export function box(type: string, p: Record<string, unknown> = {}): THREE.Box3 | null {
-  if (type.startsWith('model:')) return null
+  if (type.startsWith('model:')) return modelBox(type, p as FurnitureItem['p'])
   const k = type + JSON.stringify(p)
   if (!boxCache.has(k)) { const o = makeItem(type, p as never, mats); boxCache.set(k, o ? new THREE.Box3().setFromObject(o) : null) }
   return boxCache.get(k) ?? null
@@ -74,7 +74,8 @@ export function roomMap(h: HomeSpec, L: HomeSpec['levels'][number], r: HomeSpec[
   const legend: string[] = []
   const letters = 'abcdefghijklmnopqrstuvwxyzABCEFGHIJKLMNOPQRSTUVXYZ'
   let li = 0
-  for (const it of h.furniture ?? []) {
+  const items = h.furniture ?? []
+  for (const it of [...items.filter((it) => it.type === 'rug'), ...items.filter((it) => it.type !== 'rug')]) {
     if ((it.level ?? h.levels[0].id) !== L.id || it.y === 'ceiling') continue
     const b = box(it.type, (it.p ?? {}) as Record<string, unknown>)
     if (!b) continue
@@ -103,6 +104,6 @@ export function roomMap(h: HomeSpec, L: HomeSpec['levels'][number], r: HomeSpec[
   }
   const head = '      ' + Array.from({ length: nx }, (_, i) => { const x = x0 + i * C; return Math.abs(x - Math.round(x)) < C / 2 ? '|' : ' ' }).join('')
   const labels = '      ' + Array.from({ length: nx }, (_, i) => { const x = x0 + i * C; return Math.abs(x - Math.round(x)) < C / 2 ? String(Math.round(x)).slice(-1) : ' ' }).join('')
-  return ['', `### ${r.name} (level ${L.id}) — map x ${f(x0)}..${f(x1)}, z ${f(z0)}..${f(z1)}; column ticks at whole metres (last digit of x shown)`, '```', labels, head,
-    ...grid.map((row, k) => `${(z0 + (k + 0.5) * C).toFixed(1).padStart(5)} ${row.join('')}`), '```', `legend: ${legend.join(', ') || '(empty)'}`]
+  return ['', `### ${r.name} (level ${L.id}) — map x ${f(x0)}..${f(x1)}, z ${f(z0)}..${f(z1)}; column ticks at whole metres (last digit of x shown)`, '```', labels.trimEnd(), head.trimEnd(),
+    ...grid.map((row, k) => `${(z0 + (k + 0.5) * C).toFixed(1).padStart(5)} ${row.join('').trimEnd()}`.trimEnd()), '```', `legend: ${legend.join(', ') || '(empty)'}`]
 }

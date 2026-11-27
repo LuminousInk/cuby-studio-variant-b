@@ -1,19 +1,16 @@
 // Re-lays-out the furniture of one room with the floor-object solver (./solver.ts, ported from Holodeck) and the
 // room-kind templates (./templates.ts), keeping the room's inventory: the same item types and counts, an item that
-// cannot be placed sensibly dropped, an obviously missing companion added (a second nightstand, a dining table for
-// orphaned dining chairs). Fixed and plumbing items stay where they are and act as obstacles; one that is plainly
-// mis-set (a fireplace facing the wall it should stand against, a fixture poking into a wall) is settled onto its
-// wall first. Attached items follow their furniture: table lamps ride on their nightstand / dresser / desk, art
+// cannot be placed sensibly reported as missing. Fixed and plumbing items stay where they are and act as obstacles. Attached items follow their furniture: table lamps ride on their nightstand / dresser / desk, art
 // re-hangs above the bed or sofa, a dining pendant re-centres over the table, rugs are laid under their group.
 // Wall snapping (furniture/snap.ts) is applied to the result, so what is returned is exactly what gets built.
 //
 // Pure layout logic: the caller supplies item bounds (the real furniture generators) and floor heights, and ranks
 // the returned candidates with the layout lint (see src/test/relayout.test.ts and tools/relayout.mjs).
 import type { FurnitureItem, HomeSpec, LevelSpec } from '../model/spec'
-import { inPoly, inWallHits, overlap, rect, SURFACE_ITEMS, type ItemBounds, type P } from '../model/lint'
-import { BACK_TO_WALL, snapAll, snapToWall, WALL_HUNG } from '../furniture/snap'
+import { inPoly, inWallHits, overlap, NON_BLOCKING, SURFACE_ITEMS, type ItemBounds, type P } from '../model/lint'
+import { snapAll, WALL_HUNG } from '../furniture/snap'
 import type { LocalBox, SolverObject } from './constraints'
-import { faceDist, faceParam, facePoint, roomGeom, roomOfPoint, solidRuns, type Face, type RoomGeom } from './room'
+import { faceBehind, faceDist, faceParam, facePoint, roomGeom, roomOfPoint, solidRuns, type Face, type RoomGeom } from './room'
 import { boundsOf, FloorSolver, footprint, normRot, placementOf, zonePlacement, type Placement, type Solution } from './solver'
 import { roomTemplate, type InvItem } from './templates'
 
@@ -27,11 +24,13 @@ export interface Candidate {
   /** the whole home's furniture with this room re-laid-out */
   furniture: FurnitureItem[]
   score: number
+  originalScore: number
   notes: string[]
 }
 
 /** stay where they are: plumbing, built-ins, kitchen, things fixed to walls or ceilings */
-export const FIXED = new Set(['kitchenRun', 'island', 'vanity', 'toilet', 'shower', 'tub', 'fireplace', 'wardrobe', 'barStool', 'curtain', 'downlight', 'model:aircon'])
+export const FIXED = new Set(['kitchenRun', 'island', 'vanity', 'toilet', 'shower', 'tub', 'fireplace', 'wardrobe', 'curtain', 'downlight', 'model:aircon'])
+const ATTACHED = new Set([...FIXED, 'barStool'])
 const SURFACE_TOPS = new Set(['nightstand', 'dresser', 'desk', 'mediaConsole', 'coffeeTable', 'diningTable', 'shelving', 'bench'])
 const isSurface = (it: FurnitureItem) => SURFACE_ITEMS.has(it.type) || (it.type === 'plantPot' && typeof it.y === 'number')
 const levelOf = (spec: HomeSpec, it: FurnitureItem) => it.level ?? spec.levels[0].id
@@ -40,11 +39,10 @@ const facingRot = (n: P) => normRot((Math.atan2(n[0], n[1]) * 180) / Math.PI)
 
 export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: { seeds?: number[]; maxMs?: number } = {}): Candidate[] {
   const spec = ctx.spec
-  const level = spec.levels.find((l) => l.id === levelId) as LevelSpec
-  const room = level.rooms.find((r) => r.id === roomId)
-  if (!room) throw new Error(`no room ${roomId} on level ${levelId}`)
+  const level = spec.levels.find((l) => l.id === levelId)
+  const room = level?.rooms.find((r) => r.id === roomId)
+  if (!level || !room) throw new Error(`no room ${roomId} on level ${levelId}`)
   const G = roomGeom(level, room)
-  const notes: string[] = []
   const boxOf = (it: FurnitureItem): { box: LocalBox; height: number } | null => {
     const b = ctx.bounds(it)
     return b ? { box: { minX: b.min[0], maxX: b.max[0], minZ: b.min[2], maxZ: b.max[2] }, height: b.max[1] } : null
@@ -56,138 +54,93 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     return roomOfPoint(level, q.x, q.z, q.type)?.id
   }
   const inRoom = (it: FurnitureItem) => levelOf(spec, it) === levelId && roomIdOf(it) === roomId
-  const floorY = ctx.floorAt(levelId, (G.bbox[0] + G.bbox[2]) / 2, (G.bbox[1] + G.bbox[3]) / 2)
   const mine: FurnitureItem[] = furniture.filter(inRoom).map((it) => (it.p ? { ...it, p: { ...it.p } } : { ...it }))
 
   // ---- classify -----------------------------------------------------------------------------------------
   const hung = mine.filter((it) => WALL_HUNG.has(it.type))
   const surface = mine.filter(isSurface)
   const ceiling = mine.filter((it) => it.y === 'ceiling')
-  const fixed = mine.filter((it) => FIXED.has(it.type) && it.y !== 'ceiling')
+  const fixed = mine.filter((it) => (ATTACHED.has(it.type) || it.p?.builtIn === true) && it.y !== 'ceiling')
   const movable = mine.filter((it) => !hung.includes(it) && !surface.includes(it) && !ceiling.includes(it) && !fixed.includes(it))
 
-  // ---- settle mis-set fixed items onto their walls ----------------------------------------------------------
-  for (const it of fixed) {
-    const bb = boxOf(it)
-    if (!bb) continue
-    const settled = settleFixed(G, level, it, bb.box, bb.height)
-    if (settled) { notes.push(`settled fixed ${it.id} (${it.type}): ${settled}`) }
-  }
-
-  // ---- companions ---------------------------------------------------------------------------------------------
-  const ids = new Set(furniture.map((it) => it.id))
-  const fresh = (base: string) => { let k = 2, id = `${base}${k}`; while (ids.has(id)) id = `${base}${++k}`; ids.add(id); return id }
   const beds = movable.filter((it) => it.type === 'bed')
-  const stands = movable.filter((it) => it.type === 'nightstand')
-  if (beds.length === 1 && stands.length === 1) {
-    const ns = stands[0]
-    const twin: FurnitureItem = { ...ns, id: fresh(ns.id.replace(/\d+$/, '')), p: ns.p ? { ...ns.p } : undefined }
-    movable.push(twin)
-    notes.push(`added ${twin.id}: second nightstand`)
-    const lamp = surface.find((l) => supportOf(l, [ns], boxOf))
-    if (lamp) { const l2: FurnitureItem = { ...lamp, id: fresh(lamp.id.replace(/\d+$/, '')), x: twin.x, z: twin.z }; surface.push(l2); notes.push(`added ${l2.id}: its lamp`) }
-  }
   const chairs = movable.filter((it) => it.type === 'diningChair')
-  const desk = movable.find((it) => it.type === 'desk')
-  const deskChair = desk ? chairs.filter((c) => Math.hypot(c.x - desk.x, c.z - desk.z) < 1.6).sort((a, b) => Math.hypot(a.x - desk.x, a.z - desk.z) - Math.hypot(b.x - desk.x, b.z - desk.z))[0] ?? null : null
-  const tableChairs = chairs.filter((c) => c !== deskChair)
-  let table = movable.find((it) => it.type === 'diningTable' || it.type === 'diningSet')
-  if (!table && tableChairs.length >= 2) {
-    const n = tableChairs.length
-    const cx = tableChairs.reduce((s, c) => s + c.x, 0) / n, cz = tableChairs.reduce((s, c) => s + c.z, 0) / n
-    table = { id: fresh('dtable'), type: 'diningTable', x: cx, z: cz, p: { len: n > 4 ? 1.8 : 1.4, wid: 0.9 } }
-    movable.push(table)
-    notes.push(`added ${table.id}: a dining table for the ${n} dining chairs`)
-  }
-  const diningPendants = table ? ceiling.filter((p) => p.type === 'pendant' && Math.hypot(p.x - (table as FurnitureItem).x, p.z - (table as FurnitureItem).z) < 1.6 && !fixed.some((f) => (f.type === 'island' || f.type === 'kitchenRun') && covers(f, p.x, p.z, boxOf))) : []
+  const table = movable.find((it) => it.type === 'diningTable' || it.type === 'diningSet')
+  const tableChairs = table?.type === 'diningTable' ? chairs : []
+  const diningPendants = table ? ceiling.filter((p) => p.type === 'pendant' && Math.hypot(p.x - table.x, p.z - table.z) < 1.6
+    && !fixed.some((f) => (f.type === 'island' || f.type === 'kitchenRun') && covers(f, p.x, p.z, boxOf))) : []
 
   // ---- solver inputs ------------------------------------------------------------------------------------------
   const inv: InvItem[] = []
   const initial: Placement[] = []
-  for (const it of fixed) {
+  const snapped = snapAll(furniture.filter((it) => levelOf(spec, it) === levelId), () => level, (it) => boxOf(it)?.box ?? null)
+  const originally = new Map(snapped.map((it) => [it.id, it]))
+  const movableIds = new Set(movable.map((it) => it.id))
+  const [x0, z0, x1, z1] = G.bbox
+  const vicinity: P[] = [[x0 - 0.5, z0 - 0.5], [x1 + 0.5, z0 - 0.5], [x1 + 0.5, z1 + 0.5], [x0 - 0.5, z1 + 0.5]]
+  for (const it of snapped) {
+    if (movableIds.has(it.id) || it.y === 'ceiling' || NON_BLOCKING.has(it.type) || WALL_HUNG.has(it.type) || isSurface(it)) continue
     const bb = boxOf(it)
-    if (!bb || NON_OBSTACLE.has(it.type)) continue
-    initial.push(placementOf(it, bb.box, bb.height))
-    // counter stools keep 0.45 m behind them to slide out and sit down
-    if (it.type === 'barStool') initial.push(placementOf({ ...it, id: `${it.id}:pullout` }, { ...bb.box, minZ: bb.box.minZ - 0.45, maxZ: bb.box.minZ }, 0, { type: 'clearance' }))
+    if (!bb) continue
+    const p = placementOf(it, bb.box, bb.height)
+    if (it.type === 'barStool') p.access = footprint(p.x, p.z, p.rot, {
+      ...bb.box, minZ: bb.box.minZ - 0.45, maxZ: bb.box.minZ,
+    })
+    if (overlap(p.fp, vicinity)) initial.push(p)
   }
   G.windows.forEach((Z) => initial.push(zonePlacement(`window:${Z.o.id}`, 'window', Z)))
   G.doors.forEach((Z) => initial.push(zonePlacement(`door:${Z.o.id}`, 'door', Z)))
   const fire = fixed.find((it) => it.type === 'fireplace')
-  const console_ = movable.find((it) => it.type === 'mediaConsole')
+  const media = [...fixed, ...movable].find((it) => it.type === 'mediaConsole')
   // the view: the wall with the most glass (windows and sliders), its largest pane as the target
-  const glass = [...G.windows, ...G.doors.filter((Z) => Z.o.kind === 'slider')]
-  const glassOf = (X: unknown) => glass.filter((Z) => Z.X === X).reduce((t, Z) => t + Z.o.width * (Z.o.head - Z.o.sill), 0)
+  const glazing = [...G.windows, ...G.doors.filter((Z) => Z.o.kind === 'slider')]
+  const exterior = glazing.filter((Z) => Z.X.w.outside)
+  const glass = exterior.length ? exterior : glazing
+  const glassOf = (X: typeof glass[number]['X']) => glass.filter((Z) => Z.X === X).reduce((t, Z) => t + Z.o.width * (Z.o.head - Z.o.sill), 0)
   const view = [...glass].sort((a, b) => glassOf(b.X) - glassOf(a.X) || b.o.width * (b.o.head - b.o.sill) - a.o.width * (a.o.head - a.o.sill))[0]
-  const focal = fire ? fire.id : console_ ? console_.id : view ? `${view.kind === 'window' ? 'window' : 'door'}:${view.o.id}` : null
+  const focal = fire ? fire.id : media ? media.id : view ? `${view.kind === 'window' ? 'window' : 'door'}:${view.o.id}` : null
   const kitchen = fixed.find((it) => it.type === 'island') ?? fixed.find((it) => it.type === 'kitchenRun')
 
   // ---- solve (Holodeck's DFS over a few seeds); every candidate must place the room's anchor ---------------------
-  let objects: SolverObject[] = []
-  let solver: FloorSolver | null = null
-  const solveAll = (): Solution[] => {
-    inv.length = 0
-    for (const it of movable) { const bb = boxOf(it); if (bb) inv.push({ it, ...bb }) }
-    const slim = (q: InvItem) => [0.4, 0.36, 0.34].filter((w) => w < q.box.maxX - q.box.minX - 0.01).map((w) => {
-      const pp = { w }
-      const bb = boxOf({ ...q.it, p: { ...(q.it.p ?? {}), ...pp } })
-      return bb ? { box: bb.box, height: bb.height, p: pp } : null
-    }).filter((x): x is NonNullable<typeof x> => !!x)
-    objects = roomTemplate({ kind: room.kind, inv: inv.filter((q) => q.it.type !== 'rug' && !tableChairs.includes(q.it)), focal, kitchen: kitchen?.id ?? null, deskChair: deskChair?.id ?? null, slim })
-    const sols: Solution[] = []
-    for (const seed of opt.seeds ?? [1, 2, 3]) {
-      solver = new FloorSolver(G, { seed, maxMs: opt.maxMs ?? 3000 })
-      sols.push(...solver.solve(objects, initial))
-    }
-    const anchor = objects[0]?.name
-    return anchor ? sols.filter((x) => x.placed.has(anchor)) : sols
+  for (const it of movable) { const bb = boxOf(it); if (bb) inv.push({ it, ...bb }) }
+  const pendant = diningPendants[0]
+  if (pendant) initial.push(placementOf(pendant, { minX: -0.01, maxX: 0.01, minZ: -0.01, maxZ: 0.01 }, 0, { virtual: true }))
+  const tableBox = table?.type === 'diningSet' ? boxOf({ ...table, type: 'diningTable' })?.box : undefined
+  const objects = roomTemplate({
+    kind: room.kind, inv: inv.filter((q) => q.it.type !== 'rug' && !tableChairs.includes(q.it)),
+    focal, kitchen: kitchen?.id, pendant: pendant?.id, tableBox,
+  })
+  for (const object of objects) object.preferred = originally.get(object.name)
+  const originalPlacements = new Map(initial.map((p) => [p.name, p]))
+  for (const { it, box, height } of inv) {
+    const authored = originally.get(it.id) ?? it
+    const face = faceBehind(G, authored.x, authored.z, authored.rot ?? 0, box.minZ)
+    originalPlacements.set(it.id, placementOf(authored, box, height, { face }))
   }
-  let sols = solveAll()
-  // a king bed that cannot keep the doors and windows clear anywhere in the room becomes a queen
-  const bigBed = beds[0]
-  if (!sols.length && bigBed && bigBed.p?.size === 'king') {
-    bigBed.p = { ...bigBed.p, size: 'queen' }
-    notes.push(`${bigBed.id}: king → queen, a king bed cannot keep the doors and windows clear anywhere in this room`)
-    sols = solveAll()
-  }
-  if (!solver || !sols.length) return []
+  const anchor = objects[0]?.name
+  const sols = (opt.seeds ?? [1, 2, 3]).flatMap((seed) => {
+    const solver = new FloorSolver(G, { seed, maxMs: opt.maxMs ?? 3000 })
+    return solver.solve(objects, initial).map((sol) => ({ sol, solver }))
+  }).filter(({ sol }) => !anchor || sol.placed.has(anchor))
+  const originalScore = new FloorSolver(G).layoutScore(objects, originalPlacements)
   const seen = new Set<string>()
-  const ranked = sols.sort((a, b) => b.score - a.score).filter((x) => {
-    const k = objects.map((o) => { const p = x.placed.get(o.name); return p ? `${Math.round(p.x * 10)},${Math.round(p.z * 10)},${p.rot}` : '-' }).join('|')
+  const ranked = sols.sort((a, b) => a.sol.missing.length - b.sol.missing.length || b.sol.score - a.sol.score).filter(({ sol }) => {
+    const k = objects.map((o) => { const p = sol.placed.get(o.name); return p ? `${Math.round(p.x * 10)},${Math.round(p.z * 10)},${p.rot}` : '-' }).join('|')
     if (seen.has(k)) return false
     seen.add(k)
     return true
   }).slice(0, 24)
-  const S = solver as FloorSolver
 
   // ---- build each candidate -------------------------------------------------------------------------------------
   const out: Candidate[] = []
-  for (const sol of ranked) {
-    const cn = [...notes]
-    // a pair of nightstands at one bed get the same width: re-place the wider one in the narrower one's size
-    const pair = objects.filter((o) => o.type === 'nightstand' && sol.placed.has(o.name))
-    if (pair.length === 2) {
-      const [A, B] = pair.map((o) => ({ o, p: sol.placed.get(o.name) as Placement }))
-      const wOf = (q: { o: SolverObject; p: Placement }) => (q.p.alt !== undefined ? (q.o.alts as NonNullable<SolverObject['alts']>)[q.p.alt].box : q.o.box)
-      const [wide, slim] = wOf(A).maxX - wOf(A).minX > wOf(B).maxX - wOf(B).minX + 0.005 ? [A, B] : wOf(B).maxX - wOf(B).minX > wOf(A).maxX - wOf(A).minX + 0.005 ? [B, A] : [null, null]
-      if (wide && slim) {
-        const k = slim.p.alt as number
-        const alt = (slim.o.alts ?? [])[k]
-        const others = new Map(sol.placed); others.delete(wide.o.name)
-        const cand = alt ? S.possiblePlacements({ ...wide.o, box: alt.box, height: alt.height, alts: undefined }, others)
-          .filter((q) => Math.hypot(q.x - wide.p.x, q.z - wide.p.z) < 0.3)[0] : undefined
-        if (cand) sol.placed.set(wide.o.name, { ...cand, alt: (wide.o.alts ?? []).findIndex((x) => x.p.w === alt.p.w) })
-      }
-    }
+  for (const { sol, solver } of ranked) {
+    const cn: string[] = []
     const placedItems = new Map<string, FurnitureItem>()
     const pose = (it: FurnitureItem, p: Placement): FurnitureItem => ({ ...it, x: r3(p.x), z: r3(p.z), rot: p.rot })
     for (const it of movable) {
       if (it.type === 'rug' || tableChairs.includes(it)) continue
       const p = sol.placed.get(it.id)
-      const O = objects.find((o) => o.name === it.id)
-      const alt = p?.alt !== undefined ? O?.alts?.[p.alt] : undefined
-      if (alt) cn.push(`${it.id}: narrowed to ${alt.p.w} m to fit beside the bed`)
-      if (p) placedItems.set(it.id, pose(alt ? { ...it, p: { ...(it.p ?? {}), ...alt.p } } : it, p))
+      if (p) placedItems.set(it.id, pose(it, p))
       else if (inv.some((q) => q.it === it)) cn.push(`dropped ${it.id} (${it.type}): no sensible place`)
       else placedItems.set(it.id, it)
     }
@@ -197,7 +150,7 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     if (table && tableChairs.length) {
       if (!tbl) cn.push(`dropped ${tableChairs.map((c) => c.id).join(', ')}: no table`)
       else {
-        const seats = chairsAround(S, tbl, tableChairs, boxOf, obstacles)
+        const seats = chairsAround(solver, tbl, tableChairs, boxOf, obstacles)
         for (const c of tableChairs) { const s = seats.get(c.id); if (s) placedItems.set(c.id, s); else cn.push(`dropped ${c.id} (diningChair): no room at the table`) }
       }
     }
@@ -208,9 +161,10 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     const laid: P[][] = []
     rugs.forEach((rug, i) => {
       const group = i === 0 ? bedP ?? sofaP ?? tbl : i === 1 ? (bedP ? sofaP ?? tbl : tbl) : undefined
-      const r = group ? layRug(G, rug, group, sol, boxOf, laid) : null
-      if (r) { placedItems.set(rug.id, r); laid.push(footprint(r.x, r.z, r.rot ?? 0, boxOf(r)?.box ?? { minX: 0, maxX: 0, minZ: 0, maxZ: 0 })) }
-      else cn.push(`dropped ${rug.id} (rug): no group to anchor`)
+      const r = (group ? layRug(G, rug, group, sol, boxOf, laid) : null) ?? rug
+      placedItems.set(rug.id, r)
+      const bb = boxOf(r)
+      if (bb) laid.push(footprint(r.x, r.z, r.rot ?? 0, bb.box))
     })
     // pendants over the table
     for (const p of diningPendants) placedItems.set(p.id, tbl ? { ...p, x: r3(tbl.fp.reduce((s, q) => s + q[0], 0) / 4), z: r3(tbl.fp.reduce((s, q) => s + q[1], 0) / 4) } : p)
@@ -239,34 +193,24 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     // art above the bed / sofa / a low piece, else the longest bare wall
     const usedSpans: { F: Face; a: number; b: number }[] = []
     for (const a of hung) {
-      const h = hangArt(G, level, a, [...placedItems.values()], boxOf, floorY, usedSpans, bedP, sofaP)
+      const h = hangArt(G, level, a, [...placedItems.values()], boxOf, (x, z) => ctx.floorAt(levelId, x, z), usedSpans, bedP, sofaP)
       if (h) placedItems.set(a.id, h)
       else { cn.push(`kept ${a.id} (${a.type}) where it was: no better wall`); placedItems.set(a.id, a) }
     }
-    const roomNew = [...mine.map((it) => placedItems.get(it.id)).filter((x): x is FurnitureItem => !!x), ...[...placedItems.values()].filter((it) => !mine.some((m) => m.id === it.id))]
-    // wall snapping exactly as placeFurniture applies it
-    const snapped = snapAll(roomNew, () => level, (it) => boxOf(it)?.box ?? null)
-    // keep the home's item order: this room's items where they were, new ones right after them
-    const byId = new Map(snapped.map((it) => [it.id, it]))
-    const merged: FurnitureItem[] = []
-    let last = -1
-    for (const it of furniture) {
-      if (!inRoom(it)) { merged.push(it); continue }
-      const n = byId.get(it.id)
-      if (n) { merged.push(tidy(n)); byId.delete(it.id); last = merged.length - 1 }
-    }
-    merged.splice(last < 0 ? merged.length : last + 1, 0, ...[...byId.values()].map(tidy))
-    for (const n of cn.filter((x) => x.startsWith('dropped '))) {
-      const id = n.split(' ')[1]
-      const k = cn.findIndex((x) => x.startsWith(`added ${id}:`))
-      if (k >= 0) { cn.splice(k, 1); cn.splice(cn.indexOf(n), 1, `no room for an added ${id}`) }
-    }
-    out.push({ furniture: merged, score: sol.score, notes: cn })
+    const roomNew = mine.flatMap((it) => placedItems.get(it.id) ?? [])
+    const snappedRoom = snapAll(roomNew, () => level, (it) => boxOf(it)?.box ?? null)
+    const byId = new Map(snappedRoom.map((it) => [it.id, it]))
+    const fixedIds = new Set(fixed.map((it) => it.id))
+    const merged = furniture.flatMap((it) => {
+      if (!inRoom(it) || fixedIds.has(it.id)) return [it]
+      const next = byId.get(it.id)
+      return next ? [tidy(next)] : []
+    })
+    out.push({ furniture: merged, score: sol.score, originalScore, notes: cn })
   }
   return out
 }
 
-const NON_OBSTACLE = new Set(['curtain', 'downlight'])
 const tidy = (it: FurnitureItem): FurnitureItem => {
   const o: FurnitureItem = { ...it, x: r3(it.x), z: r3(it.z) }
   if (o.rot !== undefined) o.rot = Math.round(o.rot * 10) / 10
@@ -282,68 +226,47 @@ function supportOf(s: FurnitureItem, items: FurnitureItem[], boxOf: (it: Furnitu
   return items.find((q) => q !== s && SURFACE_TOPS.has(q.type) && covers(q, s.x, s.z, boxOf))
 }
 
-/** move a fixed item that faces the wall it belongs against onto that wall, and out of walls it pokes into */
-function settleFixed(G: RoomGeom, level: LevelSpec, it: FurnitureItem, box: LocalBox, height: number): string | null {
-  const notes: string[] = []
-  if (BACK_TO_WALL.has(it.type) && it.type !== 'curtain' && !snapToWall(level, it, box.minZ, (box.maxX - box.minX) / 2)) {
-    // nothing behind it: is it facing a wall within reach? then it was set the wrong way round
-    const t = ((it.rot ?? 0) * Math.PI) / 180, f: P = [Math.sin(t), Math.cos(t)]
-    const front = facePointOf(it, box.maxZ)
-    const F = G.faces.find((q) => q.n[0] * f[0] + q.n[1] * f[1] < -0.99 && faceDist(q, front[0], front[1]) < 1.3 && faceDist(q, front[0], front[1]) > -0.4 && within(q, it))
-    if (F) {
-      const r = normRot((it.rot ?? 0) + 180)
-      const back = facePointOf({ ...it, rot: r }, box.minZ)
-      const d = faceDist(F, back[0], back[1]) - 0.005
-      it.x = r3(it.x - F.n[0] * d); it.z = r3(it.z - F.n[1] * d); it.rot = r
-      notes.push(`turned to face the room, back on wall '${F.X.w.id}'`)
-    }
-  }
-  for (let k = 0; k < 3 && it.type !== 'curtain'; k++) {
-    const hits = inWallHits(it, boundsOf(box, height), G.W)
-    if (!hits.length) break
-    const X = hits[0]
-    const fp = rect(it, boundsOf(box, height))
-    // push along the wall normal toward the side the item's centre is on
-    const side = Math.sign((it.x - X.a[0]) * X.n[0] + (it.z - X.a[1]) * X.n[1]) || 1
-    const depth = Math.max(...fp.map(([x, z]) => X.t / 2 - side * ((x - X.a[0]) * X.n[0] + (z - X.a[1]) * X.n[1])))
-    if (depth <= 0 || depth > 0.45) break
-    it.x = r3(it.x + X.n[0] * side * (depth + 0.006)); it.z = r3(it.z + X.n[1] * side * (depth + 0.006))
-    notes.push(`pushed ${(depth + 0.006).toFixed(2)} m out of wall '${X.w.id}'`)
-  }
-  return notes.length ? notes.join('; ') : null
-}
-const facePointOf = (it: FurnitureItem, lz: number): P => { const t = ((it.rot ?? 0) * Math.PI) / 180; return [it.x + Math.sin(t) * lz, it.z + Math.cos(t) * lz] }
-const within = (F: Face, it: FurnitureItem) => { const s = faceParam(F, it.x, it.z); return s > F.s0 - 0.05 && s < F.s1 + 0.05 }
-
-/** dining chairs around a placed table: long sides first, then the ends, each tucked 10 cm under the edge */
+/** Fit symmetrical chair arrangements first. Each chair uses its own measured bounds. */
 function chairsAround(solver: FloorSolver, tbl: Placement, chairs: FurnitureItem[], boxOf: (it: FurnitureItem) => { box: LocalBox; height: number } | null, obstacles: Placement[]): Map<string, FurnitureItem> {
-  const out = new Map<string, FurnitureItem>()
-  const cb = boxOf(chairs[0])
-  if (!cb || tbl.type === 'diningSet') return out
   const b = tbl.box, len = b.maxX - b.minX
-  const perSide = Math.max(1, Math.min(3, Math.floor((len + 0.05) / 0.62)))
-  const tuck = 0.1
-  const spots: { lx: number; lz: number; r: number }[] = []
-  const xs = Array.from({ length: perSide }, (_, i) => b.minX + (len * (i + 0.5)) / perSide)
-  const zFront = b.maxZ - tuck + cb.box.maxZ, zBack = b.minZ + tuck - cb.box.maxZ
-  for (const x of xs) { spots.push({ lx: x, lz: zBack, r: 0 }); spots.push({ lx: x, lz: zFront, r: 180 }) }
-  const cz = (b.minZ + b.maxZ) / 2
-  spots.push({ lx: b.maxX - tuck + cb.box.maxZ, lz: cz, r: -90 }, { lx: b.minX + tuck - cb.box.maxZ, lz: cz, r: 90 })
-  // a full set evenly: alternate sides so 4 chairs are 2 + 2, then ends
-  const taken: Placement[] = []
+  const maxPerSide = Math.max(1, Math.floor((len + 0.05) / 0.62))
   const t = (tbl.rot * Math.PI) / 180
-  for (const sp of spots) {
-    const chair = chairs[out.size]
-    if (!chair) break
-    const x = tbl.x + sp.lx * Math.cos(t) + sp.lz * Math.sin(t), z = tbl.z - sp.lx * Math.sin(t) + sp.lz * Math.cos(t)
-    const r = normRot(tbl.rot + sp.r)
-    const O: SolverObject = { name: chair.id, type: 'diningChair', box: cb.box, height: cb.height, constraints: [] }
-    const c = { x, z, rot: r, fp: footprint(x, z, r, cb.box), face: null }
-    if (!solver.staticOk(O, c) || !solver.freeOf(O, c, [...obstacles, ...taken])) continue
-    taken.push({ name: chair.id, type: 'diningChair', x, z, rot: r, box: cb.box, height: cb.height, fp: c.fp, score: 0 })
-    out.set(chair.id, { ...chair, x: r3(x), z: r3(z), rot: r })
+  const tuck = 0.1
+  let best = new Map<string, FurnitureItem>()
+  const endsFirst = chairs.length >= 4 || chairs.length % 2 !== 0
+  for (const ends of endsFirst ? [chairs.length % 2 === 0 ? 2 : 1, 0] : [0, 2]) {
+    const perSide = Math.min(maxPerSide, Math.max(0, Math.floor((chairs.length - ends) / 2)))
+    const slots: { x: number; z: number; rot: number }[] = []
+    const cz = (b.minZ + b.maxZ) / 2
+    if (ends > 0) slots.push({ x: b.maxX, z: cz, rot: -90 })
+    if (ends > 1) slots.push({ x: b.minX, z: cz, rot: 90 })
+    for (let i = 0; i < perSide; i++) {
+      const x = b.minX + len * (i + 0.5) / perSide
+      slots.push({ x, z: b.minZ, rot: 0 }, { x, z: b.maxZ, rot: 180 })
+    }
+    const taken: Placement[] = []
+    const result = new Map<string, FurnitureItem>()
+    for (const slot of slots) {
+      const chair = chairs[result.size]
+      if (!chair) break
+      const cb = boxOf(chair)
+      if (!cb) break
+      const rot = normRot(tbl.rot + slot.rot), angle = rot * Math.PI / 180
+      const d = cb.box.maxZ - tuck
+      const x = tbl.x + slot.x * Math.cos(t) + slot.z * Math.sin(t) - Math.sin(angle) * d
+      const z = tbl.z - slot.x * Math.sin(t) + slot.z * Math.cos(t) - Math.cos(angle) * d
+      const item = { ...chair, x: r3(x), z: r3(z), rot }
+      const p = placementOf(item, cb.box, cb.height)
+      const object: SolverObject = { name: chair.id, type: chair.type, box: cb.box, height: cb.height, constraints: [] }
+      const candidate = { ...p, face: null }
+      if (!solver.staticOk(object, candidate) || !solver.freeOf(object, candidate, [...obstacles, ...taken])) continue
+      taken.push(p)
+      result.set(chair.id, item)
+    }
+    if (result.size === chairs.length) return result
+    if (result.size > best.size) best = result
   }
-  return out
+  return best
 }
 
 /** a rug under its group: under the lower two thirds of a bed, or under the front legs of a sofa and its table */
@@ -383,7 +306,7 @@ function layRug(G: RoomGeom, rug: FurnitureItem, group: Placement, sol: Solution
       if (!bb) return null
       const fp = footprint(it.x, it.z, group.rot, bb.box)
       if (!fp.every(([px, pz]) => inPoly(px, pz, G.poly) && G.usable(px, pz)) || inWallHits(it, boundsOf(bb.box, bb.height), G.W).length) continue
-      if (laid.some((q) => overlap(q, fp)) || G.doors.some((Z) => overlap(Z.full, fp) && !Z.lanes)) continue
+      if (laid.some((q) => overlap(q, fp))) continue
       const key = l * w - (Math.abs(dx) + Math.abs(dz)) * 0.01
       if (!best || key > best.key) best = { it, key }
       break
@@ -393,7 +316,7 @@ function layRug(G: RoomGeom, rug: FurnitureItem, group: Placement, sol: Solution
 }
 
 /** art centred above the bed headboard / the sofa back / a low piece, else on the longest bare wall */
-function hangArt(G: RoomGeom, level: LevelSpec, art: FurnitureItem, items: FurnitureItem[], boxOf: (it: FurnitureItem) => { box: LocalBox; height: number } | null, floorY: number, used: { F: Face; a: number; b: number }[], bedP?: Placement, sofaP?: Placement): FurnitureItem | null {
+function hangArt(G: RoomGeom, level: LevelSpec, art: FurnitureItem, items: FurnitureItem[], boxOf: (it: FurnitureItem) => { box: LocalBox; height: number } | null, floorAt: (x: number, z: number) => number, used: { F: Face; a: number; b: number }[], bedP?: Placement, sofaP?: Placement): FurnitureItem | null {
   const ab = boxOf(art)
   if (!ab) return null
   const w = ab.box.maxX - ab.box.minX, h = ab.height
@@ -418,7 +341,7 @@ function hangArt(G: RoomGeom, level: LevelSpec, art: FurnitureItem, items: Furni
     if (top > 1.6 || bottom + h > ceilingH - 0.12) return null
     const [x, z] = facePoint(F, s, 0.005)
     used.push({ F, a, b })
-    return { ...art, x: r3(x), z: r3(z), y: r3(floorY + bottom), rot: facingRot(F.n) }
+    return { ...art, x: r3(x), z: r3(z), y: r3(floorAt(x, z) + bottom), rot: facingRot(F.n) }
   }
   const centreOn = (P?: Placement) => {
     if (!P?.face) return null
