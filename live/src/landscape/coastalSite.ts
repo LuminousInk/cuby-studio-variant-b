@@ -34,6 +34,16 @@ export function makeCoast(site: SiteSpec) {
 
 export type Coast = NonNullable<ReturnType<typeof makeCoast>>
 
+/** Rounded shoulders and shallow draws between the lot and the eroded bluff. */
+export function coastalShoulder(coast: Coast, x: number, z: number): number {
+  const u = coast.across(x, z), v = coast.along(x, z)
+  const inland = coast.shore(u) - v
+  const slope = smooth(Math.hypot(u, v), 27, 53) * smooth(v, 17, 43) * smooth(inland, 51, 69)
+  const fold = Math.sin(u * 0.092 + 0.72 * Math.sin(v * 0.062 + coast.phase))
+  const wash = (0.5 + 0.5 * Math.cos(u * 0.067 + v * 0.036 - coast.phase)) ** 4
+  return slope * (2.65 * fold + 1.15 * Math.sin(u * 0.17 - v * 0.052) - 3.6 * wash)
+}
+
 export function coastalHeight(coast: Coast, x: number, z: number, natural: number, sea: number): number {
   const u = coast.across(x, z), v = coast.along(x, z)
   const inland = coast.shore(u) - v

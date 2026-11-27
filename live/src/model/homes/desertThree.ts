@@ -105,7 +105,7 @@ export const desertThree: HomeSpec = {
       },
     ],
     paths: [
-      { id: 'entry-path', pts: [[2.9, 23.8], [2.3, 20.1], [1.5, 14.0], [1.5, 10.5], [1.5, 7.6]], width: 1.4, kind: 'gravel' },
+      { id: 'entry-path', pts: [[2.9, 23.8], [2.3, 20.1], [1.5, 14.0], [1.5, 10.5], [1.5, 7.26]], width: 1.4, kind: 'gravel' },
       { id: 'arrival-drive', pts: [[-4.6, 24.3], [3.1, 23.8], [11.2, 24.6], [17.0, 27.0]], width: 3.7, kind: 'gravel' },
       { id: 'back-path', pts: [[-3.9, -8.6], [-3.9, -10.6], [-6.4, -12.4]], width: 1.0, kind: 'stepping' },
     ],

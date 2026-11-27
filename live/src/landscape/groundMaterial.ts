@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
 import { assetTexture } from '../engine/materials'
+import { pointInPoly } from '../builder/geo'
 import { exteriorForegrounds, shorelineGLSL, type Coast } from './coastalSite'
 
 export const PATH_SHOULDER = 0.26
@@ -36,6 +37,7 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
   const foregrounds = exteriorForegrounds(views)
   for (const [a, b] of foregrounds) for (const [x, z] of [a, b]) bounds.expandByPoint(point.set(x, z))
   for (const poly of footprint) for (const [x, z] of poly) bounds.expandByPoint(point.set(x, z))
+  for (const poly of site.turf ?? []) for (const [x, z] of poly) bounds.expandByPoint(point.set(x, z))
   for (const path of site.paths ?? []) for (const [x, z] of path.pts) bounds.expandByPoint(point.set(x, z))
   for (const { a, b } of walls) for (const [x, z] of [a, b]) bounds.expandByPoint(point.set(x, z))
   if (bounds.isEmpty()) bounds.set(point.set(-1, -1), new THREE.Vector2(1, 1))
@@ -45,26 +47,38 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
   const origin = bounds.min
   const data = new Uint8Array(res * res * 4)
   const smooth = THREE.MathUtils.smoothstep
-  const paint = (channel: number, a: V2, b: V2, inner: number, outer: number) => {
+  const roughEdge = (x: number, z: number) => 0.91 * Math.sin(x * 0.61 + z * 0.33) * Math.cos(z * 0.52 - x * 0.23) +
+    0.40 * Math.sin(x * 1.34 - z * 1.63)
+  const paint = (channel: number, a: V2, b: V2, inner: number, outer: number, cover = 1) => {
     const left = Math.max(0, Math.floor((Math.min(a[0], b[0]) - outer - origin.x) / dx))
     const top = Math.max(0, Math.floor((Math.min(a[1], b[1]) - outer - origin.y) / dz))
     const right = Math.min(res - 1, Math.ceil((Math.max(a[0], b[0]) + outer - origin.x) / dx))
     const bottom = Math.min(res - 1, Math.ceil((Math.max(a[1], b[1]) + outer - origin.y) / dz))
     for (let j = top; j <= bottom; j++) for (let i = left; i <= right; i++) {
       const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
-      const rough = channel === 0 ? 0.78 * Math.sin(x * 0.61 + z * 0.33) * Math.cos(z * 0.52 - x * 0.23)
-        + 0.27 * Math.sin(x * 1.34 - z * 1.63) : 0
+      const rough = channel === 0 ? roughEdge(x, z) : 0
       const d = segmentDistance(x, z, a, b) + rough
       const k = (j * res + i) * 4 + channel
-      data[k] = Math.max(data[k], Math.round((1 - smooth(d, inner, outer)) * 255))
+      data[k] = Math.max(data[k], Math.round((1 - smooth(d, inner, outer)) * cover * 255))
     }
   }
-  if (footprint.length) {
-    for (const poly of footprint) poly.forEach((p, i) => paint(0, p, poly[(i + 1) % poly.length], 12.5, 15.1))
+  if (site.turf) {
+    for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+      const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
+      let distance = Infinity
+      for (const poly of site.turf) {
+        let edge = Infinity
+        for (let k = 0; k < poly.length; k++) edge = Math.min(edge, segmentDistance(x, z, poly[k], poly[(k + 1) % poly.length]))
+        distance = Math.min(distance, pointInPoly(x, z, poly) ? -edge : edge)
+      }
+      data[(j * res + i) * 4] = Math.round((1 - smooth(distance + roughEdge(x, z), -1.8, 6.4)) * 255)
+    }
+    for (const [a, b] of foregrounds) paint(0, a, b, 3.7, 9.0, 0.55)
   } else {
-    paint(0, [0, 0], [0, 0], 22.5, 25)
+    for (const poly of footprint) poly.forEach((p, i) => paint(0, p, poly[(i + 1) % poly.length], 10.4, 17.1))
+    if (!footprint.length) paint(0, [0, 0], [0, 0], 20, 27)
+    for (const [a, b] of foregrounds) paint(0, a, b, 4.8, 11)
   }
-  for (const [a, b] of foregrounds) paint(0, a, b, 6.4, 9.1)
   for (const { a, b } of walls) paint(1, a, b, 0.28, 0.62)
   for (const p of site.paths ?? []) {
     if (p.kind === 'stepping') continue
@@ -212,7 +226,9 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         // Patchy irrigation and dry thatch remain legible after the leaf texture mips out.
         float growth = smoothstep(0.22, 0.79, mottle * 0.66 + patches * 0.34);
         yard *= mix(vec3(0.91, 0.87, 0.73), vec3(1.10, 1.12, 1.09), growth);
-        vec3 groundColor = mix(wild, yard, turf);
+        // Let the weathered ground work through the outer turf with the same world-space mottle.
+        float transition = 4.0 * turf * (1.0 - turf);
+        vec3 groundColor = mix(wild, yard, clamp(turf + (mottle - 0.53) * transition * 0.42, 0.0, 1.0));
         if (detail > 0.0) {
           vec2 detailUV = p * vec2(1.91, -1.91);
           flecks = mix(texture2D(uSoil, detailUV).rgb, texture2D(map, detailUV).rgb, turf);

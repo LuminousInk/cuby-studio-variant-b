@@ -195,13 +195,13 @@
  ],
  "terrain": {
   "meshes": 14,
-  "instances": 62,
+  "instances": 60,
   "byMat": {
    "MeshStandardMaterial": {
     "meshes": 13,
-    "tris": 12862,
-    "verts": 17366,
-    "checksum": -91936.094
+    "tris": 12786,
+    "verts": 17330,
+    "checksum": -86919.249
    },
    "ocean": {
     "meshes": 1,
