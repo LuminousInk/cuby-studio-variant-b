@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react'
-import type { Finishes, HomeSpec } from '../model/spec'
+import type { HomeSpec } from '../model/spec'
 import { HOMES } from '../model/homes'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
-import { LOOKS, type Look } from '../engine/looks'
-import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS } from './state'
 import { IconClose, IconPlay } from './icons'
 
 /** hour setter shared by the floating time card and the Design drawer: live drags commit=false, releases commit=true */
@@ -31,51 +29,6 @@ export function TimeControl({ hour, golden, onHour }: { hour: number; golden: nu
         ))}
       </div>
     </div>
-  )
-}
-
-export function DesignDrawer({ home, finishes, hour, golden, look, onSetFinish, onHour, onLook, onClose }: {
-  home: HomeSpec
-  finishes: Finishes
-  hour: number
-  golden: number
-  look: Look
-  onSetFinish: (k: keyof Finishes, v: string) => void
-  onHour: HourFn
-  onLook: (look: Look) => void
-  onClose: () => void
-}) {
-  return (
-    <aside className="drawer glass" aria-label="Design">
-      <div className="drawer-head"><span>Design · {home.name}</span><button onClick={onClose} aria-label="Close"><IconClose /></button></div>
-      <div className="drawer-body">
-        <div className="group">
-          <div className="group-title">Light</div>
-          <TimeControl hour={hour} golden={golden} onHour={onHour} />
-        </div>
-        <div className="group">
-          <div id="design-look" className="group-title">Look</div>
-          <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
-            {LOOKS.map((value) => (
-              <button key={value} className={look === value ? 'on' : ''} aria-pressed={look === value} onClick={() => onLook(value)}>{value}</button>
-            ))}
-          </div>
-        </div>
-        {home.finishOptions.map((k) => (
-          <div className="group" key={k}>
-            <div className="group-title">{FINISH_TITLES[k]} <em>{finishLabel(k, finishes[k] as string)}</em></div>
-            <div className="swatches">
-              {OPTIONS[k].map((v) => (
-                <button key={v} title={finishLabel(k, v)} className={`sw ${finishes[k] === v ? 'on' : ''} ${k === 'interior' ? 'wide' : ''}`} onClick={() => onSetFinish(k, v)}>
-                  <i style={{ background: finishSwatch(k, v) }} />
-                  {k === 'interior' && <span>{finishLabel(k, v)}</span>}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </aside>
   )
 }
 

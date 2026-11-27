@@ -1,0 +1,258 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Finishes, HomeSpec } from '../model/spec'
+import { baseEstimate, hasPreviewChanges, packageGroups, validUpgrade, type PackageGroup, type Upgrades } from '../model/configuration'
+import type { ComparisonStills } from '../engine/Engine'
+import { LOOKS, type Look } from '../engine/looks'
+import { CubyMark, IconClose, IconPrev, IconShare } from './icons'
+import { TimeControl, type HourFn } from './parts'
+import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS, type AppState } from './state'
+import './configurator.css'
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const delta = (price: number) => price ? `+${usd.format(price)}` : 'Included'
+
+interface Props {
+  home: HomeSpec
+  state: AppState
+  golden: number
+  ready: boolean
+  shareLink: string
+  hasSaved: boolean
+  onChange: (finishes: Finishes, upgrades: Upgrades) => void
+  onHour: HourFn
+  onLook: (look: Look) => void
+  onSave: () => boolean
+  onLoad: () => boolean
+  onShare: () => Promise<boolean>
+  onCompare: () => Promise<ComparisonStills>
+  onClose: () => void
+}
+
+export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, onChange, onHour, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
+  const { finishes, upgrades, look, hour } = state
+  const [screen, setScreen] = useState<'packages' | 'settings' | 'review'>('packages')
+  const [active, setActive] = useState<PackageGroup['key'] | null>('exterior')
+  const [codeOpen, setCodeOpen] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [compare, setCompare] = useState<{ stills?: ComparisonStills; error?: boolean } | null>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const codeInput = useRef<HTMLInputElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const groups = packageGroups(home, finishes, upgrades)
+  const base = baseEstimate(home)
+  const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
+  const canCompare = ready && hasPreviewChanges(home, finishes, upgrades)
+
+  function goTo(next: typeof screen) {
+    setScreen(next)
+    setCodeOpen(false)
+    setNotice('')
+    body.current?.scrollTo(0, 0)
+    if (next === 'review' || screen === 'review') {
+      requestAnimationFrame(() => {
+        if (navigator.userActivation?.isActive ?? true) heading.current?.focus()
+      })
+    }
+  }
+
+  function choose(group: PackageGroup, id: string) {
+    if (group.key === 'exterior') {
+      onChange({ ...finishes, ...group.options.find((option) => option.id === id)?.finishes }, upgrades)
+    } else if (group.key === 'interior') {
+      onChange({ ...finishes, interior: id }, upgrades)
+    } else if (id === 'standard' || validUpgrade(home, group.key, id)) {
+      const next = { ...upgrades }
+      if (id === 'standard') delete next[group.key]
+      else Object.assign(next, { [group.key]: id })
+      onChange(finishes, next)
+    }
+  }
+
+  async function startCompare() {
+    setCompare({})
+    try { setCompare({ stills: await onCompare() }) }
+    catch { setCompare({ error: true }) }
+  }
+
+  async function share() {
+    setCodeOpen(true)
+    const copied = await onShare()
+    setNotice(copied ? 'Link copied.' : 'Copy the link below, or use the viewer’s Share button.')
+    if (navigator.userActivation?.isActive ?? true) codeInput.current?.focus()
+  }
+
+  return (
+    <aside className="drawer configurator glass" aria-label="Home configurator">
+      <header className="config-head">
+        <div>
+          <p>{home.name}</p>
+          <h2 ref={heading} tabIndex={-1}>{screen === 'review' ? 'Your configuration' : 'Design your home'}</h2>
+        </div>
+        <button className="config-close" onClick={onClose} aria-label="Close design"><IconClose /></button>
+      </header>
+
+      {screen === 'review' ? (
+        <button className="config-back" onClick={() => goTo('packages')}><IconPrev size={14} /> Back to packages</button>
+      ) : (
+        <div className="config-toolbar">
+          <div className="config-tabs" role="group" aria-label="Design controls">
+            <button aria-pressed={screen === 'packages'} onClick={() => goTo('packages')}>Packages</button>
+            <button aria-pressed={screen === 'settings'} onClick={() => goTo('settings')}>View &amp; finishes</button>
+          </div>
+          <button className="config-compare-btn" disabled={!canCompare}
+            title={canCompare ? undefined : 'Choose a previewable option to compare'}
+            onClick={startCompare}><span aria-hidden="true" className="config-compare-icon" />Compare</button>
+        </div>
+      )}
+
+      <div className="config-body" ref={body}>
+        {screen === 'packages' && groups.map((group) => (
+          <section className="config-group" key={group.key}>
+            <h3>
+              <button className="config-group-toggle" aria-expanded={active === group.key} aria-controls={`options-${group.key}`}
+                onClick={(event) => {
+                  const button = event.currentTarget
+                  const opening = active !== group.key
+                  setActive(opening ? group.key : null)
+                  if (opening) requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }))
+                }}>
+                <span><strong>{group.name}</strong><small>{group.selected.name}</small></span>
+                <span className="config-group-price">{delta(group.selected.delta)}</span>
+                <span className="config-chevron" aria-hidden="true" />
+              </button>
+            </h3>
+            <div id={`options-${group.key}`} className="config-options" hidden={active !== group.key}>
+              {group.options.map((option) => {
+                const swatch = option.swatch ?? (group.key === 'interior' ? finishSwatch('interior', option.id) :
+                  group.key === 'exterior' ? finishSwatch('siding', home.finishes.siding) : null)
+                return (
+                  <button key={option.id} className="config-option" aria-pressed={group.selected.id === option.id}
+                    onClick={() => choose(group, option.id)}>
+                    <span className="config-option-sample" aria-hidden="true" style={swatch ? { background: swatch } : undefined}>
+                      {swatch ? '' : <span />}
+                    </span>
+                    <span className="config-option-copy"><strong>{option.name}</strong><small>{option.description}</small></span>
+                    <span className="config-option-price">{delta(option.delta)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
+
+        {screen === 'settings' && <>
+          <section className="group">
+            <h3 className="group-title">Light</h3>
+            <TimeControl hour={hour} golden={golden} onHour={onHour} />
+          </section>
+          <section className="group">
+            <h3 className="group-title" id="design-look">Look</h3>
+            <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
+              {LOOKS.map((value) => (
+                <button key={value} className={look === value ? 'on' : ''} aria-pressed={look === value} onClick={() => onLook(value)}>{value}</button>
+              ))}
+            </div>
+          </section>
+          {home.finishOptions.filter((key) => key !== 'interior').map((key) => (
+            <section className="group" key={key}>
+              <h3 className="group-title">{FINISH_TITLES[key]} <em>{finishLabel(key, finishes[key])}</em></h3>
+              <div className="swatches">
+                {OPTIONS[key].map((value) => (
+                  <button key={value} title={finishLabel(key, value)} aria-label={finishLabel(key, value)}
+                    aria-pressed={finishes[key] === value} className={`sw ${finishes[key] === value ? 'on' : ''}`}
+                    onClick={() => onChange({ ...finishes, [key]: value }, upgrades)}>
+                    <i style={{ background: finishSwatch(key, value) }} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </>}
+
+        {screen === 'review' && <>
+          <dl className="config-summary">
+            <div><dt>Base estimate<small>{base.basis}</small></dt><dd>{usd.format(base.price)}</dd></div>
+            {groups.map(({ key, name, selected }) => (
+              <div key={key}><dt>{name}<small>{selected.name}</small></dt><dd>{delta(selected.delta)}</dd></div>
+            ))}
+          </dl>
+          {groups[0].selected.id === 'custom' && (
+            <details className="config-custom">
+              <summary>Individual exterior finishes</summary>
+              <ul>{home.finishOptions.filter((key) => key !== 'interior').map((key) => (
+                <li key={key}>{FINISH_TITLES[key]} · {finishLabel(key, finishes[key])}</li>
+              ))}</ul>
+            </details>
+          )}
+          <p className="config-estimate-note">Planning estimate in USD. Land, permits, taxes and site-specific work are separate.</p>
+          {hasSaved && <button className="config-load" onClick={() => setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')}>Restore saved configuration</button>}
+        </>}
+      </div>
+
+      <footer className="config-footer">
+        <div className="config-total" aria-live="polite">
+          <span>Estimated total</span>
+          <strong>{usd.format(total)}</strong>
+        </div>
+        {screen === 'review'
+          ? <div className="config-review-actions">
+              <button className="config-action secondary" onClick={() => setNotice(onSave() ? 'Saved on this device.' : 'Device storage is unavailable. Use Share to keep this configuration.')}>Save</button>
+              <button className="config-action" onClick={share}><IconShare size={15} /> Share</button>
+            </div>
+          : <button className="config-action" onClick={() => goTo('review')}>Review <span aria-hidden="true">→</span></button>}
+        {screen === 'review' && <>
+          {codeOpen && <input ref={codeInput} className="config-code" aria-label="Configuration link" readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()} />}
+          {notice && <p className="config-notice" role="status">{notice}</p>}
+        </>}
+      </footer>
+
+      {compare && <Comparison {...compare} onClose={() => setCompare(null)} />}
+    </aside>
+  )
+}
+
+function Comparison({ stills, error, onClose }: { stills?: ComparisonStills; error?: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [wipe, setWipe] = useState(50)
+  const waiting = !stills && !error
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+
+  function close() {
+    dialog.current?.close()
+    onClose()
+  }
+
+  return (
+    <dialog className="config-comparison" ref={dialog} aria-labelledby="compare-title"
+      onCancel={(event) => { event.preventDefault(); if (!waiting) close() }}>
+      <header>
+        <h2 id="compare-title">Compare designs</h2>
+        <button className="config-close" disabled={waiting} onClick={close} aria-label="Close comparison"><IconClose /></button>
+      </header>
+      {stills ? <>
+        <div className="config-wipe" style={{
+          width: `min(${stills.width}px, ${72 * stills.width / stills.height}dvh, calc(100vw - 50px), 1094px)`,
+        }}>
+          <img src={stills.after} alt="Current configuration" draggable={false} />
+          <img className="config-before" src={stills.before} alt="Standard configuration" draggable={false}
+            style={{ clipPath: `inset(0 ${100 - wipe}% 0 0)` }} />
+          <span className="config-wipe-label before">Standard</span>
+          <span className="config-wipe-label after">Current</span>
+          <div className="config-wipe-line" style={{ left: `${wipe}%` }} aria-hidden="true"><span>‹ ›</span></div>
+          <input type="range" aria-label="Comparison divider" aria-valuetext={`${wipe}% standard, ${100 - wipe}% current`}
+            min="0" max="100" value={wipe} onChange={(event) => setWipe(event.currentTarget.valueAsNumber)} />
+        </div>
+        <p>Drag to compare both designs from this view.</p>
+      </> : (
+        <div className="config-capture-status" role="status">
+          <CubyMark size={26} />
+          <p>{error ? 'Could not capture this view.' : 'Capturing the standard and current designs…'}</p>
+        </div>
+      )}
+    </dialog>
+  )
+}

@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
+import type { Upgrades } from '../model/configuration'
 import type { Finishes, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
@@ -13,7 +14,8 @@ import {
 } from './icons'
 import { Joystick } from './Joystick'
 import { framed } from './save'
-import { Collection, DesignDrawer, TimeControl } from './parts'
+import { Collection, TimeControl } from './parts'
+import { DesignDrawer } from './DesignDrawer'
 import './styles.css'
 
 const isTouch = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches
@@ -27,7 +29,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForSky(h.site.sky, h.site.sunElevation), look: 'Natural', viewId: q.get('view') }
 }
 
 export function App() {
@@ -43,6 +45,7 @@ export function App() {
   const [hint, setHint] = useState(false)
   const [timeOpen, setTimeOpen] = useState(false)
   const [brochureBusy, setBrochureBusy] = useState(false)
+  const [hasSaved, setHasSaved] = useState(false)
   const [tour, setTour] = useState<TourStatus | null>(null)
   const tourPause = useRef<HTMLButtonElement>(null)
   const tourLaunch = useRef<HTMLButtonElement>(null)
@@ -51,6 +54,15 @@ export function App() {
   const index = HOMES.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
   const golden = hourForSky('golden', home.site.sunElevation)
+  const storageKey = `cuby.configuration.${home.id}`
+  const shareCode = encodeState(state)
+  const shareLink = new URL(location.href)
+  shareLink.hash = shareCode
+
+  useEffect(() => {
+    try { setHasSaved(!!localStorage.getItem(storageKey)) }
+    catch { setHasSaved(false) }
+  }, [storageKey])
 
   // ---- engine lifecycle
   useEffect(() => {
@@ -85,7 +97,7 @@ export function App() {
     loadedHome.current = state.homeId
     setProgress({ p: 0.01, label: 'Loading' })
     const h = homeById(state.homeId)
-    engine.loadHome(h, state.finishes, state.viewId ?? undefined).then(async () => {
+    engine.loadHome(h, state.finishes, state.viewId ?? undefined, state.upgrades).then(async () => {
       await engine.setHour(state.hour)
       const cam = new URLSearchParams(location.search).get('cam')
       if (cam) {
@@ -105,24 +117,43 @@ export function App() {
 
   // ---- keep the share code in the address bar
   useEffect(() => {
-    const code = encodeState(state)
-    history.replaceState(null, '', location.pathname + location.search + '#' + code)
-  }, [state])
+    history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
+  }, [shareCode])
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
 
   const goHome = useCallback((id: string) => {
     const h = homeById(id)
     document.body.dataset.ready = '0'
-    setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
+    setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForSky(h.site.sky, h.site.sunElevation), viewId: null }))
     setPanel(null)
   }, [])
   const step = (d: number) => goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
 
-  const setFinish = (k: keyof Finishes, v: string) => {
-    const f = { ...state.finishes, [k]: v } as Finishes
-    engineRef.current?.setFinishes(f)
-    setState((s) => ({ ...s, finishes: f }))
+  const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
+    engineRef.current?.setFinishes(finishes, upgrades)
+    setState((s) => ({ ...s, finishes, upgrades }))
+  }
+
+  function saveConfiguration(): boolean {
+    try {
+      localStorage.setItem(storageKey, shareCode)
+      setHasSaved(true)
+      return true
+    } catch { return false }
+  }
+
+  function restoreConfiguration(): boolean {
+    try {
+      const saved = decodeState(localStorage.getItem(storageKey) ?? '', HOMES)
+      if (!saved || saved.homeId !== home.id) return false
+      engineRef.current?.setFinishes(saved.finishes, saved.upgrades)
+      void engineRef.current?.setHour(saved.hour)
+      const view = home.views.find(({ id }) => id === saved.viewId)
+      if (view) engineRef.current?.flyTo(view)
+      setState(saved)
+      return true
+    } catch { return false }
   }
 
   const setLook = (look: Look) => setState((s) => ({ ...s, look }))
@@ -173,11 +204,17 @@ export function App() {
     }
   }, [touring])
 
+  const copyConfigurationLink = async (): Promise<boolean> => {
+    try {
+      await navigator.clipboard.writeText(shareLink.href)
+      return true
+    } catch { return false }
+  }
+
   const share = async () => {
-    // inside claude.ai the artifact's own Share > Copy link carries this page's #design code
-    if (framed) { flash('This design is in the page link — use Share › Copy link to send it'); return }
-    try { await navigator.clipboard.writeText(location.href); flash('Link copied — it opens this exact design') }
-    catch { flash('Copy the address bar to share this design') }
+    // The artifact viewer's Share action carries the design hash.
+    if (framed) { flash('Use Share › Copy link to send this configuration'); return }
+    flash(await copyConfigurationLink() ? 'Configuration link copied' : 'Copy the address bar to share this configuration')
   }
 
   const brochure = async () => {
@@ -203,6 +240,7 @@ export function App() {
 
   return (
     <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
+      data-configuring={panel === 'design' ? '' : undefined}
       data-ui={new URLSearchParams(location.search).get('ui') === '0' ? 'hidden' : undefined}>
       <canvas ref={canvasRef} className="stage" />
 
@@ -271,7 +309,7 @@ export function App() {
             ))}
           </div>
           <span className="dock-sep" />
-          <button className={`design-btn ${panel === 'design' ? 'on' : ''}`} onClick={() => setPanel(panel === 'design' ? null : 'design')}>
+          <button className={`design-btn ${panel === 'design' ? 'on' : ''}`} disabled={!ready || brochureBusy} aria-expanded={panel === 'design'} onClick={() => setPanel(panel === 'design' ? null : 'design')}>
             <IconDesign size={18} /><span>Design</span>
           </button>
           <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
@@ -312,10 +350,15 @@ export function App() {
       )}
       {mode === 'plan' && <PlanLabels engine={engineRef.current} />}
 
-      {/* ---------------- design drawer (parts.tsx) ---------------- */}
       {panel === 'design' && (
-        <DesignDrawer home={home} finishes={state.finishes} hour={state.hour} golden={golden} look={state.look}
-          onSetFinish={setFinish} onHour={setHour} onLook={setLook} onClose={() => setPanel(null)} />
+        <DesignDrawer key={home.id} home={home} state={state} golden={golden} ready={ready} shareLink={shareLink.href}
+          hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
+          onChange={setConfiguration} onHour={setHour} onLook={setLook} onClose={() => setPanel(null)}
+          onCompare={async () => {
+            const engine = engineRef.current
+            if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')
+            return engine.captureComparison(home.finishes)
+          }} />
       )}
 
       {/* ---------------- collection (parts.tsx) ---------------- */}
