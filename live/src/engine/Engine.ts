@@ -47,6 +47,7 @@ function halton(i: number, b: number): number {
 
 export class Engine {
   readonly canvas: HTMLCanvasElement
+  renderPaused = false
   readonly renderer: THREE.WebGLRenderer
   readonly scene = new THREE.Scene()
   readonly camera: THREE.PerspectiveCamera
@@ -146,7 +147,7 @@ export class Engine {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(0.1, this.timer.getDelta())
-    if (this.contextLost) return
+    if (this.contextLost || this.renderPaused) return
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
@@ -308,9 +309,9 @@ export class Engine {
   /** fast path for the editor: rebuild only the house + furniture from an edited spec */
   async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
     if (!this.home || !this.terrain) return
-    this.spec = spec
     const old = this.home
     const next = buildHome(spec, this.lib, this.ground)
+    this.spec = spec
     this.world.remove(old.root)
     old.dispose()
     this.home = next
@@ -318,7 +319,14 @@ export class Engine {
     if (finishes) this.lib.applyFinishes(finishes)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
     const furn = await placeFurniture(spec, this.lib, next, this.ground)
-    if (this.furnitureRoot) this.world.remove(this.furnitureRoot)
+    const disposeFurniture = (root: THREE.Group) => {
+      root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
+    }
+    if (this.home !== next || this.disposed) { disposeFurniture(furn); return }
+    if (this.furnitureRoot) {
+      this.world.remove(this.furnitureRoot)
+      disposeFurniture(this.furnitureRoot)
+    }
     this.furnitureRoot = furn
     this.world.add(furn)
     this.applyModeVisibility(this.nav.mode)
