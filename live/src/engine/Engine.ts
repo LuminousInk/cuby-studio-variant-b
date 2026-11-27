@@ -20,7 +20,9 @@ import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, isInstanceBatch } from './instances'
-import { Navigator, type NavMode } from '../nav/Navigator'
+import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
+import { buildTour, type TourObstacle } from '../nav/tourPath'
+import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
 import type { PhotoRenderer } from './photo'
 
 // three r187 rotates its PCF kernel per pixel with interleaved gradient noise (meant to be averaged by TAA); without
@@ -42,8 +44,14 @@ export interface EngineEvents {
   onRoomChange?: (room: string | null) => void
   /** time of day changed (hours) */
   onHour?: (hour: number) => void
+  onTourChange?: (status: TourStatus | null, finalView?: ViewSpec) => void
   /** the GPU dropped the WebGL context (true) / it came back and the scene is being rebuilt (false) */
   onContextLost?: (lost: boolean) => void
+}
+
+interface FurniturePlacement {
+  mesh: THREE.Mesh | null
+  tourObstacles: TourObstacle[]
 }
 
 const JITTER_SIZE = new THREE.Vector2()
@@ -89,6 +97,9 @@ export class Engine {
   private lodEye = new THREE.Vector3(1e9, 0, 0)
   private vegObj: THREE.Object3D | null = null
   private hourChangedAt = 0
+  private tour: TourPlayer | null = null
+  private tourOrigin: { camera: NavSnapshot; hour: number } | null = null
+  private tourObstacles: TourObstacle[] = []
   private lightmapLoad: AbortController | null = null
   private lightmaps: ShellLightmaps | null = null
   private skyBrightness = 0
@@ -140,7 +151,12 @@ export class Engine {
   }
 
   private contextLost = false
-  private onContextLost = (e: Event): void => { e.preventDefault(); this.contextLost = true; this.events.onContextLost?.(true) }
+  private onContextLost = (e: Event): void => {
+    e.preventDefault()
+    this.contextLost = true
+    this.stopTour()
+    this.events.onContextLost?.(true)
+  }
   private onContextRestored = (): void => {
     this.contextLost = false
     this.shadowsDirty = true
@@ -174,14 +190,18 @@ export class Engine {
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
     if (!this.capturing) {
+      this.tour?.update(dt)
       this.nav.update(dt)
       this.terrain?.ocean?.advance(dt)
     }
+    const touring = this.tour?.moving ?? false
+    this.post.setAccumulationEnabled(!touring)
+    if (touring && this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() }
     if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye) }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
     // Refresh sky IBL after a slider drag, then recapture rooms with the new outdoor light.
-    if (this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
+    if (!touring && this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
       this.updateSkyEnvironment()
       this.post.accum?.reset()
     }
@@ -221,7 +241,7 @@ export class Engine {
    */
   private jitter(): void {
     const acc = this.post.accum
-    if (!acc) return
+    if (!acc?.enabled) return
     const cam = this.camera
     cam.updateMatrixWorld()
     const lens = `${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.near}|${cam.far}`
@@ -317,7 +337,7 @@ export class Engine {
     this.setTime(spec.site.sky, true)
     // furniture + vegetation stream in
     progress(0.45, 'Furnishing')
-    const contacts: { mesh: THREE.Mesh | null } = { mesh: null }
+    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const [furnishing, lighting] = await Promise.allSettled([
       placeFurniture(spec, this.lib, this.home, this.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null }),
       manifest ? fetchLightmapData(spec.id, manifest, lightmapLoad.signal) : null,
@@ -342,6 +362,7 @@ export class Engine {
     this.furnitureRoot = furn
     this.world.add(furn)
     this.replaceContacts(contacts.mesh)
+    this.tourObstacles = contacts.tourObstacles
     progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
@@ -381,11 +402,15 @@ export class Engine {
   private furnitureRoot: THREE.Group | null = null
   private contacts: THREE.Mesh | null = null
 
-  private furnitureOptions(result: { mesh: THREE.Mesh | null }): Parameters<typeof placeFurniture>[4] {
+  private furnitureOptions(result: FurniturePlacement): Parameters<typeof placeFurniture>[4] {
     return {
       renderer: this.mobileRenderer,
       tier: this.quality.tier,
       onFloorFurniture: (items) => { result.mesh = furnitureContacts(items, this.quality.ao) },
+      onFurnitureBounds: (holder, bounds) => {
+        holder.updateWorldMatrix(true, false)
+        result.tourObstacles.push({ bounds, inverse: holder.matrixWorld.clone().invert(), baseY: holder.position.y })
+      },
     }
   }
 
@@ -409,6 +434,7 @@ export class Engine {
   /** fast path for the editor: rebuild only the house + furniture from an edited spec */
   async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
     if (!this.home || !this.terrain) return
+    this.stopTour()
     const token = ++this.loadToken
     const old = this.home
     this.probes?.clear()
@@ -421,7 +447,7 @@ export class Engine {
     this.world.add(next.root)
     if (finishes) this.lib.applyFinishes(finishes)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
-    const contacts: { mesh: THREE.Mesh | null } = { mesh: null }
+    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
     if (token !== this.loadToken) {
       this.disposeContacts(contacts.mesh)
@@ -435,6 +461,7 @@ export class Engine {
     this.furnitureRoot = furn
     this.world.add(furn)
     this.replaceContacts(contacts.mesh)
+    this.tourObstacles = contacts.tourObstacles
     this.applyModeVisibility(this.nav.mode)
     this.buildLightPool()
     this.refreshRoomLight()
@@ -519,6 +546,8 @@ export class Engine {
   }
 
   private clearWorld(): void {
+    this.stopTour()
+    this.tourObstacles = []
     this.replaceContacts(null)
     this.post.reflections?.setReceivers([], [])
     this.probes?.clear()
@@ -724,6 +753,51 @@ export class Engine {
 
   setMode(m: NavMode): void { this.nav.setMode(m) }
 
+  startTour(): boolean {
+    if (!this.spec || !this.home || this.capturing || this.contextLost || this.tour) return false
+    const plan = buildTour(this.spec, this.home, (view) => this.nav.fitView(view), this.ground, this.tourObstacles)
+    if (!plan) return false
+    this.stopPhoto()
+    this.tourOrigin = { camera: this.nav.snapshot(), hour: this.hour }
+    this.nav.startTour()
+    const golden = this.presetHour('golden')
+    const startHour = golden - 0.8
+    this.tour = new TourPlayer(plan, {
+      pose: (pose, fade) => {
+        this.nav.setTourPose(pose)
+        const opacity = fade === 1 ? '' : String(fade)
+        if (this.canvas.style.opacity !== opacity) this.canvas.style.opacity = opacity
+      },
+      status: (status) => this.events.onTourChange?.(status),
+      hourProgress: (progress) => {
+        // Throttle shadow updates while the sun settles toward the site's authored golden hour.
+        this.setHour(THREE.MathUtils.lerp(startHour, golden, Math.round(progress * 12) / 12))
+      },
+      finish: () => this.stopTour(plan.hero),
+    })
+    this.tour.update(0)
+    return true
+  }
+
+  toggleTourPause(): void { this.tour?.togglePause() }
+  skipTour(): void { this.tour?.skip() }
+
+  stopTour(finalView?: ViewSpec): void {
+    if (!this.tour || !this.tourOrigin) return
+    const origin = this.tourOrigin
+    this.tour = this.tourOrigin = null
+    this.canvas.style.opacity = ''
+    this.nav.endTour()
+    if (finalView) {
+      this.setHour(this.presetHour('golden'))
+      this.nav.jumpTo(finalView, { immediate: true })
+    } else {
+      this.nav.restore(origin.camera)
+      this.setHour(origin.hour)
+    }
+    this.events.onTourChange?.(null, finalView)
+  }
+
   /** dollhouse / plan: hide roofs + ceilings and cut the walls */
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
@@ -755,6 +829,7 @@ export class Engine {
    */
   async captureView(view: ViewSpec, width: number, height: number, opts: { frames?: number; timeout?: number } = {}): Promise<string> {
     if (this.capturing) throw new Error('A view capture is already in progress')
+    this.stopTour()
     const target = opts.frames ?? 16
     const timeout = opts.timeout ?? 8000
     const before = this.nav.snapshot()
@@ -805,6 +880,7 @@ export class Engine {
 
   /** start progressive path tracing of the current view */
   async startPhoto(onProgress?: (p: number) => void): Promise<void> {
+    this.stopTour()
     this.stopPhoto()
     const mobile = this.quality.tier !== 'high'
     const { PhotoRenderer } = await import('./photo')
@@ -841,8 +917,8 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.stopPhoto()
-    this.nav.dispose()
     this.clearWorld()
+    this.nav.dispose()
     this.lib.disposeWindowBackdrop()
     this.probes?.dispose()
     this.atmosphere.dispose()

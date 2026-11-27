@@ -371,3 +371,33 @@ button:focus-visible { outline: 2px solid var(--glass-border-strong); outline-of
   .ed-canvas { margin: 0 7px; }
   .ed-body { flex-basis: clamp(76px, 16%, 110px); padding-inline: 10px; }
 }
+
+/* ------------------------------------------------------------------ guided tour */
+.tour-launch { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  border-radius: 10px; padding: 0 14px; background: var(--glass-strong); font-size: 13px;
+  text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; }
+.tour-launch:hover { background: rgba(255, 255, 255, 0.31); }
+.tour-launch:disabled { opacity: 0.5; cursor: default; }
+.collection-tour { margin-top: 10px; }
+.touring > :is(.top, .card, .bottom) { display: none; }
+.touring .stage { cursor: default; }
+.tour-card { position: absolute; left: 50%; bottom: var(--safe-b); transform: translateX(-50%);
+  width: min(570px, calc(100% - 24px)); padding: 14px 16px 10px; z-index: 6;
+  background: linear-gradient(135deg, rgba(28, 33, 32, 0.68), rgba(14, 17, 17, 0.52));
+  -webkit-backdrop-filter: blur(12px) saturate(135%); backdrop-filter: blur(12px) saturate(135%); }
+.tour-progress { display: block; width: 100%; height: 2px; border: 0; accent-color: #fff;
+  color: #fff; background: rgba(255, 255, 255, 0.22); }
+.tour-progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.22); }
+.tour-progress::-webkit-progress-value { background: #fff; }
+.tour-progress::-moz-progress-bar { background: #fff; }
+.tour-caption h2 { margin: 12px 0 2px; font-size: clamp(19px, 4vw, 25px); line-height: 1.05; font-weight: 600; }
+.tour-caption p { margin: 5px 0 10px; font-size: 14px; line-height: 1.35; color: #eef0ef; }
+.tour-controls { display: flex; align-items: center; gap: 6px; }
+.tour-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px;
+  min-width: 44px; min-height: 44px; border-radius: 8px; font-size: 13px; color: white;
+  background: rgba(255, 255, 255, 0.12); }
+.tour-controls button:hover { background: rgba(255, 255, 255, 0.25); }
+.tour-controls .tour-close { margin-left: auto; background: transparent; }
+@media (max-width: 760px) {
+  .dock .tour-launch { flex-direction: column; gap: 3px; height: 56px; padding: 0 9px; font-size: 10.5px; }
+}

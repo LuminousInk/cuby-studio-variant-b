@@ -6,6 +6,7 @@ import type { BuiltHome, Collider } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from '../engine/quality'
 import { pointInPoly } from '../builder/geo'
+import type { TourPose } from './tourPath'
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree
@@ -90,6 +91,7 @@ export class Navigator {
   private readonly keys = new Set<string>()
   // transitions
   private walkFlight: WalkFlight | null = null
+  private tourActive = false
   // world
   private home: BuiltHome | null = null
   private spec: HomeSpec | null = null
@@ -179,7 +181,7 @@ export class Navigator {
   // ------------------------------------------------------------------------------------------
 
   /** adapt authored (landscape) views to tall phone screens: widen + pull back so the house still fits */
-  private fitView(v: ViewSpec): ViewSpec {
+  fitView(v: ViewSpec): ViewSpec {
     const aspect = this.camera.aspect || 1.6
     if (aspect >= 1.25 || v.mode === 'plan') return v
     const k = 1.25 / aspect
@@ -235,6 +237,36 @@ export class Navigator {
 
   flyTo(view: ViewSpec, dur = 1.1): void {
     this.goToView(this.fitView(view), dur, dur <= 0)
+  }
+
+  startTour(): void {
+    this.tourActive = true
+    this.controls.cancel()
+    this.controls.enabled = false
+    this.walkFlight = this.walkTarget = null
+    this.ptrs.clear()
+    this.lastTap = null
+    this.keys.clear()
+    this.joy = { x: 0, y: 0 }
+    this.markerMat.opacity = 0
+    this.camera.zoom = 1
+    this.camera.updateProjectionMatrix()
+  }
+
+  setTourPose(pose: TourPose): void {
+    this.camera.position.copy(pose.position)
+    this.camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+    this.setFov(pose.fov)
+    this.setModeRaw(pose.mode)
+    if (pose.mode === 'walk') {
+      this.feet.copy(pose.position).y -= EYE
+      this.updateRoom()
+    }
+  }
+
+  endTour(): void {
+    this.tourActive = false
+    this.configureControls(this.mode)
   }
 
   private goToView(v: ViewSpec, duration: number, immediate: boolean): void {
@@ -376,6 +408,7 @@ export class Navigator {
   // ------------------------------------------------------------------------------------------
 
   update(dt: number): void {
+    if (this.tourActive) return
     const a = this.walkFlight
     if (a) {
       a.elapsed += dt
@@ -557,7 +590,7 @@ export class Navigator {
   }
 
   private onDown = (e: PointerEvent): void => {
-    if (this.walkFlight) return
+    if (this.walkFlight || this.tourActive) return
     this.el.setPointerCapture?.(e.pointerId)
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false })
     if (this.mode === 'orbit' && e.pointerType === 'mouse') {
@@ -615,7 +648,7 @@ export class Navigator {
   }
 
   private onWheel = (e: WheelEvent): void => {
-    if (this.mode !== 'walk' || this.walkFlight) return
+    if (this.mode !== 'walk' || this.walkFlight || this.tourActive) return
     e.preventDefault()
     const d = Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100)
     this.vFwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
@@ -623,7 +656,7 @@ export class Navigator {
   }
 
   private onKey = (e: KeyboardEvent): void => {
-    if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+    if (this.tourActive || (e.target as HTMLElement)?.tagName === 'INPUT') return
     if (e.type === 'keydown') this.keys.add(e.code); else this.keys.delete(e.code)
   }
 

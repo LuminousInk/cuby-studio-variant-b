@@ -82,6 +82,7 @@ export async function placeFurniture(
     renderer?: THREE.WebGLRenderer
     tier?: Quality['tier']
     onFloorFurniture?: (items: FloorFurniture[]) => void
+    onFurnitureBounds?: (holder: THREE.Group, bounds: THREE.Box3) => void
   } = {},
 ): Promise<THREE.Group> {
   const root = new THREE.Group()
@@ -129,7 +130,9 @@ export async function placeFurniture(
       group.add(holder)
     } else root.add(holder)
     const box = bounds[i]
-    if (!opts.onFloorFurniture || !box || box.isEmpty() || it.y === 'ceiling') return
+    if (!box || box.isEmpty()) return
+    opts.onFurnitureBounds?.(holder, box)
+    if (!opts.onFloorFurniture || it.y === 'ceiling') return
     const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
     if (onFloor) floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug' })
     holder.traverse((node) => {
