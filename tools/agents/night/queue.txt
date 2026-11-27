@@ -24,3 +24,7 @@ kitchens-baths
 load-time
 followup-ocean-clouds
 editor-catalog
+followup2-exterior-light
+followup2-site-ground
+followup2-interior-photo
+followup2-hud
