@@ -82,6 +82,7 @@ export async function placeFurniture(
     configurableKitchen?: boolean
     renderer?: THREE.WebGLRenderer
     tier?: Quality['tier']
+    stream?: { pause: () => Promise<boolean>; active: () => boolean }
     onFloorFurniture?: (items: FloorFurniture[]) => void
     onFurnitureBounds?: (holder: THREE.Group, bounds: THREE.Box3) => void
   } = {},
@@ -97,8 +98,19 @@ export async function placeFurniture(
   const movable = new Map(spec.levels.map(({ id }) => [id, new THREE.Group()]))
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
-  const objs = await Promise.all(items.map((it) => makeObject(resolvePendant(it, spec), it.type === 'kitchenRun' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m,
-    splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)))
+  const create = (it: FurnitureItem) => {
+    const mats = it.type === 'kitchenRun' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
+    return makeObject(resolvePendant(it, spec), mats, splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)
+  }
+  const stream = opts.stream
+  const objects: ReturnType<typeof create>[] = []
+  const batchSize = stream ? 8 : Math.max(1, items.length)
+  for (let i = 0; i < items.length; i += batchSize) {
+    if (stream && !await stream.pause()) return root
+    objects.push(...items.slice(i, i + batchSize).map(create))
+  }
+  const objs = await Promise.all(objects)
+  if (stream && !await stream.pause()) return root
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
   items.forEach((it, i) => {
@@ -118,7 +130,9 @@ export async function placeFurniture(
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
-    await dressRooms(staged, m, kitchen, (prop) => loadStagingModel(prop, opts.tier), () => makeItem('tableLamp', {}, m, opts.tier))
+    await dressRooms(staged, m, kitchen, (prop) => !stream || stream.active() ? loadStagingModel(prop, opts.tier) : Promise.resolve(null),
+      () => makeItem('tableLamp', {}, m, opts.tier))
+    if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
   final.forEach((it, i) => {

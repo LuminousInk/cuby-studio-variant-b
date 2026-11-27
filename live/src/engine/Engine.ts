@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
-import { INTERIOR_MATS, MaterialLibrary, setMaxAnisotropy, texturesPending } from './materials'
+import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { ShellLightmaps } from './lightmaps'
@@ -120,6 +120,18 @@ export class Engine {
   private tourObstacles: TourObstacle[] = []
   private lightmapLoad: AbortController | null = null
   private lightmaps: ShellLightmaps | null = null
+  private sceneTextures: SceneTextures | null = null
+  private preparingScene = true
+  private streaming: Promise<void> = Promise.resolve()
+
+  /** Captures and exports use the finished scene even if requested during background loading. */
+  whenSettled(): Promise<void> { return this.streaming }
+
+  private async waitForScene(): Promise<void> {
+    const token = this.loadToken
+    await this.whenSettled()
+    if (this.disposed || token !== this.loadToken) throw new Error('Scene changed during preparation')
+  }
   private skyBrightness = 0
   private planLevelId: string | null = null
 
@@ -213,7 +225,7 @@ export class Engine {
     this.raf = requestAnimationFrame(this.loop)
     this.timer.update()
     const dt = Math.min(0.1, this.timer.getDelta())
-    if (this.contextLost || (this.renderPaused && !this.capturing)) return
+    if (this.preparingScene || this.contextLost || (this.renderPaused && !this.capturing)) return
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!this.comparing && !(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
@@ -343,7 +355,11 @@ export class Engine {
   // ------------------------------------------------------------------------------------------
   async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}): Promise<void> {
     this.stopPhoto()
+    this.preparingScene = true
+    this.streaming = Promise.resolve()
     const token = ++this.loadToken
+    performance.clearMarks('scene-settled')
+    performance.clearMarks('opening-textures')
     const progress = (p: number, l: string) => { if (token === this.loadToken) this.events.onProgress?.(p, l) }
     progress(0.05, 'Preparing site')
     // clear the previous home
@@ -351,6 +367,7 @@ export class Engine {
     if (this.spec?.id !== spec.id) this.planLevelId = null
     this.spec = spec
     const lightmapLoad = this.lightmapLoad = new AbortController()
+    const textures = this.sceneTextures = new SceneTextures(spec.id, lightmapLoad.signal)
     const manifestRequest = new URLSearchParams(location.search).get('lightmaps') === 'off'
       ? null : fetchLightmapManifest(spec, lightmapLoad.signal)
     this.upgrades = upgrades
@@ -375,41 +392,14 @@ export class Engine {
     this.nav.jumpTo(view, { immediate: true })
     this.syncPlanLevels()
     progress(0.3, 'Lighting')
-    await this.atmosphere.ready
+    const initialTextures = textures.prepare(this.world)
+    await Promise.all([this.atmosphere.ready, initialTextures]).catch((error) => {
+      if (token === this.loadToken) this.preparingScene = false
+      throw error
+    })
     if (token !== this.loadToken || this.disposed) return
     this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
     this.setTime(spec.openingLight?.sky ?? spec.site.sky, true)
-    // furniture + vegetation stream in
-    progress(0.45, 'Furnishing')
-    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
-    const [furnishing, lighting] = await Promise.allSettled([
-      placeFurniture(spec, this.lib, this.home, this.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null }),
-      manifest ? fetchLightmapData(spec.id, manifest, lightmapLoad.signal) : null,
-    ])
-    const bake = lighting.status === 'fulfilled' ? lighting.value : null
-    if (furnishing.status === 'rejected') {
-      bake?.dispose()
-      this.disposeContacts(contacts.mesh)
-      throw furnishing.reason
-    }
-    const furn = furnishing.value
-    if (token !== this.loadToken || this.disposed) {
-      bake?.dispose()
-      this.disposeContacts(contacts.mesh)
-      this.disposeBatches(furn)
-      return
-    }
-    this.lightmaps = bake?.apply([
-      ...this.home.lightmapMeshes,
-      ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
-    ]) ?? null
-    this.furnitureRoot = furn
-    this.world.add(furn)
-    this.replaceContacts(contacts.mesh)
-    this.tourObstacles = contacts.tourObstacles
-    this.nav.setSpawnFurniture(contacts.tourObstacles)
-    if (view.mode === 'walk' && this.nav.mode === 'walk') this.nav.jumpTo(view, { immediate: true })
-    progress(0.65, 'Planting')
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
       const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(spec.views) : []
@@ -422,9 +412,126 @@ export class Engine {
       this.lawnObj = lawn
       this.lodEye.set(1e9, 0, 0)
     }
+    this.refreshRoomLight()
+    this.applyModeVisibility(this.nav.mode)
+    if (view.mode === 'walk') {
+      progress(0.65, 'Furnishing')
+      await this.prepareFurniture(spec, textures, manifest, lightmapLoad.signal, token, view).catch((error) => {
+        if (token === this.loadToken) console.warn('furnishing failed', error)
+      })
+    }
+    if (token !== this.loadToken || this.disposed) return
+    this.preparingScene = false
+    this.shadowsDirty = true
+    performance.mark('opening-textures', { detail: textures.openingFiles() })
+    this.loadedAt = performance.now()
+    this.streaming = this.streamHome(spec, textures, manifest, lightmapLoad.signal, token, view.mode !== 'walk').catch((error) => {
+      if (!lightmapLoad.signal.aborted) console.warn('scene streaming failed', error)
+    })
+    progress(1, 'Ready')
+  }
+
+  private async idle(active: () => boolean): Promise<boolean> {
+    if (!active()) return false
+    await new Promise<void>((resolve) => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 120 })
+      else setTimeout(resolve, 16)
+    })
+    return active()
+  }
+
+  private async streamHome(spec: HomeSpec, textures: SceneTextures, manifest: Awaited<ReturnType<typeof fetchLightmapManifest>>,
+    signal: AbortSignal, token: number, needsFurniture: boolean): Promise<void> {
+    const active = () => !signal.aborted && !this.disposed && !this.contextLost
+    // The UI uses two paints to hand over from the poster. Give that frame the GPU before streaming.
+    for (let i = 0; i < 3 && active(); i++) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    if (!await this.idle(active)) return
+    const refine = textures.refine(() => this.idle(active))
+    await Promise.all([
+      this.prepareVegetation(spec, textures, signal),
+      needsFurniture && token === this.loadToken
+        ? this.prepareFurniture(spec, textures, manifest, signal, token).catch((error) => { if (active()) console.warn('furnishing failed', error) })
+        : null,
+      this.atmosphere.loadStars(),
+      refine,
+    ])
+    if (!await this.idle(active) || !this.home) return
+    // Capture the finished exterior once, so the window reflection contains the streamed site.
+    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce]
+    if (this.furnitureRoot) hidden.push(this.furnitureRoot)
+    if (this.scene.environment) {
+      this.windowEnvironment.capture(this.renderer, this.scene, this.home.bounds, spec.views[0].pos,
+        this.quality.tier === 'high' ? 128 : 64, hidden)
+      this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
+    }
+    this.shadowsDirty = true
+    this.refreshRoomLight()
+    performance.mark('scene-settled')
+  }
+
+  private async prepareFurniture(spec: HomeSpec, textures: SceneTextures, manifest: Awaited<ReturnType<typeof fetchLightmapManifest>>,
+    signal: AbortSignal, token: number, openingView?: ViewSpec): Promise<void> {
+    const home = this.home
+    const terrain = this.terrain
+    if (!home || !terrain) return
+    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
+    const active = () => token === this.loadToken && !signal.aborted && !this.contextLost
+    const stream = openingView ? undefined : { active, pause: () => this.idle(active) }
+    const [furnishing, lighting] = await Promise.allSettled([
+      placeFurniture(spec, this.lib, home, terrain.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null, stream }),
+      manifest ? fetchLightmapData(spec.id, manifest, signal) : null,
+    ])
+    const bake = lighting.status === 'fulfilled' ? lighting.value : null
+    if (furnishing.status === 'rejected') {
+      bake?.dispose()
+      this.disposeContacts(contacts.mesh)
+      throw furnishing.reason
+    }
+    const furn = furnishing.value
+    if (active()) await textures.prepare(furn)
+    if (!active()) {
+      bake?.dispose()
+      this.disposeContacts(contacts.mesh)
+      this.disposeBatches(furn)
+      return
+    }
+    this.lightmaps = bake?.apply([
+      ...home.lightmapMeshes,
+      ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
+    ]) ?? null
+    this.furnitureRoot = furn
+    this.world.add(furn)
+    this.replaceContacts(contacts.mesh)
+    this.tourObstacles = contacts.tourObstacles
+    this.nav.setSpawnFurniture(contacts.tourObstacles)
+    if (openingView?.mode === 'walk' && this.nav.mode === 'walk') this.nav.jumpTo(openingView, { immediate: true })
+    this.applyModeVisibility(this.nav.mode)
+    this.shadowsDirty = true
+    this.refreshRoomLight()
+    this.lightmaps?.update(this.skyBrightness, this.nav.mode !== 'plan')
+  }
+
+  private async prepareVegetation(spec: HomeSpec, textures: SceneTextures, signal: AbortSignal): Promise<void> {
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     const mobile = this.mobileRenderer ? { renderer: this.mobileRenderer, low: this.quality.tier === 'low' } : undefined
+    const active = () => !signal.aborted && !this.disposed && !this.contextLost
+    const pause = () => this.idle(active)
+    let mounted = false
+    const register = async (root: THREE.Group, part?: THREE.Group): Promise<boolean> => {
+      if (active()) await textures.prepare(part ?? root)
+      if (!active()) {
+        if (part) this.disposeBatches(part)
+        return false
+      }
+      if (part) root.add(part)
+      else { this.world.add(root); this.vegObj = root; mounted = true }
+      this.addFoliageMaterials(part ?? root)
+      this.shadowsDirty = true
+      return true
+    }
+    const home = this.home, terrain = this.terrain
+    if (!home || !terrain || !active()) return
     try {
       const platforms = spec.platforms ?? []
       const circulation = platforms.flatMap((p) => (p.stairs ?? []).map(({ from, to, width }) => {
@@ -432,33 +539,36 @@ export class Engine {
         return [...left, ...right.reverse()]
       }))
       const planting = {
-        ground: this.ground, lawnAt: this.terrain.lawnAt, clear: [...this.home.rooms.map((r) => r.poly), ...platforms.map((p) => p.poly)],
-        circulation, roofHeight: this.home.bounds.max.y, forestScale: this.quality.forest,
+        ground: this.ground, lawnAt: terrain.lawnAt, clear: [...home.rooms.map((r) => r.poly), ...platforms.map((p) => p.poly)],
+        circulation, roofHeight: home.bounds.max.y, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
         exteriorViews: spec.views.filter((v) => v.mode === 'orbit'),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
       }
-      const veg = await buildVegetation(spec.site, planting)
-      if (token !== this.loadToken) { this.disposeBatches(veg); return }
-      this.world.add(veg)
-      this.vegObj = veg
+      const veg = await buildVegetation(spec.site, { ...planting, stream: { pause, register } })
+      if (!active()) { if (!mounted) this.disposeBatches(veg); return }
       const beds = [...(spec.site.beds ?? [])]
         .sort((a, b) => Math.abs(signedArea(b.poly)) - Math.abs(signedArea(a.poly))).slice(0, 2)
         .map((bed) => ({ ...bed, density: 0.65, rocks: 0, plants: ['grassPlume', 'rosemary', 'lavender'] }))
-      if (beds.length) {
+      if (beds.length && await pause()) {
         const { climate, ground, sky, sunAzimuth, sunElevation } = spec.site
         const garden = await buildVegetation({ climate, ground, sky, sunAzimuth, sunElevation, beds }, { ...planting, rng: 379 })
-        if (token !== this.loadToken) { this.disposeBatches(garden); return }
+        if (active()) await textures.prepare(garden)
+        if (!active()) { this.disposeBatches(garden); return }
         garden.visible = !!this.upgrades.landscaping
         veg.add(garden)
         this.gardenUpgrade = garden
+        this.addFoliageMaterials(garden)
+        if (garden.visible) this.shadowsDirty = true
       }
     } catch (e) {
       // the house is still worth showing without its garden
       console.warn('planting failed', e)
-      if (token !== this.loadToken) return
     }
-    this.vegObj?.traverse((object) => {
+  }
+
+  private addFoliageMaterials(root: THREE.Object3D): void {
+    root.traverse((object) => {
       const mesh = object as THREE.Mesh
       if (!mesh.isMesh) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
@@ -467,22 +577,6 @@ export class Engine {
       }
     })
     this.updateFoliageLight()
-    this.fitShadow()
-    this.applyModeVisibility(this.nav.mode)
-    progress(0.9, 'Textures')
-    await this.waitForAssets(token)
-    if (token !== this.loadToken) return
-    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce, furn]
-    // Capture once after the site assets resolve. Subsequent hour changes grade the same reflection.
-    if (this.scene.environment) {
-      this.windowEnvironment.capture(this.renderer, this.scene, this.home.bounds, spec.views[0].pos,
-        this.quality.tier === 'high' ? 128 : 64, hidden)
-      this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
-    }
-    this.shadowsDirty = true
-    this.refreshRoomLight()
-    this.loadedAt = performance.now()
-    progress(1, 'Ready')
   }
 
   private buildSolarUpgrade(): void {
@@ -544,7 +638,7 @@ export class Engine {
     const token = ++this.loadToken
     const old = this.home
     this.probes?.clear()
-    this.clearLightmaps()
+    this.clearLightmaps(false)
     const next = buildHome(spec, this.lib, this.ground)
     this.spec = spec
     this.world.remove(old.root)
@@ -554,11 +648,13 @@ export class Engine {
     this.world.add(next.root)
     this.buildSolarUpgrade()
     if (finishes) this.lib.applyFinishes(finishes, this.upgrades)
+    void this.sceneTextures?.prepare(next.root)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
     this.syncPlanLevels()
     this.applyModeVisibility(this.nav.mode)
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
+    if (token === this.loadToken) await this.sceneTextures?.prepare(furn)
     if (token !== this.loadToken) {
       this.disposeContacts(contacts.mesh)
       this.disposeBatches(furn)
@@ -583,6 +679,7 @@ export class Engine {
 
   /** binary glTF of the house + furniture (for CAD / other tools) */
   async exportGLB(): Promise<Blob> {
+    await this.waitForScene()
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
     const root = new THREE.Group()
     if (this.home) root.add(this.home.root.clone(true))
@@ -602,13 +699,6 @@ export class Engine {
     })
     const out = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true })
     return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
-  }
-
-  private async waitForAssets(token: number): Promise<void> {
-    for (let i = 0; i < 200 && token === this.loadToken; i++) {
-      if (texturesPending() === 0 && modelsPending() === 0) return
-      await new Promise((r) => setTimeout(r, 100))
-    }
   }
 
   /** interior surfaces + every furniture material receive the captured room light */
@@ -660,9 +750,11 @@ export class Engine {
     })
   }
 
-  private clearLightmaps(): void {
-    this.lightmapLoad?.abort()
-    this.lightmapLoad = null
+  private clearLightmaps(cancelLoad = true): void {
+    if (cancelLoad) {
+      this.lightmapLoad?.abort()
+      this.lightmapLoad = null
+    }
     this.lightmaps?.dispose()
     this.lightmaps = null
   }
@@ -967,15 +1059,17 @@ export class Engine {
     if (this.home) this.probes?.invalidate(this.home.rooms)
   }
 
-  private applyConfiguration(finishes: Finishes, upgrades: Upgrades): void {
+  private applyConfiguration(finishes: Finishes, upgrades: Upgrades): Promise<void> | undefined {
     this.lib.applyFinishes(finishes, upgrades)
     this.lightmaps?.syncFinishes()
+    const textures = this.sceneTextures?.prepare(this.world)
     if (this.solarUpgrade) this.solarUpgrade.visible = !!upgrades.solar
     if (this.gardenUpgrade && this.gardenUpgrade.visible !== !!upgrades.landscaping) {
       this.gardenUpgrade.visible = !!upgrades.landscaping
       this.shadowsDirty = true
     }
     this.post.accum?.reset()
+    return textures
   }
 
   flyTo(view: ViewSpec): void { this.nav.flyTo(view) }
@@ -1085,6 +1179,7 @@ export class Engine {
 
   /** Freeze the current camera, light level and animation while rendering both finish sets. */
   async captureComparison(baseline: Finishes): Promise<ComparisonStills> {
+    await this.waitForScene()
     const finishes = this.lib.finishes
     if (!finishes || !this.home || this.capturing || this.contextLost || this.tour || this.photo) {
       throw new Error('Comparison is unavailable')
@@ -1118,7 +1213,7 @@ export class Engine {
       this.post.setSize(width, height)
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
-      this.applyConfiguration(baseline, {})
+      await this.applyConfiguration(baseline, {})
       const before = await still()
       return { before, after, width, height }
     } finally {
@@ -1138,6 +1233,7 @@ export class Engine {
    * put back so the reader never sees the capture happen.
    */
   async captureView(view: ViewSpec, width: number, height: number, opts: { frames?: number; timeout?: number } = {}): Promise<string> {
+    await this.waitForScene()
     if (this.capturing) throw new Error('A view capture is already in progress')
     this.stopTour()
     this.stopPhoto()
@@ -1225,6 +1321,9 @@ export class Engine {
 
   /** Build once for the requested shots, then progressively render the first camera. */
   async startPhoto(shots: PhotoShot[], settings: PhotoSettings): Promise<PhotoRenderer | null> {
+    const preparing = this.photoRequest
+    await this.waitForScene()
+    if (preparing !== this.photoRequest) return null
     if (!shots.length || !this.home || this.capturing || this.contextLost || this.disposed || !this.renderer.extensions.has('EXT_color_buffer_float')) {
       throw new Error('Photo mode is unavailable on this device or while the scene loads')
     }
