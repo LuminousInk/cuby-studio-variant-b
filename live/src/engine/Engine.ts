@@ -130,7 +130,8 @@ export class Engine {
     this.sun.shadow.mapSize.set(this.quality.shadowSize, this.quality.shadowSize)
     this.sun.shadow.bias = -0.0002
     this.sun.shadow.normalBias = 0.025
-    this.sun.shadow.radius = this.quality.tier === 'high' ? 3.2 : 2.7
+    // The same kernel spans several more centimetres on the 1K map, enough to cross a jamb or wall cap.
+    this.sun.shadow.radius = this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
     this.scene.add(this.sun, this.sun.target)
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe)
@@ -695,7 +696,7 @@ export class Engine {
   setIndoors(v: boolean): void { this.indoors = v }
 
   private viewExposure(interior: boolean): number {
-    const gain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.88, this.practicals)
+    const gain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.68, this.practicals)
     return this.baseExposure * (interior ? gain : 1)
   }
 
@@ -815,9 +816,11 @@ export class Engine {
         ))
       }
       for (const position of positions) {
-        const light = new THREE.PointLight(r.kind === 'bed' ? '#ffd4a8' : '#ffdfbc', 0, Math.min(15, Math.sqrt(r.area) * 2.25), 1.75)
+        // Limit spill from the unshadowed practicals into neighbouring rooms.
+        const reach = Math.min(10.5, Math.sqrt(r.area) * 1.6)
+        const light = new THREE.PointLight(r.kind === 'bed' ? '#ffd4a8' : '#ffdfbc', 0, reach, 1.75)
         light.position.copy(position)
-        const intensity = THREE.MathUtils.clamp(r.area * 1.05 / positions.length, 8, 28)
+        const intensity = THREE.MathUtils.clamp(r.area * 0.4 / positions.length, 3, 11)
         this.roomLights.push({ light, intensity })
       }
     }
@@ -835,7 +838,7 @@ export class Engine {
     const level = THREE.MathUtils.smoothstep(k, 0.06, 1)
     this.practicals = level
     m.glow.emissiveIntensity = 0.08 + level * 2.7
-    m.lampShade.emissiveIntensity = level * 1.15
+    m.lampShade.emissiveIntensity = level * 0.32
     if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
     const on = level > 0.02
     this.landscapeLights?.setLevel(level, on)

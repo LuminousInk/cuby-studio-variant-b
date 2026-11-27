@@ -111,13 +111,13 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
  -1.9 m##ggg.....hhhhh........................##
  -1.7  ##ggg.....hhhhh........................##
  -1.5  ##ggg.....hhhhh........................##
- -1.3  ##ggg..................................##ll
+ -1.3  ##ggg............ee....................##ll
  -1.1  ##.....................................##
  -0.9 ###.....................................##
  -0.7  DD...............ddd...................##
  -0.5  DD...............dddd..................DD
- -0.3  DD...............dddd...ee.............DD
- -0.1  DD........aaaaaaddddda..ee.............DD
+ -0.3  DD...............dddd..................DD
+ -0.1  DD........aaaaaaddddda.................DD
   0.1  ##........aaaaaaadddabbbbb.............DD
   0.3  ##fff.....aaaaaaaaaaabbbbb.............DD
   0.5  ##fff.....aaaaaaaaaaabbbbb.............DD
@@ -454,9 +454,9 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - ctable coffeeTable at (-2.08, 1.35) rot -90 p {"shape":"oval"} → footprint (-1.73, 0.73) (-1.73, 1.98) (-2.43, 1.98) (-2.43, 0.73), height 0.36
 - living-art art at (1.12, 3.28) rot 180 y 1.99 p {"w":1.14,"h":0.82,"frame":"oak"} → footprint (1.61, 3.28) (0.63, 3.28) (0.63, 3.26) (1.61, 3.26), height 0.82
 - chair2 armchair at (-1.64, -0.29) rot -15 → footprint (-1.93, -0.86) (-1.11, -0.64) (-1.36, 0.28) (-2.18, 0.06), height 0.84
-- flamp floorLamp at (-0.44, -0.25) rot -90 → footprint (-0.25, -0.44) (-0.25, -0.07) (-0.63, -0.07) (-0.63, -0.44), height 1.60
+- flamp floorLamp at (-1.78, -1.30) rot -90 → footprint (-1.59, -1.49) (-1.59, -1.11) (-1.97, -1.11) (-1.97, -1.49), height 1.60
 - fire fireplace at (-4.86, 1.35) rot 90 p {"len":2.4,"h":2.9} → footprint (-5.04, 2.55) (-5.04, 0.15) (-4.46, 0.15) (-4.46, 2.55), height 2.90
-- krun kitchenRun at (-4.72, -3.00) rot 90 p {"len":3.6,"sinkAt":0.5,"rangeAt":-1.1,"uppers":"none"} → footprint (-5.04, -1.20) (-5.04, -4.80) (-4.39, -4.80) (-4.39, -1.20), height 2.30
+- krun kitchenRun at (-4.72, -3.00) rot 90 p {"len":3.6,"sinkAt":0.5,"rangeAt":-1.1,"uppers":"none"} → footprint (-5.04, -1.20) (-5.04, -4.80) (-4.38, -4.80) (-4.38, -1.20), height 2.30
 - island island at (-2.85, -3.00) rot 90 p {"len":3,"seats":3} → footprint (-3.39, -1.50) (-3.39, -4.50) (-2.33, -4.50) (-2.33, -1.50), height 0.91
 - stool1 barStool at (-2.10, -3.80) rot -90 → footprint (-1.93, -3.97) (-1.93, -3.63) (-2.27, -3.63) (-2.27, -3.97), height 0.65
 - stool2 barStool at (-2.10, -3.00) rot -90 → footprint (-1.93, -3.17) (-1.93, -2.83) (-2.27, -2.83) (-2.27, -3.17), height 0.65
