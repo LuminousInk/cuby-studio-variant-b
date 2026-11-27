@@ -46,7 +46,7 @@ export const laRebuild: HomeSpec = {
     ],
     paths: [
       { id: 'drive', pts: [[1.7, 3.3], [1.7, 14]], width: 3.4, kind: 'drive' },
-      { id: 'walk', pts: [[8.95, 5.15], [8.95, 6.8], [10.0, 9.5], [10.8, 12.5]], width: 0.9, kind: 'pavers' },
+      { id: 'walk', pts: [[8.95, 5.15], [8.95, 6.8], [9.9, 9.5], [10.5, 12.5], [9.0, 15.9], [5.4, 17.7], [0.5, 17.7]], width: 0.9, kind: 'pavers' },
     ],
     trees: [
       { species: 'olive', x: 19.5, z: 8.6, scale: 1.0, rot: 30 },
@@ -258,7 +258,7 @@ export const laRebuild: HomeSpec = {
     { id: 'hero', name: 'Front Right', mode: 'orbit', pos: [15, 1.7, 17.5], target: [7, 2.2, 1.0], fov: 52 },
     { id: 'front', name: 'Front', mode: 'orbit', pos: [3, 5, 30], target: [5, 2, 0], fov: 45 },
     { id: 'deckview', name: 'Covered Deck', mode: 'orbit', pos: [0.5, 2.6, -17], target: [8.5, 1.6, -4.5], fov: 52 },
-    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [-13, 17, 23], target: [5, 0.8, 0], fov: 45 },
+    { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [-24, 53, 41], target: [5, -0.8, -1], fov: 44 },
     { id: 'great', name: 'Great Room', mode: 'walk', pos: [6.50, E + 1.55, -2.48], target: [8.7, E + 1.08, 1.1], fov: 70 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [6.5, E + 1.6, 2.4], target: [4.0, E + 0.75, -2.8], fov: 62 },
     { id: 'master', name: 'Master Bedroom', mode: 'walk', pos: [13.1, E + 1.6, -3.4], target: [14.4, E + 0.85, -2.2], fov: 62 },

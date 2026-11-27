@@ -70,6 +70,73 @@ const DOWN = new THREE.Vector3(0, -1, 0)
 const UP = new THREE.Vector3(0, 1, 0)
 const NO_COLLIDERS: Collider[] = []
 
+function exteriorBounds(home: BuiltHome, box: THREE.Box3): THREE.Box3 {
+  return box.setFromObject(home.walls).expandByObject(home.roofs)
+}
+
+/** Eye-level full-house views change lens angle from the authored station. */
+export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Box3): ViewSpec {
+  if (!aspect || aspect >= 1.25 || view.mode === 'plan') return view
+  const k = 1.25 / aspect
+  if (view.mode === 'walk') return { ...view, fov: walkViewFov(view.fov ?? 50, aspect) }
+  const fov = Math.min(66, (view.fov ?? 50) * Math.pow(k, 0.42))
+  const eye = new THREE.Vector3(...view.pos)
+  const target = new THREE.Vector3(...view.target)
+  const offset = eye.clone().sub(target)
+  if (offset.lengthSq() < 0.001) return { ...view, fov }
+
+  if ((view.id === 'front' || view.fitHouseInPortrait) && !bounds.isEmpty() && view.id !== 'aerial') {
+    const back = offset.clone().normalize()
+    const right = new THREE.Vector3().crossVectors(UP, back).normalize()
+    const corner = new THREE.Vector3()
+    let left = Infinity, farRight = -Infinity
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        for (const y of [bounds.min.y, bounds.max.y]) {
+          corner.set(x, y, z).sub(eye)
+          const angle = Math.atan2(corner.dot(right), Math.max(0.1, -corner.dot(back)))
+          left = Math.min(left, angle)
+          farRight = Math.max(farRight, angle)
+        }
+      }
+    }
+    // Re-aim only when the house outgrows the base lens so ordinary front compositions keep their aim.
+    const required = Math.max(-left, farRight)
+    const frameSlope = aspect * 0.975
+    if (required <= Math.atan(Math.tan(THREE.MathUtils.degToRad(fov * 0.5)) * frameSlope)) return { ...view, fov }
+    const yaw = (farRight + left) * 0.5
+    const aim = target.sub(eye).applyAxisAngle(UP, -yaw).add(eye)
+    const fit = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((farRight - left) * 0.5) / frameSlope))
+    return { ...view, target: aim.toArray(), fov: Math.min(95, Math.max(fov, fit)) }
+  }
+
+  // Elevated aerials and looser compositions retain the traditional portrait offset.
+  offset.multiplyScalar(Math.pow(k, 0.38))
+  if (view.id === 'aerial' && !bounds.isEmpty()) {
+    const back = offset.clone().normalize()
+    const right = new THREE.Vector3().crossVectors(UP, back).normalize()
+    const sideSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect * 0.92
+    const corner = new THREE.Vector3()
+    let left = -Infinity, farRight = -Infinity
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        for (const y of [bounds.min.y, bounds.max.y]) {
+          corner.set(x, y, z).sub(target)
+          const depth = corner.dot(back), side = corner.dot(right) / sideSlope
+          left = Math.max(left, depth - side)
+          farRight = Math.max(farRight, depth + side)
+        }
+      }
+    }
+    const distance = offset.length()
+    if (Math.max(left, farRight) > distance) {
+      target.addScaledVector(right, (farRight - left) * sideSlope / 2)
+      offset.copy(back).multiplyScalar(Math.max(distance, (left + farRight) / 2))
+    }
+  }
+  return { ...view, fov, pos: target.add(offset).toArray() }
+}
+
 export class Navigator {
   mode: NavMode = 'orbit'
   onModeChange: ((m: NavMode) => void) | null = null
@@ -176,7 +243,7 @@ export class Navigator {
       if (mesh.isMesh && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
     })
     w.home.root.add(this.marker)
-    this.exteriorBounds.setFromObject(w.home.walls).expandByObject(w.home.roofs)
+    exteriorBounds(w.home, this.exteriorBounds)
     const bounds = w.home.bounds
     this.homeSpan = Math.hypot(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
     const margin = Math.max(12, this.homeSpan * 0.35)
@@ -199,40 +266,15 @@ export class Navigator {
 
   setSpawnFurniture(furniture: readonly TourObstacle[]): void { this.spawnFurniture = furniture }
 
-  /** adapt authored (landscape) views to tall phone screens: widen + pull back so the house still fits */
-  fitView(v: ViewSpec): ViewSpec {
-    const aspect = this.camera.aspect || 1.6
-    if (aspect >= 1.25 || v.mode === 'plan') return v
-    const k = 1.25 / aspect
-    if (v.mode === 'walk') return { ...v, fov: walkViewFov(v.fov ?? 50, aspect) }
-    const fov = Math.min(66, (v.fov ?? 50) * Math.pow(k, 0.42))
-    const p = this.vA.set(v.target[0], v.target[1], v.target[2])
-    const off = this.vB.set(v.pos[0], v.pos[1], v.pos[2]).sub(p).multiplyScalar(Math.pow(k, 0.38))
-    const bounds = this.exteriorBounds
-    if (!bounds.isEmpty() && (v.fitHouseInPortrait || v.id === 'front' || v.id === 'aerial')) {
-      // Keep the whole exterior inside the horizontal frame with room at each edge.
-      const back = this.vFwd.copy(off).normalize()
-      const right = this.vRight.crossVectors(UP, back).normalize()
-      const sideSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect * 0.92
-      let leftFit = -Infinity, rightFit = -Infinity
-      const corner = this.vNext
-      for (const x of [bounds.min.x, bounds.max.x]) {
-        for (const z of [bounds.min.z, bounds.max.z]) {
-          for (const y of [bounds.min.y, bounds.max.y]) {
-            corner.set(x, y, z).sub(p)
-            const depth = corner.dot(back), side = corner.dot(right) / sideSlope
-            leftFit = Math.max(leftFit, depth - side)
-            rightFit = Math.max(rightFit, depth + side)
-          }
-        }
-      }
-      const distance = off.length()
-      if (Math.max(leftFit, rightFit) > distance) {
-        p.addScaledVector(right, (rightFit - leftFit) * sideSlope / 2)
-        off.copy(back).multiplyScalar(Math.max(distance, (leftFit + rightFit) / 2))
-      }
-    }
-    return { ...v, fov, pos: [p.x + off.x, p.y + off.y, p.z + off.z] }
+  fitView(view: ViewSpec): ViewSpec {
+    return fitViewToAspect(view, this.camera.aspect, this.exteriorBounds)
+  }
+
+  /** Stations used to landscape the opening and named views across supported screen shapes. */
+  exteriorCameraViews(home: BuiltHome, views: readonly ViewSpec[]): ViewSpec[] {
+    const bounds = exteriorBounds(home, new THREE.Box3())
+    return views.filter((view) => view.mode === 'orbit').flatMap((view) =>
+      [view, ...[this.camera.aspect, 0.45].map((aspect) => fitViewToAspect(view, aspect, bounds))])
   }
 
   /** Save the rendered pose and navigation targets before an off-screen capture. */

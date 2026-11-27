@@ -15,24 +15,35 @@ export const shorelineGLSL = bends.map(({ amplitude, frequency, phase }) =>
   `${amplitude.toFixed(2)} * sin(across * ${frequency} + phase + (${phase.toFixed(2)}))`,
 ).join(' + ') + ' + 38.0 * (1.0 - exp(-across * across / 18500.0))'
 
+export const STREET_HALF_WIDTH = 3.25
+export const STREET_END = 185
+export const streetGLSL = '-35.0 + 4.0 * sin(across * 0.021 + phase) + 1.3 * sin(across * 0.052)'
+
 export function makeCoast(site: SiteSpec) {
   const slope = site.slope
   if (site.climate !== 'palisades' || !site.ocean || !slope) return null
   const angle = THREE.MathUtils.degToRad(slope.toward)
   const sin = Math.sin(angle), cos = Math.cos(angle)
   const phase = slope.toward * 0.047 + 0.4
-  const shoreBase = (slope.flat ?? 16) + 136
+  const shoreBase = (slope.flat ?? 16) + 97
   const along = (x: number, z: number) => x * sin + z * cos
   const across = (x: number, z: number) => x * cos - z * sin
   const point = (u: number, v: number): V2 => [cos * u + sin * v, -sin * u + cos * v]
   const shore = (u: number) => shoreBase +
     bends.reduce((d, b) => d + b.amplitude * Math.sin(u * b.frequency + phase + b.phase), 0) +
     38 * (1 - Math.exp(-u * u / 18500))
-  const street = (u: number) => 37 + 6 * Math.sin(u * 0.023 + phase) + 2 * Math.sin(u * 0.052)
-  return { angle, along, across, point, shore, shoreBase, phase, street }
+  // The local street runs uphill of the houses. It grades across the lot frontage.
+  const street = (u: number) => -35 + 4 * Math.sin(u * 0.021 + phase) + 1.3 * Math.sin(u * 0.052)
+  const streetY = (u: number) => 2.1 + 1.55 * Math.sin(u * 0.036 + phase) + 0.013 * Math.abs(u)
+  return { angle, along, across, point, shore, shoreBase, phase, street, streetY }
 }
 
 export type Coast = NonNullable<ReturnType<typeof makeCoast>>
+
+export function isStreet(coast: Coast, x: number, z: number, margin = 0.35): boolean {
+  const u = coast.across(x, z)
+  return Math.abs(u) < STREET_END && Math.abs(coast.along(x, z) - coast.street(u)) < STREET_HALF_WIDTH + margin
+}
 
 /** Rounded shoulders and shallow draws between the lot and the eroded bluff. */
 export function coastalShoulder(coast: Coast, x: number, z: number): number {
@@ -49,10 +60,10 @@ export function coastalHeight(coast: Coast, x: number, z: number, natural: numbe
   const inland = coast.shore(u) - v
   const flank = Math.abs(u)
   const road = coast.street(u)
-  const terrace = smooth(flank, 31, 53) * (1 - smooth(flank, 184, 213))
-  const shelf = 1 - smooth(Math.abs(v - road), 16, 30)
-  const shelfY = -5.9 - 0.22 * (road - 34) + 1.1 * Math.sin(u * 0.036)
-  let height = mix(natural, shelfY + 0.14 * (road - v), terrace * shelf)
+  const terrace = 1 - smooth(flank, 155, 203)
+  const offset = v - road
+  const shelf = offset < 0 ? 1 - smooth(-offset, 14, 28) : 1 - smooth(offset, 7, 20)
+  let height = mix(natural, coast.streetY(u) + 0.06 * (road - v), terrace * shelf)
 
   // Overlapping coastal ridges fade into the marine haze with the rest of the terrain.
   const r = Math.hypot(u, v)
@@ -60,23 +71,35 @@ export function coastalHeight(coast: Coast, x: number, z: number, natural: numbe
   const folded = 0.46 + 0.22 * Math.sin(r * 0.008 - u * 0.004) +
     0.16 * Math.sin(u * 0.014 + v * 0.009 + coast.phase) +
     0.095 * Math.sin(u * 0.039 - v * 0.022) + 0.05 * Math.sin(u * 0.064 + v * 0.04)
-  const ridge = smooth(r, 140, 630)
-  height += 137 * ridge * mountainSide * folded
-  // Sand shelf, incised sandstone face, then a softer shoulder with intermittent gullies.
-  const bank = inland - 43
-  if (bank < 52) {
-    const cliff = 19 + 3.8 * Math.sin(u * 0.093 + 1.3) + 2.6 * Math.sin(u * 0.039)
-    const sand = Math.max(-26, 0.091 * inland)
-    const face = Math.min(sand, 4.3) + cliff * smooth(bank, 10, 34)
-    return mix(sea + face, height, smooth(bank, 27, 52))
+  const ridge = smooth(r, 245, 850)
+  const crest = 2.25 * Math.sin(u * 0.103 + v * 0.051) * Math.cos(v * 0.062 - u * 0.029)
+    + 1.35 * Math.sin(u * 0.19 - v * 0.12)
+  height += ridge * mountainSide * (144 * folded + crest)
+  // An exposed sandstone face rises off the narrow beach; the rim grades back to the parcel.
+  if (v > 23) {
+    const start = 14 + 3.3 * Math.sin(u * 0.051 + coast.phase) + 1.7 * Math.sin(u * 0.179)
+    const rim = start + 43 + 3.6 * Math.sin(u * 0.078 + 1.3) + 2.4 * Math.sin(u * 0.133)
+    const bluff = 35.9 + 1.65 * Math.sin(u * 0.064 + 1.3) + 1.1 * Math.sin(u * 0.039)
+    const sand = Math.max(-26, Math.min(3.0, 0.14 * inland))
+    const face = sea + mix(sand, bluff, smooth(inland, start, rim))
+    const ledge = sea + bluff + 0.027 * (inland - rim)
+    const shoulder = mix(height, ledge, smooth(v, 23, 55))
+    height = mix(face, shoulder, smooth(inland, rim - 0.5, rim + 2.0))
   }
   return height
 }
 
-// Cover both the authored station and the pullback used by the phone camera.
+// Callers supply the authored and fitted stations. Include the strip of ground from each eye toward the house.
 export function exteriorForegrounds(views: readonly ViewSpec[]): [V2, V2][] {
-  return views.filter((view) => view.mode === 'orbit' && view.id !== 'aerial').map(({ pos, target }) => {
+  const seen = new Set<string>()
+  return views.filter(({ mode, id, pos }) => {
+    if (mode !== 'orbit' || id === 'aerial') return false
+    const key = pos.join(',')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).map(({ pos, target }) => {
     const dx = pos[0] - target[0], dz = pos[2] - target[2]
-    return [[target[0] + 0.67 * dx, target[2] + 0.67 * dz], [target[0] + 1.4 * dx, target[2] + 1.4 * dz]]
+    return [[target[0] + 0.67 * dx, target[2] + 0.67 * dz], [pos[0], pos[2]]]
   })
 }
