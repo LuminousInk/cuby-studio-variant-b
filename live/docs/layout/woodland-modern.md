@@ -63,7 +63,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
   - door d-pbath: centre (-9.48, -1.00), spans (-9.89, -1.00)–(-9.07, -1.00), sill 0.00, head 2.10 above floor
 - i-l-mid2: l_div (-7.40, -1.00) → l_mid_e (-5.20, -1.00), length 2.20, thickness 0.12
 - i-l-div: l_div (-7.40, -1.00) → l_div_b (-7.40, -5.00), length 4.00, thickness 0.12
-  - opening d-closet: centre (-7.40, -3.60), spans (-7.40, -3.15)–(-7.40, -4.05), sill 0.00, head 2.10 above floor
+  - opening d-closet: centre (-7.40, -3.44), spans (-7.40, -2.99)–(-7.40, -3.89), sill 0.00, head 2.10 above floor
 - i-c-r: c_br (2.60, -5.00) → r_mid_w (2.60, -1.60), length 3.40, thickness 0.16, exterior
   - door d-pantry: centre (2.60, -3.30), spans (2.60, -3.72)–(2.60, -2.87), sill 0.00, head 2.10 above floor
 - i-c-r2: r_mid_w (2.60, -1.60) → c_fr (2.60, 3.40), length 5.00, thickness 0.16, exterior
@@ -79,7 +79,7 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
 - i-e-mid3: e_bath (12.40, -1.20) → e_mid_e (15.00, -1.20), length 2.60, thickness 0.12
 - i-e-div: e_div_f (11.40, 2.60) → e_div_m (11.40, -1.20), length 3.80, thickness 0.12
 - i-e-bath: e_bath (12.40, -1.20) → e_bath_b (12.40, -4.00), length 2.80, thickness 0.12
-  - door d-bath2: centre (12.40, -2.60), spans (12.40, -2.20)–(12.40, -3.00), sill 0.00, head 2.10 above floor
+  - door d-bath2: centre (12.40, -2.81), spans (12.40, -2.41)–(12.40, -3.21), sill 0.00, head 2.10 above floor
 
 ## Platforms (decks / terraces)
 - porch: top y 0.88, polygon (-13.60, 3.00) (-13.60, 5.60) (-5.20, 5.60) (-5.20, 3.00)
@@ -111,13 +111,13 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
  -1.9 m##ggg.....hhhhh........................##
  -1.7  ##ggg.....hhhhh........................##
  -1.5  ##ggg.....hhhhh........................##
- -1.3  ##ggg..................................##ll
+ -1.3  ##ggg............ee....................##ll
  -1.1  ##.....................................##
  -0.9 ###.....................................##
  -0.7  DD...............ddd...................##
  -0.5  DD...............dddd..................DD
- -0.3  DD...............dddd...ee.............DD
- -0.1  DD........aaaaaaddddda..ee.............DD
+ -0.3  DD...............dddd..................DD
+ -0.1  DD........aaaaaaddddda.................DD
   0.1  ##........aaaaaaadddabbbbb.............DD
   0.3  ##fff.....aaaaaaaaaaabbbbb.............DD
   0.5  ##fff.....aaaaaaaaaaabbbbb.............DD
@@ -178,21 +178,21 @@ legend: a=prug(rug), b=fire(fireplace), c=krun(kitchenRun), d=pbed(bed), e=pns2(
  -5.3
  -5.1  ####WWWWWWW#####
  -4.9  ####WWWWWWW#####
- -4.7  ##...........##
+ -4.7  ##.eeeeeeeee.##
  -4.5  ##.eeeeeeeee.##
  -4.3  ##.eeeeeeeee.##
  -4.1  ##.eeeeeeeee.##
- -3.9  ##.eeeeeeeee.DD
+ -3.9  ##...........##
  -3.7  ##...........DD
  -3.5  ##dd.........DD
  -3.3  ##dd.........DD
- -3.1  ##dd.........##
- -2.9  ##dd.....ffff##
+ -3.1  ##dd.........DD
+ -2.9  ##dd.........##
  -2.7  ##dd.....ffff##
  -2.5  ##dd.....ffff##
  -2.3  ##.......ffff##
  -2.1  ##.......ffff##
- -1.9  ##...........##
+ -1.9  ##.......ffff##
  -1.7  ##.....g.....##
  -1.5  ##.....g.....##
  -1.3  ##.....g.....##
@@ -214,17 +214,17 @@ legend: a=pbed(bed), b=pns2(nightstand), c=plamp2(tableLamp), d=pvan(vanity), e=
  -4.5   #.........##aa
  -4.3   #.........##aa
  -4.1   #......fff##aa
- -3.9   D......fff##aa
+ -3.9   #......fff##aa
  -3.7   D......fff##aa
  -3.5   D......fff##aa
  -3.3   D......fff##aa
- -3.1   #......fff##aa
- -2.9 ee#......fff##aa
+ -3.1   D......fff##aa
+ -2.9   #......fff##aa
  -2.7 ee#......fff##aa
  -2.5 ee#......fff##aa
  -2.3 ee#......fff##aa
  -2.1 ee#......fff##aa
- -1.9   #......fff##aa
+ -1.9 ee#......fff##aa
  -1.7   #.........##aa
  -1.5   #.........##aa
  -1.3   #.........##aa
@@ -399,11 +399,11 @@ legend: a=b2bed(bed), b=b3bed(bed), c=b3ns(nightstand), d=b3ns2(nightstand), e=b
  -3.7  ##..................##
  -3.5  ##..................##
  -3.3  ##..................##
- -3.1  ##..................##
+ -3.1  ##..................DD
  -2.9  DD..................DD
  -2.7  DD..................DD
  -2.5  DD..................DD
- -2.3  DD..................DD
+ -2.3  DD..................##
  -2.1  ##..................##
  -1.9  ##..................##
  -1.7  ##..................##
@@ -424,11 +424,11 @@ legend: (empty)
  -3.7  ##...bbbbbb..##
  -3.5  ##...bbbbbb..##
  -3.3  ##...bbbbbb..##
- -3.1  ##...........##
+ -3.1  DD...........##
  -2.9  DD...........##
  -2.7  DD...........##
  -2.5  DD...........##
- -2.3  DD...........##
+ -2.3  ##...........##
  -2.1  ##...ccccc...##
  -1.9  ##...ccccc.dd##
  -1.7  ##...ccccc.dd##
@@ -454,9 +454,9 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - ctable coffeeTable at (-2.08, 1.35) rot -90 p {"shape":"oval"} → footprint (-1.73, 0.73) (-1.73, 1.98) (-2.43, 1.98) (-2.43, 0.73), height 0.36
 - living-art art at (1.12, 3.28) rot 180 y 1.99 p {"w":1.14,"h":0.82,"frame":"oak"} → footprint (1.61, 3.28) (0.63, 3.28) (0.63, 3.26) (1.61, 3.26), height 0.82
 - chair2 armchair at (-1.64, -0.29) rot -15 → footprint (-1.93, -0.86) (-1.11, -0.64) (-1.36, 0.28) (-2.18, 0.06), height 0.84
-- flamp floorLamp at (-0.44, -0.25) rot -90 → footprint (-0.25, -0.44) (-0.25, -0.07) (-0.63, -0.07) (-0.63, -0.44), height 1.60
+- flamp floorLamp at (-1.78, -1.30) rot -90 → footprint (-1.59, -1.49) (-1.59, -1.11) (-1.97, -1.11) (-1.97, -1.49), height 1.60
 - fire fireplace at (-4.86, 1.35) rot 90 p {"len":2.4,"h":2.9} → footprint (-5.04, 2.55) (-5.04, 0.15) (-4.46, 0.15) (-4.46, 2.55), height 2.90
-- krun kitchenRun at (-4.72, -3.00) rot 90 p {"len":3.6,"sinkAt":0.5,"rangeAt":-1.1,"uppers":"none"} → footprint (-5.04, -1.20) (-5.04, -4.80) (-4.39, -4.80) (-4.39, -1.20), height 2.30
+- krun kitchenRun at (-4.72, -3.00) rot 90 p {"len":3.6,"sinkAt":0.5,"rangeAt":-1.1,"uppers":"none"} → footprint (-5.04, -1.20) (-5.04, -4.80) (-4.38, -4.80) (-4.38, -1.20), height 2.30
 - island island at (-2.85, -3.00) rot 90 p {"len":3,"seats":3} → footprint (-3.39, -1.50) (-3.39, -4.50) (-2.33, -4.50) (-2.33, -1.50), height 0.91
 - stool1 barStool at (-2.10, -3.80) rot -90 → footprint (-1.93, -3.97) (-1.93, -3.63) (-2.27, -3.63) (-2.27, -3.97), height 0.65
 - stool2 barStool at (-2.10, -3.00) rot -90 → footprint (-1.93, -3.17) (-1.93, -2.83) (-2.27, -2.83) (-2.27, -3.17), height 0.65
@@ -476,8 +476,8 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - pns3 nightstand at (-6.36, -0.73) rot 0 p {"w":0.34} → footprint (-6.53, -0.94) (-6.19, -0.94) (-6.19, -0.53) (-6.53, -0.53), height 0.52
 - plamp3 tableLamp at (-6.36, -0.73) rot 0 y 1.42 → footprint (-6.46, -0.84) (-6.26, -0.84) (-6.26, -0.63) (-6.46, -0.63), height 0.55
 - pvan vanity at (-9.57, -3.00) rot 90 p {"len":1.4,"sinks":2,"mirror":false} → footprint (-9.84, -2.30) (-9.84, -3.70) (-9.31, -3.70) (-9.31, -2.30), height 0.90
-- ptub tub at (-8.70, -4.20) rot 0 → footprint (-9.55, -4.60) (-7.75, -4.60) (-7.75, -3.80) (-9.55, -3.80), height 1.08
-- pshower shower at (-7.91, -2.50) rot -90 p {"w":1,"d":0.9} → footprint (-7.46, -3.00) (-7.46, -2.00) (-8.37, -2.00) (-8.37, -3.00), height 2.13
+- ptub tub at (-8.70, -4.43) rot 0 → footprint (-9.55, -4.83) (-7.75, -4.83) (-7.75, -4.03) (-9.55, -4.03), height 1.08
+- pshower shower at (-7.91, -2.33) rot -90 p {"w":1,"d":0.9} → footprint (-7.46, -2.83) (-7.46, -1.83) (-8.37, -1.83) (-8.37, -2.83), height 2.13
 - ptoilet toilet at (-8.70, -1.43) rot 180 → footprint (-8.51, -1.08) (-8.89, -1.08) (-8.89, -1.74) (-8.51, -1.74), height 0.95
 - pward wardrobe at (-5.67, -3.00) rot -90 p {"len":2.4} → footprint (-5.36, -4.20) (-5.36, -1.80) (-5.99, -1.80) (-5.99, -4.20), height 2.40
 - b2bed bed at (10.19, 0.93) rot 90 p {"size":"queen"} → footprint (8.57, 1.80) (8.57, 0.05) (11.27, 0.05) (11.27, 1.80), height 1.16
@@ -495,6 +495,4 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - bshower shower at (13.70, -1.75) rot 180 p {"w":1,"d":0.9} → footprint (14.20, -1.30) (13.20, -1.30) (13.20, -2.21) (14.20, -2.21), height 2.13
 - btoilet toilet at (14.60, -1.65) rot 180 → footprint (14.79, -1.30) (14.41, -1.30) (14.41, -1.96) (14.79, -1.96), height 0.95
 
-## Lint violations now (2)
-- [blocks-door] ptub (tub at -8.70, -4.20) stands in the 0.85 m clearance of opening 'd-closet' on wall 'i-l-div' (opening centre at -7.40, -3.60, 0.90 m wide); move it away from the doorway
-- [blocks-door] bshower (shower at 13.70, -1.71) stands in the 0.85 m clearance of door 'd-bath2' on wall 'i-e-bath' (opening centre at 12.40, -2.60, 0.80 m wide); move it away from the doorway
+## Lint violations now (0)

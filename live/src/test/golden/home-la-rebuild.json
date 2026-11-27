@@ -7,13 +7,13 @@
     "meshes": 1,
     "tris": 828,
     "verts": 1656,
-    "checksum": 16235.104000000001
+    "checksum": 15927.472
    },
    "blackMetal": {
     "meshes": 1,
     "tris": 216,
     "verts": 432,
-    "checksum": 4186.089
+    "checksum": 4131.282
    },
    "board": {
     "meshes": 1,
@@ -25,7 +25,7 @@
     "meshes": 2,
     "tris": 22,
     "verts": 40,
-    "checksum": 470.314
+    "checksum": 468.914
    },
    "concrete": {
     "meshes": 1,
@@ -43,7 +43,7 @@
     "meshes": 1,
     "tris": 132,
     "verts": 264,
-    "checksum": 3248.308
+    "checksum": 3193.501
    },
    "fascia": {
     "meshes": 2,
@@ -55,19 +55,19 @@
     "meshes": 1,
     "tris": 6,
     "verts": 10,
-    "checksum": 93.054
+    "checksum": 92.354
    },
    "floorWood": {
     "meshes": 1,
     "tris": 10,
     "verts": 16,
-    "checksum": 165.942
+    "checksum": 165.242
    },
    "foundation": {
     "meshes": 1,
     "tris": 178,
     "verts": 350,
-    "checksum": 2766.6730000000002
+    "checksum": 2758.273
    },
    "frame": {
     "meshes": 1,
@@ -121,7 +121,7 @@
     "meshes": 1,
     "tris": 136,
     "verts": 172,
-    "checksum": 1911.493
+    "checksum": 1907.2930000000001
    },
    "trim": {
     "meshes": 1,
@@ -133,7 +133,7 @@
     "meshes": 1,
     "tris": 384,
     "verts": 628,
-    "checksum": 7191.215
+    "checksum": 7136.443
    }
   },
   "bounds": [
