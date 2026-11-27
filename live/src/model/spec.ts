@@ -198,6 +198,8 @@ export interface ViewSpec {
   pos: V3
   target: V3
   fov?: number
+  /** Keep the whole exterior in frame on a portrait screen. */
+  fitHouseInPortrait?: boolean
 }
 
 export interface Mound {

@@ -94,7 +94,7 @@ export class Engine {
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
-  private timer = new THREE.Clock()
+  private readonly timer = new THREE.Timer()
   private raf = 0
   private loadToken = 0
   private dprScale = 1
@@ -162,6 +162,8 @@ export class Engine {
     // phones drop WebGL contexts under memory pressure / backgrounding: pause, then rebuild everything on restore
     canvas.addEventListener('webglcontextlost', this.onContextLost)
     canvas.addEventListener('webglcontextrestored', this.onContextRestored)
+    this.timer.connect(document)
+    this.timer.reset()
     this.loop()
   }
 
@@ -200,6 +202,7 @@ export class Engine {
   private loop = (): void => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
+    this.timer.update()
     const dt = Math.min(0.1, this.timer.getDelta())
     if (this.contextLost || (this.renderPaused && !this.capturing)) return
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
@@ -1085,6 +1088,7 @@ export class Engine {
     this.disposed = true
     this.loadToken++
     cancelAnimationFrame(this.raf)
+    this.timer.dispose()
     window.removeEventListener('resize', this.resize)
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)

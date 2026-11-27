@@ -426,10 +426,10 @@ export const desertOne: HomeSpec = {
   ],
   views: [
     { id: 'front', name: 'Front', mode: 'orbit', pos: [-11.5, 1.65, 15.5], target: [-1.2, 1.9, 1.5], fov: 50 },
-    { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-14.0, 2.1, 8.0], target: [-7.2, 1.5, 1.8], fov: 50 },
+    { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-12.5, 2.45, -2.4], target: [-7.6, 1.45, 1.15], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [15, 15, 21], target: [0, 0.8, 0], fov: 45 },
     { id: 'living', name: 'Living', mode: 'walk', pos: [-0.23, E + 1.6, -0.03], target: [-5.4, E + 1.15, 1.7], fov: 65 },
     { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-4.95, E + 1.6, 0.85], target: [-3.4, E + 0.7, -2.9], fov: 62 },
-    { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [2.85, E + 1.6, 1.83], target: [4.7, E + 0.75, -2.4], fov: 62 },
+    { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [3.08, E + 1.6, -0.12], target: [4.09, E + 0.99, -1.58], fov: 62 },
   ],
 }

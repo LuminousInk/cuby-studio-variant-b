@@ -43,6 +43,7 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
+  const viewStrip = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
   const { used: gestures, markUsed } = useGestureHints()
@@ -81,6 +82,15 @@ export function App() {
     try { setHasSaved(!!localStorage.getItem(storageKey)) }
     catch { setHasSaved(false) }
   }, [storageKey])
+
+  useLayoutEffect(() => {
+    const strip = viewStrip.current
+    const active = strip?.querySelector('.chip[aria-pressed="true"]')
+    if (!strip || !active || strip.clientWidth === 0) return
+    const visible = strip.getBoundingClientRect()
+    const chip = active.getBoundingClientRect()
+    strip.scrollLeft += Math.min(0, chip.left - visible.left) + Math.max(0, chip.right - visible.right)
+  }, [home.id, mode, selectedView?.id])
 
   useLayoutEffect(() => {
     canvasCovered.current = collectionOpen && ready
@@ -416,7 +426,7 @@ export function App() {
 
             {/* ---------------- bottom: modes + views ---------------- */}
             <nav className="bottom" aria-label="Scene controls">
-              <motion.div className="views glass" layoutScroll role="group" aria-label="Viewpoints">
+              <motion.div ref={viewStrip} className="views glass" layoutScroll role="group" aria-label="Viewpoints">
                 {(selectedMode === 'walk' ? interiorViews : exteriorViews).concat(selectedMode === 'walk' ? exteriorViews.slice(0, 1) : interiorViews.slice(0, 2)).map((v, i) => (
                   <motion.button key={v.id} className="chip" aria-pressed={selectedView?.id === v.id} onClick={() => goView(v)}
                     initial={reduced ? false : { opacity: 0, y: 5 }}
@@ -514,6 +524,7 @@ export function App() {
 /** room names floating over the cut-away plan.
  *  Positions/names are updated imperatively from the rAF loop — React state is never set per frame. */
 function PlanLabels({ engine }: { engine: Engine | null }) {
+  const layer = useRef<HTMLDivElement>(null)
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const count = engine?.home?.rooms.filter((r) => r.area > 2.5).length ?? 0
   useEffect(() => {
@@ -522,28 +533,45 @@ function PlanLabels({ engine }: { engine: Engine | null }) {
     const tick = (): void => {
       raf = requestAnimationFrame(tick)
       const home = engine.home
-      if (!home) return
-      const w = engine.canvas.clientWidth, h = engine.canvas.clientHeight
+      const overlay = layer.current
+      if (!home || !overlay) return
+      const { width, height, top } = overlay.getBoundingClientRect()
+      const controls = overlay.parentElement
+      const topBar = controls?.querySelector('.top')?.getBoundingClientRect()
+      const dock = controls?.querySelector('.bottom')?.getBoundingClientRect()
+      const topLimit = (topBar?.bottom ?? top) - top + 4
+      const bottomLimit = (dock?.top ?? top + height) - top - 4
       const rooms = home.rooms.filter((r) => r.area > 2.5)
+      const candidates = []
       for (let i = 0; i < refs.current.length; i++) {
         const el = refs.current[i]
         if (!el) continue
         const r = rooms[i]
-        if (!r) { el.style.display = 'none'; continue }
-        const v = engine.project({ x: r.center[0], y: r.floorY + 0.1, z: r.center[1] })
-        if (!v) { el.style.display = 'none'; continue }
-        el.style.display = ''
-        el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px, ${(-v.y * 0.5 + 0.5) * h}px)`
+        const v = r && engine.project({ x: r.center[0], y: r.floorY + 0.1, z: r.center[1] })
+        if (!v) { el.style.visibility = 'hidden'; continue }
+        const area = `${Math.round(r.area * 10.7639)} sf`
         const b = el.firstElementChild, s = el.lastElementChild
-        if (b) b.textContent = r.name
-        if (s) s.textContent = `${Math.round(r.area * 10.7639)} sf`
+        if (b && b.textContent !== r.name) b.textContent = r.name
+        if (s && s.textContent !== area) s.textContent = area
+        candidates.push({ el, area: r.area, x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height })
+      }
+      const placed: { left: number; right: number; top: number; bottom: number }[] = []
+      for (const { el, x, y } of candidates.sort((a, b) => b.area - a.area)) {
+        const halfWidth = el.offsetWidth / 2 + 3, halfHeight = el.offsetHeight / 2 + 2
+        const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight }
+        const fits = box.left >= 0 && box.right <= width && box.top >= topLimit && box.bottom <= bottomLimit
+        const overlaps = placed.some((p) => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top)
+        el.style.visibility = fits && !overlaps ? 'visible' : 'hidden'
+        if (!fits || overlaps) continue
+        placed.push(box)
+        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
       }
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [engine])
   return (
-    <div className="plan-labels">
+    <div className="plan-labels" ref={layer}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="plan-label" ref={(el) => { refs.current[i] = el }}>
           <b /><span />
