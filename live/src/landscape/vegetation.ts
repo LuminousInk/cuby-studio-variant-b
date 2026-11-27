@@ -295,7 +295,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   for (const [sp, list] of bySpecies) {
     if (stream && !await stream.pause()) return group
     const far = sp.endsWith('_lo')
-    if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !far, rnd, treeClear)); continue }
+    if (CONIFER_SPECIES[sp]) { group.add(instanceConifers(sp, list, !compact || !far, rnd, treeClear)); continue }
     const base = baseSpecies(sp)
     if (isSpecimenTree(base)) {
       // Pine and gum previously used the scatter PRNG for instance tint. Keep
@@ -311,10 +311,10 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       continue
     }
     if (PROC_SPECIES[base]) {
-      group.add(instanceProc(base, list, far ? 'far' : nearDetail, !far, o.foliageMSAA, rnd, treeClear))
+      group.add(instanceProc(base, list, far ? 'far' : nearDetail, (!compact && base !== 'chaparral') || !far, o.foliageMSAA, rnd, treeClear))
       continue
     }
-    queueModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true, clearFootprint: true })
+    queueModel(sp, list, { variants: true, castShadow: !compact || !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true, clearFootprint: true })
   }
 
   // --- planting beds

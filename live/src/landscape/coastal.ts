@@ -333,6 +333,24 @@ export const PROC_SPECIES: Record<string, ProcDef> = {
   rosemary: { make: (seed, h, detail) => shrub(seed, h, detail, 'rosemary'), height: 0.60, variants: 3 },
 }
 
+export const foliageLight = {
+  uLeafSun: new THREE.Uniform(new THREE.Vector3()),
+  uLeafIrradiance: new THREE.Uniform(new THREE.Color(0)),
+}
+
+export function addLeafTransmission(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  Object.assign(shader.uniforms, foliageLight)
+  shader.fragmentShader = `
+    uniform vec3 uLeafSun;
+    uniform vec3 uLeafIrradiance;
+  ` + shader.fragmentShader.replace('#include <lights_fragment_begin>', `
+    #include <lights_fragment_begin>
+    vec3 leafSunView = mat3(viewMatrix) * uLeafSun;
+    float forwardScatter = pow(saturate(dot(-geometryViewDir, leafSunView)), 6.0);
+    totalEmissiveRadiance += uLeafIrradiance * diffuseColor.rgb * (0.35 * forwardScatter);
+  `)
+}
+
 const materials = new Map<string, THREE.MeshStandardMaterial>()
 export function procMaterial(texture: CoastalTexture | undefined, multisample: boolean): THREE.MeshStandardMaterial {
   const foliage = texture !== undefined && !texture.endsWith('-bark')
@@ -349,12 +367,9 @@ export function procMaterial(texture: CoastalTexture | undefined, multisample: b
     map,
     alphaTest: foliage ? coastalAlphaCutoff(texture) : 0,
     alphaToCoverage: foliage && multisample,
-    emissive: foliage ? 0xffffff : 0,
-    emissiveIntensity: foliage ? 0.065 : 0,
-    emissiveMap: foliage ? map : null,
+    color: new THREE.Color().setScalar(foliage ? 0.68 : 1),
   })
   if (foliage) {
-    material.userData.daylightEmissive = material.emissiveIntensity
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, windUniforms)
       shader.vertexShader = 'attribute float foliageFlex;\nuniform float uTime;\nuniform float uWind;\n' + shader.vertexShader
@@ -365,13 +380,7 @@ export function procMaterial(texture: CoastalTexture | undefined, multisample: b
           #endif
           float wave = sin(uTime * 1.4 + phase) * 0.58 + sin(uTime * 2.9 + phase + position.x * 0.8) * 0.42;
           transformed += vec3(0.088, 0.047, -0.066) * wave * uWind * foliageFlex;`)
-      const lighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-        'vec3 irradiance = dotNL * directLight.color;',
-        `vec3 irradiance = dotNL * directLight.color;
-         reflectedLight.directDiffuse += 0.24 * max(0.0, -dot(geometryNormal, directLight.direction)) *
-           directLight.color * BRDF_Lambert(material.diffuseColor);`,
-      )
-      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', lighting)
+      addLeafTransmission(shader)
       if (spray) {
         // Shade the branch spray from the outside of the bush on either side of its card.
         const normal = THREE.ShaderChunk.normal_fragment_begin.replace(
