@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {
-  AdaptiveLuminanceMaterial, AdaptiveLuminancePass, BloomEffect, Effect, EffectComposer, EffectPass,
+  AdaptiveLuminanceMaterial, AdaptiveLuminancePass, BloomEffect, Effect, EffectComposer, EffectPass, FXAAEffect,
   LuminanceMaterial, LuminancePass, LUT3DEffect, Pass, RenderPass, SMAAEffect, SMAAPreset,
   ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing'
@@ -229,6 +229,7 @@ export class Post {
     if (this.aerial) effects.unshift(this.aerial)
     this.effectPass = new EffectPass(camera, ...effects)
     this.composer.addPass(this.effectPass)
+    if (q.smaa && samples > 0) this.composer.addPass(new EffectPass(camera, new FXAAEffect()))
     if (samples > 0 && query.get('acc') !== '0') {
       this.accum = new AccumulatePass()
       this.composer.addPass(this.accum)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mulberry } from '../builder/geo'
-import { coastalTexture } from './coastalTextures'
+import { coastalAlphaCutoff, coastalTexture } from './coastalTextures'
 import type { CoastalTexture } from './coastalTextures'
 import { windUniforms } from './lawn'
 
@@ -347,13 +347,14 @@ export function procMaterial(texture: CoastalTexture | undefined, multisample: b
     roughness: texture ? 0.88 : 0.77,
     side: texture?.endsWith('-bark') ? THREE.FrontSide : THREE.DoubleSide,
     map,
-    alphaTest: foliage ? (spray ? 0.36 : 0.40) : 0,
+    alphaTest: foliage ? coastalAlphaCutoff(texture) : 0,
     alphaToCoverage: foliage && multisample,
     emissive: foliage ? 0xffffff : 0,
     emissiveIntensity: foliage ? 0.065 : 0,
     emissiveMap: foliage ? map : null,
   })
   if (foliage) {
+    material.userData.daylightEmissive = material.emissiveIntensity
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, windUniforms)
       shader.vertexShader = 'attribute float foliageFlex;\nuniform float uTime;\nuniform float uWind;\n' + shader.vertexShader

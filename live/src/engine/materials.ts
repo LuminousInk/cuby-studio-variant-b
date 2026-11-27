@@ -40,12 +40,14 @@ export function setMaxAnisotropy(n: number): void { maxAniso = n }
 export function texturesPending(): number { return loading }
 
 /** One Texture per (file, repeat, rotation): no clones, so uploads always happen after the image arrives. */
-function tex(url: string, srgb: boolean, rep: number, rot: number): THREE.Texture {
+function tex(url: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
   const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}`
   let t = texCache.get(key)
   if (!t) {
     loading++
-    t = loader.load(url, () => { loading-- }, undefined, () => { loading-- })
+    t = loader.load(url, (texture) => {
+      try { onLoad?.(texture) } finally { loading-- }
+    }, undefined, () => { loading-- })
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.anisotropy = maxAniso
@@ -57,8 +59,8 @@ function tex(url: string, srgb: boolean, rep: number, rot: number): THREE.Textur
 }
 
 /** A standalone texture that participates in the same load and shadow-refresh tracking as PBR sets. */
-export function assetTexture(path: string, srgb = true, tile = 1): THREE.Texture {
-  return tex(assetUrl(path), srgb, 1 / tile, 0)
+export function assetTexture(path: string, srgb = true, tile = 1, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
+  return tex(assetUrl(path), srgb, 1 / tile, 0, onLoad)
 }
 
 export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0, colorKey = key): TexSet {
@@ -144,7 +146,7 @@ function brushedMetalRoughness(): THREE.CanvasTexture {
 const sheetCache = new Map<string, TexSet>()
 
 /** Paint, normals and packed AO/roughness for roll-formed sheet or welded membrane. */
-type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane'
+type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane' | 'corrugated'
 
 function sheetMaps(surface: SheetSurface): TexSet {
   const cached = sheetCache.get(surface)
@@ -153,8 +155,8 @@ function sheetMaps(surface: SheetSurface): TexSet {
   const channels = [new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4)]
   const r = rng(45)
   const panWidths = surface === 'membrane' ? 2 : 4
-  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.52 }[surface]
-  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.035 }[surface]
+  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.52, corrugated: 0.18 }[surface]
+  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.20, corrugated: 0.26 }[surface]
   const tileU = course * panWidths, tileV = surface === 'membrane' ? 5 : 6
   const phases = Array.from({ length: panWidths }, () => r() * Math.PI * 2)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -162,7 +164,8 @@ function sheetMaps(surface: SheetSurface): TexSet {
     const u = (x + 0.5) * panWidths / size, v = (y + 0.5) / size * Math.PI * 2
     const panel = Math.floor(u), across = u - panel
     const seam = across > 0.5 ? across - 1 : across
-    const fold = Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.013 : 0.027), 2))
+    const fold = surface === 'corrugated' ? 0.5 + 0.5 * Math.cos(2 * Math.PI * across)
+      : Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.016 : 0.027), 2))
     const wash = Math.sin(3 * u * Math.PI + Math.sin(v) * 0.5) + Math.sin(7 * u * Math.PI - 2 * v)
     const pan = Math.sin(phases[panel])
     const grain = r() - 0.5
@@ -170,7 +173,8 @@ function sheetMaps(surface: SheetSurface): TexSet {
     const metalRib = surface === 'wall' || surface === 'roof'
     const lip = metalRib ? 22 * Math.exp(-Math.pow((seam - 0.028) / 0.022, 2)) : 0
     const tint = 241 + pan * 3 + wash * 2 + grain * 3 + lip - relief * 94
-    const nx = Math.sign(seam) * relief * 1.5 + Math.sin(across * 6.283 + v) * 0.024 + grain * 0.018
+    const profileNormal = surface === 'corrugated' ? Math.sin(2 * Math.PI * across) * 0.55 : Math.sign(seam) * relief * 1.5
+    const nx = profileNormal + Math.sin(across * 6.283 + v) * 0.024 + grain * 0.018
     const length = Math.hypot(nx, 1)
     channels[0].set([tint, tint, tint, 255], i)
     channels[1].set([127.5 + nx * 127.5 / length, 127.5, 127.5 + 127.5 / length, 255], i)
@@ -207,14 +211,15 @@ function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof'): THR
       vec3 p = vExteriorPosition;
       float macro = sin(dot(p, vec3(0.49, 0.56, 0.61))) * sin(dot(p, vec3(-0.74, 0.29, 0.45)));
       float mottling = sin(dot(p, vec3(1.81, -0.62, 1.13))) * sin(dot(p, vec3(1.02, 1.31, -1.29)));
-      diffuseColor.rgb *= 1.0 + 0.10 * macro + 0.032 * mottling;
+      diffuseColor.rgb *= 1.0 + ${wall ? '0.10' : '0.16'} * macro + 0.032 * mottling;
       ${wall ? `
         float baseContact = 1.0 - smoothstep(0.0, 0.34 + 0.12 * mottling, vWallEdge.x);
         float eaveContact = 1.0 - smoothstep(0.0, 0.21 + 0.06 * macro, vWallEdge.y);
         float contactAO = 1.0 - (0.18 + macro * 0.055) * baseContact - 0.12 * eaveContact;
         diffuseColor.rgb *= contactAO;
       ` : ''}`,
-    )
+    ).replace('#include <roughnessmap_fragment>', wall ? '#include <roughnessmap_fragment>'
+      : '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.065 * macro + 0.026 * mottling, 0.10, 1.0);')
   }
   m.customProgramCacheKey = () => `exterior-${surface}`
   return m
@@ -327,7 +332,7 @@ export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bron
 
 export type ArchMat =
   | 'siding' | 'board' | 'metal' | 'stucco' | 'stone' | 'panel' | 'boardConcrete' | 'concrete' | 'foundation'
-  | 'roof' | 'roofMembrane' | 'roofGravel' | 'fascia' | 'soffit' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
+  | 'roof' | 'roofMembrane' | 'roofGravel' | 'roofCorrugated' | 'fascia' | 'soffit' | 'soffitWhite' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
   | 'deck' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
   | 'wallInt' | 'ceiling' | 'floorWood' | 'floorTile' | 'floorStone' | 'floorCarpet' | 'baseboard' | 'stair'
   | 'cabinet' | 'counter' | 'tile' | 'fabric' | 'fabricAccent' | 'brass' | 'rug' | 'linen' | 'chrome' | 'blackMetal'
@@ -337,6 +342,31 @@ export type ArchMat =
 /** materials that live indoors: they get much less sky light (no real GI in raster mode) */
 export const INTERIOR_MATS: ArchMat[] = ['wallInt', 'ceiling', 'floorWood', 'floorTile', 'floorStone', 'floorCarpet', 'baseboard', 'stair',
   'cabinet', 'counter', 'tile', 'fabric', 'fabricAccent', 'linen', 'rug', 'mattress', 'wood', 'woodDark', 'leather', 'porcelain', 'ceramic', 'lampShade']
+
+const SHELL_MATS: ArchMat[] = ['siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'boardConcrete', 'foundation',
+  'roof', 'roofMembrane', 'roofGravel', 'roofCorrugated', 'fascia', 'soffit', 'soffitWhite', 'trim', 'frame', 'glass',
+  'door', 'garage', 'post', 'gutter', 'solar', 'solarFrame', 'railing', 'deck', 'pavers']
+
+function excludeRoomLights(material: THREE.MeshStandardMaterial, moonlight?: THREE.Uniform<number>): void {
+  const compile = material.onBeforeCompile.bind(material)
+  const key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer)
+    // All point lights are room practicals. Exterior fixtures use spots.
+    let lights = THREE.ShaderChunk.lights_fragment_begin.replace(
+      '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )',
+      '#if 0 // room practicals do not illuminate the exterior shell',
+    )
+    if (moonlight) {
+      shader.uniforms.uMoonlight = moonlight
+      shader.fragmentShader = 'uniform float uMoonlight;\n' + shader.fragmentShader
+      lights = lights.replace('getDirectionalLightInfo( directionalLight, directLight );',
+        'getDirectionalLightInfo( directionalLight, directLight );\ndirectLight.color *= uMoonlight;')
+    }
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lights)
+  }
+  material.customProgramCacheKey = () => key + (moonlight ? '-roof-edge' : '-shell')
+}
 
 /** Use the already-rendered opaque color for a soft view through large walk-mode windows. */
 class WindowBackdrop {
@@ -371,6 +401,7 @@ export class MaterialLibrary {
   finishes: Finishes | null = null
   readonly physicalGlass: THREE.MeshPhysicalMaterial
   private readonly windowBackdrop: WindowBackdrop | null
+  private readonly moonlightOnRoofEdges = new THREE.Uniform(1)
 
   setWindowCamera(camera: THREE.Camera | null): void {
     if (this.windowBackdrop) this.windowBackdrop.camera = camera
@@ -378,6 +409,10 @@ export class MaterialLibrary {
 
   disposeWindowBackdrop(): void {
     this.windowBackdrop?.color.value.dispose()
+  }
+
+  setRoofMoonlight(moon: boolean): void {
+    this.moonlightOnRoofEdges.value = moon ? 0.42 : 1
   }
 
   constructor(realtimeGlass = false, softenWindows = false) {
@@ -395,12 +430,16 @@ export class MaterialLibrary {
     m.roof = paintedSheet('roof')
     m.roofMembrane = paintedSheet('membrane')
     m.roofGravel = weathered(pbr('gravel_light', { color: '#d6d0c4', tile: 0.75, normalScale: 0.56, aoIntensity: 0.5 }), 'roof')
+    m.roofCorrugated = paintedSheet('corrugated')
+    m.roofCorrugated.color.set('#737570')
+    m.roofCorrugated.roughness = 0.62
     m.fascia = solid('#1d1e20', 0.55, 0.5)
     m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
+    m.soffitWhite = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
     m.trim = solid('#141516', 0.5, 0.4)
     m.frame = new THREE.MeshPhysicalMaterial({ color: '#121314', roughness: 0.36, metalness: 0.38, clearcoat: 0.24, clearcoatRoughness: 0.28 })
     const glass = new THREE.MeshPhysicalMaterial({
-      color: '#f1f6f5', roughness: 0.044, metalness: 0, transmission: 1, thickness: 0.012, ior: 1.52,
+      color: '#f1f6f5', roughness: 0.044, metalness: 0, transmission: 0.96, thickness: 0.012, ior: 1.5,
       envMapIntensity: 1.65, side: THREE.DoubleSide, specularIntensity: 1, attenuationColor: new THREE.Color('#e4eeeb'), attenuationDistance: 0.45,
     })
     this.physicalGlass = glass.clone()
@@ -429,8 +468,8 @@ export class MaterialLibrary {
           .replace('#include <opaque_fragment>', `
             float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
             // Two interfaces in an insulated pane. The reflection is already Fresnel-weighted by the BRDF.
-            outgoingLight = totalSpecular * 1.48;
-            diffuseColor.a = 0.075 + 0.85 * grazing;
+            outgoingLight = reflectedLight.indirectSpecular * 1.92;
+            diffuseColor.a = 0.13 + 0.83 * grazing;
             ${backdrop ? `
               if (uWindowBackdrop) {
                 vec2 uv = gl_FragCoord.xy * uWindowTexel;
@@ -495,8 +534,8 @@ export class MaterialLibrary {
     m.linen = pbr('linen', { colorTexture: 'fabric_weave', color: '#f6f3ee', tile: 0.35, roughness: 1, normalScale: 0.32, aoIntensity: 0.22 })
     m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.62, normalScale: 0.66, aoIntensity: 0.55 })
     const brushedRoughness = brushedMetalRoughness()
-    m.brass = solid('#b08d57', 0.4, 1, { roughnessMap: brushedRoughness })
-    m.chrome = solid('#d8dadc', 0.12, 1)
+    m.brass = solid('#b08d57', 0.52, 1, { roughnessMap: brushedRoughness })
+    m.chrome = solid('#d8dadc', 0.30, 1)
     m.blackMetal = solid('#151515', 0.45, 0.7)
     m.porcelain = solid('#f4f3ef', 0.18, 0, { envMapIntensity: 1.2 })
     m.mirror = solid('#ffffff', 0.02, 1)
@@ -513,6 +552,8 @@ export class MaterialLibrary {
     m.ceramic = solid('#e8e2d6', 0.55, 0)
     m.leather = pbr('leather', { color: '#ae7854', tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
     m.stainless = solid('#c9ccce', 0.52, 1, { roughnessMap: brushedRoughness })
+    const edges: ArchMat[] = ['fascia', 'gutter', 'soffit', 'soffitWhite']
+    for (const key of SHELL_MATS) excludeRoomLights(m[key], edges.includes(key) ? this.moonlightOnRoofEdges : undefined)
     for (const [k, mat] of Object.entries(m)) mat.name = k
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }
@@ -550,6 +591,11 @@ export class MaterialLibrary {
       // they keep their colour under a bright sky instead of mirroring it; only bare galvalume reads as metal
       m[k].color.set(mt.color); m[k].metalness = mt.metal >= 0.8 ? mt.metal * 0.78 : 0.12; m[k].roughness = mt.rough
       if (mt.metal < 0.8) {
+        if (k !== 'garage') {
+          const { r, g, b } = m[k].color
+          const reflectance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+          if (reflectance < 0.04) m[k].color.multiplyScalar(0.04 / reflectance)
+        }
         // satin coil coating: without this the near-mirror sheen reflected the bright horizon of the physical sky and
         // washed charcoal/graphite walls out to light grey
         const pm = m[k] as THREE.MeshPhysicalMaterial

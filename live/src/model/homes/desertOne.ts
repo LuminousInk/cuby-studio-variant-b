@@ -291,6 +291,10 @@ export const desertOne: HomeSpec = {
       ],
     },
   ],
+  roofDetails: {
+    'roof-main': { services: [{ kind: 'vent', at: [2.1, -1.0] }, { kind: 'condenser', at: [2.9, 1.3] }] },
+    'roof-porch-front': { metalProfile: 'corrugated' },
+  },
   roofs: [
     // tall mono-pitch over the whole bar: high at the west end wall, low at the east
     {
