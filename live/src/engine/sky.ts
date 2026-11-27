@@ -1,172 +1,228 @@
 import * as THREE from 'three'
+import {
+  AtmosphereParameters, getECIToECEFRotationMatrix, getSunDirectionECEF, getSunLightColor, PrecomputedTexturesLoader,
+  SKY_RENDER_ORDER, SkyMaterial, StarsGeometry, StarsMaterial,
+} from '@takram/three-atmosphere'
+import type { AerialPerspectiveEffect, PrecomputedTextures } from '@takram/three-atmosphere'
+import { Ellipsoid, Geodetic } from '@takram/three-geospatial'
 import { assetUrl } from './materials'
 
-export type TimeKey = 'golden' | 'day' | 'dusk' | 'night'
+export type TimeKey = 'golden' | 'evening' | 'day' | 'dusk' | 'night'
 
-export interface SkyPreset {
-  label: string
-  hdri: string
-  /** sun light colour + intensity (directional light) */
-  sun: string
-  sunIntensity: number
-  /** sun elevation override in degrees (null = from the home spec) */
-  elevation: number | null
-  envIntensity: number
-  bgIntensity: number
-  exposure: number
-  fog: string
-  night: boolean
-  /** interior + sconce lights (0..1) */
-  lights: number
-}
-
-export const SKIES: Record<TimeKey, SkyPreset> = {
-  golden: { label: 'Golden hour', hdri: 'day', sun: '#ffbe85', sunIntensity: 6.5, elevation: null, envIntensity: 0.55, bgIntensity: 0.85, exposure: 1.0, fog: '#cfd6dc', night: false, lights: 0.25 },
-  day: { label: 'Midday', hdri: 'day', sun: '#fff3e2', sunIntensity: 6.5, elevation: 55, envIntensity: 0.8, bgIntensity: 1.0, exposure: 0.8, fog: '#c9d6e2', night: false, lights: 0 },
-  dusk: { label: 'Dusk', hdri: 'dusk', sun: '#ff9d6b', sunIntensity: 1.1, elevation: 3, envIntensity: 0.9, bgIntensity: 1.0, exposure: 1.25, fog: '#8f8aa0', night: false, lights: 0.8 },
-  night: { label: 'Night', hdri: 'dusk', sun: '#9fb4ff', sunIntensity: 0.0, elevation: -8, envIntensity: 0.07, bgIntensity: 0.06, exposure: 1.6, fog: '#14161f', night: true, lights: 1 },
-}
-
-interface LoadedHdri { texture: THREE.DataTexture; env: THREE.Texture; sunTheta: number; sunPhi: number }
-
-const cache = new Map<string, Promise<LoadedHdri>>()
-/** GPU copies are gone after a WebGL context loss: forget them so they are rebuilt */
-export function clearSkyCache(): void { cache.clear() }
-
-/**
- * Skies ship as lossless WebP holding RGBE data side by side ([R G B | E E E], no alpha so nothing is premultiplied)
- * plus a small JSON with the sun direction; they decode here to a half-float equirect DataTexture.
- */
-async function decodePackedHdr(key: string): Promise<{ texture: THREE.DataTexture; sunTheta: number; sunPhi: number }> {
-  const [blob, meta] = await Promise.all([
-    fetch(assetUrl(`hdri/${key}.webp`)).then((r) => { if (!r.ok) throw new Error(`sky ${key}: ${r.status}`); return r.blob() }),
-    fetch(assetUrl(`hdri/${key}.json`)).then((r) => r.json() as Promise<{ width: number; height: number; sunTheta: number; sunPhi: number }>),
-  ])
-  const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-  const W = bmp.width / 2, H = bmp.height
-  const canvas = document.createElement('canvas')
-  canvas.width = bmp.width; canvas.height = H
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  ctx.drawImage(bmp, 0, 0)
-  bmp.close()
-  const px = ctx.getImageData(0, 0, W * 2, H).data
-  const data = new Uint16Array(W * H * 4)
-  const one = THREE.DataUtils.toHalfFloat(1)
-  // exponent lookup: value = mantissa * 2^(e - 136)
-  const scale = new Float32Array(256)
-  for (let e = 1; e < 256; e++) scale[e] = Math.pow(2, e - 136)
-  for (let y = 0; y < H; y++) {
-    const row = y * W * 2 * 4
-    for (let x = 0; x < W; x++) {
-      const m = row + x * 4, ex = row + (W + x) * 4
-      const f = scale[px[ex]]
-      const o = (y * W + x) * 4
-      data[o] = THREE.DataUtils.toHalfFloat(px[m] * f)
-      data[o + 1] = THREE.DataUtils.toHalfFloat(px[m + 1] * f)
-      data[o + 2] = THREE.DataUtils.toHalfFloat(px[m + 2] * f)
-      data[o + 3] = one
-    }
-  }
-  const texture = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.HalfFloatType)
-  texture.flipY = true
-  texture.mapping = THREE.EquirectangularReflectionMapping
-  texture.minFilter = THREE.LinearFilter
-  texture.magFilter = THREE.LinearFilter
-  texture.generateMipmaps = false
-  texture.colorSpace = THREE.LinearSRGBColorSpace
-  texture.needsUpdate = true
-  return { texture, sunTheta: meta.sunTheta, sunPhi: meta.sunPhi }
-}
-
-export function loadHdri(key: string, renderer: THREE.WebGLRenderer): Promise<LoadedHdri> {
-  let p = cache.get(key)
-  if (!p) {
-    p = decodePackedHdr(key).then(({ texture, sunTheta, sunPhi }) => {
-      const pm = new THREE.PMREMGenerator(renderer)
-      const env = pm.fromEquirectangular(texture).texture
-      pm.dispose()
-      return { texture, env, sunTheta, sunPhi }
-    })
-    cache.set(key, p)
-  }
-  return p
-}
-
-/** unit vector toward the sun for a spec azimuth (deg, from +z toward +x) and elevation (deg) */
-export function sunVector(azimuthDeg: number, elevationDeg: number): THREE.Vector3 {
-  const az = THREE.MathUtils.degToRad(azimuthDeg), el = THREE.MathUtils.degToRad(elevationDeg)
-  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize()
-}
-
-/** rotation (about Y) for scene.environmentRotation/backgroundRotation so the HDRI sun appears at `azimuthDeg` */
-export function envRotationFor(h: LoadedHdri, azimuthDeg: number): number {
-  const want = sunVector(azimuthDeg, 0)
-  const thetaWant = Math.atan2(want.z, want.x)
-  return thetaWant - h.sunTheta
-}
-
-// ---------------------------------------------------------------------------------------------
-// Continuous time of day: a summer sun arc plus lighting keyframes by sun elevation.
-
-/** sunrise / sunset hours and the noon elevation of the arc */
-export const DAY_START = 5.75, DAY_END = 20.75, NOON_ELEVATION = 64
-/** hours the time-of-day control spans */
 export const HOUR_MIN = 5, HOUR_MAX = 22.5
+// Midnight PDT. Slider hours are local civil time, independent of the browser's timezone.
+const SITE_DATE = Date.parse('2026-09-20T00:00:00-07:00')
+const WGS84 = Ellipsoid.WGS84
+const { degToRad, radToDeg, smoothstep } = THREE.MathUtils
+const siteOrigin = new Geodetic(degToRad(-118.53), degToRad(34.045), 60).toECEF()
+const eastUpSouth = WGS84.getEastNorthUpFrame(siteOrigin).multiply(
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0)),
+)
+const ecefToLocal = eastUpSouth.clone().invert()
+const dateAt = (hour: number) => SITE_DATE + hour * 3600000
 
-const azArc = (t: number) => 110 - 220 * t // east (+110°) → south (0°) → west (−110°)
-const tOf = (hour: number) => (hour - DAY_START) / (DAY_END - DAY_START)
-
-/** hour (afternoon branch unless `morning`) at which the sun stands at `elevation` degrees */
-export function hourForElevation(elevation: number, morning = false): number {
-  const e = Math.max(-NOON_ELEVATION, Math.min(NOON_ELEVATION, elevation))
-  if (e < 0) return DAY_END + (-e / NOON_ELEVATION) * 2.2 // after sunset: ~2 h to deep night
-  const t = Math.asin(e / NOON_ELEVATION) / Math.PI
-  return DAY_START + (morning ? t : 1 - t) * (DAY_END - DAY_START)
+export function solarDirection(hour: number, result?: THREE.Vector3): THREE.Vector3 {
+  return getSunDirectionECEF(dateAt(hour), result, siteOrigin)
 }
 
-/**
- * Sun azimuth / elevation (degrees) at an hour. The arc is turned so the home's art-directed golden-hour light
- * (`goldenAz` at `goldenEl`) happens on the afternoon branch, which keeps each home's hero lighting.
- */
-export function sunAt(hour: number, goldenAz: number, goldenEl: number): { az: number; el: number } {
-  const t = tOf(hour)
-  const el = t >= 0 && t <= 1 ? NOON_ELEVATION * Math.sin(Math.PI * t) : -Math.min(30, Math.abs(t < 0 ? t : t - 1) * (DAY_END - DAY_START) * (NOON_ELEVATION / 4.5))
-  const tg = tOf(hourForElevation(goldenEl))
-  return { az: azArc(t) + (goldenAz - azArc(tg)), el }
+export function solarElevation(hour: number): number {
+  return radToDeg(Math.asin(solarDirection(hour).transformDirection(ecefToLocal).y))
 }
 
-export interface Look { hdri: string; sun: THREE.Color; sunIntensity: number; env: number; bg: number; exposure: number; fog: THREE.Color; lights: number; night: boolean }
+const afternoonHours = new Map<number, number>()
 
-// keyframes by sun elevation, high sun first (the golden row reproduces the original golden-hour preset)
-const KEYS: { el: number; sun: string; si: number; env: number; bg: number; exp: number; fog: string; lights: number }[] = [
-  { el: 64, sun: '#fff6ec', si: 6.2, env: 0.85, bg: 1.0, exp: 0.78, fog: '#c9d6e2', lights: 0 },
-  { el: 35, sun: '#fff1df', si: 6.4, env: 0.8, bg: 1.0, exp: 0.82, fog: '#c9d6e2', lights: 0 },
-  { el: 14, sun: '#ffbe85', si: 6.5, env: 0.55, bg: 0.85, exp: 1.0, fog: '#cfd6dc', lights: 0.15 },
-  { el: 5, sun: '#ffa070', si: 3.0, env: 0.62, bg: 0.92, exp: 1.12, fog: '#bfaea9', lights: 0.5 },
-  { el: 0.5, sun: '#ff8b5e', si: 0.9, env: 0.9, bg: 1.0, exp: 1.25, fog: '#8f8aa0', lights: 0.8 },
-  { el: -5, sun: '#9fb4ff', si: 0.32, env: 0.3, bg: 0.32, exp: 1.42, fog: '#3c3f55', lights: 1 },
-  { el: -14, sun: '#9fb4ff', si: 0.22, env: 0.08, bg: 0.07, exp: 1.6, fog: '#14161f', lights: 1 },
-]
-const ca = new THREE.Color(), cb = new THREE.Color()
+/** Find the afternoon hour used by the presets. */
+export function hourForElevation(elevation: number): number {
+  const cached = afternoonHours.get(elevation)
+  if (cached !== undefined) return cached
+  let lo = 13, hi = HOUR_MAX
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2
+    if (solarElevation(mid) > elevation) lo = mid
+    else hi = mid
+  }
+  const hour = (lo + hi) / 2
+  afternoonHours.set(elevation, hour)
+  return hour
+}
 
-/** lighting for a sun elevation, interpolated between the keyframes */
-export function lookFor(el: number): Look {
-  let i = 0
-  while (i < KEYS.length - 2 && el < KEYS[i + 1].el) i++
-  const A = KEYS[i], B = KEYS[i + 1]
-  const t = Math.max(0, Math.min(1, (A.el - el) / (A.el - B.el)))
-  const mix = (a: number, b: number) => a + (b - a) * t
+export function hourForSky(sky: TimeKey, goldenElevation: number): number {
+  if (sky === 'day') return 12.5
+  if (sky === 'evening' || sky === 'dusk') return hourForElevation(2)
+  if (sky === 'night') return hourForElevation(-12)
+  return hourForElevation(goldenElevation)
+}
+
+/** Each lot has its own yaw. Its authored axes retain the spec's +Z-toward-+X golden sun azimuth. */
+export function siteFrame(goldenAzimuth: number, goldenElevation: number): THREE.Matrix4 {
+  const reference = solarDirection(hourForElevation(goldenElevation)).transformDirection(ecefToLocal)
+  const yaw = Math.atan2(reference.x, reference.z) - degToRad(goldenAzimuth)
+  return eastUpSouth.clone().multiply(new THREE.Matrix4().makeRotationY(yaw))
+}
+
+export function lookFor(elevation: number): { exposure: number; lights: number; night: boolean } {
   return {
-    hdri: el > 3 ? 'day' : 'dusk',
-    sun: new THREE.Color().copy(ca.set(A.sun)).lerp(cb.set(B.sun), t),
-    sunIntensity: mix(A.si, B.si), env: mix(A.env, B.env), bg: mix(A.bg, B.bg), exposure: mix(A.exp, B.exp),
-    fog: new THREE.Color().copy(ca.set(A.fog)).lerp(cb.set(B.fog), t),
-    lights: mix(A.lights, B.lights), night: el < -3,
+    exposure: THREE.MathUtils.lerp(3.15, 1.25, smoothstep(elevation, -6, 35)),
+    lights: 1 - smoothstep(elevation, -4, 12),
+    night: elevation < -3,
   }
 }
 
 /** "6:45 PM" */
 export function formatHour(hour: number): string {
-  const h = ((Math.floor(hour) % 24) + 24) % 24, m = Math.round((hour - Math.floor(hour)) * 60) % 60
+  const minutes = Math.round(hour * 60), h = Math.floor(minutes / 60), m = minutes % 60
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+function makeSky(sun: boolean): SkyMaterial {
+  const material = new SkyMaterial({
+    sun, moon: false, sunAngularRadius: AtmosphereParameters.DEFAULT.sunAngularRadius,
+    groundAlbedo: new THREE.Color(0.12, 0.111, 0.09),
+  })
+  // Bruneton models scattered sunlight. Add a faint moonless background for airglow after twilight.
+  material.uniforms.airglow = new THREE.Uniform(0)
+  material.fragmentShader = 'uniform highp float airglow;\n' + material.fragmentShader.replace(
+    '  outputColor.a = 1.0;',
+    `  if (airglow > 0.0) {
+    float horizon = 1.0 - abs(dot(normalize(vCameraPosition), rayDirection));
+    outputColor.rgb += vec3(0.003, 0.005, 0.009) * airglow * (0.45 + 0.55 * horizon * horizon);
+  }
+  outputColor.a = 1.0;`,
+  )
+  return material
+}
+
+export class Atmosphere {
+  readonly sunDirection = new THREE.Vector3()
+  readonly sunIrradiance = new THREE.Color(0)
+  private readonly frame = new THREE.Matrix4()
+  private readonly inverseFrame = new THREE.Matrix4()
+  private readonly skyDirection = new THREE.Vector3()
+  private readonly sky = makeSky(true)
+  private readonly ambientSky = makeSky(false)
+  private readonly starMaterial = new StarsMaterial({ pointSize: 1.35, transparent: true, blending: THREE.AdditiveBlending })
+  private readonly skyGeometry = new THREE.PlaneGeometry(2, 2)
+  private readonly skyMesh = new THREE.Mesh(this.skyGeometry, this.sky)
+  private readonly captureScene = new THREE.Scene()
+  private readonly skyCube: THREE.WebGLCubeRenderTarget
+  private readonly cubeCamera: THREE.CubeCamera
+  private readonly pmrem: THREE.PMREMGenerator
+  private environment: ReturnType<THREE.PMREMGenerator['fromCubemap']> | null = null
+  private textures: PrecomputedTextures | null = null
+  private stars: THREE.Points | null = null
+  private disposed = false
+  readonly ready: Promise<void>
+
+  constructor(
+    private readonly renderer: THREE.WebGLRenderer,
+    private readonly scene: THREE.Scene,
+    private readonly aerial: AerialPerspectiveEffect | null,
+    probeSize: number,
+  ) {
+    this.skyMesh.name = 'atmosphere'
+    this.skyMesh.renderOrder = SKY_RENDER_ORDER
+    this.skyMesh.frustumCulled = false
+    this.skyMesh.visible = false
+    scene.add(this.skyMesh)
+
+    const capture = new THREE.Mesh(this.skyGeometry, this.ambientSky)
+    capture.frustumCulled = false
+    this.captureScene.add(capture)
+    this.skyCube = new THREE.WebGLCubeRenderTarget(probeSize, {
+      type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false,
+    })
+    this.cubeCamera = new THREE.CubeCamera(0.1, 100, this.skyCube)
+    this.pmrem = new THREE.PMREMGenerator(renderer)
+    this.starMaterial.depthWrite = false
+    this.ready = this.load()
+  }
+
+  private async load(): Promise<void> {
+    const base = assetUrl('atmosphere')
+    // The combined Bruneton tables ship with the app so low-power devices skip the multi-order GPU precompute.
+    const starsRequest = fetch(`${base}/stars.bin`).then((response) => {
+      if (!response.ok) throw new Error(`Star catalog: ${response.status}`)
+      return response.arrayBuffer()
+    }).catch((error) => { console.warn('Star catalog unavailable', error); return null })
+    const textures = await new PrecomputedTexturesLoader({ format: 'binary', higherOrderScattering: false }).loadAsync(base)
+    if (this.disposed) {
+      for (const texture of Object.values(textures)) texture?.dispose()
+      return
+    }
+    this.textures = textures
+    Object.assign(this.sky, textures)
+    Object.assign(this.ambientSky, textures)
+    if (this.aerial) Object.assign(this.aerial, textures)
+    const stars = await starsRequest
+    if (!stars || this.disposed) return
+    Object.assign(this.starMaterial, textures)
+    this.stars = new THREE.Points(new StarsGeometry(stars), this.starMaterial)
+    this.stars.name = 'stars'
+    this.stars.matrixAutoUpdate = false
+    this.stars.frustumCulled = false
+    this.stars.renderOrder = SKY_RENDER_ORDER + 1
+    this.stars.visible = false
+    this.scene.add(this.stars)
+  }
+
+  setSite(goldenAzimuth: number, goldenElevation: number): void {
+    this.frame.copy(siteFrame(goldenAzimuth, goldenElevation))
+    this.inverseFrame.copy(this.frame).invert().setPosition(0, 0, 0)
+    for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial]) {
+      material?.worldToECEFMatrix.copy(this.frame)
+    }
+  }
+
+  setHour(hour: number): number {
+    const date = dateAt(hour)
+    solarDirection(hour, this.skyDirection)
+    this.sunDirection.copy(this.skyDirection).transformDirection(this.inverseFrame)
+    const elevation = radToDeg(Math.asin(this.sunDirection.y))
+    for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial]) {
+      material?.sunDirection.copy(this.skyDirection)
+    }
+    const airglow = 1 - smoothstep(elevation, -8, -3)
+    this.sky.uniforms.airglow.value = this.ambientSky.uniforms.airglow.value = airglow
+    if (this.textures) {
+      getSunLightColor(this.textures.transmittanceTexture, siteOrigin, this.skyDirection, this.sunIrradiance)
+      // Scene-linear conversion used for both the directional light and the ocean BRDF.
+      this.sunIrradiance.multiplyScalar(3.1 * smoothstep(elevation, -0.5, 0.2))
+      this.skyMesh.visible = true
+    }
+    if (this.stars) {
+      this.starMaterial.intensity = 1.65 * (1 - smoothstep(elevation, -15, -6))
+      this.stars.visible = this.starMaterial.intensity > 0
+      if (this.stars.visible) {
+        getECIToECEFRotationMatrix(date, this.stars.matrix).premultiply(this.inverseFrame)
+        this.stars.matrixWorldNeedsUpdate = true
+      }
+    }
+    return elevation
+  }
+
+  /** Sun disk excluded from the probe since direct irradiance is evaluated by the directional light. */
+  captureEnvironment(): void {
+    if (!this.textures || this.disposed) return
+    this.cubeCamera.update(this.renderer, this.captureScene)
+    this.environment = this.pmrem.fromCubemap(this.skyCube.texture, this.environment)
+    this.scene.environment = this.environment.texture
+    this.scene.environmentIntensity = 2.1
+  }
+
+  get reflection(): THREE.CubeTexture { return this.skyCube.texture }
+
+  dispose(): void {
+    this.disposed = true
+    this.skyMesh.removeFromParent()
+    this.stars?.removeFromParent()
+    this.stars?.geometry.dispose()
+    this.starMaterial.dispose()
+    this.skyGeometry.dispose()
+    this.sky.dispose()
+    this.ambientSky.dispose()
+    this.pmrem.dispose()
+    this.environment?.dispose()
+    this.skyCube.dispose()
+    if (this.textures) for (const texture of Object.values(this.textures)) texture?.dispose()
+  }
 }

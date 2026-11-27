@@ -1,5 +1,5 @@
-import type { Finishes, HomeSpec, SiteSpec } from '../model/spec'
-import { HOUR_MAX, HOUR_MIN } from '../engine/sky'
+import type { Finishes, HomeSpec } from '../model/spec'
+import { HOUR_MAX, HOUR_MIN, hourForSky } from '../engine/sky'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
 
 export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro'
@@ -10,14 +10,6 @@ export interface AppState {
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
   viewId: string | null
-}
-
-/** the hour a named sky maps to — a home without a share code opens at this hour */
-export function hourForSky(sky: SiteSpec['sky']): number {
-  if (sky === 'day') return 12.5
-  if (sky === 'night') return 21.6
-  if (sky === 'dusk' || sky === 'evening') return 20.6
-  return 19.7 // golden
 }
 
 // option lists in a fixed order: the share code stores indices into these
@@ -65,10 +57,8 @@ function decodeHour(field: string, home: HomeSpec): number {
     const steps = parseInt(field.slice(1), 36)
     if (Number.isFinite(steps)) return Math.min(HOUR_MAX, Math.max(HOUR_MIN, steps / 12))
   }
-  if (field === 'day') return 12.5
-  if (field === 'dusk') return 20.6
-  if (field === 'night') return 21.6
-  return field === '' ? hourForSky(home.site.sky) : 19.7 // 'golden' and anything unrecognized
+  const sky = field === 'day' || field === 'dusk' || field === 'night' ? field : field ? 'golden' : home.site.sky
+  return hourForSky(sky, home.site.sunElevation)
 }
 
 export function finishLabel(k: keyof Finishes, v: string): string {

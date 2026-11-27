@@ -60,7 +60,8 @@ export class RoomProbes {
     r.shadowMap.autoUpdate = false
     r.shadowMap.needsUpdate = false
     for (let i = 0; i < budget && this.queue.length; i++) {
-      const room = this.queue.shift()!
+      const first = this.queue.findIndex((room) => RoomProbes.key(room) === this.current)
+      const [room] = this.queue.splice(Math.max(0, first), 1)
       this.cam.position.set(room.center[0], room.floorY + 1.45, room.center[1])
       this.cam.update(r, scene)
       const key = RoomProbes.key(room)

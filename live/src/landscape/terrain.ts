@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { GradeArea, PathSpec, PlantBed, SiteSpec, V2 } from '../model/spec'
 import { pbr, type MaterialLibrary } from '../engine/materials'
 import { mulberry, pointInPoly, signedArea } from '../builder/geo'
+import { OceanMaterial } from './ocean'
 
 // ---------------------------------------------------------------------------------------------
 // ground height: smooth mounds + gentle long-wavelength undulation
@@ -137,6 +138,7 @@ export interface TerrainResult {
   ground: GroundFn
   /** walkable terrain mesh (near) */
   mesh: THREE.Mesh
+  ocean: OceanMaterial | null
   /** returns true where lawn grass may grow */
   lawnAt: (x: number, z: number) => boolean
 }
@@ -167,14 +169,26 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
   const farMesh = new THREE.Mesh(far, lawn)
   farMesh.receiveShadow = false
   group.add(farMesh)
-  // the Pacific on the downhill horizon: a calm, slightly glossy plane the fog fades into the sky
+  // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
+  let ocean: OceanMaterial | null = null
   if (site.ocean && site.slope) {
     const a = THREE.MathUtils.degToRad(site.slope.toward)
     // the shoreline: first point downhill where the hillside reaches sea level
     let shore = 40
     while (shore < 2000 && ground(Math.sin(a) * shore, Math.cos(a) * shore) > oceanLevel(site) + 0.3) shore += 5
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 6000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#28485a', roughness: 0.16, metalness: 0, envMapIntensity: 1.15 }))
-    sea.position.set(Math.sin(a) * (shore - 15 + 3000), oceanLevel(site), Math.cos(a) * (shore - 15 + 3000))
+    const offshore = 38000
+    const geometry = new THREE.PlaneGeometry(2 * offshore, offshore, 48, 24).rotateX(-Math.PI / 2)
+    const positions = geometry.getAttribute('position')
+    for (let i = 0; i < positions.count; i++) {
+      const u = positions.getX(i) / offshore, v = positions.getZ(i) / offshore + 0.5
+      const x = Math.sign(u) * u * u * offshore
+      const z = v * v * offshore
+      positions.setXYZ(i, x, -(x * x + z * z) / (2 * 6360000), z)
+    }
+    geometry.computeVertexNormals()
+    ocean = new OceanMaterial()
+    const sea = new THREE.Mesh(geometry, ocean)
+    sea.position.set(Math.sin(a) * (shore - 15), oceanLevel(site), Math.cos(a) * (shore - 15))
     sea.rotation.y = a
     sea.name = 'ocean'
     sea.receiveShadow = false
@@ -202,7 +216,7 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
     for (const p of paths) if (nearPolyline(x, z, p.pts, p.width * 0.5 + 0.08)) return false
     return true
   }
-  return { group, ground, mesh, lawnAt }
+  return { group, ground, mesh, ocean, lawnAt }
 }
 
 function nearPolyline(x: number, z: number, pts: V2[], r: number): boolean {
