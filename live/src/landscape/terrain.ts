@@ -1,8 +1,11 @@
 import * as THREE from 'three'
-import type { GradeArea, PathSpec, PlantBed, SiteSpec, V2 } from '../model/spec'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { GradeArea, PathSpec, PlantBed, SiteSpec, V2, ViewSpec } from '../model/spec'
 import { pbr, type MaterialLibrary } from '../engine/materials'
 import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import { OceanMaterial } from './ocean'
+import { coastalHeight, makeCoast } from './coastalSite'
+import { buildNeighbours } from './siteContext'
 import { coastalGround, colorPhotoGround, makeGroundMask, pathSides, segmentDistance } from './groundMaterial'
 import type { GroundContact } from './groundMaterial'
 
@@ -20,6 +23,7 @@ export type GroundFn = (x: number, z: number) => number
 
 export function makeGround(site: SiteSpec): GroundFn {
   const mounds = site.mounds ?? []
+  const coast = makeCoast(site), sea = oceanLevel(site)
   const grading = site.slope?.grading?.length ? site.slope.grading.map(prepGrade) : null
   return (x: number, z: number) => {
     let h = 0
@@ -36,7 +40,8 @@ export function makeGround(site: SiteSpec): GroundFn {
     const d = Math.hypot(x, z)
     const far = THREE.MathUtils.smoothstep(d, 22, 60)
     const natural = h + vnoise(x, z) * (0.12 + far * 0.9) + hillside(site, x, z)
-    return grading ? graded(grading, natural, x, z) : natural
+    const shaped = grading ? graded(grading, natural, x, z) : natural
+    return coast ? coastalHeight(coast, x, z, shaped, sea) : shaped
   }
 }
 
@@ -117,46 +122,45 @@ export interface TerrainResult {
   /** walkable terrain mesh (near) */
   mesh: THREE.Mesh
   ocean: OceanMaterial | null
-  /** returns true where lawn grass may grow */
-  lawnAt: (x: number, z: number) => boolean
+  /** Lawn cover from zero on wild ground to one on maintained turf. */
+  lawnAt: (x: number, z: number) => number
   dispose: () => void
 }
 
-export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false, contacts: GroundContact[] = []): TerrainResult {
+export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false, contacts: GroundContact[] = [], views: readonly ViewSpec[] = []): TerrainResult {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
-  const g = adaptiveGrid(size / 2, 24, 0.5, ground, compact ? 2.9 : 2)
-  const mask = site.climate === 'palisades' ? makeGroundMask(site, excl, contacts) : null
-  const lawn = mask ? coastalGround(site.ground, mask, compact) : lawnMaterial(site.ground)
+  const coast = makeCoast(site)
+  const g = adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
+  const mask = site.climate === 'palisades' ? makeGroundMask(site, excl, contacts, views) : null
+  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site)) : lawnMaterial(site.ground)
   if (mask) colorPhotoGround(g, site.ground, mask)
   const mesh = new THREE.Mesh(g, lawn)
   mesh.receiveShadow = true
   mesh.name = 'terrain'
-  group.add(mesh)
-  // far ground out to the horizon (under fog)
-  // rings packed towards the house (r ∝ u^2.5) so a hillside keeps its shape out to where it meets the sea
-  const r0 = size * 0.48, r1 = 3000
-  const far = new THREE.RingGeometry(r0, r1, 64, site.slope ? 24 : 4)
-  far.rotateX(-Math.PI / 2)
-  const fp = far.getAttribute('position'), fu = far.getAttribute('uv')
-  for (let i = 0; i < fp.count; i++) {
-    let x = fp.getX(i), z = fp.getZ(i)
-    if (site.slope) { const r = Math.hypot(x, z), k = (r0 + (r1 - r0) * Math.max(0, (r - r0) / (r1 - r0)) ** 2.5) / r; x *= k; z *= k; fp.setX(i, x); fp.setZ(i, z) }
-    fp.setY(i, ground(x, z) - 0.02); fu.setXY(i, x, -z)
-  }
-  far.computeVertexNormals()
+  const far = coast ? joinOuterTerrain(g, ground) : farTerrain(size * 0.48, ground, !!site.slope)
   if (mask) colorPhotoGround(far, site.ground, mask)
   const farMesh = new THREE.Mesh(far, lawn)
-  farMesh.receiveShadow = false
-  group.add(farMesh)
+  farMesh.name = 'coastal slopes and ridges'
+  const mergedTerrain = compact && coast ? mergeGeometries([g, far]) : null
+  if (mergedTerrain) {
+    const surface = new THREE.Mesh(mergedTerrain, lawn)
+    surface.name = 'coastal terrain'
+    surface.receiveShadow = true
+    far.dispose()
+    group.add(surface)
+  } else group.add(mesh, farMesh)
+  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact) : null
+  if (neighbours) group.add(neighbours.group)
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
   let ocean: OceanMaterial | null = null
   if (site.ocean && site.slope) {
     const a = THREE.MathUtils.degToRad(site.slope.toward)
-    // the shoreline: first point downhill where the hillside reaches sea level
-    let shore = 40
-    while (shore < 2000 && ground(Math.sin(a) * shore, Math.cos(a) * shore) > oceanLevel(site) + 0.3) shore += 5
+    let shore = coast ? coast.shoreBase - 38 : 25
+    if (!coast) {
+      while (shore < 1985 && ground(Math.sin(a) * (shore + 15), Math.cos(a) * (shore + 15)) > oceanLevel(site) + 0.3) shore += 5
+    }
     const offshore = 38000
     const geometry = new THREE.PlaneGeometry(2 * offshore, offshore, 48, 24).rotateX(-Math.PI / 2)
     const positions = geometry.getAttribute('position')
@@ -167,9 +171,9 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
       positions.setXYZ(i, x, -(x * x + z * z) / (2 * 6360000), z)
     }
     geometry.computeVertexNormals()
-    ocean = new OceanMaterial()
+    ocean = new OceanMaterial(coast, shore)
     const sea = new THREE.Mesh(geometry, ocean)
-    sea.position.set(Math.sin(a) * (shore - 15), oceanLevel(site), Math.cos(a) * (shore - 15))
+    sea.position.set(Math.sin(a) * shore, oceanLevel(site), Math.cos(a) * shore)
     sea.rotation.y = a
     sea.name = 'ocean'
     sea.receiveShadow = false
@@ -183,8 +187,32 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
     pebbles: pbr('river_pebbles', { tile: 1.0 }),
     gravel: pbr('pebbles', { tile: 1.2 }),
   }
-  for (const b of site.beds ?? []) group.add(drapePolygon(b.poly, ground, bedMats[b.ground], 0.03))
-  for (const p of site.paths ?? []) group.add(buildPath(p, ground, lib, compact))
+  const surfaces = new Map<string, THREE.Mesh[]>()
+  const addSurface = (key: string, mesh: THREE.Mesh) => {
+    const bucket = surfaces.get(key) ?? []
+    bucket.push(mesh)
+    surfaces.set(key, bucket)
+  }
+  for (const bed of site.beds ?? []) {
+    const surface = drapePolygon(bed.poly, ground, bedMats[bed.ground], 0.03)
+    if (compact) addSurface(bed.ground, surface)
+    else group.add(surface)
+  }
+  for (const p of site.paths ?? []) {
+    const path = buildPath(p, ground, lib, compact)
+    if (compact && p.kind === 'gravel') addSurface('gravel paths', path)
+    else group.add(path)
+  }
+  for (const [key, pieces] of surfaces) {
+    const merged = pieces.length > 1 ? mergeGeometries(pieces.map((path) => path.geometry)) : null
+    if (!merged) { group.add(...pieces); continue }
+    const [first, ...rest] = pieces
+    for (const piece of pieces) piece.geometry.dispose()
+    for (const piece of rest) piece.userData.pathMaterial?.dispose()
+    first.geometry = merged
+    first.name = key
+    group.add(first)
+  }
 
   const beds = (site.beds ?? []).map((b) => b.poly)
   const stepping = (site.paths ?? []).filter((p) => p.kind === 'stepping')
@@ -193,18 +221,21 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
     return [...left, ...right.reverse()]
   })
   const lawnAt = (x: number, z: number) => {
-    // On low, the texture carries turf beyond the central ground-cover budget.
-    if (compact && mask && Math.hypot(x, z) > 25) return false
-    if (mask && (mask.sample(x, z, 0) < 0.49 || mask.sample(x, z, 1) > 0.20 || mask.sample(x, z, 2) > 0.20)) return false
-    for (const poly of excl) if (pointInPoly(x, z, poly)) return false
-    for (const poly of beds) if (pointInPoly(x, z, poly)) return false
-    for (const poly of site.noGrass ?? []) if (pointInPoly(x, z, poly)) return false
-    for (const poly of paved) if (pointInPoly(x, z, poly)) return false
-    for (const p of stepping) if (nearPolyline(x, z, p.pts, p.width * 0.5 + 0.08)) return false
-    return true
+    for (const poly of excl) if (pointInPoly(x, z, poly)) return 0
+    for (const poly of beds) if (pointInPoly(x, z, poly)) return 0
+    for (const poly of site.noGrass ?? []) if (pointInPoly(x, z, poly)) return 0
+    for (const poly of paved) if (pointInPoly(x, z, poly)) return 0
+    for (const p of stepping) if (nearPolyline(x, z, p.pts, p.width * 0.5 + 0.08)) return 0
+    if (!mask) return 1
+    const dx = ground(x + 0.3, z) - ground(x - 0.3, z)
+    const dz = ground(x, z + 0.3) - ground(x, z - 0.3)
+    const slope = Math.hypot(dx, dz) / 0.6
+    return mask.turfAt(x, z) * (1 - THREE.MathUtils.smoothstep(slope, 0.36, 0.83))
   }
   const dispose = () => {
+    if (mergedTerrain) g.dispose()
     mask?.map.dispose()
+    neighbours?.dispose()
     ocean?.dispose()
     lawn.dispose()
     for (const mat of Object.values(bedMats)) mat.dispose()
@@ -257,7 +288,7 @@ export function drapePolygon(poly: V2[], ground: GroundFn, mat: THREE.Material, 
 // side faces are part of the paved surface's mesh, with their own vertex tint.
 function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean): THREE.Mesh {
   const isGravel = p.kind === 'gravel'
-  const mat = isGravel ? pbr('gravel_light', { tile: 1.4 }) : (p.kind === 'pavers' ? lib.m.pavers : lib.m.concrete).clone()
+  const mat = isGravel ? pbr('gravel_light', { tile: 0.55, color: '#c3af91', normalScale: 0.86, roughness: 0.95 }) : (p.kind === 'pavers' ? lib.m.pavers : lib.m.concrete).clone()
   mat.vertexColors = true
   const half = p.width * 0.5
   const lip = Math.min(0.095, half * 0.24)
@@ -272,12 +303,12 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
     return i
   }
   let distance = 0
-  const stride = columns.length + 2
+  const stride = columns.length + (isGravel ? 0 : 2)
   const lift = p.kind === 'drive' ? 0.052 : 0.06
   for (let k = 1; k < p.pts.length; k++) {
     const a = p.pts[k - 1], b = p.pts[k]
     const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const rows = Math.max(1, Math.ceil(len / (compact ? 0.86 : 0.46)))
+    const rows = Math.max(1, Math.ceil(len / (isGravel ? 0.49 : compact ? 0.86 : 0.46)))
     for (let i = k === 1 ? 0 : 1; i <= rows; i++) {
       const t = i / rows, s = distance + t * len
       const x = THREE.MathUtils.lerp(a[0], b[0], t), z = THREE.MathUtils.lerp(a[1], b[1], t)
@@ -287,12 +318,14 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
         const px = x + nx * w, pz = z + nz * w
         return add(px, ground(px, pz) + lift, pz, shade, w, s)
       }
-      const row = point(-half, -0.085, 0.56)
+      const row = positions.length / 3
+      if (!isGravel) point(-half, -0.085, 0.56)
       for (const [j, w] of columns.entries()) {
         const edge = j === 0 || j === columns.length - 1
-        point(w, isGravel ? 0.027 : edge ? lift - 0.015 : lift, isGravel ? (edge ? 0.74 : 1) : (edge ? 0.77 : 1))
+        if (isGravel) point(w, edge ? 0.004 : p.width > 3 ? 0.029 : 0.022, edge ? 0.76 : 1)
+        else point(w, edge ? lift - 0.015 : lift, edge ? 0.77 : 1)
       }
-      point(half, -0.085, 0.56)
+      if (!isGravel) point(half, -0.085, 0.56)
       if (row === 0) continue
       for (let j = 0; j < stride - 1; j++) {
         const r = row + j, q = r - stride
@@ -316,7 +349,7 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
       else index.push(a, b, a + 1, b, b + 1, a + 1)
     }
   }
-  if (positions.length > 0) {
+  if (!isGravel && positions.length > 0) {
     capEnd(positions.length / 3 - stride, false)
     capEnd(0, true)
   }
@@ -406,6 +439,74 @@ function mergeUV(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
   out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   return out
+}
+
+/** Start at the exact square boundary, then decimate the perimeter away from the house. */
+function joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn): THREE.BufferGeometry {
+  const near = inner.getAttribute('position'), n = Math.round(Math.sqrt(near.count))
+  const positions: number[] = [], uv: number[] = [], indices: number[] = []
+  const at = (i: number, j: number) => [near.getX(j * n + i), near.getZ(j * n + i)] as V2
+  const perimeter: V2[] = []
+  for (let i = 0; i < n - 1; i++) perimeter.push(at(i, 0))
+  for (let i = 0; i < n - 1; i++) perimeter.push(at(n - 1, i))
+  for (let i = n - 1; i > 0; i--) perimeter.push(at(i, n - 1))
+  for (let i = n - 1; i > 0; i--) perimeter.push(at(0, i))
+  const innerRadius = near.getX(n - 1)
+  const add = (x: number, z: number) => {
+    const i = positions.length / 3
+    positions.push(x, ground(x, z), z)
+    uv.push(x, -z)
+    return i
+  }
+  perimeter.forEach(([x, z]) => add(x, z))
+  const keep = perimeter.flatMap((_, i) => ((i % (n - 1)) % 5 === 0 ? [i] : []))
+  let previous: number[] = []
+  for (const radius of [81, 89, 99, 110, 124, 143, 170, 206, 258, 335, 450, 620, 880, 1220, 1720, 2400, 3300]) {
+    const ring = keep.map((i) => add(perimeter[i][0] * radius / innerRadius, perimeter[i][1] * radius / innerRadius))
+    for (let j = 0; j < ring.length; j++) {
+      const next = (j + 1) % ring.length
+      if (!previous.length) {
+        const end = keep[next] || perimeter.length
+        for (let k = keep[j]; k < end; k++) indices.push(k, (k + 1) % perimeter.length, ring[j])
+        indices.push(end % perimeter.length, ring[next], ring[j])
+      } else indices.push(previous[j], previous[next], ring[j], previous[next], ring[next], ring[j])
+    }
+    previous = ring
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.computeVertexNormals()
+  const normals = geometry.getAttribute('normal'), nearNormals = inner.getAttribute('normal')
+  const writeNormal = (i: number, j: number, k: number) => {
+    const v = j * n + i
+    normals.setXYZ(k, nearNormals.getX(v), nearNormals.getY(v), nearNormals.getZ(v))
+  }
+  for (let i = 0; i < n - 1; i++) {
+    writeNormal(i, 0, i)
+    writeNormal(n - 1, i, i + n - 1)
+    writeNormal(n - 1 - i, n - 1, i + 2 * (n - 1))
+    writeNormal(0, n - 1 - i, i + 3 * (n - 1))
+  }
+  return geometry
+}
+
+function farTerrain(r0: number, ground: GroundFn, sloped: boolean): THREE.BufferGeometry {
+  const r1 = 3000
+  const far = new THREE.RingGeometry(r0, r1, 64, sloped ? 24 : 4).rotateX(-Math.PI / 2)
+  const p = far.getAttribute('position'), uv = far.getAttribute('uv')
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), z = p.getZ(i)
+    if (sloped) {
+      const r = Math.hypot(x, z), k = (r0 + (r1 - r0) * Math.max(0, (r - r0) / (r1 - r0)) ** 2.5) / r
+      x *= k; z *= k
+    }
+    p.setXYZ(i, x, ground(x, z) - 0.02, z)
+    uv.setXY(i, x, -z)
+  }
+  far.computeVertexNormals()
+  return far
 }
 
 /**

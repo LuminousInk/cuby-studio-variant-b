@@ -1,10 +1,12 @@
 import * as THREE from 'three'
-import type { SiteSpec, TreeSpec, V2 } from '../model/spec'
+import type { SiteSpec, TreeSpec, V2, ViewSpec } from '../model/spec'
 import { loadModelLod, modelLodKey, modelParts, variantNames } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
 import { createInstanceBatch, instanceGeometry, isInstanceBatch } from '../engine/instances'
 import { mulberry, pointInPoly } from '../builder/geo'
 import { oceanLevel } from './terrain'
+import { makeCoast, type Coast } from './coastalSite'
+import { instanceScrub } from './scrub'
 import type { GroundFn } from './terrain'
 import { segmentDistance } from './groundMaterial'
 import { makeGrassClump } from './grassClump'
@@ -43,7 +45,7 @@ export const PLANTS: Record<string, { keys: string[]; scale: number; variants?: 
 
 const baseSpecies = (sp: string) => sp.replace(/_lo$/, '')
 
-interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number }
+interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number; stretch?: [number, number, number] }
 
 interface ModelOptions {
   variants?: boolean
@@ -51,9 +53,11 @@ interface ModelOptions {
   radialNormals?: number
   grade?: { sat: number; gain: number; tint?: string }
   tree?: boolean
+  mirror?: boolean
+  clearFootprint?: boolean
 }
 
-async function instanceModel(key: string, place: Placement[], opts: ModelOptions, mobile?: MobileScatter): Promise<THREE.Group> {
+async function instanceModel(key: string, place: Placement[], opts: ModelOptions, mobile?: MobileScatter, clear: V2[][] = []): Promise<THREE.Group> {
   const quiverLOD = mobile?.low && key === 'quiver_tree'
   const treeLOD = mobile && opts.tree && opts.castShadow && modelLodKey(key, 50) !== modelLodKey(key, 15)
   const level = mobile ? (mobile.low && !treeLOD ? 15 : 50) : undefined
@@ -61,14 +65,27 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
     loadModelLod(key, level),
     quiverLOD ? loadModelLod(key, 5) : treeLOD ? loadModelLod(key, 15) : null,
   ])
-  const root = mobile && !lower && !opts.variants && !opts.radialNormals
+  const rockSet = key.startsWith('rock_moss_')
+  const root = mobile && !lower && !opts.variants && !opts.radialNormals && !rockSet
     ? batchByCluster(loaded.clone(true), () => key, { decodeAssets: true })
     : loaded
   const group = new THREE.Group()
   group.name = `scatter:${key}`
-  const names = opts.variants ? variantNames(root) : []
+  const names: string[] = opts.variants ? variantNames(root) : []
+  if (rockSet) {
+    root.traverse((node) => {
+      if (/^rock_moss_set_\d+_rock\d+$/.test(node.name)) names.push(node.name)
+    })
+    if (mobile?.low && names.length > 1) {
+      // One scan per palette entry keeps the phone batch to one draw per material.
+      names.splice(0, names.length, names[Math.floor(names.length * 0.6)])
+    }
+  }
   const buckets: { prefix?: string; list: Placement[] }[] = names.length ? names.map((n) => ({ prefix: n, list: [] as Placement[] })) : [{ list: place }]
-  if (names.length) place.forEach((p, i) => buckets[i % names.length].list.push(p))
+  if (names.length) place.forEach((p, i) => {
+    const offset = rockSet ? Math.floor((p.rot / (2 * Math.PI)) * names.length) : 0
+    buckets[(i + offset) % names.length].list.push(p)
+  })
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3(), e = new THREE.Euler()
   for (const b of buckets) {
     if (!b.list.length) continue
@@ -77,10 +94,18 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
     // variant nodes keep their original x offset inside the glb; recentre each variant on its own trunk
     const box = new THREE.Box3()
     for (const p of parts) { const gb = p.geometry.boundingBox ?? (p.geometry.computeBoundingBox(), p.geometry.boundingBox!); box.union(gb.clone().applyMatrix4(p.matrix)) }
+    if (box.isEmpty()) continue
+    if (opts.clearFootprint) {
+      const size = box.getSize(new THREE.Vector3())
+      // The complete scan must clear the wall, including an overhang introduced by tilt.
+      const reach = Math.hypot(size.x, size.z) * 0.5 + size.y * 0.18
+      b.list = b.list.filter((p) => !clear.some((poly) => nearPoly(p.x, p.z, poly, reach * p.scale + 0.13)))
+      if (!b.list.length) continue
+    }
     const centre = box.getCenter(new THREE.Vector3())
     const recentre = new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z)
     for (const [partIndex, p] of parts.entries()) {
-      let geo = p.geometry
+      let geo = opts.mirror ? mirroredRock(p.geometry) : p.geometry
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
       const pm = p.material as THREE.MeshStandardMaterial
       const mat = opts.grade ? gradedMaterial(pm, opts.grade) : p.material
@@ -93,7 +118,8 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       b.list.forEach((pl, i) => {
         e.set(pl.tilt ?? 0, pl.rot, 0)
         q.setFromEuler(e)
-        s.setScalar(pl.scale)
+        if (pl.stretch) s.fromArray(pl.stretch).multiplyScalar(pl.scale)
+        else s.setScalar(pl.scale)
         t.set(pl.x, pl.y, pl.z)
         m4.compose(t, q, s).multiply(recentre).multiply(p.matrix)
         im.setMatrixAt(i, m4)
@@ -118,6 +144,25 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
     }
   }
   return group
+}
+
+const reflectedRockGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
+function mirroredRock(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const cached = reflectedRockGeometry.get(source)
+  if (cached) return cached
+  // Reflect the scan and reverse its winding once. InstancedMesh requires positive scales.
+  const geometry = source.clone().scale(-1, 1, 1)
+  const indices = geometry.index ?? new THREE.Uint32BufferAttribute(
+    Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i), 1,
+  )
+  for (let i = 0; i < indices.count; i += 3) {
+    const second = indices.getX(i + 1)
+    indices.setX(i + 1, indices.getX(i + 2))
+    indices.setX(i + 2, second)
+  }
+  geometry.setIndex(indices)
+  reflectedRockGeometry.set(source, geometry)
+  return geometry
 }
 
 /** colour-graded clone of a model material (e.g. turn warm sandstone into grey granite) */
@@ -167,7 +212,7 @@ interface MobileScatter { renderer: THREE.WebGLRenderer; low: boolean }
 
 export interface VegetationOpts {
   ground: GroundFn
-  lawnAt: (x: number, z: number) => boolean
+  lawnAt: (x: number, z: number) => number | boolean
   /** areas that must stay clear (house footprint, platforms) */
   clear: V2[][]
   forestScale: number
@@ -178,12 +223,16 @@ export interface VegetationOpts {
   rng?: number
   /** exterior camera stations: forest trees keep a clear radius around them so no crown fills the frame */
   stations?: V2[]
+  exteriorViews?: readonly ViewSpec[]
 }
 
 export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promise<THREE.Group> {
   const group = new THREE.Group()
   group.name = 'vegetation'
   const rnd = mulberry(o.rng ?? 11)
+  const coast = makeCoast(site)
+  const compact = !!o.mobile?.low
+  let scrubParents: Placement[] = []
   const models = new Map<string, { key: string; placements: Placement[]; options: ModelOptions }>()
   const queueModel = (key: string, placements: Placement[], options: ModelOptions) => {
     if (!placements.length) return
@@ -228,18 +277,14 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       group.add(instanceSpecimenTrees(base, list, far ? 'forest' : lite ? 'mobile' : 'specimen', o.foliageMSAA, tintRng))
       continue
     }
+    if (base === 'chaparral' && far && coast) {
+      scrubParents = list
+      // The authored planting uses the same random sequence across the different scatter tiers.
+      for (const _ of list) { rnd(); rnd(); rnd() }
+      continue
+    }
     if (PROC_SPECIES[base]) {
       group.add(instanceProc(base, list, far ? 'far' : nearDetail, !far, o.foliageMSAA, rnd))
-      // The low tier keeps the existing forest batches on gravel lots; the terrain shader fills in the scrub color.
-      if (base === 'chaparral' && far && (!o.mobile?.low || site.ground === 'lawn')) {
-        const scrubRng = mulberry((o.rng ?? 11) + 1281)
-        const patches = scrubPatches(site, o, list, scrubRng)
-        if (patches.length) {
-          const scrub = instanceProc(base, patches, 'far', false, o.foliageMSAA, scrubRng)
-          scrub.name = 'proc:chaparral-patches'
-          group.add(scrub)
-        }
-      }
       continue
     }
     queueModel(sp, list, { variants: true, castShadow: !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true })
@@ -279,9 +324,13 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       rocks.forEach(([x, z], i) => {
         const k = keys[i % keys.length]
         const sc = (k.startsWith('rock_moss') ? 0.34 : 0.8) * (0.6 + rnd() * 0.6)
-        const l = byKey.get(k) ?? []; l.push({ x, y: o.ground(x, z) - 0.08 * sc * 3, z, rot: rnd() * Math.PI * 2, scale: sc, tilt: (rnd() - 0.5) * 0.25 }); byKey.set(k, l)
+        const placement = { x, y: o.ground(x, z) - 0.24 * sc, z, rot: rnd() * Math.PI * 2, scale: sc, tilt: (rnd() - 0.5) * 0.25 }
+        if (compact && k === 'stone') return // the gravel surface carries the smallest pebbles
+        const list = byKey.get(k) ?? []
+        list.push(placement)
+        byKey.set(k, list)
       })
-      for (const [k, list] of byKey) queueModel(k, list, { castShadow: true, grade: ROCK_GRADE })
+      for (const [k, list] of byKey) queueModel(k, list, { castShadow: true, grade: ROCK_GRADE, clearFootprint: true })
     }
   }
   // loose rock clusters on the lawn
@@ -293,17 +342,25 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       if (o.clear.some((poly) => nearPoly(x, z, poly, 0.35))) continue
       list.push({ x, y: o.ground(x, z) - 0.06, z, rot: rnd() * 6.28, scale: 0.35 + rnd() * 0.35 })
     }
-    queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE })
+    queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE, clearFootprint: true })
   }
-  if (site.climate === 'palisades' && site.slope && !o.mobile?.low) {
-    const { outcrops, boulders } = hillsideRocks(site, o)
-    queueModel('coastal_outcrop', outcrops, { castShadow: false })
-    queueModel('coastal_boulder', boulders, { castShadow: false })
+  if (coast) {
+    const { outcrops, boulders } = hillsideRocks(site, o, coast)
+    queueModel('coastal_outcrop', outcrops.filter((_, i) => compact || i % 2 === 0), { castShadow: !compact })
+    if (!compact) {
+      queueModel('coastal_outcrop', outcrops.filter((_, i) => i % 2 === 1), { castShadow: true, mirror: true })
+      queueModel('coastal_boulder', boulders, { castShadow: true })
+    }
+    const rubble = compact ? outcrops : [...outcrops, ...boulders]
+    const scrubRng = mulberry((o.rng ?? 11) + 1281)
+    const patches = scrubPatches(site, o, coast, [...scrubParents, ...rubble], scrubRng)
+    if (patches.length) group.add(instanceScrub(patches, o.foliageMSAA, compact, scrubRng))
+    if (rubble.length) group.add(rockContacts(o.ground, rubble))
   }
-  // one plant that fails to load (network, decoder) must not stop the rest of the planting
+  // One plant that fails to load must not stop the rest of the planting.
   if (o.mobile) batchProceduralPlants(group, o.mobile.renderer)
   const settled = await Promise.allSettled([...models.values()].map(({ key, placements, options }) =>
-    instanceModel(key, placements, options, o.mobile)))
+    instanceModel(key, placements, options, o.mobile, o.clear)))
   for (const r of settled) {
     if (r.status === 'fulfilled') group.add(r.value)
     else console.warn('planting: skipped a plant group', r.reason)
@@ -316,7 +373,7 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
   const variants = new Map<string, THREE.InstancedMesh[]>()
   group.traverse((o) => {
     const mesh = o as THREE.InstancedMesh
-    if (!mesh.isInstancedMesh) return
+    if (!mesh.isInstancedMesh || mesh.userData.ownsBatchGeometry) return
     const mat = mesh.material as THREE.Material
     const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}`
     const list = variants.get(key) ?? []
@@ -349,68 +406,123 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
   }
 }
 
-/** Expand the original scrub placements into irregular patches separated by open ground. */
-function hillsideRocks(site: SiteSpec, o: VegetationOpts) {
+function outsideGarden(site: SiteSpec, o: VegetationOpts, x: number, z: number, radius: number) {
+  if (Number(o.lawnAt(x, z)) > 0.08 || o.clear.some((p) => nearPoly(x, z, p, radius + 0.8))) return false
+  if (site.beds?.some((b) => nearPoly(x, z, b.poly, radius))) return false
+  return !site.paths?.some((p) => p.pts.some((b, i) =>
+    i > 0 && segmentDistance(x, z, p.pts[i - 1], b) < p.width * 0.5 + radius))
+}
+
+function hillsideRocks(site: SiteSpec, o: VegetationOpts, coast: Coast) {
   const outcrops: Placement[] = [], boulders: Placement[] = []
   const rnd = mulberry((o.rng ?? 11) + 3514)
-  const sea = site.ocean ? oceanLevel(site) : -Infinity
-  const safe = (x: number, z: number, radius: number) => {
-    const y = o.ground(x, z)
-    if (y < sea + 0.85 || o.lawnAt(x, z) || o.clear.some((p) => nearPoly(x, z, p, radius + 1))) return false
-    if (site.beds?.some((b) => nearPoly(x, z, b.poly, radius))) return false
-    return !site.paths?.some((p) => p.pts.some((b, i) =>
-      i > 0 && segmentDistance(x, z, p.pts[i - 1], b) < p.width * 0.5 + radius))
+  const sea = oceanLevel(site)
+  const eyes = (o.exteriorViews ?? []).flatMap(({ pos, target, fov }) => [1, 1.37].map((pullback) => {
+    const aim = new THREE.Vector3(...target)
+    const eye = new THREE.PerspectiveCamera(pullback > 1 ? 66 : fov ?? 50, pullback > 1 ? 0.59 : 1.7, 0.05, 300)
+    eye.position.set(...pos).sub(aim).multiplyScalar(pullback).add(aim)
+    eye.lookAt(aim)
+    eye.updateMatrixWorld()
+    return eye
+  }))
+  const projected = new THREE.Vector3()
+  const safe = (x: number, y: number, z: number, radius: number) => {
+    if (y < sea + 3.5 || !outsideGarden(site, o, x, z, radius)) return false
+    return !eyes.some((eye) => {
+      if (Math.hypot(x - eye.position.x, z - eye.position.z) < 25 + radius) return true
+      projected.set(x, y, z).project(eye)
+      return projected.z > -1 && projected.z < 1 && Math.abs(projected.x) < 1.14 &&
+        projected.y < -0.22 && projected.y > -1.13
+    })
   }
-  for (let i = 0; i < 52; i++) {
-    const a = i * 2.39996 + rnd() * 0.32
-    const r = 24 + rnd() ** 1.35 * 41
-    const x = Math.cos(a) * r, z = Math.sin(a) * r
-    const dx = (o.ground(x + 1, z) - o.ground(x - 1, z)) * 0.5
-    const dz = (o.ground(x, z + 1) - o.ground(x, z - 1)) * 0.5
-    const slope = Math.hypot(dx, dz)
-    if (slope < 0.13 || !safe(x, z, 2.4)) continue
-    const y = o.ground(x, z)
-    if (slope > 0.24 && rnd() < 0.63 && outcrops.length < 11) {
-      const scale = 0.68 + rnd() * 0.8
-      // Set the scan into the bank with its broad face oriented downhill.
-      outcrops.push({ x, y: y - 0.85 * scale, z, rot: Math.atan2(-dx, -dz) + (rnd() - 0.5) * 0.44, scale, tilt: -0.20 })
-    }
-    if (boulders.length >= 27) continue
-    for (let j = 0; j < 2; j++) {
-      const a = rnd() * Math.PI * 2, r = 1.2 + rnd() * 2.5
-      const bx = x + Math.cos(a) * r, bz = z + Math.sin(a) * r
-      if (!safe(bx, bz, 1.3)) continue
-      const scale = 0.22 + rnd() ** 1.5 * 0.52
-      boulders.push({ x: bx, y: o.ground(bx, bz) - 0.46 * scale, z: bz, rot: rnd() * Math.PI * 2, scale, tilt: (rnd() - 0.5) * 0.36 })
+  const slopeAt = (x: number, z: number) => Math.hypot(o.ground(x + 1, z) - o.ground(x - 1, z),
+    o.ground(x, z + 1) - o.ground(x, z - 1)) * 0.5
+  const add = (x: number, z: number, scale: number, sink: number): Placement => ({
+    x, y: o.ground(x, z) - sink * scale, z, scale,
+    rot: rnd() * Math.PI * 2, tilt: (rnd() - 0.5) * 0.41,
+    stretch: [0.7 + rnd() * 0.7, 0.7 + rnd() * 0.7, 0.7 + rnd() * 0.7],
+  })
+
+  // Outcrops interrupt the bank in a few groups. Several loose stones collect below each face.
+  for (const across of [-48, -3, 42]) {
+    for (let attempt = 0; attempt < 22; attempt++) {
+      const u = across + (rnd() - 0.5) * 35
+      const [x, z] = coast.point(u, coast.shore(u) - 65 - rnd() * 34)
+      if (slopeAt(x, z) < 0.23 || !safe(x, o.ground(x, z), z, 3.1)) continue
+      if (outcrops.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 22 ** 2)) continue
+      outcrops.push(add(x, z, 0.64 + rnd() * 1.07, 1.1 + rnd() * 0.3))
+      for (let j = 0; j < 6; j++) {
+        const [bx, bz] = coast.point(u + (rnd() - 0.5) * 11, coast.along(x, z) + 1.6 + rnd() ** 1.5 * 6.3)
+        if (!safe(bx, o.ground(bx, bz), bz, 1.7)) continue
+        boulders.push(add(bx, bz, 0.18 + rnd() ** 1.7 * 0.69, 0.5 + rnd() * 0.14))
+      }
+      break
     }
   }
   return { outcrops, boulders }
 }
 
-function scrubPatches(site: SiteSpec, o: VegetationOpts, parents: Placement[], rnd: () => number): Placement[] {
+const rockShade = new THREE.MeshBasicMaterial({
+  color: '#27241c', vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true,
+  polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+})
+
+function rockContacts(ground: GroundFn, rocks: Placement[]) {
+  const positions: number[] = [], colors: number[] = [], indices: number[] = []
+  const sides = 8
+  for (const p of rocks) {
+    const start = positions.length / 3
+    positions.push(p.x, ground(p.x, p.z) + 0.04, p.z)
+    colors.push(1, 1, 1, 0.54)
+    for (const radius of [0.72, 1.4]) for (let i = 0; i < sides; i++) {
+      const a = -i * Math.PI * 2 / sides
+      const x = p.x + Math.cos(a) * radius * p.scale * 1.6
+      const z = p.z + Math.sin(a) * radius * p.scale * 1.6
+      positions.push(x, ground(x, z) + 0.04, z)
+      colors.push(1, 1, 1, radius < 1 ? 0.27 : 0)
+    }
+    for (let i = 0; i < sides; i++) {
+      const a = start + 1 + i, b = start + 1 + (i + 1) % sides
+      indices.push(start, a, b, a, a + sides, b, b, a + sides, b + sides)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
+  geometry.setIndex(indices)
+  const mesh = new THREE.Mesh(geometry, rockShade)
+  mesh.name = 'rock contact shade'
+  return mesh
+}
+
+function scrubPatches(site: SiteSpec, o: VegetationOpts, coast: Coast, parents: Placement[], rnd: () => number): Placement[] {
   const patches: Placement[] = []
-  const sea = site.ocean && site.slope ? oceanLevel(site) : -Infinity
-  const nearby = [...parents]
-  for (const parent of parents) {
-    const phase = rnd() * Math.PI * 2
-    const stretch = 0.58 + rnd() * 0.35
+  const sea = oceanLevel(site)
+  const groups = [...parents]
+  const limit = o.mobile?.low ? 149 : 185
+  for (let z = -limit; z <= limit; z += 8) for (let x = -limit; x <= limit; x += 8) {
+    const dx = x + (rnd() - 0.5) * 7, dz = z + (rnd() - 0.5) * 7
+    const r = Math.hypot(dx, dz)
+    if (r < 22 || r > limit || rnd() > 0.29 || o.ground(dx, dz) < sea + 4) continue
+    groups.push({ x: dx, y: 0, z: dz, rot: 0, scale: 0.64 + rnd() * 0.92 })
+  }
+  for (const parent of groups) {
+    const phase = rnd() * 6.283, stretch = 0.42 + rnd() * 0.44
     const cos = Math.cos(phase), sin = Math.sin(phase)
-    let added = 0
-    // Four satellites and their parent fit inside the old solid shrub's triangle budget.
-    for (let attempt = 0; added < 4 && attempt < 12; attempt++) {
-      const angle = attempt * 2.39996 + (rnd() - 0.5) * 0.85
-      const spread = 1.35 + rnd() ** 1.35 * 7.5
+    const n = 2 + Math.floor(rnd() * 5)
+    for (let i = 0; i < n; i++) {
+      const angle = i * 2.39996 + (rnd() - 0.5) * 0.86
+      const spread = i === 0 ? 0 : 0.8 + rnd() * 5.3
       const u = Math.cos(angle) * spread, v = Math.sin(angle) * spread * stretch
       const x = parent.x + u * cos - v * sin, z = parent.z + u * sin + v * cos
+      const across = coast.across(x, z)
+      if (Math.abs(across) > 35 && Math.abs(across) < 190 &&
+        Math.abs(coast.along(x, z) - coast.street(across)) < 5) continue
       const y = o.ground(x, z)
-      if (y < sea + 0.65 || o.lawnAt(x, z) || o.clear.some((poly) => nearPoly(x, z, poly, 1.2))) continue
-      if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 4 ** 2)) continue
-      if (nearby.some((plant) => (x - plant.x) ** 2 + (z - plant.z) ** 2 < 1.02 ** 2)) continue
-      const scale = parent.scale * (0.40 + rnd() * 0.49)
-      const plant = { x, y: y - 0.055, z, rot: rnd() * Math.PI * 2, scale }
-      patches.push(plant)
-      nearby.push(plant)
-      added++
+      if (y < sea + 4.5 || !outsideGarden(site, o, x, z, 1.1)) continue
+      if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 8 ** 2)) continue
+      const scale = Math.max(0.43, parent.scale) * (0.63 + rnd() * 0.68)
+      patches.push({ x, y: y - 0.06, z, rot: rnd() * Math.PI * 2, scale })
     }
   }
   return patches
