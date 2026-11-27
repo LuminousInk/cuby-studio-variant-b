@@ -58,13 +58,14 @@ export function assetTexture(path: string, srgb = true): THREE.Texture {
   return tex(assetUrl(path), srgb, 1, 0)
 }
 
-export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0): TexSet {
+export function texSet(key: TexKey, tile = TEX_TILE[key], rotate = 0, colorKey = key): TexSet {
   const rep = 1 / tile
   const u = (f: string) => assetUrl(`tex/${key}/${f}.webp`)
-  return { map: tex(u('color'), true, rep, rotate), normalMap: tex(u('normal'), false, rep, rotate), arm: tex(u('arm'), false, rep, rotate) }
+  return { map: tex(assetUrl(`tex/${colorKey}/color.webp`), true, rep, rotate), normalMap: tex(u('normal'), false, rep, rotate), arm: tex(u('arm'), false, rep, rotate) }
 }
 
 export interface PbrOpts {
+  colorTexture?: TexKey
   color?: THREE.ColorRepresentation
   roughness?: number
   metalness?: number
@@ -79,7 +80,7 @@ export interface PbrOpts {
 }
 
 export function pbr(key: TexKey, o: PbrOpts = {}): THREE.MeshStandardMaterial {
-  const ts = texSet(key, o.tile, o.rotate ?? 0)
+  const ts = texSet(key, o.tile, o.rotate, o.colorTexture)
   const params: THREE.MeshPhysicalMaterialParameters = {
     map: ts.map,
     normalMap: ts.normalMap,
@@ -374,34 +375,38 @@ export class MaterialLibrary {
     // interior
     m.wallInt = pbr('plaster', { color: '#efebe3', normalScale: 0.25, tile: 3, aoIntensity: 0.4 })
     m.ceiling = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
-    m.floorWood = pbr('light_oak_floor', { tile: 2.0, roughness: 0.9 })
-    m.floorTile = pbr('travertine', { tile: 1.6 })
-    m.floorStone = pbr('travertine_warm', { tile: 1.6 })
+    m.floorWood = pbr('light_oak_floor', { tile: 2.0, roughness: 0.57, normalScale: 0.35, aoIntensity: 0.4 })
+    m.floorTile = pbr('travertine', { tile: 1.6, roughness: 0.75, normalScale: 0.55 })
+    m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
     m.floorCarpet = pbr('jute', { tile: 0.8 })
     m.baseboard = solid('#eeeae2', 0.6)
     m.stair = pbr('white_oak_veneer', { tile: 1.2 })
     m.cabinet = pbr('white_oak_veneer', { tile: 1.2, color: '#f2e6d6' })
-    m.counter = pbr('marble', { tile: 1.4, roughness: 0.6 })
+    m.counter = pbr('marble', { tile: 1.4, roughness: 0.51, normalScale: 0.55 })
     m.tile = pbr('travertine', { tile: 1.2 })
-    m.fabric = pbr('fabric_weave', { color: '#e9e3d8', tile: 0.5, roughness: 1 })
-    m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.45, roughness: 1 })
-    m.linen = pbr('fabric_weave', { color: '#f6f3ee', tile: 0.7, roughness: 1, normalScale: 0.6 })
-    m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.8 })
-    m.brass = solid('#b08d57', 0.32, 1)
+    m.fabric = pbr('fabric_weave', { color: '#e9e3d8', tile: 0.36, roughness: 1, normalScale: 0.55, aoIntensity: 0.28 })
+    m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.32, roughness: 1, normalScale: 0.6, aoIntensity: 0.3 })
+    // Pair neutral woven albedo with the linen's finer physical surface maps.
+    m.linen = pbr('linen', { colorTexture: 'fabric_weave', color: '#f6f3ee', tile: 0.35, roughness: 1, normalScale: 0.32, aoIntensity: 0.22 })
+    m.rug = pbr('jute', { color: '#d8ccb6', tile: 0.62, normalScale: 0.66, aoIntensity: 0.55 })
+    const brushedRoughness = metalRoughTex()
+    m.brass = solid('#b08d57', 0.4, 1, { roughnessMap: brushedRoughness })
     m.chrome = solid('#d8dadc', 0.12, 1)
     m.blackMetal = solid('#151515', 0.45, 0.7)
     m.porcelain = solid('#f4f3ef', 0.18, 0, { envMapIntensity: 1.2 })
     m.mirror = solid('#ffffff', 0.02, 1)
     m.glow = solid('#000000', 1, 0, { emissive: new THREE.Color('#ffd9a8'), emissiveIntensity: 2.5 })
-    m.lampShade = solid('#f1e9dc', 0.9, 0, { emissive: new THREE.Color('#ffcf94'), emissiveIntensity: 0.0, side: THREE.DoubleSide })
-    m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.5 })
-    m.wood = pbr('white_oak_veneer', { tile: 1.2 })
-    m.woodDark = pbr('walnut_veneer', { tile: 1.2 })
+    m.lampShade = pbr('linen', { colorTexture: 'fabric_weave', color: '#f1e9dc', tile: 0.35, normalScale: 0.25, aoIntensity: 0.2, side: THREE.DoubleSide })
+    m.lampShade.emissive.set('#ffcf94')
+    m.lampShade.emissiveIntensity = 0
+    m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.3, normalScale: 0.45, aoIntensity: 0.25 })
+    m.wood = pbr('white_oak_veneer', { tile: 0.85, roughness: 0.66, normalScale: 0.45 })
+    m.woodDark = pbr('walnut_veneer', { tile: 0.85, roughness: 0.7, normalScale: 0.5 })
     m.leaf = solid('#4f6b3a', 0.7, 0, { side: THREE.DoubleSide })
     m.soil = pbr('mud_leaves', { tile: 1.5, color: '#7a6a5a' })
     m.ceramic = solid('#e8e2d6', 0.55, 0)
-    m.leather = pbr('leather', { color: '#8a5a3a', tile: 0.6 })
-    m.stainless = solid('#c9ccce', 0.28, 1)
+    m.leather = pbr('leather', { color: '#ae7854', tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
+    m.stainless = solid('#c9ccce', 0.52, 1, { roughnessMap: brushedRoughness })
     for (const [k, mat] of Object.entries(m)) mat.name = k
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }

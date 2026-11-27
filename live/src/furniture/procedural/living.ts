@@ -96,6 +96,7 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const depth = num(p, 'depth', cfg.depth)
   const seats = Math.max(1, Math.round(num(p, 'seats', cfg.seats)))
   const armStyle = str(p, 'arm', 'track')
+  const upholstery = str(p, 'material', 'fabric') === 'leather' ? m.leather : m.fabric
 
   const AW = 0.16 // arm width
   const plinthH = 0.04 // recessed wood base
@@ -112,17 +113,17 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   parts.push(rbox(len - 2 * plinthIn, plinthH + 0.02, depth - 2 * plinthIn, 0.004, 0, (plinthH + 0.02) / 2, 0, m.wood))
 
   // back panel (2 mm narrower than the arms so nothing shares a plane)
-  parts.push(rbox(len - 0.004, backTop - plinthH, backD, 0.03, 0, plinthH + (backTop - plinthH) / 2, -depth / 2 + backD / 2, m.fabric))
+  parts.push(rbox(len - 0.004, backTop - plinthH, backD, 0.03, 0, plinthH + (backTop - plinthH) / 2, -depth / 2 + backD / 2, upholstery))
 
   // seat deck, tucked 10 mm into each arm
   const deckD = zFront - zBackFront + 0.004
   const deckZ = (zFront + zBackFront) / 2 - 0.002
-  parts.push(rbox(len - 2 * AW + 0.02, bodyTop - plinthH, deckD, 0.018, 0, plinthH + (bodyTop - plinthH) / 2, deckZ, m.fabric))
+  parts.push(rbox(len - 2 * AW + 0.02, bodyTop - plinthH, deckD, 0.018, 0, plinthH + (bodyTop - plinthH) / 2, deckZ, upholstery))
 
   // arms: square 'track' or soft bull-nose 'slope'
   const armH = 0.6 - plinthH
   const armR = armStyle === 'slope' ? 0.07 : 0.02
-  for (const s of [-1, 1]) parts.push(rbox(AW, armH, deckD, armR, s * (len / 2 - AW / 2), plinthH + armH / 2, deckZ, m.fabric))
+  for (const s of [-1, 1]) parts.push(rbox(AW, armH, deckD, armR, s * (len / 2 - AW / 2), plinthH + armH / 2, deckZ, upholstery))
 
   // seat cushions (4 mm shadow gap to the arms, 8 mm between seats)
   const innerW = len - 2 * AW
@@ -132,13 +133,13 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const seatZ = (zFront + zBackFront) / 2 + 0.002
   for (let i = 0; i < seats; i++) {
     const cx = -innerW / 2 + 0.004 + cw / 2 + i * (cw + gap)
-    parts.push(cushion(cw - 0.006, seatH, seatD, cx, bodyTop + seatH / 2, seatZ, m.fabric, 0.2))
+    parts.push(cushion(cw - 0.006, seatH, seatD, cx, bodyTop + seatH / 2, seatZ, upholstery, 0.2))
   }
 
   // back cushions, leaning back 12 degrees
   for (let i = 0; i < seats; i++) {
     const cx = -innerW / 2 + 0.004 + cw / 2 + i * (cw + gap)
-    parts.push(tiltX(cushion(cw - 0.016, 0.38, 0.2, cx, 0.52, -0.26, m.fabric, 0.14), -0.21, cx, 0.34, -0.3))
+    parts.push(tiltX(cushion(cw - 0.016, 0.38, 0.2, cx, 0.52, -0.26, upholstery, 0.14), -0.21, cx, 0.34, -0.3))
   }
 
   // throw pillows tucked into the corners
@@ -350,40 +351,34 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 7) rug: 8 mm slab + 2 mm bevels either side, with a slightly proud border band
-// ---------------------------------------------------------------------------------------------
+// 7) Rug: a 10 mm woven edge and a thin binding inset into the pile.
+export const RUG_HEIGHT = 0.01
+
 export function makeRug(p: Params, m: FurnMats): THREE.Group {
   const len = num(p, 'len', 2.8)
   const wid = num(p, 'wid', 2.0)
-  const t = 0.012
-  const r = 0.04
-  const parts: Part[] = []
-
+  const edgeRadius = 0.04
+  const bevel = 0.003
   const shape = new THREE.Shape()
-  roundedInto(shape, len, wid, r)
+  roundedInto(shape, len - 2 * bevel, wid - 2 * bevel, edgeRadius)
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: t - 0.004,
-    bevelEnabled: true,
-    bevelThickness: 0.002,
-    bevelSize: 0.002,
-    bevelSegments: 2,
-    curveSegments: 10,
+    depth: RUG_HEIGHT - 2 * bevel,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 6,
   })
-  geo.rotateX(-Math.PI / 2)
-  geo.translate(0, 0.002, 0)
-  parts.push({ geo: metreUV(geo), mat: m.rug })
-
-  // border band 10 mm inside the edge, 3 mm tall (1 mm proud of the rug)
-  const bandW = 0.06
+  geo.rotateX(-Math.PI / 2).translate(0, bevel, 0)
+  // A flush stitched binding, lifted 0.4 mm to keep the two surfaces from fighting.
   const band = new THREE.Shape()
-  roundedInto(band, len - 0.02, wid - 0.02, r - 0.01)
+  roundedInto(band, len - 0.028, wid - 0.028, edgeRadius - 0.008)
   const hole = new THREE.Path()
-  roundedInto(hole, len - 0.02 - 2 * bandW, wid - 0.02 - 2 * bandW, Math.max(0.004, r - 0.01 - bandW))
+  roundedInto(hole, len - 0.072, wid - 0.072, edgeRadius - 0.02)
   band.holes.push(hole)
-  const bandGeo = new THREE.ExtrudeGeometry(band, { depth: 0.003, bevelEnabled: false, curveSegments: 12 })
-  bandGeo.rotateX(-Math.PI / 2)
-  bandGeo.translate(0, 0.01, 0)
-  parts.push({ geo: metreUV(bandGeo), mat: m.fabric })
-
-  return mergeByMaterial(parts, 'rug')
+  const binding = new THREE.ShapeGeometry(band, 6)
+  binding.rotateX(-Math.PI / 2).translate(0, RUG_HEIGHT + 0.0004, 0)
+  return mergeByMaterial([
+    { geo: metreUV(geo), mat: m.rug },
+    { geo: metreUV(binding), mat: m.fabric },
+  ], 'rug')
 }

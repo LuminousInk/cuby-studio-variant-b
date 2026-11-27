@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {
   type FurnMats,
   type Params,
@@ -49,23 +50,20 @@ function drapeOutline(
   skirtFlare: number,
   topSegs: number,
 ): { x: number; y: number }[] {
-  const out: { x: number; y: number }[] = []
+  const left: { x: number; y: number }[] = []
   for (let i = 0; i < SKIRT_SEGS; i++) {
     const t = i / SKIRT_SEGS
-    out.push({ x: -halfW - skirtFlare * t, y: topY - skirtDepth * (1 - t) })
+    left.push({ x: -halfW - skirtFlare * (1 - t), y: topY - THREE.MathUtils.lerp(skirtDepth, FOLD_R, t) })
   }
-  const fold = (side: number): void => {
-    for (let i = 0; i <= FOLD_SEGS; i++) {
-      const a = (i / FOLD_SEGS) * (Math.PI / 2)
-      out.push({ x: side * (halfW - Math.sin(a) * FOLD_R), y: topY - FOLD_R + Math.cos(a) * FOLD_R })
-    }
+  for (let i = 0; i <= FOLD_SEGS; i++) {
+    const a = (i / FOLD_SEGS) * (Math.PI / 2)
+    left.push({ x: -halfW + FOLD_R * (1 - Math.cos(a)), y: topY - FOLD_R * (1 - Math.sin(a)) })
   }
-  fold(-1)
-  for (let i = 1; i < topSegs; i++) out.push({ x: -halfW + (i / topSegs) * halfW * 2, y: topY })
-  fold(1)
-  for (let i = 0; i < SKIRT_SEGS; i++) {
-    const t = 1 - i / SKIRT_SEGS
-    out.push({ x: halfW + skirtFlare * t, y: topY - skirtDepth * (1 - t) })
+  const flat = halfW - FOLD_R
+  const out = [...left]
+  for (let i = 1; i < topSegs; i++) out.push({ x: THREE.MathUtils.lerp(-flat, flat, i / topSegs), y: topY })
+  for (let i = left.length - 1; i >= 0; i--) {
+    out.push({ x: -left[i].x, y: left[i].y })
   }
   return out
 }
@@ -84,6 +82,7 @@ function drapeLayer(
   segU: number,
   segV: number,
   flip: boolean,
+  folds = 0,
 ): Float32Array {
   const halfW = frameW / 2
   const outline = drapeOutline(halfW, topY, skirtDepth, skirtFlare, Math.max(6, Math.floor(segU / 4)))
@@ -101,13 +100,14 @@ function drapeLayer(
     for (let c = 0; c < nc; c++) {
       const p = outline[c]
       const u = (p.x + halfW) / frameW
-      const skirt = p.y < topY - 0.001
-      const w = wave(u, v) * (skirt ? 1.6 : 1)
-      const flare = skirt ? (topY - p.y) / Math.max(0.001, skirtDepth) : 0
+      const skirt = THREE.MathUtils.smoothstep(topY - p.y, 0, FOLD_R * 2)
+      const crease = Math.sin(v * Math.PI * 4.5 + u * 1.35) * Math.sin(Math.PI * v)
+      const w = wave(u, v) + folds * crease
+      const flare = (topY - p.y) / skirtDepth
       const o = (r * nc + c) * 3
       grid[o] = p.x + Math.sign(p.x || 1) * flare * 0.018 * Math.sin(v * 9.1 + u * 4.3)
-      grid[o + 1] = p.y + bandLift + lip + (skirt ? 0 : w)
-      grid[o + 2] = z + (skirt ? w * 0.6 : 0) + (v > 0.985 ? -0.01 : 0)
+      grid[o + 1] = p.y + bandLift + lip + w * (1 - skirt)
+      grid[o + 2] = z + skirt * w + (v > 0.985 ? -0.01 : 0)
     }
   }
 
@@ -135,7 +135,9 @@ function drapeLayer(
 function drapeGeo(positions: Float32Array): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  return metreUV(g)
+  const shared = mergeVertices(g)
+  shared.computeVertexNormals()
+  return metreUV(shared)
 }
 
 /** closed (doubled) shell so a draped surface reads as a thick blanket */
@@ -149,9 +151,10 @@ function drapedShell(
   segU: number,
   segV: number,
   thickness: number,
+  folds = 0,
 ): THREE.BufferGeometry {
-  const outer = drapeLayer(frameW, zStart, zEnd, topY, skirtDepth, skirtFlare, segU, segV, false)
-  const inner = drapeLayer(frameW, zStart, zEnd, topY - thickness, skirtDepth - thickness, skirtFlare, segU, segV, true)
+  const outer = drapeLayer(frameW, zStart, zEnd, topY, skirtDepth, skirtFlare, segU, segV, false, folds)
+  const inner = drapeLayer(frameW, zStart, zEnd, topY - thickness, skirtDepth - thickness, skirtFlare, segU, segV, true, folds)
   const pos = new Float32Array(outer.length + inner.length)
   pos.set(outer)
   pos.set(inner, outer.length)
@@ -285,15 +288,12 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
     const throwZ = duvetEndZ - throwDepth / 2 - 0.01
     const throwTop = duvetTop + 0.034
     const throwMesh = new THREE.Mesh(
-      drapedShell(duvetW + 0.05, throwZ - throwDepth / 2, throwZ + throwDepth / 2, throwTop, 0.26, 0.026, 22, 20, 0.022),
+      drapedShell(duvetW + 0.05, throwZ - throwDepth / 2, throwZ + throwDepth / 2, throwTop, 0.26, 0.026, 22, 20, 0.022, 0.026),
       m.fabricAccent,
     )
     throwMesh.name = 'throw'
     extraMeshes.push(throwMesh)
-    // two soft fold ridges across the throw
-    for (let i = 0; i < 2; i++) {
-      parts.push(rbox(duvetW - 0.02, 0.02, 0.05, 0.01, 0, throwTop + 0.006, throwZ - throwDepth / 4 + i * (throwDepth / 3), m.fabricAccent))
-    }
+
   }
 
   const group = mergeByMaterial(parts, 'bed')

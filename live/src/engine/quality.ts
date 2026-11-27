@@ -45,6 +45,6 @@ function tierConfig(tier: Quality['tier']): Quality {
   switch (tier) {
     case 'high': return { tier, maxDpr: 2, shadowSize: 4096, ao: true, aoHalfRes: false, aoQuality: 'Medium', smaa: true, msaa: 4, probe: 128, skyProbe: 128, aerialPerspective: true, grass: 70000, forest: 1, aniso: 8 }
     case 'medium': return { tier, maxDpr: 1.5, shadowSize: 2048, ao: true, aoHalfRes: true, aoQuality: 'Low', smaa: true, msaa: 4, probe: 64, skyProbe: 64, aerialPerspective: true, grass: 16000, forest: 0.55, aniso: 4 }
-    default: return { tier, maxDpr: 1.25, shadowSize: 1024, ao: false, aoHalfRes: true, aoQuality: 'Performance', smaa: true, msaa: 0, probe: 0, skyProbe: 64, aerialPerspective: false, grass: 7500, forest: 0.3, aniso: 2 }
+    default: return { tier, maxDpr: 1.25, shadowSize: 1024, ao: false, aoHalfRes: true, aoQuality: 'Performance', smaa: true, msaa: 0, probe: 32, skyProbe: 64, aerialPerspective: false, grass: 7500, forest: 0.3, aniso: 2 }
   }
 }

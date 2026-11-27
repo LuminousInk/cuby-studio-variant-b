@@ -62,15 +62,21 @@ export function bool(p: Params, k: string, d: boolean): boolean { const v = p[k]
 /** Box-project UVs in metres (dominant-axis projection), works for any geometry. */
 export function metreUV(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo
-  g.computeVertexNormals()
-  const pos = g.getAttribute('position'), nrm = g.getAttribute('normal')
+  if (!g.hasAttribute('normal')) g.computeVertexNormals()
+  const pos = g.getAttribute('position')
   const uv = new Float32Array(pos.count * 2)
-  for (let i = 0; i < pos.count; i++) {
-    const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i))
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    if (ny >= nx && ny >= nz) { uv[i * 2] = x; uv[i * 2 + 1] = z }
-    else if (nx >= nz) { uv[i * 2] = z; uv[i * 2 + 1] = y }
-    else { uv[i * 2] = x; uv[i * 2 + 1] = y }
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (let face = 0; face < pos.count; face += 3) {
+    a.fromBufferAttribute(pos, face)
+    b.fromBufferAttribute(pos, face + 1).sub(a)
+    c.fromBufferAttribute(pos, face + 2).sub(a).cross(b)
+    const nx = Math.abs(c.x), ny = Math.abs(c.y), nz = Math.abs(c.z)
+    for (let i = face; i < face + 3; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+      if (ny >= nx && ny >= nz) { uv[i * 2] = x; uv[i * 2 + 1] = z }
+      else if (nx >= nz) { uv[i * 2] = z; uv[i * 2 + 1] = y }
+      else { uv[i * 2] = x; uv[i * 2 + 1] = y }
+    }
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   return g
@@ -126,14 +132,21 @@ export function cushion(w: number, h: number, d: number, x: number, y: number, z
   const r = Math.min(h * 0.45, 0.06)
   const g = new RoundedBoxGeometry(w, h, d, { low: 2, medium: 3, high: 4 }[detail], r)
   const pos = g.getAttribute('position')
+  const normal = g.getAttribute('normal')
+  const n = new THREE.Vector3()
+  const hw = w / 2, hd = d / 2
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i)
-    const fx = 1 - Math.pow(Math.abs(px) / (w / 2), 2), fz = 1 - Math.pow(Math.abs(pz) / (d / 2), 2)
-    const k = Math.max(0, fx) * Math.max(0, fz)
-    // crown the top and bottom faces, pinch the middle seam slightly
-    pos.setY(i, py + Math.sign(py) * k * h * crown)
+    const fx = Math.max(0, 1 - (px / hw) ** 2)
+    const fz = Math.max(0, 1 - (pz / hd) ** 2)
+    const stretch = 1 + 2 * crown * fx * fz
+    pos.setY(i, py * stretch)
+    // Inverse transpose of the local deformation keeps the rounded edges smoothly lit.
+    const ny = normal.getY(i) / stretch
+    n.set(normal.getX(i) + ny * 4 * crown * py * px * fz / (hw * hw),
+      ny, normal.getZ(i) + ny * 4 * crown * py * pz * fx / (hd * hd)).normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
   }
-  g.computeVertexNormals()
   if (rotY) g.rotateY(rotY)
   g.translate(x, y, z)
   return { geo: metreUV(g), mat }
