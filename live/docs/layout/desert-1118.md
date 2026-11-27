@@ -317,7 +317,7 @@ legend: a=b2-rug(rug), b=k-run(kitchenRun), c=hall-plant(plantPot), d=b2-bed(bed
 legend: a=pri-rug(rug), b=b2-bed(bed), c=b2-ns1(nightstand), d=b2-ns2(nightstand), e=b2-lamp1(tableLamp), f=b2-lamp2(tableLamp), g=pri-bed(bed), h=pri-ns1(nightstand), i=pri-ns2(nightstand), j=pri-lamp1(tableLamp), k=pri-lamp2(tableLamp), l=pri-plant(plantPot)
 
 ## Furniture now (world footprint corners and height)
-- k-run kitchenRun at (-2.60, -4.77) rot 0 p {"len":2.8,"sinkAt":0.2,"rangeAt":-0.9,"uppers":"none","fridge":true} → footprint (-4.00, -5.09) (-1.20, -5.09) (-1.20, -4.44) (-4.00, -4.44), height 2.30
+- k-run kitchenRun at (-2.60, -4.77) rot 0 p {"len":2.8,"sinkAt":0.2,"rangeAt":-0.9,"uppers":"none","fridge":true} → footprint (-4.00, -5.09) (-1.20, -5.09) (-1.20, -4.43) (-4.00, -4.43), height 2.30
 - k-island island at (-2.60, -3.10) rot 0 p {"len":2.4,"seats":3} → footprint (-3.80, -3.64) (-1.40, -3.64) (-1.40, -2.58) (-3.80, -2.58), height 0.91
 - k-stool1 barStool at (-3.40, -2.30) rot 180 → footprint (-3.23, -2.13) (-3.57, -2.13) (-3.57, -2.47) (-3.23, -2.47), height 0.65
 - k-stool2 barStool at (-2.60, -2.30) rot 180 → footprint (-2.43, -2.13) (-2.77, -2.13) (-2.77, -2.47) (-2.43, -2.47), height 0.65
@@ -325,7 +325,7 @@ legend: a=pri-rug(rug), b=b2-bed(bed), c=b2-ns1(nightstand), d=b2-ns2(nightstand
 - k-pend1 pendant at (-3.20, -3.10) rot 0 y ceiling p {"style":"dome","drop":2.7} → footprint (-3.40, -3.30) (-3.00, -3.30) (-3.00, -2.90) (-3.40, -2.90), height 2.87
 - k-pend2 pendant at (-2.00, -3.10) rot 0 y ceiling p {"style":"dome","drop":2.6} → footprint (-2.20, -3.30) (-1.80, -3.30) (-1.80, -2.90) (-2.20, -2.90), height 2.77
 - dining diningSet at (-3.62, -0.65) rot 0 p {"len":1.9,"wid":0.9,"chairs":6} → footprint (-4.95, -1.47) (-2.30, -1.47) (-2.30, 0.17) (-4.95, 0.17), height 0.78
-- dining-pend pendant at (-3.62, -0.65) rot 0 y ceiling p {"style":"globe","drop":2.5,"dia":0.45} → footprint (-3.85, -0.87) (-3.40, -0.87) (-3.40, -0.43) (-3.85, -0.43), height 2.95
+- dining-pend pendant at (-3.62, -0.65) rot 0 y ceiling p {"style":"globe","table":"dining","drop":2.5,"dia":0.45} → footprint (-3.85, -0.87) (-3.40, -0.87) (-3.40, -0.43) (-3.85, -0.43), height 2.95
 - living-rug rug at (-4.87, 2.55) rot -90 p {"len":3,"wid":2.4} → footprint (-3.67, 1.05) (-3.67, 4.05) (-6.08, 4.05) (-6.08, 1.05), height 0.01
 - living-sofa sofa at (-3.68, 2.55) rot -90 p {"len":2.6} → footprint (-3.19, 1.25) (-3.19, 3.85) (-4.18, 3.85) (-4.18, 1.25), height 0.84
 - living-table coffeeTable at (-5.03, 2.55) rot -90 p {"shape":"oval"} → footprint (-4.68, 1.92) (-4.68, 3.18) (-5.37, 3.18) (-5.37, 1.92), height 0.36

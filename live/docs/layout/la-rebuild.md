@@ -311,7 +311,7 @@ legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blam
 - lct coffeeTable at (8.33, 1.00) rot 90 → footprint (7.98, 1.63) (7.98, 0.38) (8.68, 0.38) (8.68, 1.63), height 0.36
 - llounge model:lounge_chair at (7.78, -1.05) rot 15 → footprint (7.26, -1.37) (8.08, -1.59) (8.31, -0.72) (7.49, -0.50), height 0.88
 - lfire fireplace at (9.70, 1.00) rot -90 p {"len":2,"h":2.7} → footprint (9.89, 0.00) (9.89, 2.00) (9.30, 2.00) (9.30, 0.00), height 2.70
-- lart art at (8.49, -1.99) rot -90 y 1.82 p {"w":1.2,"h":0.9,"seed":5} → footprint (8.49, -2.53) (8.49, -1.45) (8.46, -1.45) (8.46, -2.53), height 0.90
+- lart art at (8.49, -1.52) rot -90 y 1.82 p {"w":1.2,"h":0.9,"seed":5} → footprint (8.49, -2.06) (8.49, -0.98) (8.46, -0.98) (8.46, -2.06), height 0.90
 - flamp floorLamp at (6.59, 2.65) rot 0 → footprint (6.40, 2.46) (6.78, 2.46) (6.78, 2.84) (6.40, 2.84), height 1.60
 - lplant plantPot at (9.58, -0.47) rot -90 p {"h":1.6} → footprint (9.88, -0.74) (9.88, -0.27) (9.36, -0.27) (9.36, -0.74), height 1.36
 - dtable2 diningTable at (5.49, 1.77) rot 180 p {"len":1.4,"wid":0.9} → footprint (6.19, 2.22) (4.79, 2.22) (4.79, 1.32) (6.19, 1.32), height 0.75
