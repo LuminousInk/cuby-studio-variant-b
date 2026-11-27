@@ -19,3 +19,6 @@ followup-site-context
 followup-mobile-render-budget
 qa-sweep
 perf-final
+clouds-marine
+kitchens-baths
+load-time
