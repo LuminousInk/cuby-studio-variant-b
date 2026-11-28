@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { HomeSpec } from '../model/spec'
+import { isCustomHome } from '../model/homes/overrides'
 import { CubyMark } from './icons'
 import { fade, handoff } from './motion'
 
@@ -15,6 +16,7 @@ export function LoadingScene({ home, progress, transitioning }: {
   const reduced = useReducedMotion()
   const present = useIsPresent()
   const [showProgress] = useState(() => progress.p < 1)
+  const hasPoster = !isCustomHome(home.id)
   const value = present ? progress.p : 1
   const percent = Math.round(value * 100)
   return (
@@ -22,10 +24,10 @@ export function LoadingScene({ home, progress, transitioning }: {
       exit={{ opacity: 0, transition: reduced ? { duration: 0 } : { ...fade, duration: 0.42 } }}>
       <motion.div className="poster-matte" initial={transitioning && !reduced ? { opacity: 0 } : false}
         animate={{ opacity: 1 }} transition={handoff}>
-        <img src={homePoster(home.id)} alt="" draggable={false} />
+        {hasPoster && <img src={homePoster(home.id)} alt="" draggable={false} />}
       </motion.div>
-      <motion.img className="scene-poster" src={homePoster(home.id)} alt="" draggable={false}
-        layoutId={reduced ? undefined : posterLayout(home.id)} transition={{ layout: handoff }} />
+      {hasPoster && <motion.img className="scene-poster" src={homePoster(home.id)} alt="" draggable={false}
+        layoutId={reduced ? undefined : posterLayout(home.id)} transition={{ layout: handoff }} />}
       <motion.div className="poster-shade" initial={transitioning && !reduced ? { opacity: 0 } : false}
         animate={{ opacity: 1 }} transition={handoff} />
       {showProgress && (

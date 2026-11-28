@@ -55,13 +55,14 @@ function canSplit(w: WallSpec, at: number, length: number) {
 }
 
 /** Endpoint and wall snaps take precedence over the free 15-degree direction. */
-export function wallAnchor(L: LevelSpec, p: V2, radius: number, start?: V2): WallAnchor {
+export function wallAnchor(L: LevelSpec, p: V2, radius: number, start?: V2, guide?: V2): WallAnchor {
   const corner = nearestCorner(L, p, radius)
   if (corner) return { point: L.corners[corner], corner }
   const hit = nearestWall(L, p)
   if (hit && hit.dist < radius && canSplit(hit.wall, hit.at, wallLength(L, hit.wall))) {
     return { point: lerp(L.corners[hit.wall.a], L.corners[hit.wall.b], hit.t), wallId: hit.wall.id }
   }
+  if (guide) return { point: guide }
   if (!start) return { point: [snap(p[0]), snap(p[1])] }
   const d = delta(p, start)
   const step = Math.PI / 12

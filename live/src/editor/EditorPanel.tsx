@@ -10,23 +10,25 @@ import { SURFACE_ITEMS } from '../model/lint'
 import { roomOfPoint } from '../layout/room'
 import { WALL_HUNG } from '../furniture/snap'
 import { IconClose, IconEdit } from '../ui/icons'
-import { PlanCanvas, type Selection, type Tool } from './PlanCanvas'
+import { PlanCanvas, type DrawingAction, type Selection, type Tool } from './PlanCanvas'
 import { furnitureBounds } from './furnitureBounds'
 import { FurnitureCatalog } from './FurnitureCatalog'
 import { ModelFurnitureControls } from './ModelFurnitureControls'
 import { catalogName, floorHit, focusModel, furnishRoom, pickFurniture, placementContext, stageRay } from './furnitureEditing'
 import type { FurniturePreview, FurnitureTarget, PlanTarget } from './furnitureEditing'
-import { feetInches } from './planGeometry'
+import { distance, feetInches } from './planGeometry'
+import { addTracedRoom, blankPlan, calibrateDrawing, newCollectionHome, openDrawing, validTrace } from './drawingImport'
+import type { DrawingUnderlay } from './drawingImport'
 import {
   History, addFurniture, clone, deleteFurniture, deleteOpening, deleteWall, level, splitWall, updateFurniture, updateOpening, updateRoof, updateRoom, updateWall, wallLength,
 } from './ops'
-import { clearOverride, setOverride } from '../model/homes/overrides'
+import { clearOverride, isCustomHome } from '../model/homes/overrides'
 import { saveFile } from '../ui/save'
 import { PanelSurface } from '../ui/motion'
 
-type Tab = 'layout' | 'roof' | 'furniture' | 'file'
+type Tab = 'layout' | 'site' | 'roof' | 'furniture' | 'file'
 
-const TABS: Tab[] = ['layout', 'roof', 'furniture', 'file']
+const TABS: Tab[] = ['layout', 'site', 'roof', 'furniture', 'file']
 
 const CLADDINGS: CladdingZone[] = ['siding', 'board', 'metal', 'stucco', 'stone', 'panel', 'concrete']
 const FLOORS: FloorZone[] = ['wood', 'tile', 'stone', 'concrete', 'carpet']
@@ -35,8 +37,8 @@ const OPENING_KINDS: OpeningSpec['kind'][] = ['window', 'slider', 'door', 'pivot
 const ROOF_DIR_LABEL: Record<string, string> = { n: 'back', s: 'front', e: 'right', w: 'left', ns: 'ridge front–back', ew: 'ridge side–side' }
 const NO_FURNITURE: FurnitureItem[] = []
 
-export function EditorPanel({ engine, home, showModel, onToggleView, onClose, onToast }: {
-  engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void
+export function EditorPanel({ engine, home, showModel, onToggleView, onClose, onToast, onSaveHome }: {
+  engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => boolean
 }) {
   const [initial] = useState(() => engine.spec?.id === home.id ? engine.spec : home)
   const [initialHistory] = useState(() => new History(initial))
@@ -52,6 +54,20 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   const editorTop = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<Selection | null>(null)
   const [tab, setTab] = useState<Tab>('layout')
+  const [drawings, setDrawings] = useState<Record<string, DrawingUnderlay | undefined>>({})
+  const [drawingSettings, setDrawingSettings] = useState(false)
+  const [drawingAction, setDrawingAction] = useState<DrawingAction | null>(null)
+  const [drawingPoints, setDrawingPoints] = useState<V2[]>([])
+  const [fitVersion, setFitVersion] = useState(0)
+  const [traceDraft, setTraceDraft] = useState(false)
+  const [homeName, setHomeName] = useState('')
+  const originalHistory = useRef<History | null>(null)
+  const upload = useRef(0)
+  const calibrationFeet = useRef<HTMLInputElement>(null)
+  const calibrationInches = useRef<HTMLInputElement>(null)
+  const siteMode = tab === 'site'
+  const drawingKey = siteMode ? 'site' : `floor:${levelId}`
+  const drawing = drawings[drawingKey]
   const [canvasExpanded, setCanvasExpanded] = useState(false)
   const [proposal, setProposal] = useState<{ spec: HomeSpec; added: FurnitureItem[]; requested: number } | null>(null)
   const [furnishMessage, setFurnishMessage] = useState('')
@@ -63,6 +79,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   // Preview the scene within a drag. Store one history entry when the pointer is released.
   const rebuild = useCallback((s: HomeSpec, immediate = false) => {
     window.clearTimeout(rebuildTimer.current)
+    if (originalHistory.current) return
     const update = () => { void engine.rebuild(s).catch(() => onToast('The 3D preview could not rebuild')) }
     if (immediate) update()
     else rebuildTimer.current = window.setTimeout(update, 140)
@@ -94,6 +111,8 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     setTool('select')
     setRoomName(null)
     setSel(null)
+    setDrawingAction(null)
+    setDrawingPoints([])
     rebuild(s, true)
   }, [rebuild])
 
@@ -176,12 +195,20 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
       cancelProposal()
       setRoomName(null)
     }
-    if (selection) setCanvasExpanded(false)
+    if (selection) { setCanvasExpanded(false); setDrawingSettings(false) }
     if (selection?.kind === 'room' && tab === 'furniture') setTab('layout')
     setSel(selection)
   }
 
+  const startDrawingAction = (action: DrawingAction | null) => {
+    setDrawingAction(action)
+    setDrawingPoints([])
+    if (action) setSel(null)
+  }
+
   const changeTool = (next: Tool) => {
+    startDrawingAction(next === 'room' ? 'room' : null)
+    if (next !== 'select') setDrawingSettings(false)
     setTool(next)
     if (next !== 'furniture') { setArmed(null); setGhost(null) }
   }
@@ -275,7 +302,104 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     if (f) apply(updateFurniture(spec, f.id, { x: f.x, z: f.z, rot: (((f.rot ?? 0) + degrees) % 360 + 360) % 360 }))
   }
 
-  const save = () => { setOverride(spec); onToast('Saved on this device — reopening this home shows your version') }
+  const changeDrawing = (patch: Partial<DrawingUnderlay>) => {
+    setDrawings((all) => all[drawingKey] ? { ...all, [drawingKey]: { ...all[drawingKey], ...patch } } : all)
+  }
+
+  const importDrawing = async (file: File) => {
+    const request = ++upload.current
+    try {
+      const next = await openDrawing(file)
+      if (request !== upload.current) return
+      setDrawings((all) => ({ ...all, [drawingKey]: next }))
+      changeTool('select')
+      select(null)
+      setDrawingSettings(true)
+    } catch (error) {
+      if (request === upload.current) onToast(error instanceof Error && !(error instanceof DOMException)
+        ? error.message : 'The drawing could not be opened.')
+    }
+  }
+
+  const beginBlank = () => {
+    cancelProposal()
+    originalHistory.current = history.current
+    const next = blankPlan(spec)
+    history.current = new History(next)
+    if (drawing) setDrawings((all) => ({ ...all, 'floor:ground': drawing }))
+    setTraceDraft(true)
+    restore(next)
+    setFitVersion((n) => n + 1)
+  }
+
+  const discardBlank = () => {
+    if (!originalHistory.current) return
+    history.current = originalHistory.current
+    originalHistory.current = null
+    setTraceDraft(false)
+    restore(history.current.current)
+  }
+
+  const setSlope = (patch: Partial<NonNullable<HomeSpec['site']['slope']>>) => {
+    apply({ ...spec, site: { ...spec.site, slope: { toward: 0, grade: 0.08, ...spec.site.slope, ...patch } } })
+  }
+
+  const finishTrace = () => {
+    if (drawingAction === 'room') {
+      const result = addTracedRoom(spec, levelId, drawingPoints)
+      if (!result) { onToast('Trace at least three room corners with no crossing edges.'); return }
+      apply(result.spec)
+      select({ kind: 'room', id: result.id })
+      changeTool('select')
+    } else if (drawingAction === 'lot') {
+      if (!validTrace(drawingPoints)) { onToast('Trace at least three lot corners with no crossing edges.'); return }
+      apply({ ...spec, site: { ...spec.site, boundary: drawingPoints } })
+      startDrawingAction(null)
+    }
+  }
+
+  const drawingPoint = (p: V2) => {
+    const [first, second] = drawingPoints
+    if (drawingAction === 'calibrate' || drawingAction === 'slope') {
+      if (second) return
+      if (!first) { setDrawingPoints([p]); return }
+      if (distance(first, p) < 0.015) return
+      if (drawingAction === 'calibrate') setDrawingPoints([first, p])
+      else {
+        const toward = Math.atan2(p[0] - first[0], p[1] - first[1]) * 180 / Math.PI
+        setSlope({ toward: (toward + 360) % 360 })
+        startDrawingAction(null)
+      }
+      return
+    }
+    if (drawingAction !== 'lot' && drawingAction !== 'room') return
+    if (first && drawingPoints.length >= 3 && distance(first, p) < 0.1) { finishTrace(); return }
+    if (drawingPoints.length === 64) { onToast('Close the outline before adding more corners.'); return }
+    const last = drawingPoints.at(-1)
+    if (!last || distance(last, p) >= 0.1) setDrawingPoints([...drawingPoints, p])
+  }
+
+  const save = () => {
+    onToast(onSaveHome(spec, false) ? 'Saved on this device.' : 'The home could not be saved on this device.')
+  }
+
+  const applyScale = () => {
+    if (!drawing || drawingPoints.length !== 2) return
+    const feet = Number(calibrationFeet.current?.value)
+    const inches = Number(calibrationInches.current?.value)
+    const [a, b] = drawingPoints
+    const next = calibrateDrawing(drawing, a, b, feet, inches)
+    if (!next) { onToast('Enter a positive distance with inches below 12, or choose points farther apart.'); return }
+    changeDrawing(next)
+    startDrawingAction(null)
+    setFitVersion((n) => n + 1)
+  }
+
+  const saveNew = () => {
+    if (traceDraft && !L.walls.length && !L.rooms.length) { onToast('Trace a wall or room before saving the home.'); return }
+    const next = newCollectionHome(spec, homeName.trim() || (traceDraft ? 'My traced home' : `${spec.name} copy`), traceDraft)
+    if (!onSaveHome(next, true)) onToast('The home could not be saved on this device.')
+  }
 
   const reset = () => {
     clearOverride(home.id)
@@ -437,7 +561,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
           <span className="ed-heading"><IconEdit size={16} /> Floor plan</span>
           <div className="ed-switch" role="group" aria-label="Editor view">
             <button aria-pressed={!showModel} onClick={() => { if (showModel) { setGhost(null); setCanvasExpanded(false); onToggleView() } }}>2D plan</button>
-            <button aria-pressed={showModel} onClick={() => { if (!showModel) { setGhost(null); onToggleView() } }}>3D view</button>
+            <button disabled={traceDraft} title={traceDraft ? 'Save the traced home to open its 3D view' : undefined} aria-pressed={showModel} onClick={() => { if (!showModel) { setGhost(null); onToggleView() } }}>3D view</button>
           </div>
           <div className="ed-head-actions">
             <button onClick={undo} disabled={!history.current.canUndo} aria-label="Undo">↶</button>
@@ -451,32 +575,53 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
               cancelProposal()
               if (t === 'furniture') select(null)
               setCanvasExpanded(false)
-              setTab(t); changeTool('select')
+              setTab(t); changeTool('select'); setDrawingSettings(false)
             }}>{t}</button>)}
-            {spec.levels.length > 1 && (
+            {!siteMode && spec.levels.length > 1 && (
               <select className="ed-level" aria-label="Plan level" value={levelId} onChange={(e) => {
                 const id = e.target.value
-                setLevelId(id); select(null); changeTool('select')
+                setLevelId(id); select(null); changeTool('select'); setDrawingSettings(false)
                 if (showModel) focusModel(engine, level(spec, id))
               }}>
                 {spec.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             )}
           </div>
-          <div className="ed-room-select">
+          {!siteMode && <div className="ed-room-select">
             <select aria-label="Select room" value={selectedRoom?.id ?? ''} onChange={(e) => chooseRoom(e.target.value)}>
               <option value="">Room</option>
               {L.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
             </select>
-          </div>
+          </div>}
         </div>
       </div>
+      {!showModel && (tab === 'layout' || siteMode) && <div className="ed-drawing-bar">
+        <label className="ed-drawing-upload" title="Import PNG or JPG. Export PDF pages as images first.">
+          {drawing ? 'Replace drawing' : 'Import drawing'}
+          <input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-label={drawing ? 'Replace drawing' : 'Import drawing'} onChange={(e) => {
+            const file = e.currentTarget.files?.[0]
+            e.currentTarget.value = ''
+            if (file) void importDrawing(file)
+          }} />
+        </label>
+        {drawing && <button aria-expanded={drawingSettings} onClick={() => setDrawingSettings((open) => !open)}>Drawing settings</button>}
+        {traceDraft && tab === 'layout' && <button onClick={() => { changeTool('select'); setTab('file') }}>Save new home</button>}
+        {siteMode && <>
+          <button aria-pressed={drawingAction === 'lot'} onClick={() => { setDrawingSettings(false); startDrawingAction('lot') }}>
+            {spec.site.boundary ? 'Retrace lot' : 'Trace lot'}
+          </button>
+          <button aria-pressed={drawingAction === 'slope'} onClick={() => { setDrawingSettings(false); startDrawingAction('slope') }}>Set downhill</button>
+        </>}
+      </div>}
       <PlanCanvas spec={spec} levelId={levelId} tool={tool} selection={sel} onSelect={select}
         target={planTarget} focusRoom={planFocus} catalogPreview={showModel ? null : ghost} roomPreview={proposal?.added ?? NO_FURNITURE}
         inspectFurniture={ctx.inspect} onPlaceFurniture={(p) => { if (activeEntry) place(activeEntry, { point: p }, true) }}
         onAimFurniture={(p) => { if (activeEntry) place(activeEntry, p ? { point: p } : null, false) }}
         onChange={apply} onPreview={preview} onTool={changeTool} onDelete={del} onRotate={rotate} bounds={bounds}
-        showTools={tab === 'layout'} roof={tab === 'roof'} />
+        showTools={tab === 'layout'} roof={tab === 'roof'} site={siteMode}
+        drawing={tab === 'layout' || siteMode ? drawing : undefined} drawingAction={drawingAction} drawingPoints={drawingPoints}
+        onDrawingPoint={drawingPoint} onDrawingMove={(centre) => changeDrawing({ centre })}
+        onDrawingCancel={() => changeTool('select')} fitVersion={fitVersion} />
       {showModel && present && <ModelFurnitureControls engine={engine} selected={selectedPiece} base={ctx.base}
         ghost={ghost} armed={!!activeEntry} onTap={modelTap} onLeave={() => setGhost(null)}
         expanded={canvasExpanded} onExpand={() => setCanvasExpanded((v) => !v)}
@@ -486,7 +631,68 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
           if (selectedPiece) apply(updateFurniture(spec, selectedPiece.item.id, { rot, x: selectedPiece.item.x, z: selectedPiece.item.z }))
         }} />}
       <div className="ed-body">
-        {tab === 'layout' && inspector}
+        {!showModel && drawingAction === 'calibrate' && drawing && <div className="ed-drawing-controls">
+          <p className="ed-hint" role="status">{drawingPoints.length === 0 ? 'Tap the first end of a known distance.' :
+            drawingPoints.length === 1 ? 'Tap the other end of that distance.' : 'Enter the real distance between the marks.'}</p>
+          <div className="ed-drawing-actions">
+            {drawingPoints.length === 2 && <div className="ed-drawing-measurement" onKeyDown={(e) => {
+              if (e.key === 'Enter' && e.target instanceof HTMLInputElement) { e.preventDefault(); applyScale() }
+            }}>
+              <label><input ref={calibrationFeet} type="number" aria-label="Feet" min="0" step="1" placeholder="0" /> ft</label>
+              <label><input ref={calibrationInches} type="number" aria-label="Inches" min="0" max="11.999" step="any" placeholder="0" /> in</label>
+              <button onClick={applyScale}>Apply scale</button>
+            </div>}
+            <button onClick={() => startDrawingAction(null)}>Cancel</button>
+          </div>
+        </div>}
+        {!showModel && (drawingAction === 'lot' || drawingAction === 'room' || drawingAction === 'slope') && <div className="ed-drawing-controls">
+          <p className="ed-hint" role="status">{drawingAction === 'slope' ? (drawingPoints.length ? 'Tap a point farther downhill.' : 'Tap the uphill end of the slope.') :
+            `Tap each corner of the ${drawingAction === 'lot' ? 'lot' : 'room'}. Then close the outline.`}</p>
+          <div className="ed-drawing-actions">
+            {drawingAction !== 'slope' && <>
+              <button disabled={drawingPoints.length < 3} onClick={finishTrace}>Close outline</button>
+              <button disabled={!drawingPoints.length} onClick={() => setDrawingPoints((points) => points.slice(0, -1))}>Undo point</button>
+            </>}
+            <button onClick={() => changeTool('select')}>Cancel</button>
+          </div>
+        </div>}
+        {!showModel && (tab === 'layout' || siteMode) && drawing && drawingSettings && (!drawingAction || drawingAction === 'move') &&
+          <div className="ed-drawing-controls">
+            <div className="ed-drawing-title"><strong title={drawing.name}>{drawing.name}</strong><button onClick={() => {
+              setDrawings((all) => ({ ...all, [drawingKey]: undefined })); setDrawingSettings(false); startDrawingAction(null)
+            }}>Remove</button></div>
+            <div className="ed-drawing-actions">
+              <button onClick={() => startDrawingAction('calibrate')}>Calibrate scale</button>
+              <button aria-pressed={drawingAction === 'move'} onClick={() => startDrawingAction(drawingAction === 'move' ? null : 'move')}>
+                {drawingAction === 'move' ? 'Done moving' : 'Move drawing'}
+              </button>
+              {!siteMode && !traceDraft && <button onClick={beginBlank}>Start blank plan</button>}
+            </div>
+            {drawingAction === 'move' && <p className="ed-hint">Drag the drawing to align it with the plan.</p>}
+            <div className="ed-drawing-actions">
+              <label>Rotation <input type="number" aria-label="Drawing rotation" min="-360" max="360" step="any" value={drawing.rotation}
+                onChange={(e) => changeDrawing({ rotation: Math.max(-360, Math.min(360, Number(e.target.value))) })} />°</label>
+              <label>Opacity <input type="range" min={0} max={0.9} step={0.05} value={drawing.opacity}
+                onChange={(e) => changeDrawing({ opacity: e.target.valueAsNumber })} /></label>
+              <label><input type="checkbox" checked={drawing.snap} onChange={(e) => changeDrawing({ snap: e.target.checked })} /> Snap to ink</label>
+            </div>
+          </div>}
+        {siteMode && !drawingAction && (!drawingSettings || !drawing || showModel) && <div className="ed-drawing-controls">
+          <p className="ed-hint">{showModel ? 'Open the 2D plan to trace a lot or set its grade.' : 'Trace the property line, then mark the downhill direction on the plan.'}</p>
+          {!showModel && <div className="ed-drawing-actions">
+            <label>Grade <input key={spec.site.slope?.grade} type="number" aria-label="Site grade percent" min={0} max={60} step={1}
+              defaultValue={Math.round((spec.site.slope?.grade ?? 0.08) * 100)} onBlur={(e) => {
+                const value = e.currentTarget.valueAsNumber
+                if (Number.isFinite(value) && value / 100 !== (spec.site.slope?.grade ?? 0.08)) setSlope({ grade: Math.max(0, Math.min(60, value)) / 100 })
+              }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />%</label>
+            {spec.site.slope && <span>{Math.round(spec.site.slope.toward) % 360}° downhill</span>}
+            {spec.site.boundary && <button onClick={() => {
+              const { boundary: _boundary, ...site } = spec.site
+              apply({ ...spec, site })
+            }}>Clear lot</button>}
+          </div>}
+        </div>}
+        {tab === 'layout' && !drawingAction && (!drawingSettings || !drawing || showModel) && inspector}
         {tab === 'furniture' && (sel?.kind === 'furniture' ? inspector : <FurnitureCatalog
           library={engine.lib} armed={activeEntry?.type ?? null} onPoint={catalogPoint} onCancel={() => setGhost(null)}
           onArm={(entry) => { setArmed(entry); setGhost(null); setTool('furniture') }} />)}
@@ -511,12 +717,19 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
         )}
         {tab === 'file' && (
           <div className="ed-file">
-            <button className="primary" onClick={save}>Save on this device</button>
-            <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>
+            <div className="ed-save-home">
+              <input aria-label="New home name" placeholder={traceDraft ? 'My traced home' : `${spec.name} copy`} value={homeName}
+                maxLength={64} onChange={(e) => setHomeName(e.target.value)} onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); saveNew() }
+                }} />
+              <button className="primary" onClick={saveNew}>Save as new home</button>
+            </div>
+            {traceDraft ? <button onClick={discardBlank}>Return to previous plan</button> : <button onClick={save}>Save on this device</button>}
+            {!traceDraft && <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>}
             <button onClick={exportJson}>Save plan file (.json)</button>
             <label className="ed-import">Open a plan file…<input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f) }} /></label>
-            <button className="danger" onClick={reset}>Reset to the Cuby original</button>
-            <p className="ed-hint">Edits rebuild the 3D model live. The .glb opens in Blender, SketchUp, Rhino or any glTF viewer; the plan file re-opens here.</p>
+            {!traceDraft && !isCustomHome(home.id) && <button className="danger" onClick={reset}>Reset to the Cuby original</button>}
+            {traceDraft ? <p className="ed-hint">Save the traced geometry to open it in 3D. Reference images stay in this editor session.</p> : <p className="ed-hint">Edits rebuild the 3D model live. The .glb opens in Blender, SketchUp, Rhino or any glTF viewer; the plan file re-opens here.</p>}
           </div>
         )}
       </div>

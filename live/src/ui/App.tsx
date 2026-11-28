@@ -7,6 +7,7 @@ import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
 import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
+import { getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForHome } from '../engine/sky'
 import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
@@ -49,7 +50,7 @@ const EditorPanel = lazy(() => import('../editor/EditorPanel').then((m) => ({ de
 const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })))
 
 function initialState(): AppState {
-  const fromHash = decodeState(location.hash, HOMES)
+  const fromHash = decodeState(location.hash, [...HOMES, ...getCustomHomes()])
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
@@ -83,8 +84,10 @@ export function App() {
   const tourPause = useRef<HTMLButtonElement>(null)
   const tourLaunch = useRef<HTMLButtonElement>(null)
   const touring = tour !== null
+  const [customHomes, setCustomHomes] = useState(getCustomHomes)
+  const homes = [...HOMES, ...customHomes]
   const home = homeById(state.homeId)
-  const index = HOMES.findIndex((h) => h.id === home.id)
+  const index = homes.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
   const skyEnabled = ready && !!engineRef.current?.post.weather
   const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
@@ -265,7 +268,7 @@ export function App() {
   }
   const step = (d: number, trigger: HTMLButtonElement) => {
     opener.current = trigger
-    goHome(HOMES[(index + d + HOMES.length) % HOMES.length].id)
+    goHome(homes[(index + d + homes.length) % homes.length].id)
   }
 
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
@@ -289,7 +292,7 @@ export function App() {
 
   function restoreConfiguration(): boolean {
     try {
-      const saved = decodeState(localStorage.getItem(storageKey) ?? '', HOMES)
+      const saved = decodeState(localStorage.getItem(storageKey) ?? '', homes)
       if (!saved || saved.homeId !== home.id) return false
       engineRef.current?.setFinishes(saved.finishes, saved.upgrades)
       void engineRef.current?.setHour(saved.hour)
@@ -417,7 +420,7 @@ export function App() {
   )
   const switcherTitle = (
     <>
-      <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(HOMES.length).padStart(2, '0')}</span>
+      <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(homes.length).padStart(2, '0')}</span>
       <span className="sw-title">{home.name}</span>
     </>
   )
@@ -552,7 +555,12 @@ export function App() {
                     }} />
                 )}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
-                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={HOMES[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} />}
+                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={(saved, isNew) => {
+                  if (!setOverride(saved)) return false
+                  if (isCustomHome(saved.id)) setCustomHomes(getCustomHomes())
+                  if (isNew) { goHome(saved.id); flash('Saved to My homes') }
+                  return true
+                }} />}
                 {timeOpen && (
                   <PanelSurface key="time" id="time-panel" className="timecard glass" label={skyEnabled ? 'Light' : 'Time of day'} side="bottom">
                     <TimeControl hour={state.hour} golden={golden} onHour={setHour} />
@@ -605,7 +613,7 @@ export function App() {
           )}
 
           <AnimatePresence>
-            {collectionOpen && <Collection key="collection" current={home.id} intro={panel === 'intro'}
+            {collectionOpen && <Collection key="collection" homes={homes} current={home.id} intro={panel === 'intro'}
               onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready ? startTour : undefined} />}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
           </AnimatePresence>

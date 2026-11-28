@@ -275,6 +275,8 @@ export interface SiteSpec {
   /** a sea on the downhill horizon (needs slope) */
   ocean?: boolean
   mounds?: Mound[]
+  /** Traced property boundary in plan coordinates (metres). */
+  boundary?: V2[]
   /** Maintained ground in plan, feathered into the surrounding terrain. */
   turf?: V2[][]
   beds?: PlantBed[]

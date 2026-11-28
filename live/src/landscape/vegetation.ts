@@ -251,6 +251,8 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   const stream = o.stream
   const rnd = mulberry(o.rng ?? 11)
   const coast = makeCoast(site)
+  const boundary = site.boundary
+  const onLot = (x: number, z: number) => !boundary || pointInPoly(x, z, boundary)
   const compact = !!o.mobile?.low
   const treeClear = plantingClearance(o.clear, o.roofHeight)
   const paths = (site.paths ?? []).map((path) => {
@@ -275,7 +277,13 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   const nearDetail = lite ? 'mobile' : 'near'
   const hasLo = (sp: string) => sp === 'fir_big' || sp === 'pine_big' || sp === 'tree_small'
   const liteOf = (sp: TreeSpec['species']) => (lite && hasLo(sp) ? (`${sp}_lo` as TreeSpec['species']) : sp)
-  for (const t of site.trees ?? []) add(liteOf(t.species), { x: t.x, y: o.ground(t.x, t.z) - 0.05, z: t.z, rot: THREE.MathUtils.degToRad(t.rot ?? rnd() * 360), scale: t.scale ?? 1 })
+  const trees = site.trees ?? (boundary && !site.beds?.length
+    ? scatterInPoly(boundary, 0.018, mulberry(24), 48).filter(([x, z]) =>
+        !o.clear.some((poly) => nearPoly(x, z, poly, 2.5)) &&
+        boundary.every((p, i, poly) => segmentDistance(x, z, p, poly[(i + 1) % poly.length]) > 1.5))
+      .slice(0, 7).map(([x, z]): TreeSpec => ({ x, z, species: 'tree_small', scale: 0.65 }))
+    : [])
+  for (const t of trees) if (onLot(t.x, t.z)) add(liteOf(t.species), { x: t.x, y: o.ground(t.x, t.z) - 0.05, z: t.z, rot: THREE.MathUtils.degToRad(t.rot ?? rnd() * 360), scale: t.scale ?? 1 })
   if (site.forest) {
     const n = Math.round(site.forest.count * o.forestScale)
     let placed = 0, guard = 0
@@ -283,6 +291,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       const a = rnd() * Math.PI * 2
       const r = site.forest.inner + Math.pow(rnd(), 1.5) * (site.forest.outer - site.forest.inner) // denser near the clearing edge
       const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85 - 4
+      if (!onLot(x, z)) continue
       // keep the view from the front open: thin the ring in a cone toward +z
       if (z > 10 && Math.abs(x) < z * 0.9 && rnd() < 0.75) continue
       if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 17 * 17)) continue
@@ -324,7 +333,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     const plants = new Map<string, Placement[]>()
     for (const [x, z] of pts) {
       // keep foliage out of the walls and off the decks: plants grow at least 45 cm from the house / platforms
-      if (o.clear.some((poly) => nearPoly(x, z, poly, 0.45))) continue
+      if (!onLot(x, z) || o.clear.some((poly) => nearPoly(x, z, poly, 0.45))) continue
       const kind = bed.plants[Math.floor(rnd() * bed.plants.length)]
       const pl: Placement = { x, y: o.ground(x, z), z, rot: rnd() * Math.PI * 2, scale: 0.8 + rnd() * 0.45 }
       const l = plants.get(kind) ?? []; l.push(pl); plants.set(kind, l)
@@ -354,6 +363,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       const keys = ['rock_moss_1', 'rock_moss_2', 'stone', 'rock_moss_1', 'rock_moss_2']
       const byKey = new Map<string, Placement[]>()
       rocks.forEach(([x, z], i) => {
+        if (!onLot(x, z)) return
         const k = keys[i % keys.length]
         const sc = (k.startsWith('rock_moss') ? 0.34 : 0.8) * (0.6 + rnd() * 0.6)
         const placement = { x, y: o.ground(x, z) - 0.24 * sc, z, rot: rnd() * Math.PI * 2, scale: sc, tilt: (rnd() - 0.5) * 0.25 }
@@ -371,7 +381,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     for (let i = 0; i < c.n; i++) {
       const a = rnd() * Math.PI * 2, r = rnd() * c.r
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r
-      if (o.clear.some((poly) => nearPoly(x, z, poly, 0.35))) continue
+      if (!onLot(x, z) || o.clear.some((poly) => nearPoly(x, z, poly, 0.35))) continue
       list.push({ x, y: o.ground(x, z) - 0.06, z, rot: rnd() * 6.28, scale: 0.35 + rnd() * 0.35 })
     }
     queueModel(rnd() < 0.5 ? 'rock_moss_1' : 'rock_moss_2', list, { castShadow: true, grade: ROCK_GRADE, clearFootprint: true })
@@ -661,13 +671,13 @@ function instanceConifers(sp: string, list: Placement[], castShadow: boolean, rn
   return g
 }
 
-function scatterInPoly(poly: V2[], density: number, rnd: () => number): V2[] {
+function scatterInPoly(poly: V2[], density: number, rnd: () => number, limit = Infinity): V2[] {
   let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity
   for (const [x, z] of poly) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z) }
   const spacing = 0.55 / Math.sqrt(Math.max(0.05, density))
   const out: V2[] = []
-  const tries = Math.ceil(((maxx - minx) * (maxz - minz)) / (spacing * spacing)) * 6
-  for (let i = 0; i < tries; i++) {
+  const tries = Math.min(limit * 12, Math.ceil(((maxx - minx) * (maxz - minz)) / (spacing * spacing)) * 6)
+  for (let i = 0; i < tries && out.length < limit; i++) {
     const x = minx + rnd() * (maxx - minx), z = minz + rnd() * (maxz - minz)
     if (!pointInPoly(x, z, poly)) continue
     if (out.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < spacing * spacing)) continue

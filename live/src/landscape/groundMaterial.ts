@@ -38,6 +38,7 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
   const foregrounds = exteriorForegrounds(views)
   for (const [a, b] of foregrounds) for (const [x, z] of [a, b]) bounds.expandByPoint(point.set(x, z))
   for (const poly of footprint) for (const [x, z] of poly) bounds.expandByPoint(point.set(x, z))
+  for (const [x, z] of site.boundary ?? []) bounds.expandByPoint(point.set(x, z))
   for (const poly of site.turf ?? []) for (const [x, z] of poly) bounds.expandByPoint(point.set(x, z))
   for (const path of site.paths ?? []) for (const [x, z] of path.pts) bounds.expandByPoint(point.set(x, z))
   for (const { a, b } of walls) for (const [x, z] of [a, b]) bounds.expandByPoint(point.set(x, z))
@@ -63,11 +64,12 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
       data[k] = Math.max(data[k], Math.round((1 - smooth(d, inner, outer)) * cover * 255))
     }
   }
-  if (site.turf) {
+  const turf = site.turf ?? (site.boundary ? [site.boundary] : undefined)
+  if (turf) {
     for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
       const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
       let distance = Infinity
-      for (const poly of site.turf) {
+      for (const poly of turf) {
         let edge = Infinity
         for (let k = 0; k < poly.length; k++) edge = Math.min(edge, segmentDistance(x, z, poly[k], poly[(k + 1) % poly.length]))
         distance = Math.min(distance, pointInPoly(x, z, poly) ? -edge : edge)
@@ -79,6 +81,12 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
     for (const poly of footprint) poly.forEach((p, i) => paint(0, p, poly[(i + 1) % poly.length], 10.4, 17.1))
     if (!footprint.length) paint(0, [0, 0], [0, 0], 20, 27)
     for (const [a, b] of foregrounds) paint(0, a, b, 4.8, 11)
+  }
+  if (site.boundary) {
+    for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+      const k = (j * res + i) * 4
+      if (data[k] && !pointInPoly(origin.x + (i + 0.5) * dx, origin.y + (j + 0.5) * dz, site.boundary)) data[k] = 0
+    }
   }
   for (const { a, b } of walls) paint(1, a, b, 0.28, 0.62)
   for (const p of site.paths ?? []) {
