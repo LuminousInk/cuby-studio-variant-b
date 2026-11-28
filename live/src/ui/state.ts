@@ -3,6 +3,7 @@ import { authoredZone, exteriorStyle, wallKey } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
+import { decodeWallPaint, emptyWallPaint, encodeWallPaint, type WallPaint } from '../model/wallFinish'
 import { HOUR_MAX, HOUR_MIN, hourForHome } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
@@ -14,6 +15,7 @@ export interface AppState {
   homeId: string
   finishes: Finishes
   upgrades: Upgrades
+  wallPaint: WallPaint
   exterior?: ExteriorDesign
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
@@ -42,17 +44,19 @@ export function encodeState(s: AppState): string {
   const sky = s.sky === DEFAULT_SKY ? '' : '~' + SKY_MODES.indexOf(s.sky)
   const look = s.look === 'Natural' && !sky ? '' : '~' + s.look.toLowerCase()
   const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
+  const paint = encodeWallPaint(s.wallPaint)
+  const suffix = paint !== ';' ? `!${fields}!w${paint}` : fields ? '!' + fields : ''
   const exterior = s.exterior
   const walls = Object.entries(exterior?.walls ?? {}).sort(([a], [b]) => a.localeCompare(b))
   const design = exterior?.primary || exterior?.secondary || walls.length
     ? '@' + [exterior?.primary ?? '', exterior?.secondary ?? '', ...walls.map(([key, value]) => `${encodeURIComponent(key)}=${value}`)].join(',')
     : ''
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${fields ? '!' + fields : ''}${design}`
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${design}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   const [configuration, design = ''] = code.replace(/^#/, '').split('@', 2)
-  const [legacy, packages = ''] = configuration.split('!', 2)
+  const [legacy, packages = '', paint = ''] = configuration.split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
@@ -75,8 +79,10 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   for (const [index, key] of UPGRADE_KEYS.entries()) {
     if (validUpgrade(home, key, fields[index])) Object.assign(upgrades, { [key]: fields[index] })
   }
+  const wallPaint = paint.startsWith('w') ? decodeWallPaint(paint.slice(1)) : emptyWallPaint()
   const exterior = decodeExterior(design, home)
-  return { homeId: home.id, finishes, upgrades, ...(exterior && { exterior }), hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+  return { homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }),
+    hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
 }
 
 function decodeExterior(field: string, home: HomeSpec): ExteriorDesign | undefined {

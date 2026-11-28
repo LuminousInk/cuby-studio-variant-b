@@ -18,6 +18,7 @@ export class Bucket {
   nrm: number[] = []
   uv: number[] = []
   wallEdges?: Map<number, V2>
+  wallFaces?: Map<number, number>
   wallRanges?: WallRange[]
   idx: number[] = []
   get vcount(): number { return this.pos.length / 3 }
@@ -31,6 +32,8 @@ export interface UVFrame {
   v: THREE.Vector3
   /** Metres above the cladding base and below the eave. */
   wallEdge?: (position: THREE.Vector3) => V2
+  /** Index into the home's paintable wall sides. Zero is unpaintable. */
+  wallFace?: number
 }
 
 export class GeoBuilder {
@@ -70,11 +73,13 @@ export class GeoBuilder {
     const b = this.bucket(key)
     const base = b.vcount
     const edges = frame.wallEdge ? (b.wallEdges ??= new Map()) : undefined
+    const faces = frame.wallFace ? (b.wallFaces ??= new Map()) : undefined
     for (let i = 0; i < all.length; i++) {
       b.pos.push(all[i].x, all[i].y, all[i].z)
       b.nrm.push(n.x, n.y, n.z)
       b.uv.push(all2[i].x, all2[i].y)
       if (edges && frame.wallEdge) edges.set(base + i, frame.wallEdge(all[i]))
+      if (faces) faces.set(base + i, frame.wallFace!)
     }
     for (const t of tris) {
       if (flip) b.idx.push(base + t[0], base + t[2], base + t[1])
@@ -198,6 +203,11 @@ export class GeoBuilder {
       g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3))
       g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nrm, 3))
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2))
+      if (b.wallFaces) {
+        const faces = new Float32Array(b.vcount)
+        for (const [vertex, face] of b.wallFaces) faces[vertex] = face
+        g.setAttribute('wallFace', new THREE.BufferAttribute(faces, 1))
+      }
       if (b.wallEdges) {
         // Small closure faces without eaves use an unoccluded default.
         const edges = new Float32Array(b.vcount * 2).fill(4)

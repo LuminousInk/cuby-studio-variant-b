@@ -144,6 +144,7 @@ export class Navigator {
   onRoomChange: ((room: string | null) => void) | null = null
   onViewChange: ((viewId: string | null) => void) | null = null
   onGesture: ((gesture: NavGesture) => void) | null = null
+  onWallPress: ((x: number, y: number, held: boolean) => boolean) | null = null
   /** virtual joystick input (-1..1), written by the UI */
   joy = { x: 0, y: 0 }
 
@@ -718,7 +719,7 @@ export class Navigator {
     if (this.walkFlight || this.tourActive) return
     if (this.ptrs.size === 0) this.orbitDragged = false
     this.el.setPointerCapture?.(e.pointerId)
-    this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false })
+    this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false })
     if (this.mode === 'orbit' && e.pointerType === 'mouse') {
       this.controls.mouseButtons.left = e.shiftKey ? ACTION.TRUCK : ACTION.ROTATE
     }
@@ -780,7 +781,9 @@ export class Navigator {
     this.ptrs.delete(e.pointerId)
     if (!p) return
     if (e.type === 'pointerup' && e.button === 0 && !p.moved && this.ptrs.size === 0) {
-      if (!this.interceptTap?.(e.clientX, e.clientY) && performance.now() - p.t < 350) {
+      const duration = e.timeStamp - p.t
+      const painted = this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
+      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && duration < 350) {
         this.onTap(e.clientX, e.clientY)
         return
       }
@@ -808,7 +811,7 @@ export class Navigator {
   private onContextMenu = (e: Event): void => { e.preventDefault() }
 
   /** raycast the scene under a screen point */
-  pick(cx: number, cy: number): THREE.Intersection | null {
+  pick(cx: number, cy: number, furniture: THREE.Object3D | null = null): THREE.Intersection | null {
     const r = this.el.getBoundingClientRect()
     this.camera.updateMatrixWorld()
     this.ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1)
@@ -817,11 +820,11 @@ export class Navigator {
     this.raycaster.firstHitOnly = false
     const hits = this.pickHits
     hits.length = 0
-    this.raycaster.intersectObjects(this.pickables, true, hits)
+    this.raycaster.intersectObjects(furniture ? [...this.pickables, furniture] : this.pickables, true, hits)
     for (const h of hits) {
       const o = h.object as THREE.Mesh
       if (!o.isMesh || o === this.marker) continue
-      if (o.userData.matKey === 'glass' || !isVisible(o)) continue
+      if (o.userData.matKey === 'glass' || (furniture && o.userData.rasterOnly) || !isVisible(o)) continue
       const material = Array.isArray(o.material) ? o.material[h.face?.materialIndex ?? 0] : o.material
       if (this.mode === 'plan' && material?.clippingPlanes?.some((plane) => plane.distanceToPoint(h.point) < 0)) continue
       return h
