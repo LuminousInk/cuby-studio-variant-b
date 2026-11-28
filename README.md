@@ -26,3 +26,17 @@ three.js, postprocessing, n8ao, three-mesh-bvh, three-gpu-pathtracer, fflate, me
 wall-snapping after blueprint3d; still-frame accumulation after three.js TAARenderPass and threepipe's
 ProgressivePlugin; furniture placement constraints after allenai/Holodeck. CC0 models and textures from
 Poly Haven and ambientCG.
+
+## Rebuild the daylight atlases
+
+Install Blender's Python module in an offline bake environment and run the bake driver from the repo root. It uses the installed Playwright Chromium and xatlas to export the scene and pack charts.
+
+```bash
+python3.13 -m venv /tmp/cuby-cycles
+/tmp/cuby-cycles/bin/python -m pip install bpy==5.3.0 pillow opencv-python-headless
+BAKE_PYTHON=/tmp/cuby-cycles/bin/python node tools/bake-lightmaps.cjs
+```
+
+Pass home IDs to limit the run. Use `--export-only` to write inputs under `/tmp/cuby-lightmaps`, `--from-cache` with home IDs to bake those inputs, and `--publish-cache` to repack and publish completed cached atlases. `--cache`, `--density` and `--threads` override the defaults.
+
+The Cycles workflow follows Cuby Studio Variant A. It traces skylight and sun bounce at 128 samples for golden hour and 64 for daytime, then denoises with Open Image Denoise when available. Each level and preset gets one lossless RGBE WebP. The app blends the two presets, renders direct sun and practicals live, and uses live lighting when a bake's geometry or furniture signature differs from the loaded home. [Blender licence](https://www.blender.org/about/license/), [Cycles licence](https://github.com/blender/cycles/blob/main/LICENSE), [Open Image Denoise licence](https://github.com/RenderKit/oidn/blob/master/LICENSE.txt), [xatlas licence](https://github.com/jpcy/xatlas/blob/master/LICENSE).

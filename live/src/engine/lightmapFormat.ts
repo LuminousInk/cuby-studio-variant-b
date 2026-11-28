@@ -1,9 +1,9 @@
 import type { BufferGeometry, Mesh, MeshStandardMaterial } from 'three'
 import type { HomeSpec } from '../model/spec'
 
-export const LIGHTMAP_VERSION = 1
-// WebP stores sRGB-encoded linear irradiance divided by this range.
-export const IRRADIANCE_RANGE = 4
+export const LIGHTMAP_VERSION = 2
+export const LIGHTMAP_PRESETS = ['day', 'golden'] as const
+export type LightmapPreset = typeof LIGHTMAP_PRESETS[number]
 
 export type LightmapMesh = Mesh<BufferGeometry, MeshStandardMaterial>
 
@@ -18,12 +18,12 @@ export interface LightmapManifest {
   version: number
   shell: string
   geometryBytes: number
-  levels: { id: string; meshes: LightmapEntry[] }[]
+  levels: { id: string; width: number; height: number; meshes: LightmapEntry[] }[]
 }
 
-export function lightmapShellKey(spec: HomeSpec, fixtures: ReadonlySet<string>): string {
-  const { levels, roofs, platforms, site, furniture } = spec
-  const json = JSON.stringify([levels, roofs, platforms, site, furniture?.filter((item) => fixtures.has(item.type))],
+export function lightmapShellKey(spec: HomeSpec): string {
+  const { levels, roofs, roofDetails, platforms, plinth, site, furniture, openingLight } = spec
+  const json = JSON.stringify([levels, roofs, roofDetails, platforms, plinth, site, furniture, openingLight],
     (_key, value: unknown) => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return value
       const object = value as Record<string, unknown>

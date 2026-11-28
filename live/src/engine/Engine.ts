@@ -20,13 +20,13 @@ import type { Look } from './looks'
 import { isTouchDevice, pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForHome, hourForSky, lookFor, type TimeKey } from './sky'
 import type { SkyMode } from './weather'
-import { buildHome, type BuiltHome } from '../builder/buildHome'
+import { buildHome, type BuiltHome, type RoomInfo } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
 import { roomCeilingAt } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
 import { foliageLight } from '../landscape/coastal'
-import { groundSkyDiffuse, pathSides } from '../landscape/groundMaterial'
+import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
@@ -62,6 +62,10 @@ interface FurniturePlacement {
 }
 
 const JITTER_SIZE = new THREE.Vector2()
+const ROOM_EXPOSURE_EV: Readonly<Record<string, number>> = {
+  hall: 0.30, closet: 0.30, laundry: 0.20, bath: 0.13,
+  living: -0.20, dining: -0.14, kitchen: -0.10, bed: -0.08,
+}
 /** radical inverse in base b: the low-discrepancy sequence TAA jitters with */
 function halton(i: number, b: number): number {
   let f = 1, r = 0
@@ -319,22 +323,26 @@ export class Engine {
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
     const plan = this.nav.mode === 'plan'
-    // Light the editor cutaway and return warm diffuse floor light to ceilings in walk mode.
-    this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? 0.28 * this.skyBrightness : 0
+    // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
+    const baked = this.lightmaps?.strength ?? 0
+    const floorBounce = 0.28 * this.skyBrightness * (1 - 0.30 * baked) + 0.12 * this.practicals
+    this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
     const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
     this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
     if (this.windowLights.visible) {
       for (let i = 0; i < this.windowLightCount; i++) {
-        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight
+        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight * (1 - 0.18 * baked)
       }
     }
     this.post.setInterior(interiorWalk)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
     const target = this.walkExposure(interiorWalk)
     const adaptation = target > this.exposureNow ? 2.2 : 4.5
-    if (!this.comparing) this.exposureNow = THREE.MathUtils.damp(this.exposureNow, target, adaptation, dt)
+    if (!this.comparing) {
+      this.exposureNow = 2 ** THREE.MathUtils.damp(Math.log2(this.exposureNow), Math.log2(target), adaptation, dt)
+    }
     this.post.exposure.exposure = this.exposureNow
     this.jitter()
     // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
@@ -589,7 +597,7 @@ export class Engine {
     const stream = openingView ? undefined : { active, pause: () => this.idle(active) }
     const [furnishing, lighting] = await Promise.allSettled([
       placeFurniture(spec, this.lib, home, terrain.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null, stream }),
-      manifest ? fetchLightmapData(spec.id, manifest, signal) : null,
+      manifest ? fetchLightmapData(spec.id, manifest, signal, this.quality.tier !== 'high') : null,
     ])
     const bake = lighting.status === 'fulfilled' ? lighting.value : null
     if (furnishing.status === 'rejected') {
@@ -618,7 +626,7 @@ export class Engine {
     this.applyModeVisibility(this.nav.mode)
     this.shadowsDirty = true
     this.refreshRoomLight()
-    this.lightmaps?.update(this.skyBrightness, this.nav.mode !== 'plan')
+    this.updateLightmaps()
   }
 
   private async prepareVegetation(spec: HomeSpec, textures: SceneTextures, signal: AbortSignal): Promise<void> {
@@ -829,10 +837,12 @@ export class Engine {
   }
 
   private roomKey: string | null = null
+  private exposureRoom: RoomInfo | undefined
   private trackRoom(name: string | null): void {
     const feet = this.camera.position.y - 1.62
     const room = name ? this.home?.rooms.find((r) => r.name === name && Math.abs(r.floorY - feet) < 0.8) : undefined
     const key = room ? RoomProbes.key(room) : null
+    this.exposureRoom = room
     if (key !== this.roomKey) {
       this.roomKey = key
       this.setRoomWindows(room)
@@ -922,6 +932,7 @@ export class Engine {
     this.clearLightPool()
     this.home = null
     this.roomKey = null
+    this.exposureRoom = undefined
     this.setRoomWindows(undefined)
   }
 
@@ -989,7 +1000,18 @@ export class Engine {
 
   private walkExposure(interior: boolean): number {
     const daylightGain = interior ? THREE.MathUtils.lerp(1, this.quality.tier === 'low' ? 3.25 : 2.1, this.skyBrightness) : 1
-    return this.viewExposure(interior) * daylightGain
+    const room = interior ? this.exposureRoom : undefined
+    const bias = room ? ROOM_EXPOSURE_EV[room.kind] ?? 0 : 0
+    let weight = 0
+    if (room && bias !== 0) {
+      const { x, z } = this.camera.position
+      let edge = Infinity
+      for (let i = 0; i < room.poly.length; i++) {
+        edge = Math.min(edge, segmentDistance(x, z, room.poly[i], room.poly[(i + 1) % room.poly.length]))
+      }
+      weight = THREE.MathUtils.smoothstep(edge, 0.05, 0.8)
+    }
+    return this.viewExposure(interior) * daylightGain * 2 ** (bias * weight)
   }
 
   /** Snap the live exposure for stills and visual QA. */
@@ -1029,9 +1051,16 @@ export class Engine {
     this.applyHour(this.hour)
   }
 
+  private sunElevation = 0
+
+  private updateLightmaps(): void {
+    this.lightmaps?.update(this.hour, this.sunElevation, this.presetHour('golden'), this.nav.mode !== 'plan',
+      this.post.weather?.uniforms.weatherMarine.value)
+  }
+
   private applyHour(hour: number): void {
     this.hour = hour
-    const elevation = this.atmosphere.setHour(hour)
+    const elevation = this.sunElevation = this.atmosphere.setHour(hour)
     const look = lookFor(elevation)
     const qp = new URLSearchParams(location.search)
     const num = (k: string, d: number) => (qp.has(k) ? Number(qp.get(k)) : d)
@@ -1052,7 +1081,7 @@ export class Engine {
       const daylight = THREE.MathUtils.smoothstep(elevation, -10, 18)
       this.distanceFog.color.setRGB(0.005 + 0.26 * daylight, 0.008 + 0.34 * daylight, 0.016 + 0.45 * daylight)
     }
-    this.baseExposure = num('exp', look.exposure)
+    this.baseExposure = Math.max(0.001, num('exp', look.exposure) || look.exposure)
     this.daylight = THREE.MathUtils.smoothstep(elevation, -4, 10)
     if (this.terrain) this.terrain.daylight.value = this.daylight
     foliageLight.uLeafSun.value.copy(this.atmosphere.sunDirection)
@@ -1075,7 +1104,7 @@ export class Engine {
     this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
     this.skyBrightness = THREE.MathUtils.smoothstep(elevation, -3, 34)
     this.updateContactShadows()
-    this.lightmaps?.update(this.skyBrightness, this.nav.mode !== 'plan')
+    this.updateLightmaps()
     // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
     this.nightFill.intensity = 0.028 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
     this.probes?.setDaylight(THREE.MathUtils.smoothstep(elevation, -4, 18))
@@ -1150,11 +1179,15 @@ export class Engine {
       }
       if (!positions.length) positions.push(new THREE.Vector3(r.center[0], r.floorY + 1.75, r.center[1]))
       const limit = r.kind === 'living' && r.area > 38 ? (tier === 'high' ? 3 : 2) : 1
-      const sources = positions.slice(0, limit)
+      const sources: THREE.Vector3[] = []
+      for (const position of positions) {
+        if (sources.length === limit) break
+        if (sources.every((source) => source.distanceToSquared(position) > 1.6 ** 2)) sources.push(position)
+      }
       const principalColor = r.kind === 'bed' ? '#ffc48a' : '#ffdbb4'
       // Limit spill from unshadowed fixtures by sharing the room's light budget among the active sources.
       const intensity = THREE.MathUtils.clamp(r.area * 0.4 / sources.length, 3, 11)
-      const reach = Math.min(9, Math.sqrt(r.area) * 1.25)
+      const reach = THREE.MathUtils.clamp(Math.sqrt(r.area) * 1.1, 2.5, 8)
       for (const [index, position] of sources.entries()) {
         const color = index === 0 ? principalColor : '#ffd09f'
         const light = new THREE.PointLight(color, 0, reach, 2)
@@ -1163,7 +1196,7 @@ export class Engine {
       }
     }
     for (const sc of home.sconces.slice(0, tier === 'high' ? 6 : 3)) {
-      const l = new THREE.SpotLight('#ffc18e', 0, 5.5, Math.PI / 4, 1, 2)
+      const l = new THREE.SpotLight('#ffc894', 0, 5.5, Math.PI / 3.6, 0.92, 2)
       l.position.copy(sc.pos).addScaledVector(sc.dir, 0.05)
       l.target.position.copy(sc.pos).add(new THREE.Vector3(0, -2, 0)).addScaledVector(sc.dir, 0.4)
       this.sconceLights.push(l)
@@ -1348,7 +1381,7 @@ export class Engine {
     if (!this.home) return
     if (this.contacts) this.contacts.visible = m === 'walk'
     const cut = m === 'plan'
-    this.lightmaps?.update(this.skyBrightness, !cut)
+    this.updateLightmaps()
     if (this.home.roofs.visible === cut) this.shadowsDirty = true
     this.home.roofs.visible = !cut
     this.home.ceilings.visible = !cut
