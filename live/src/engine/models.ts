@@ -103,6 +103,11 @@ async function fetchModelDocument(url: string): Promise<PackedModel> {
   return response.json()
 }
 
+function parseModelDocument(document: ModelDocument, url: string): Promise<GLTF> {
+  // Three accepts parsed glTF objects. The declaration only lists string and ArrayBuffer.
+  return loader.parseAsync(document as unknown as string, THREE.LoaderUtils.extractUrlBase(url))
+}
+
 async function parsePackedModel(url: string, level: number, primary: number): Promise<GLTF> {
   let file = packedFiles.get(url)
   if (!file) {
@@ -124,8 +129,7 @@ async function parsePackedModel(url: string, level: number, primary: number): Pr
       return { ...image, uri }
     }),
   } : { ...base, extras: baseExtras }
-  // Three accepts parsed glTF objects. The declaration only lists string and ArrayBuffer.
-  return loader.parseAsync(gltf as unknown as string, THREE.LoaderUtils.extractUrlBase(url))
+  return parseModelDocument(gltf, url)
 }
 
 /** Load a cached scene root. Clone or instance it before modifying it. */
@@ -150,7 +154,10 @@ function loadScene(key: string, level = 0): Promise<THREE.Group> {
     timer = setTimeout(() => reject(new Error(`Model ${cacheKey} timed out`)), LOAD_TIMEOUT_MS)
   })
   const entry = lods[key]
-  const load = entry ? parsePackedModel(url, level, entry.primary) : loader.loadAsync(url)
+  // FileLoader registers a pending URL before constructing its Request. A synchronous URL
+  // failure there leaves later callers waiting for a request that never started.
+  const load = entry ? parsePackedModel(url, level, entry.primary)
+    : fetchModelDocument(url).then((document) => parseModelDocument(document, url))
   const scene = Promise.race([load, timeout]).then(({ scene }) => {
     scene.traverse((o) => {
       const m = o as THREE.Mesh
