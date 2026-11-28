@@ -31,7 +31,13 @@ const CSP = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
 (async () => {
-  const browser = await chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-gpu-watchdog'] }); // software GPU: no watchdog resets on slow frames
+  // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
+  // to keep frame presentation and screenshot capture responsive under load.
+  const browser = await chromium.launch({
+    headless: false,
+    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+      '--disable-gpu-watchdog', '--disable-gpu-compositing'],
+  });
   const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width, height } };
   const context = await browser.newContext(ctxOpts);
   const page = await context.newPage();
