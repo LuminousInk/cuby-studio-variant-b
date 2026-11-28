@@ -102,7 +102,7 @@ export function wallFrames(level: LevelSpec, roofs: RoofSpec[], above?: LevelSpe
     const kinks = ridgeCrossings(roofs, a, b).map((f) => f * len)
     const fallbackTop = level.elevation + level.ceiling
     const topAt = (s: number): number => {
-      if (w.top !== undefined) return w.top
+      if (w.top !== undefined) return w.top + ((w.topEnd ?? w.top) - w.top) * (s / len)
       const x = a[0] + d[0] * s, z = a[1] + d[1] * s
       if (!exterior) {
         // interior partitions stop at the ceiling, or under a low roof

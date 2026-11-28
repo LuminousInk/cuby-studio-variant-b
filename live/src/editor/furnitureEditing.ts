@@ -71,7 +71,7 @@ export function placementContext(spec: HomeSpec, level: LevelSpec, bounds: Measu
     const indoor = !!roomAt(item.x, item.z)
     const others = floorItems.filter((q) => q.item.id !== item.id)
     const result = (hint: string, warning = false, valid = true): FurniturePreview => ({ item, box, hint, warning, valid })
-    if (WALL_HUNG.has(item.type) && !snapToWall(L, item, box.min[2], (box.max[0] - box.min[0]) / 2)) return result('Move closer to a wall', true, false)
+    if (!item.imported && WALL_HUNG.has(item.type) && !snapToWall(L, item, box.min[2], (box.max[0] - box.min[0]) / 2)) return result('Move closer to a wall', true, false)
     if (SURFACE_ITEMS.has(item.type) && typeof item.y !== 'number') return result('Place on a tabletop', true, false)
     if (!isFloor(item) && item.type !== 'rug') return result(snapped ? 'Snapped to wall' : 'Ready to place')
     if (inWallHits(item, box, wallList).length) return result('Overlaps a wall', true)
