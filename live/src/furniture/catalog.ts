@@ -6,7 +6,7 @@ import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { FurnMats, Generator, Params } from './kit'
-import { box, generateFurniture, mergeByMaterial, num, str } from './kit'
+import { box, generateFurniture, mergeByMaterial, num } from './kit'
 import type { Quality } from '../engine/quality'
 import { loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
@@ -116,7 +116,7 @@ function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, sc
   mat.color.set(option.color)
   if (mat instanceof THREE.MeshPhysicalMaterial && mat.sheen > 0) mat.sheenColor.copy(mat.color)
   if (kind === 'wood' && !scanned) {
-    const maps = pbr(INTERIOR_PALETTES[key].cabinet)
+    const maps = pbr(INTERIOR_PALETTES[key].cabinet ?? 'white_oak_veneer')
     mat.map = maps.map
     mat.normalMap = maps.normalMap
     mat.aoMap = maps.aoMap
@@ -230,7 +230,7 @@ export async function placeFurniture(
       async () => {
         bedsideLamp ??= makeObject({ id: 'staging:bedside-lamp', type: 'tableLamp', x: 0, z: 0 }, m, opts.tier)
         return (await bedsideLamp)?.clone(true) ?? null
-      }, (item) => hashId(`${spec.id}:${item.id}`) % 4)
+      }, (item) => num(item.p ?? {}, 'staging', hashId(`${spec.id}:${item.id}`) % 4))
     if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
@@ -350,9 +350,10 @@ function furnitureScan(it: FurnitureItem): AssetModel | undefined {
   const options = ASSET_MODELS[it.type]
   if (!assetsOn || !options?.length) return
   const p = it.p ?? {}
+  if (p.procedural) return
   switch (it.type) {
     case 'sofa':
-      if (p.material === 'leather' || p.woodFinish) return
+      if (p.material === 'leather' || p.woodFinish || ['platform', 'midcentury', 'cloud'].includes(String(p.style))) return
       return options[num(p, 'len', 2.4) >= 2.55 ? 1 : 0]
     case 'armchair':
       if (p.material === 'leather') return
@@ -526,7 +527,7 @@ export function resolvePendant(it: FurnitureItem, spec: HomeSpec): FurnitureItem
     const [x, z] = localPoint(item, it.x, it.z)
     return Math.abs(x) <= num(item.p ?? {}, 'len', 2.6) / 2 && Math.abs(z) <= num(item.p ?? {}, 'depth', 1.05) / 2
   })
-  const table = island ?? (typeof p.table === 'string' && str(p, 'style', '') === 'globe'
+  const table = island ?? (typeof p.table === 'string'
     ? spec.furniture?.find(({ id, type }) => id === p.table && (type === 'diningTable' || type === 'diningSet')) : undefined)
   if (!table) return it
   const tableTop = (typeof table.y === 'number' ? table.y : level.elevation) + (island ? 0.91 : num(table.p ?? {}, 'h', 0.75))

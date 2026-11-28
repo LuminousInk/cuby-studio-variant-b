@@ -187,13 +187,13 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
       member(gb, 'blackMetal', F, bx, y0 + 1.0, zc - 0.045, 0.12, 0.02, 0.02)
       if (op.canopy) member(gb, 'fascia', F, 0, y1 + 0.32, t / 2 + 0.45, w + 0.7, 0.08, 0.95)
     } else {
-      // interior door: leaf swung open 90 degrees against the wall on the +z side, hinge at -x
-      const hingeX = -hw + 0.06
+      const side = op.swing === 'out' ? -1 : 1
+      const hinge = op.hinge === 'end' ? -1 : 1
+      const hingeX = hinge * (-hw + 0.06)
       const leaf = v3(0.04, lh, lw)
-      const c = P(F, hingeX + 0.02, y0 + lh / 2 + 0.01, zc + fd / 2 + lw / 2)
+      const c = P(F, hingeX + hinge * 0.02, y0 + lh / 2 + 0.01, zc + side * (fd / 2 + lw / 2))
       gb.box('door', c, leaf, F.rotY)
-      // lever handle
-      const hc = P(F, hingeX + 0.06, y0 + 1.0, zc + fd / 2 + lw - 0.07)
+      const hc = P(F, hingeX + hinge * 0.06, y0 + 1.0, zc + side * (fd / 2 + lw - 0.07))
       gb.box('blackMetal', hc, v3(0.06, 0.02, 0.13), F.rotY)
     }
     return

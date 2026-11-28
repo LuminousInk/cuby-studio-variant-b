@@ -38,7 +38,7 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000
 const facingRot = (n: P) => normRot((Math.atan2(n[0], n[1]) * 180) / Math.PI)
 
 export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: {
-  seeds?: number[]; maxMs?: number; additions?: ReadonlySet<string>
+  seeds?: number[]; maxMs?: number; additions?: ReadonlySet<string>; locked?: ReadonlySet<string>
 } = {}): Candidate[] {
   const spec = ctx.spec
   const level = spec.levels.find((l) => l.id === levelId)
@@ -63,7 +63,7 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
   const surface = mine.filter(isSurface)
   const ceiling = mine.filter((it) => it.y === 'ceiling')
   const fixed = mine.filter((it) => opt.additions ? !opt.additions.has(it.id) :
-    (ATTACHED.has(it.type) || it.p?.builtIn === true) && it.y !== 'ceiling')
+    (ATTACHED.has(it.type) || it.p?.builtIn === true || opt.locked?.has(it.id)) && it.y !== 'ceiling')
   const movable = mine.filter((it) => !hung.includes(it) && !surface.includes(it) && !ceiling.includes(it) && !fixed.includes(it))
 
   const beds = movable.filter((it) => it.type === 'bed')

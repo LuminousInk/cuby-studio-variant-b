@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { HOMES } from '../model/homes'
+import { LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
 import { baseEstimate, packageGroups } from '../model/configuration'
-import { INTERIOR_PALETTES } from '../engine/materials'
+import { interiorPalette } from '../engine/materials'
 import { decodeState, encodeState } from './state'
 import type { AppState } from './state'
 import { wallKey } from '../model/exterior'
@@ -49,6 +50,16 @@ describe('configuration share codes', () => {
     expect(decodeState('#' + encodeState(state), HOMES)).toEqual(state)
   })
 
+  it('round-trips every LA Rebuild style and upgrades legacy palette links', () => {
+    const home = HOMES.find(({ id }) => id === 'la-rebuild')!
+    const start = decodeState('cuby-la-rebuild-zzzzzzz1', HOMES)!
+    expect(start.finishes.interior).toBe('mid-century-modern')
+    for (const { id } of LA_REBUILD_STYLES) {
+      const state = { ...start, finishes: { ...home.finishes, interior: id } }
+      expect(decodeState(encodeState(state), HOMES)).toEqual(state)
+    }
+  })
+
   it('ignores invalid exterior styles, wall ids and malformed encoded fields', () => {
     const level = aspen.levels.find((entry) => entry.walls.some((wall) => wall.outside))!
     const key = wallKey(level.id, level.walls.find((wall) => wall.outside)!.id)
@@ -70,7 +81,7 @@ describe('home package catalog', () => {
       expect(groups.some(({ key }) => key === 'adu')).toBe(home.id === 'aspen')
       for (const group of groups) {
         for (const option of group.options) {
-          if (group.key === 'interior') expect(INTERIOR_PALETTES[option.id]).toBeDefined()
+          if (group.key === 'interior') expect(interiorPalette(option.id).label).toBe(option.name)
         }
       }
     })

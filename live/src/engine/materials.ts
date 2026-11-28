@@ -1,3 +1,4 @@
+import { LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
 import { authoredZone, exteriorStyle } from '../model/exterior'
 import type { Upgrades } from '../model/configuration'
 import * as THREE from 'three'
@@ -504,7 +505,7 @@ export interface InteriorPalette {
   floorTint: string
   wall: string
   ceiling: string
-  cabinet: TexKey
+  cabinet: TexKey | null
   cabinetTint: string
   counter: TexKey
   counterTint: string
@@ -532,6 +533,9 @@ export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
     fabric: '#c9c7c2', fabricAccent: '#3f4a4f', metal: '#2c2c2c', rug: '#9e9a93',
   },
 }
+
+export const interiorPalette = (id: string): InteriorPalette =>
+  LA_REBUILD_STYLES.find((style) => style.id === id)?.palette ?? INTERIOR_PALETTES[id] ?? INTERIOR_PALETTES['light-oak']
 
 export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bronze: '#3a2f27', white: '#ecebe6', wood: '#8a6a4a' }
 
@@ -884,7 +888,7 @@ export class MaterialLibrary {
       m.floorWood.color.set(upgrades.flooring === 'honey' ? '#dec098' : '#806454')
     }
     if (this.kitchenMaterials) {
-      const palette = INTERIOR_PALETTES[f.interior] ?? INTERIOR_PALETTES['light-oak']
+      const palette = interiorPalette(f.interior)
       const kitchen = upgrades.kitchen === 'natural' ? INTERIOR_PALETTES['light-oak'] : palette
       const dark = upgrades.kitchen === 'dark'
       const { cabinet, counter, tile } = this.kitchenMaterials
@@ -892,12 +896,14 @@ export class MaterialLibrary {
       cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
       swapTex(counter, dark ? 'concrete' : kitchen.counter)
       counter.color.set(dark ? '#57534e' : kitchen.counterTint)
+      const style = LA_REBUILD_STYLES.some(({ id }) => id === f.interior)
+      swapTex(tile, style && !dark ? kitchen.tile : 'glazed_tile')
       tile.color.set(dark ? '#68625b' : kitchen.tileTint)
     }
   }
 
   applyInterior(key: string): void {
-    const p = INTERIOR_PALETTES[key] ?? INTERIOR_PALETTES['light-oak']
+    const p = interiorPalette(key)
     const m = this.m
     swapTex(m.floorWood, p.floor)
     m.floorWood.color.set(p.floorTint)
@@ -910,6 +916,9 @@ export class MaterialLibrary {
     m.counter.color.set(p.counterTint)
     swapTex(m.tile, p.tile)
     m.tile.color.set(p.tileTint)
+    const style = LA_REBUILD_STYLES.some(({ id }) => id === key)
+    swapTex(m.floorTile, style ? p.tile : 'travertine')
+    m.floorTile.color.set(style ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
     m.fabric.color.set(p.fabric)
     const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial

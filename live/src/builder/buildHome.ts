@@ -67,7 +67,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     const frames = wallFrames(level, spec.roofs, above)
     for (const f of frames) {
       buildWall(f, { gb: gbWalls, interior: receiver?.walls, level, skirt })
-      for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior)
+      for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior && !op.interior)
       // colliders: solid centreline pieces between doors / full-height openings
       let segs: [number, number][] = [[0, f.len]]
       for (const op of f.wall.openings ?? []) {

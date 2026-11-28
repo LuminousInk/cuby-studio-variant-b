@@ -1,3 +1,4 @@
+import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from './homes/laRebuildStyles'
 import type { Finishes, HomeSpec, SolarSpec } from './spec'
 import type { ExteriorDesign } from './exterior'
 
@@ -42,7 +43,12 @@ export const OPTIONAL_SOLAR: Record<string, { roof: string; array: SolarSpec }> 
 
 export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgrades): PackageGroup[] {
   const areaPrice = (rate: number) => Math.round(home.facts.sqft * rate / 50) * 50
-  const interior = [
+  const styled = hasLaInteriors(home)
+  const interiorId = styled ? laInteriorStyle(finishes.interior).id : finishes.interior
+  const interior = styled ? LA_REBUILD_STYLES.map(({ id, palette, description }) => ({
+    id, name: palette.label, description, delta: 0,
+    swatch: `linear-gradient(135deg,${palette.wall} 0 33%,${palette.cabinetTint} 33% 66%,${palette.fabricAccent} 66%)`,
+  })) : [
     { id: 'light-oak', name: 'Light Oak & Limestone', description: 'Warm white walls, pale oak and light stone.', delta: finishesCost('light-oak') },
     { id: 'walnut', name: 'Walnut & Travertine', description: 'Cream walls, rich walnut and warm travertine.', delta: finishesCost('walnut') },
     { id: 'ash', name: 'Ash & Slate', description: 'Soft grey walls, ash veneer and slate tones.', delta: finishesCost('ash') },
@@ -71,7 +77,7 @@ export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgr
   }
 
   const groups: PackageGroup[] = [
-    { key: 'interior', name: 'Interior palette', options: interior, selected: interior.find((option) => option.id === finishes.interior) ?? interior[0] },
+    { key: 'interior', name: styled ? 'Interior style' : 'Interior palette', options: interior, selected: interior.find((option) => option.id === interiorId) ?? interior[0] },
     group('flooring', 'Flooring', [
       { id: 'standard', name: 'Palette flooring', description: 'Wood flooring coordinated with your interior palette.', delta: 0, swatch: '#c3a786' },
       { id: 'honey', name: 'Honey oak', description: 'Golden oak in rooms specified with wood floors.', delta: areaPrice(5.25), swatch: '#b08452' },

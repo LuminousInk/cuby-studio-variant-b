@@ -266,7 +266,19 @@ export class Navigator {
   // views & modes
   // ------------------------------------------------------------------------------------------
 
-  setSpawnFurniture(furniture: readonly TourObstacle[]): void { this.spawnFurniture = furniture }
+  setSpawnFurniture(furniture: readonly TourObstacle[], clearCurrent = false): void {
+    this.spawnFurniture = furniture
+    if (!clearCurrent || !this.home || this.tourActive || this.mode !== 'walk') return
+    const eye = this.camera.position
+    const floor = this.floorAt(eye.x, eye.z, eye.y - EYE + 0.3)
+    if (floor === null) return
+    const clear = clearWalkSpawn(eye, floor, this.home, furniture)
+    if (clear === eye) return
+    eye.copy(clear)
+    this.feet.copy(clear).y = floor
+    this.walkTarget = null
+    this.updateRoom(false)
+  }
 
   fitView(view: ViewSpec): ViewSpec {
     return fitViewToAspect(view, this.camera.aspect, this.exteriorBounds)

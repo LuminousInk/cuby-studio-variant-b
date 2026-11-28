@@ -82,7 +82,8 @@ export function App() {
   const [progress, setProgress] = useState({ p: 0, label: 'Preparing scene' })
   const [toast, setToast] = useState<string | null>(null)
   const [timeOpen, setTimeOpen] = useState(false)
-  const [brochureBusy, setBrochureBusy] = useState(false)
+  const [brochureStage, setBrochureStage] = useState('')
+  const brochureBusy = !!brochureStage
   const [hasSaved, setHasSaved] = useState(false)
   const [tour, setTour] = useState<TourStatus | null>(null)
   const tourPause = useRef<HTMLButtonElement>(null)
@@ -277,7 +278,7 @@ export function App() {
   }
 
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
-    engineRef.current?.setFinishes(finishes, upgrades)
+    void engineRef.current?.setFinishes(finishes, upgrades).catch(() => flash('The interior could not load'))
     setState((s) => ({ ...s, finishes, upgrades }))
   }
 
@@ -321,7 +322,7 @@ export function App() {
       const saved = decodeState(localStorage.getItem(storageKey) ?? '', homes)
       if (!saved || saved.homeId !== home.id) return false
       exteriorHistory.current = { past: [], future: [] }
-      engineRef.current?.setFinishes(saved.finishes, saved.upgrades)
+      void engineRef.current?.setFinishes(saved.finishes, saved.upgrades).catch(() => flash('The interior could not load'))
       engineRef.current?.setExterior(saved.exterior ?? EMPTY_EXTERIOR)
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
@@ -412,16 +413,16 @@ export function App() {
     if (!engine || brochureBusy) return
     closePanel()
     engine.stopPhoto()
-    setBrochureBusy(true)
+    setBrochureStage('Preparing the brochure…')
     try {
       const { exportBrochure } = await import('./brochure')
-      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR)
+      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades)
       flash(msg)
     } catch (e) {
       console.error('brochure failed', e)
       flash('Could not prepare the brochure')
     } finally {
-      setBrochureBusy(false)
+      setBrochureStage('')
     }
   }
 
@@ -666,6 +667,7 @@ export function App() {
           <AnimatePresence>
             {collectionOpen && <Collection key="collection" homes={homes} current={home.id} intro={panel === 'intro'}
               onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready ? startTour : undefined} />}
+            {brochureBusy && <div className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
           </AnimatePresence>
           {!hideUi && toast && <div className="toast glass" role="status">{toast}</div>}
