@@ -472,7 +472,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .dock .tour-launch { background: transparent; text-transform: none; letter-spacing: 0.025em; }
 .dock .tour-launch:hover { background-color: rgba(255, 255, 255, 0.10); }
 .mode-edit .dock .tour-launch { display: none; }
-.collection-tour { margin-top: 10px; }
 .touring .viewer-ui > :not(.stage) { display: none; }
 .touring .stage { cursor: default; }
 .tour-card { position: absolute; left: 50%; bottom: var(--safe-b); transform: translateX(-50%);

@@ -2,7 +2,6 @@ import { writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import laBake from '../../public/assets/lightmaps/la-rebuild/manifest.json'
 import { lightmapShellKey } from '../engine/lightmapFormat'
-import { BAKED_FIXTURES } from '../furniture/catalog'
 import { relayoutRoom } from '../layout/relayout'
 import { laRebuild } from '../model/homes/laRebuild'
 import { LA_REBUILD_STYLES, laInteriorInventory, laOutdoorFurniture, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
@@ -16,7 +15,7 @@ it.each(LA_REBUILD_STYLES)('$id has its full inventory and passes layout lint', 
   const L = lintContext({ ...laRebuild, furniture })
   expect(furniture).toHaveLength(Object.values(laInteriorInventory(id)).flat().length + laOutdoorFurniture.length)
   expect(L.lint().map(fmt)).toEqual([])
-  expect(lightmapShellKey({ ...laRebuild, furniture }, BAKED_FIXTURES)).toBe(laBake.shell)
+  expect(lightmapShellKey({ ...laRebuild, furniture })).toBe(laBake.shell)
 })
 
 it('traces the stepped rear bedroom, offset garage and six-post deck from the source plan', () => {

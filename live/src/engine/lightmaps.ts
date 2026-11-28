@@ -1,11 +1,10 @@
 import * as THREE from 'three'
 import type { HomeSpec } from '../model/spec'
-import { BAKED_FIXTURES } from '../furniture/catalog'
 import { assetUrl } from './materials'
 import {
-  IRRADIANCE_RANGE, LIGHTMAP_VERSION, lightmapFingerprint, lightmapShellKey,
+  LIGHTMAP_PRESETS, LIGHTMAP_VERSION, lightmapFingerprint, lightmapShellKey,
 } from './lightmapFormat'
-import type { LightmapManifest, LightmapMesh } from './lightmapFormat'
+import type { LightmapManifest, LightmapMesh, LightmapPreset } from './lightmapFormat'
 
 const MAX_UV_BYTES = 12_000_000
 const isAssetSegment = (part: string) => /^[\w-]+$/.test(part)
@@ -16,7 +15,7 @@ export async function fetchLightmapManifest(spec: HomeSpec, signal: AbortSignal)
     const response = await fetch(assetUrl(`lightmaps/${spec.id}/manifest.json`), { signal })
     if (!response.ok) return null
     const manifest: LightmapManifest = await response.json()
-    if (manifest.version !== LIGHTMAP_VERSION || manifest.shell !== lightmapShellKey(spec, BAKED_FIXTURES)) return null
+    if (manifest.version !== LIGHTMAP_VERSION || manifest.shell !== lightmapShellKey(spec)) return null
     return manifest
   } catch {
     return null
@@ -29,35 +28,113 @@ async function fetchAsset(path: string, signal: AbortSignal): Promise<Response> 
   return response
 }
 
-export async function fetchLightmapData(home: string, manifest: LightmapManifest, signal: AbortSignal): Promise<LightmapData | null> {
-  const root = `lightmaps/${home}`
-  const bitmaps = new Map<string, ImageBitmap>()
+interface LevelAtlases {
+  day: THREE.DataTexture
+  golden: THREE.DataTexture
+}
+
+async function readAtlas(response: Response, width: number, height: number, compact: boolean): Promise<THREE.DataTexture> {
+  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
   try {
-    if (!Array.isArray(manifest.levels) || !manifest.levels.length
+    if (bitmap.width !== width || bitmap.height !== height * 2) throw new Error('Invalid RGBE atlas dimensions')
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height * 2
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('Could not decode RGBE atlas')
+    context.drawImage(bitmap, 0, 0)
+    const pixels = context.getImageData(0, 0, width, height * 2).data
+    canvas.width = canvas.height = 0
+
+    // The lower half of the WebP stores the exponent. Decode before filtering it as linear HDR.
+    const outWidth = compact ? Math.ceil(width / 2) : width
+    const outHeight = compact ? Math.ceil(height / 2) : height
+    const data = new Uint16Array(outWidth * outHeight * 4)
+    const toHalf = THREE.DataUtils.toHalfFloat
+    const exponentOffset = width * height * 4
+    const exponentScale = Float32Array.from({ length: 256 }, (_, i) => i === 0 ? 0 : 2 ** (i - 136))
+    for (let y = 0; y < outHeight; y++) {
+      for (let x = 0; x < outWidth; x++) {
+        const i = (y * outWidth + x) * 4
+        if (compact) {
+          const a = 4 * (2 * y * width + 2 * x)
+          const b = a + (2 * x + 1 < width ? 4 : 0)
+          const c = a + (2 * y + 1 < height ? width * 4 : 0)
+          const d = c + b - a
+          const sa = exponentScale[pixels[a + exponentOffset]]
+          const sb = exponentScale[pixels[b + exponentOffset]]
+          const sc = exponentScale[pixels[c + exponentOffset]]
+          const sd = exponentScale[pixels[d + exponentOffset]]
+          for (let k = 0; k < 3; k++) {
+            data[i + k] = toHalf(Math.min(65504, (pixels[a + k] * sa + pixels[b + k] * sb
+              + pixels[c + k] * sc + pixels[d + k] * sd) * 0.25))
+          }
+        } else {
+          const scale = exponentScale[pixels[i + exponentOffset]]
+          for (let k = 0; k < 3; k++) data[i + k] = toHalf(Math.min(65504, pixels[i + k] * scale))
+        }
+        data[i + 3] = 0x3c00 // half-float 1
+      }
+    }
+    const texture = new THREE.DataTexture(data, outWidth, outHeight, THREE.RGBAFormat, THREE.HalfFloatType)
+    texture.channel = 2
+    texture.minFilter = texture.magFilter = THREE.LinearFilter
+    texture.needsUpdate = true
+    return texture
+  } finally {
+    bitmap.close()
+  }
+}
+
+function disposeAtlases(atlases: ReadonlyMap<string, Partial<LevelAtlases>>): void {
+  for (const level of atlases.values()) {
+    for (const preset of LIGHTMAP_PRESETS) level[preset]?.dispose()
+  }
+}
+
+export async function fetchLightmapData(
+  home: string, manifest: LightmapManifest, signal: AbortSignal, compact = false,
+): Promise<LightmapData | null> {
+  const root = `lightmaps/${home}`
+  const textures = new Map<string, Partial<LevelAtlases>>()
+  try {
+    if (!isAssetSegment(home) || !Array.isArray(manifest.levels) || !manifest.levels.length
       || !Number.isInteger(manifest.geometryBytes) || manifest.geometryBytes < 1 || manifest.geometryBytes > MAX_UV_BYTES) return null
     const levels = manifest.levels.map(({ id }) => id)
-    if (new Set(levels).size !== levels.length || !levels.every(isAssetSegment)) return null
+    if (new Set(levels).size !== levels.length || !levels.every(isAssetSegment)
+      || !manifest.levels.every(({ width, height }) => [width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 2048))) return null
     const results = await Promise.allSettled([
       fetchAsset(`${root}/uv.bin`, signal).then((response) => response.arrayBuffer()),
-      ...levels.map(async (id) => {
-        const response = await fetchAsset(`${root}/${id}.webp`, signal)
-        const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' })
-        bitmaps.set(id, bitmap)
+      ...manifest.levels.flatMap(({ id, width, height }) => {
+        const level: Partial<Record<LightmapPreset, THREE.DataTexture>> = {}
+        textures.set(id, level)
+        return LIGHTMAP_PRESETS.map(async (preset) => {
+          const response = await fetchAsset(`${root}/${id}-${preset}.webp`, signal)
+          if (signal.aborted) return
+          const texture = await readAtlas(response, width, height, compact)
+          texture.name = `Cycles · ${id}/${preset}`
+          level[preset] = texture
+        })
       }),
     ])
     const uv = results[0]
     if (uv.status !== 'fulfilled' || results.some((result) => result.status === 'rejected') || signal.aborted) return null
     const { inflateSync } = await import('fflate')
     if (signal.aborted) return null
-    const bytes = inflateSync(new Uint8Array(uv.value as ArrayBuffer), { out: new Uint8Array(manifest.geometryBytes) })
+    const bytes = inflateSync(new Uint8Array(uv.value), { out: new Uint8Array(manifest.geometryBytes) })
     if (bytes.byteLength !== manifest.geometryBytes) return null
-    const data = new LightmapData(manifest, bytes, new Map(bitmaps))
-    bitmaps.clear()
+    const atlases = new Map<string, LevelAtlases>()
+    for (const [id, { day, golden }] of textures) {
+      if (!day || !golden) return null
+      atlases.set(id, { day, golden })
+    }
+    const data = new LightmapData(manifest, bytes, atlases)
+    textures.clear()
     return data
   } catch {
     return null
   } finally {
-    for (const bitmap of bitmaps.values()) bitmap.close()
+    disposeAtlases(textures)
   }
 }
 
@@ -65,10 +142,10 @@ class LightmapData {
   constructor(
     private readonly manifest: LightmapManifest,
     private readonly bytes: Uint8Array,
-    private readonly bitmaps: Map<string, ImageBitmap>,
+    private readonly textures: Map<string, LevelAtlases>,
   ) {}
 
-  dispose(): void { for (const bitmap of this.bitmaps.values()) bitmap.close(); this.bitmaps.clear() }
+  dispose(): void { disposeAtlases(this.textures); this.textures.clear() }
 
   apply(meshes: LightmapMesh[]): ShellLightmaps | null {
     const byId = new Map(meshes.map((mesh) => [mesh.name, mesh]))
@@ -121,7 +198,7 @@ class LightmapData {
         }
       }
       if (byId.size || cursor !== view.byteLength || staged.length === 0) return null
-      lightmaps = new ShellLightmaps(this.bitmaps, this.manifest.environmentBlend)
+      lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend)
       const bindings = staged.map((entry) => ({ ...entry, material: lightmaps!.variant(entry.mesh.material, entry.level) }))
       for (const { mesh, geometry, material } of bindings) {
         const previous = mesh.geometry
@@ -143,26 +220,32 @@ class LightmapData {
   }
 }
 
+const bakedLighting = THREE.ShaderChunk.lights_fragment_maps.replace(
+  'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );',
+  `vec4 lightMapTexel = vec4(0.0);
+    if (bakedWeight > 0.0) {
+      if (goldenBlend == 0.0) lightMapTexel = texture2D(lightMap, vLightMapUv);
+      else if (goldenBlend == 1.0) lightMapTexel = texture2D(goldenLightMap, vLightMapUv);
+      else lightMapTexel = mix(texture2D(lightMap, vLightMapUv), texture2D(goldenLightMap, vLightMapUv), goldenBlend);
+    }`,
+).replace(
+  'iblIrradiance += getIBLIrradiance( geometryNormal );',
+  'iblIrradiance += getIBLIrradiance( geometryNormal ) * (1.0 - bakedEnvironmentBlend * bakedWeight);',
+)
+
 export class ShellLightmaps {
-  private readonly textures = new Map<string, THREE.Texture>()
-  private readonly daylight = new THREE.Uniform(0)
+  private readonly weight = new THREE.Uniform(0)
+  private readonly golden = new THREE.Uniform(0)
+  private readonly environmentBlend: THREE.Uniform<number>
   private readonly materials: THREE.MeshStandardMaterial[] = []
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
   private readonly bindings = new Map<LightmapMesh, THREE.MeshStandardMaterial>()
 
-  constructor(bitmaps: Map<string, ImageBitmap>, private readonly environmentBlend = 0.65) {
-    for (const [level, bitmap] of bitmaps) {
-      const texture = new THREE.Texture(bitmap)
-      texture.colorSpace = THREE.SRGBColorSpace
-      texture.channel = 2
-      texture.flipY = false
-      texture.generateMipmaps = false
-      texture.minFilter = THREE.LinearFilter
-      texture.name = `Daylight · ${level}`
-      texture.needsUpdate = true
-      this.textures.set(level, texture)
-    }
+  constructor(private readonly textures: Map<string, LevelAtlases>, environmentBlend = 0.68) {
+    this.environmentBlend = new THREE.Uniform(environmentBlend)
   }
+
+  get strength(): number { return this.weight.value }
 
   variant(source: THREE.MeshStandardMaterial, level: string): THREE.MeshStandardMaterial {
     let variants = this.variants.get(source)
@@ -170,17 +253,19 @@ export class ShellLightmaps {
     const existing = variants.get(level)
     if (existing) return existing
     const material = source.clone()
-    material.lightMap = this.textures.get(level)!
+    const { day, golden } = this.textures.get(level)!
+    material.lightMap = day
     material.lightMapIntensity = 0
     material.onBeforeCompile = (shader, renderer) => {
-      source.onBeforeCompile(shader, renderer)
-      shader.uniforms.bakedDaylight = this.daylight
-      shader.fragmentShader = 'uniform float bakedDaylight;\n' + shader.fragmentShader.replace(
-        '#include <lights_fragment_maps>',
-        '#include <lights_fragment_maps>\niblIrradiance *= 1.0 - bakedDaylight;',
-      )
+      source.onBeforeCompile.call(material, shader, renderer)
+      shader.uniforms.bakedWeight = this.weight
+      shader.uniforms.bakedEnvironmentBlend = this.environmentBlend
+      shader.uniforms.goldenBlend = this.golden
+      shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
+      shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
+        + shader.fragmentShader.replace('#include <lights_fragment_maps>', bakedLighting)
     }
-    material.customProgramCacheKey = () => source.customProgramCacheKey() + '|baked-daylight'
+    material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap'
     variants.set(level, material)
     this.materials.push(material)
     return material
@@ -206,20 +291,21 @@ export class ShellLightmaps {
     }
   }
 
-  update(sky: number, enabled: boolean): void {
-    const brightness = enabled ? sky : 0
-    this.daylight.value = this.environmentBlend * THREE.MathUtils.smoothstep(brightness, 0.015, 0.28)
-    for (const material of this.materials) material.lightMapIntensity = IRRADIANCE_RANGE * brightness * 1.12
+  update(hour: number, elevation: number, goldenHour: number, enabled: boolean, marine = 0): void {
+    this.golden.value = THREE.MathUtils.smoothstep(hour, 13, Math.max(13.1, goldenHour))
+    const daylight = THREE.MathUtils.smoothstep(elevation, 1, 14)
+    const morning = THREE.MathUtils.smoothstep(hour, 7, 11)
+    this.weight.value = enabled ? daylight * morning * (1 - marine) : 0
+    // The bake uses grey-box albedos, glass apertures and authored fixtures. Keep a
+    // little room-probe fill for movable furniture and calibrate the bounce against it.
+    for (const material of this.materials) material.lightMapIntensity = 1.8 * this.weight.value
   }
 
   dispose(): void {
     for (const [mesh, source] of this.bindings) mesh.material = source
     this.bindings.clear()
     for (const material of this.materials) material.dispose()
-    for (const texture of this.textures.values()) {
-      texture.dispose()
-      const bitmap = texture.image as ImageBitmap
-      bitmap.close()
-    }
+    disposeAtlases(this.textures)
+    this.textures.clear()
   }
 }
