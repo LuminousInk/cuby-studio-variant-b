@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './ui/App'
+import { restoreMeshHomes } from './model/homes/overrides'
 
-createRoot(document.getElementById('root')!).render(<App />)
+void restoreMeshHomes().then(() => createRoot(document.getElementById('root')!).render(<App />))

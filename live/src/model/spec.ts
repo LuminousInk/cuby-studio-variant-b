@@ -63,6 +63,8 @@ export interface WallSpec {
   claddingFrom?: number
   /** explicit top height (absolute). Exterior walls otherwise follow the roofs above them. */
   top?: number
+  /** End height when an explicitly topped wall slopes from a to b. */
+  topEnd?: number
   openings?: OpeningSpec[]
   /** hide the wall in plan/dollhouse cut (half walls, railings) */
   low?: boolean
@@ -77,6 +79,7 @@ export interface RoomSpec {
   /** corner ids, counter-clockwise or clockwise */
   poly: string[]
   floor?: FloorZone
+  floorVisible?: boolean
   /** 'flat' (default, level ceiling) or 'vault' (follows the roof underside) */
   /** An open ceiling leaves a stairwell or other two-story space unobstructed. */
   ceiling?: 'flat' | 'vault' | 'open'
@@ -105,6 +108,9 @@ export interface LevelSpec {
   elevation: number
   /** default ceiling height above the floor */
   ceiling: number
+  floorThickness?: number
+  /** Keep authored thickness transitions on collinear walls. */
+  preserveWallThickness?: boolean
   corners: Record<string, V2>
   walls: WallSpec[]
   rooms: RoomSpec[]
@@ -175,6 +181,11 @@ export interface PlatformSpec {
   skirt?: 'concrete' | 'deck' | 'stone'
 }
 
+export interface ImportedObj {
+  source: string
+  materials: { source: string; images: Record<string, { mime: string; base64: string }> }[]
+}
+
 export interface FurnitureItem {
   id: string
   /** catalog key, see furniture/catalog.ts */
@@ -188,6 +199,15 @@ export interface FurnitureItem {
   level?: string
   /** generator parameters (width, length, variant...) */
   p?: Record<string, number | string | boolean>
+  /** Dimensions and assets brought in by a floor plan import, with the origin at the base centre. */
+  imported?: {
+    name: string
+    size: V3
+    mesh?: ImportedObj
+    rotation?: number[]
+    mirrored?: boolean
+    color?: string
+  }
 }
 
 export interface LightSpec {

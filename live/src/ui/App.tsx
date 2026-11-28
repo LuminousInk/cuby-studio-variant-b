@@ -681,8 +681,8 @@ export function App() {
                     }} />
                 )}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
-                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={(saved, isNew) => {
-                  if (!setOverride(saved)) return false
+                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={async (saved, isNew) => {
+                  if (!await setOverride(saved)) return false
                   if (isCustomHome(saved.id)) setCustomHomes(getCustomHomes())
                   if (isNew) { goHome(saved.id); flash('Saved to My homes') }
                   return true
