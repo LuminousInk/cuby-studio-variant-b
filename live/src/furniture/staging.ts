@@ -173,23 +173,10 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
 }
 
 const throwMaterials = new WeakMap<THREE.Material, THREE.Material>()
-async function dressSofa({ object, bounds }: StageEntry, m: FurnMats, load: LoadProp): Promise<void> {
+function dressSofa({ object, bounds }: StageEntry, m: FurnMats): void {
+  // The imported upholstery already includes its own fitted cushions.
+  if (object.userData.asset) return
   const { min, max } = bounds, w = max.x - min.x, d = max.z - min.z
-  const props: THREE.Object3D[] = []
-  if (object.userData.asset) {
-    for (const side of [-1, 1]) {
-      const x = side * w * 0.3, z = min.z + d * 0.49
-      const seat = topAt(object, x, z, max.y + 0.02)
-      if (seat === undefined || seat > max.y * 0.85) continue
-      const pillow = await stagingProp('pillow', [0.34, 0.34, 0.145], m, load)
-      const linen = tinted(m.linen, side === -1 ? '#cdbfa6' : '#a9937d')
-      pillow.traverse((node) => { if (node instanceof THREE.Mesh) node.material = linen })
-      pillow.rotation.set(-0.16, side * 0.2, side * 0.12)
-      const base = new THREE.Box3().setFromObject(pillow, true).min.y
-      pillow.position.set(x, seat - base, z)
-      props.push(pillow)
-    }
-  }
   // Fit a folded throw to the actual seat, then drape it over the rounded front edge.
   const centre = w * 0.17, width = Math.min(0.45, w * 0.23)
   const start = min.z + d * 0.65
@@ -205,7 +192,6 @@ async function dressSofa({ object, bounds }: StageEntry, m: FurnMats, load: Load
     }
     const flatY = topAt(object, x, start, max.y + 0.02)
     if (flatY === undefined || edge < start + 0.09) {
-      if (props.length) object.add(...props)
       cloth.dispose()
       return
     }
@@ -229,14 +215,14 @@ async function dressSofa({ object, bounds }: StageEntry, m: FurnMats, load: Load
   const mesh = new THREE.Mesh(metreUV(cloth), throwMaterial)
   cloth.dispose()
   mesh.name = 'staging:throw'
-  object.add(mesh, ...props)
+  object.add(mesh)
 }
 
 const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'nightstand', 'desk'])
 
 /** Support-local dressing follows authored furniture through wall snapping, layout and editor changes. */
 export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: FurnMats, load: LoadProp,
-  lamp: () => THREE.Object3D | null, coffeeStyle: (item: FurnitureItem) => number = () => 0): Promise<void> {
+  lamp: () => THREE.Object3D | null | Promise<THREE.Object3D | null>, coffeeStyle: (item: FurnitureItem) => number = () => 0): Promise<void> {
   const indoors = entries.filter((e) => e.room && (e.room !== 'laundry' || e.item.type !== 'kitchenRun'))
   const bedside: { stand: StageEntry; lamp: StageEntry }[] = []
   for (const e of indoors) {
@@ -265,7 +251,7 @@ export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: Fu
       existing.item.y = y - b.min.y
       existing.item.rot = item.rot
     } else {
-      const light = lamp()
+      const light = await lamp()
       if (!light) continue
       const b = new THREE.Box3().setFromObject(light)
       const size = b.getSize(new THREE.Vector3())
@@ -281,7 +267,7 @@ export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: Fu
   }
   const dressed = [...entries, ...bedside.map((b) => b.lamp)]
   await Promise.all(indoors.map((e) => {
-    if (e.item.type === 'sofa') return dressSofa(e, m, load)
+    if (e.item.type === 'sofa') return dressSofa(e, m)
     if (SURFACES.has(e.item.type)) {
       const mats = e.item.type === 'island' || e.item.type === 'kitchenRun' ? kitchen : m
       return dressSurface(e, dressed, mats, load, e.item.type === 'coffeeTable' ? coffeeStyle(e.item) : 0)

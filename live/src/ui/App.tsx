@@ -25,6 +25,7 @@ import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { LoadingScene } from './LoadingScene'
 import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
+import modelCredits from '../furniture/modelCredits.json'
 import './styles.css'
 
 const isTouch = matchMedia('(pointer: coarse)').matches
@@ -517,6 +518,7 @@ export function App() {
                     <p>{home.description}</p>
                     <ul>{(home.facts.extra ?? []).map((e) => <li key={e}>{e}</li>)}</ul>
                     <button className="link" onClick={() => { goMode('plan'); closePanel() }}>See the floor plan →</button>
+                    <button className="link" aria-haspopup="dialog" onClick={() => setPanel('credits')}>Credits</button>
                   </div>
                 </motion.section>
               )}
@@ -615,10 +617,29 @@ export function App() {
                     </div>
                   </PanelSurface>
                 )}
+                {panel === 'credits' && (
+                  <PanelSurface key="credits" id="credits-panel" className="tools-sheet credits-sheet glass" label="Credits" side="bottom" modal>
+                    <div className="tool-heading">
+                      <h2>Credits</h2>
+                      <button className="act" data-panel-focus onClick={closePanel} aria-label="Close credits"><IconClose /></button>
+                    </div>
+                    <div className="credits-content">
+                      <p>Furniture from Sketchfab via Objaverse. Adapted for the studio with mesh and texture optimization, material edits and placement.</p>
+                      <ul>
+                        {Object.entries(modelCredits).map(([key, { title, author, source, license }]) => (
+                          <li key={key}>
+                            <a href={source} target="_blank" rel="noreferrer">{title}</a> by {author}
+                            {' · '}<a href={license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/4.0/'} target="_blank" rel="noreferrer">{license}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </PanelSurface>
+                )}
               </AnimatePresence>
             </Suspense>
             {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
-            {toolsOpen && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
+            {(toolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
           {!hideUi && tour && (
