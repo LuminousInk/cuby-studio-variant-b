@@ -451,6 +451,7 @@ export class Engine {
     this.exteriorDesign = exterior
     if (this.spec?.id !== spec.id) this.planLevelId = null
     this.spec = spec
+    this.setEditingPlan(this.nav.editingPlan)
     const lightmapLoad = this.lightmapLoad = new AbortController()
     const builtIn = !isCustomHome(spec.id)
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', lightmapLoad.signal)
@@ -815,6 +816,10 @@ export class Engine {
     this.post.reflections?.setReceivers([this.home.root, ...(this.furnitureRoot ? [this.furnitureRoot] : [])],
       [...reflective, ...(this.lightmaps?.variantsOf(reflective) ?? [])])
     if (!this.probes) return
+    if (this.spec?.interiorLighting?.reflections === 'sky') {
+      this.probes.clear()
+      return
+    }
     const interior = INTERIOR_MATS.map((k) => this.lib.m[k])
     const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? [])]
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
@@ -1311,7 +1316,7 @@ export class Engine {
 
   setEditingPlan(active: boolean): void {
     this.nav.editingPlan = active
-    this.floorBounce.color.set(active ? '#d9e6f2' : '#423d35')
+    this.floorBounce.color.set(active ? '#d9e6f2' : (this.spec?.interiorLighting?.daylightTint ?? '#423d35'))
     this.floorBounce.groundColor.set(active ? '#e6d6c5' : '#fff1e2')
   }
 

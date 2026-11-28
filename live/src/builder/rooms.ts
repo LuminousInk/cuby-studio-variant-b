@@ -24,6 +24,7 @@ export function buildCeiling(gb: GeoBuilder, level: LevelSpec, room: RoomSpec, r
   if (poly.length < 3) return
   const flatH = level.elevation + (room.ceilingHeight ?? level.ceiling)
   const vault = room.ceiling === 'vault'
+  const key = room.ceilingFinish === 'wood' ? 'stair' : 'ceiling'
   // split the room polygon by every roof plane footprint so each piece lies on one plane
   const pieces: { poly: V2[]; y: (x: number, z: number) => number }[] = []
   let covered = false
@@ -61,18 +62,18 @@ export function buildCeiling(gb: GeoBuilder, level: LevelSpec, room: RoomSpec, r
       if (Math.abs(n.x) > 0.9) u.set(0, 0, 1)
       const vv = new THREE.Vector3().crossVectors(n, u).normalize()
       const uu = new THREE.Vector3().crossVectors(vv, n).normalize()
-      gb.polygon('ceiling', pts, { origin: pts[0].clone(), u: uu, v: vv })
+      gb.polygon(key, pts, { origin: pts[0].clone(), u: uu, v: vv })
     } else {
       // flat ceiling, possibly sloping where clamped by a low roof: tessellate to follow the clamp
       const pts = P.map(([x, z]) => v3(x, pc.y(x, z), z))
       const allFlat = pts.every((p) => Math.abs(p.y - flatH) < 1e-4)
-      if (allFlat) gb.polygon('ceiling', pts, { origin: v3(0, flatH, 0), u: v3(1, 0, 0), v: v3(0, 0, 1) })
-      else tessellatedCeiling(gb, P, pc.y)
+      if (allFlat) gb.polygon(key, pts, { origin: v3(0, flatH, 0), u: v3(1, 0, 0), v: v3(0, 0, 1) })
+      else tessellatedCeiling(gb, P, pc.y, key)
     }
   }
 }
 
-function tessellatedCeiling(gb: GeoBuilder, P: V2[], y: (x: number, z: number) => number): void {
+function tessellatedCeiling(gb: GeoBuilder, P: V2[], y: (x: number, z: number) => number, key: string): void {
   // triangulate in plan and subdivide to ~0.4 m so the clamp line is followed
   const contour = P.map(([x, z]) => new THREE.Vector2(x, z))
   const tris = THREE.ShapeUtils.triangulateShape(contour, [])
@@ -90,7 +91,7 @@ function tessellatedCeiling(gb: GeoBuilder, P: V2[], y: (x: number, z: number) =
     // facing down: reverse winding relative to CCW-in-(x,z)
     const A = v3(a.x, y(a.x, a.y), a.y), B = v3(b.x, y(b.x, b.y), b.y), C = v3(c.x, y(c.x, c.y), c.y)
     const n = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(C, A))
-    const bk = gb.bucket('ceiling')
+    const bk = gb.bucket(key)
     const base = bk.vcount
     const tri = n.y < 0 ? [A, B, C] : [A, C, B]
     const nn = new THREE.Vector3().subVectors(tri[1], tri[0]).cross(new THREE.Vector3().subVectors(tri[2], tri[0])).normalize()
@@ -113,5 +114,6 @@ export function buildFlatCeilingUnder(gb: GeoBuilder, level: LevelSpec, room: Ro
   if (poly.length < 3) return
   const y = Math.min(level.elevation + (room.ceilingHeight ?? level.ceiling), above.elevation - 0.25)
   const P = signedArea(poly) > 0 ? poly : [...poly].reverse()
-  gb.polygon('ceiling', P.map(([x, z]) => v3(x, y, z)), { origin: v3(0, y, 0), u: v3(1, 0, 0), v: v3(0, 0, 1) })
+  const key = room.ceilingFinish === 'wood' ? 'stair' : 'ceiling'
+  gb.polygon(key, P.map(([x, z]) => v3(x, y, z)), { origin: v3(0, y, 0), u: v3(1, 0, 0), v: v3(0, 0, 1) })
 }

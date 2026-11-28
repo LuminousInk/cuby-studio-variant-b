@@ -46,6 +46,7 @@ export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgr
     { id: 'light-oak', name: 'Light Oak & Limestone', description: 'Warm white walls, pale oak and light stone.', delta: finishesCost('light-oak') },
     { id: 'walnut', name: 'Walnut & Travertine', description: 'Cream walls, rich walnut and warm travertine.', delta: finishesCost('walnut') },
     { id: 'ash', name: 'Ash & Slate', description: 'Soft grey walls, ash veneer and slate tones.', delta: finishesCost('ash') },
+    { id: 'clay-oak', name: 'Clay & Light Oak', description: 'Warm clay walls, light oak cabinetry and marble counters.', delta: finishesCost('clay-oak') },
   ]
 
   function finishesCost(id: string): number {

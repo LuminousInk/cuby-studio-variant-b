@@ -66,7 +66,7 @@ export function exteriorStyle(value: string | undefined) {
   return style && { style, tone: style.tones.find((finish) => styleRef(style, finish) === value)! }
 }
 
-const zones: readonly CladdingZone[] = ['siding', 'metal', 'stucco', 'stone', 'panel', 'board', 'concrete']
+const zones: readonly CladdingZone[] = ['siding', 'metal', 'stucco', 'stone', 'panel', 'board', 'batten', 'concrete']
 export const authoredRef = (zone: CladdingZone) => `authored:${zone}`
 export const authoredZone = (value: string) => zones.find((zone) => authoredRef(zone) === value)
 
@@ -74,6 +74,7 @@ export function authoredStyle(zone: CladdingZone, finishes: Finishes): string {
   switch (zone) {
     case 'siding':
     case 'board': return `cedar:${finishes.siding === 'natural-cedar' ? 'natural' : finishes.siding}`
+    case 'batten': return 'batten:white'
     case 'metal':
     case 'panel': return finishes.metal === 'galvalume' ? 'galvalume:natural' : `standing-seam:${finishes.metal}`
     case 'stucco': return `stucco:${finishes.stucco}`

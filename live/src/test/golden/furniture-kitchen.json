@@ -1,4 +1,36 @@
 {
+ "fridge": {
+  "meshes": 3,
+  "instances": 3,
+  "byMat": {
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 36,
+    "verts": 108,
+    "checksum": 172.16400000000002
+   },
+   "brass": {
+    "meshes": 1,
+    "tris": 160,
+    "verts": 480,
+    "checksum": 670.117
+   },
+   "cabinet": {
+    "meshes": 1,
+    "tris": 336,
+    "verts": 1008,
+    "checksum": 2285.113
+   }
+  },
+  "bounds": [
+   -0.46,
+   0,
+   -0.32,
+   0.46,
+   2.3000000000000003,
+   0.338
+  ]
+ },
  "island": {
   "meshes": 4,
   "instances": 4,
