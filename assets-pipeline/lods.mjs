@@ -8,6 +8,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import { inlineGltfResources, lodFile, packModelLods } from './model-packing.mjs'
 
 const dir = process.argv[2]
+const manifestFile = process.argv[3] ?? join(dir, '../../../src/engine/modelLods.json')
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready])
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
@@ -18,7 +19,13 @@ const keys = /^(f_|aircon$|lounge_chair$|tree_small|pine_small|oak|olive|jacaran
 const names = await readdir(dir)
 const isVariant = /-(?:full|lod\d+)\.json$/
 const files = names.filter((name) => name.endsWith('.json') && !isVariant.test(name) && keys.test(basename(name, '.json')))
-const manifest = {}
+const manifest = Object.fromEntries(await Promise.all(names
+  .filter((name) => name.endsWith('.json') && !isVariant.test(name) && !keys.test(basename(name, '.json')))
+  .map(async (name) => {
+    const document = JSON.parse(await readFile(join(dir, name), 'utf8'))
+    const levels = Object.keys(document.extras?.cubyLods ?? {}).map(Number)
+    return [basename(name, '.json'), levels.length ? { levels, primary: document.extras?.cubyLevel ?? 0 } : null]
+  })))
 for (const file of files) {
   const key = basename(file, '.json')
   const input = join(dir, file)
@@ -58,8 +65,10 @@ for (const file of files) {
   }
   if (pack.entry) manifest[key] = pack.entry
 }
-const entries = Object.entries(manifest).map(([key, entry]) => `  ${JSON.stringify(key)}: ${JSON.stringify(entry)}`)
-await writeFile(process.argv[3] ?? join(dir, '../../../src/engine/modelLods.json'), `{\n${entries.join(',\n')}\n}\n`)
+const entries = Object.entries(manifest).filter(([, entry]) => entry)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([key, entry]) => `  ${JSON.stringify(key)}: ${JSON.stringify(entry)}`)
+await writeFile(manifestFile, `{\n${entries.join(',\n')}\n}\n`)
 
 function simplifyPrimitive(doc, primitive, key, ratio, result) {
   const indices = primitive.getIndices()

@@ -8,6 +8,8 @@ import type { Upgrades } from '../model/configuration'
 import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
+import { EMPTY_EXTERIOR } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForHome } from '../engine/sky'
 import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
@@ -23,6 +25,7 @@ import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { LoadingScene } from './LoadingScene'
 import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
+import modelCredits from '../furniture/modelCredits.json'
 import './styles.css'
 
 const isTouch = matchMedia('(pointer: coarse)').matches
@@ -68,6 +71,7 @@ export function App() {
   const opener = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
   const [state, setState] = useState<AppState>(initialState)
+  const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
@@ -179,7 +183,7 @@ export function App() {
       engine.events.onProgress = (p, label) => {
         if (current && p < 1) setProgress({ p, label })
       }
-      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades).then(() => {
+      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades, null, state.exterior).then(() => {
         if (!current) return
         engine.setHour(state.hour)
         const q = new URLSearchParams(location.search)
@@ -262,7 +266,8 @@ export function App() {
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
-      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), viewId: null }))
+      exteriorHistory.current = { past: [], future: [] }
+      setState((s) => ({ ...s, exterior: undefined, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), viewId: null }))
     }
     closePanel()
   }
@@ -274,6 +279,27 @@ export function App() {
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
     engineRef.current?.setFinishes(finishes, upgrades)
     setState((s) => ({ ...s, finishes, upgrades }))
+  }
+
+  const applyExterior = useCallback((exterior: ExteriorDesign) => {
+    engineRef.current?.setExterior(exterior)
+    setState((s) => ({ ...s, exterior }))
+  }, [])
+
+  const changeExterior = useCallback((next: ExteriorDesign) => {
+    const { past, future } = exteriorHistory.current
+    past.push(state.exterior ?? EMPTY_EXTERIOR)
+    future.length = 0
+    applyExterior(next)
+  }, [state.exterior, applyExterior])
+
+  const stepExterior = (direction: 'undo' | 'redo') => {
+    const { past, future } = exteriorHistory.current
+    const [from, to] = direction === 'undo' ? [past, future] : [future, past]
+    const next = from.pop()
+    if (!next) return
+    to.push(state.exterior ?? EMPTY_EXTERIOR)
+    applyExterior(next)
   }
 
   const flyToView = (view: ViewSpec) => {
@@ -294,7 +320,9 @@ export function App() {
     try {
       const saved = decodeState(localStorage.getItem(storageKey) ?? '', homes)
       if (!saved || saved.homeId !== home.id) return false
+      exteriorHistory.current = { past: [], future: [] }
       engineRef.current?.setFinishes(saved.finishes, saved.upgrades)
+      engineRef.current?.setExterior(saved.exterior ?? EMPTY_EXTERIOR)
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
       if (view) flyToView(view)
@@ -387,7 +415,7 @@ export function App() {
     setBrochureBusy(true)
     try {
       const { exportBrochure } = await import('./brochure')
-      const msg = await exportBrochure(engine, home, state.finishes)
+      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR)
       flash(msg)
     } catch (e) {
       console.error('brochure failed', e)
@@ -490,6 +518,7 @@ export function App() {
                     <p>{home.description}</p>
                     <ul>{(home.facts.extra ?? []).map((e) => <li key={e}>{e}</li>)}</ul>
                     <button className="link" onClick={() => { goMode('plan'); closePanel() }}>See the floor plan →</button>
+                    <button className="link" aria-haspopup="dialog" onClick={() => setPanel('credits')}>Credits</button>
                   </div>
                 </motion.section>
               )}
@@ -545,9 +574,12 @@ export function App() {
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
               <AnimatePresence>
                 {panel === 'design' && (
-                  <DesignDrawer key={`design-${home.id}`} home={home} state={state} golden={golden} ready={ready} shareLink={shareLink.href}
+                  <DesignDrawer key={`design-${home.id}`} home={home} state={state} engine={ready ? engineRef.current : null} ready={ready} shareLink={shareLink.href}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
-                    onChange={setConfiguration} onHour={setHour} onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
+                    onChange={setConfiguration} onExterior={changeExterior}
+                    canUndo={exteriorHistory.current.past.length > 0} canRedo={exteriorHistory.current.future.length > 0}
+                    onUndo={() => stepExterior('undo')} onRedo={() => stepExterior('redo')}
+                    onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
                     onCompare={async () => {
                       const engine = engineRef.current
                       if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')
@@ -585,10 +617,29 @@ export function App() {
                     </div>
                   </PanelSurface>
                 )}
+                {panel === 'credits' && (
+                  <PanelSurface key="credits" id="credits-panel" className="tools-sheet credits-sheet glass" label="Credits" side="bottom" modal>
+                    <div className="tool-heading">
+                      <h2>Credits</h2>
+                      <button className="act" data-panel-focus onClick={closePanel} aria-label="Close credits"><IconClose /></button>
+                    </div>
+                    <div className="credits-content">
+                      <p>Furniture from Sketchfab via Objaverse. Adapted for the studio with mesh and texture optimization, material edits and placement.</p>
+                      <ul>
+                        {Object.entries(modelCredits).map(([key, { title, author, source, license }]) => (
+                          <li key={key}>
+                            <a href={source} target="_blank" rel="noreferrer">{title}</a> by {author}
+                            {' · '}<a href={license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/4.0/'} target="_blank" rel="noreferrer">{license}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </PanelSurface>
+                )}
               </AnimatePresence>
             </Suspense>
             {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
-            {toolsOpen && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
+            {(toolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
           {!hideUi && tour && (

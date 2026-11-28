@@ -22,14 +22,14 @@ export function inlineGltfResources(json, resources) {
   return json
 }
 
-export function packModelLods(base, variants) {
+export function packModelLods(base, variants, maxExtraGeometry = MAX_EXTRA_GEOMETRY) {
   const { cubyLods, cubyLevel, ...extras } = base.extras ?? {}
   base = { ...base, extras: Object.keys(extras).length ? extras : undefined }
   if (!variants.length) return { main: base, external: [] }
 
   const levels = [[0, base], ...variants]
   const sizes = levels.map(([, { images, ...geometry }]) => JSON.stringify(geometry).length)
-  const folded = sizes.reduce((sum, size) => sum + size, 0) - Math.min(...sizes) <= MAX_EXTRA_GEOMETRY
+  const folded = sizes.reduce((sum, size) => sum + size, 0) - Math.min(...sizes) <= maxExtraGeometry
   // Large models carry their smallest LOD alongside the shared textures.
   const primary = folded ? 0 : Math.min(...variants.map(([level]) => level))
   const main = { ...levels.find(([level]) => level === primary)[1] }

@@ -219,13 +219,6 @@ export const MODELS = {
   iceplant: ['crystalline_iceplant', 512, 0.5],
   potted_plant_c: ['potted_plant_04', 512, 0.6],
   // --- modern California home furniture (see CREDITS.md) ---
-  f_sofa: ['sofa_02', 1024, 0.9],
-  f_armchair: ['modern_arm_chair_01', 1024, 0.9],
-  f_coffeeTable: ['modern_coffee_table_01', 1024, 0.9],
-  f_diningChair: ['dining_chair_02', 1024, 0.88],
-  f_diningTable: ['round_wooden_table_01', 1024, 0.9],
-  f_barStool: ['metal_stool_01', 512, 0.8],
-  f_nightstand: ['side_table_01', 512, 0.9],
   f_dresser: ['drawer_cabinet', 1024, 0.65],
   f_plantPot: ['potted_plant_02', 512, 0.18, 0.02],
   f_plantPot_2: ['potted_plant_04', 512, 0.9],
@@ -236,7 +229,6 @@ export const MODELS = {
   f_outdoorChair: ['outdoor_table_chair_set_01', 1024, 0.9, 0.002, /chair_01/],
   // Small staging props use compact, single-detail meshes on every quality tier.
   f_stagingBook: ['book_encyclopedia_set_01', 256, 0.16, 0.04, /book14$/],
-  f_stagingPillow: ['throw_pillows_01', 256, 0.12, 0.025, /pillow02$/],
   f_stagingVase: ['ceramic_vase_04', 384, 0.12, 0.015],
   f_stagingBowl: ['wooden_bowl_01', 384, 0.16, 0.012],
   f_stagingBasket: ['wicker_basket_01', 384, 0.15, 0.025],

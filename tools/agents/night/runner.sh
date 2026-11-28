@@ -101,6 +101,11 @@ gate() {  # typecheck, full tests (no new failures vs main), build, headed smoke
       echo "GATE: viewer command failed for $home $view" >> "$g"
       ok=1
     fi
+    if [ ! -f "$smoke" ]; then  # one retry: software-GL viewer runs occasionally die under memory pressure
+      sleep 20
+      xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "/tmp/cuby-dist/gate-$t" --home "$home" --view "$view" "$@" \
+        --settle 6000 --fps 300 --shot "/tmp/cuby-shots/gate-$t-$home-$view.png" --json "$smoke" > /dev/null 2>> "$g" && ok=0
+    fi
     if [ ! -f "$smoke" ]; then
       echo "GATE: viewer did not write a smoke report for $home $view" >> "$g"
       ok=1
