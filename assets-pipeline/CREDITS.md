@@ -19,6 +19,27 @@ The WebPs are written to one `tex/<key>.bin` file per set.
 
 The painted panels, pitched roof coating and welded membrane maps are generated in `live/src/engine/materials.ts`.
 
+The Design catalog uses the following Poly Haven CC0 1.0 scans. The color, OpenGL normal and packed
+AO/roughness/metal tiles are distributed in three WebP sheets. Rebuild from the repository root with
+`NODE_USE_ENV_PROXY=1 node assets-pipeline/exterior-textures.mjs`.
+
+| Style | Source | Adaptation |
+|---|---|---|
+| Standing seam | [Box Profile Metal Sheet](https://polyhaven.com/a/box_profile_metal_sheet) | Neutralized and lightened the scanned profile for coil-coat colors |
+| Galvalume, ribbed panels | [Corrugated Iron 02](https://polyhaven.com/a/corrugated_iron_02) | Neutralized for mill-finish steel and scaled down the profile for ribbed panels |
+| Weathering steel | [Rusty Metal](https://polyhaven.com/a/rusty_metal) | Oxidized steel with horizontal panel joints |
+| Limewash | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Lightened plaster base for mineral tints |
+| Red brick | [Red Brick](https://polyhaven.com/a/red_brick) | Scaled to running-bond veneer |
+| Whitewashed brick | [Whitewashed Brick](https://polyhaven.com/a/whitewashed_brick) | Tintable limewashed veneer |
+| Limestone ashlar | [White Sandstone Bricks](https://polyhaven.com/a/white_sandstone_bricks) | Neutral stone scan for an ivory limestone appearance |
+| Painted shiplap | [Wood Plank Wall](https://polyhaven.com/a/wood_plank_wall) | Neutralized timber for opaque paint tints |
+| Board and batten | [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer) | Scanned grain with generated batten edges |
+
+Cedar and shou sugi ban share the Japanese Cedar Planks scan with different grain scale and tones.
+White oak uses [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks). Ipe is a visual adaptation of
+[Wood Floor Deck](https://polyhaven.com/a/wood_floor_deck). Smooth stucco, ledgestone and board-formed concrete
+reuse the corresponding authored scans above.
+
 ## Coastal Southern California planting (Palisades palette)
 
 | Key (public/assets/models) | Source | Licence | What is used | Original payload estimate |

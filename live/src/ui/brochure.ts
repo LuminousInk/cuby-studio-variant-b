@@ -4,7 +4,9 @@ import { normalizeLevel } from '../builder/normalize'
 import { wallFrames, type WallFrame } from '../builder/walls'
 import { pointInPoly, signedArea } from '../builder/geo'
 import { saveFile } from './save'
-import { FINISH_KEYS, FINISH_TITLES, finishLabel, finishSwatch } from './state'
+import { FINISH_TITLES, finishLabel, finishSwatch } from './state'
+import { authoredStyle, EXTERIOR_SLOT_LABELS, exteriorStyle, exteriorZones } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
 
 declare global {
   interface Window { __lastBrochure?: Uint8Array }
@@ -547,17 +549,15 @@ function drawPlans(doc: Doc, home: HomeSpec): void {
 // page 3 — finishes
 // --------------------------------------------------------------------------------------------
 
-function drawSwatch(doc: Doc, k: keyof Finishes, v: string, x: number, y: number, size: number): void {
-  const hexes = swatchHexes(k, v)
-  if (k === 'interior' && hexes.length >= 3) {
+function drawSwatch(doc: Doc, hexes: string[], x: number, y: number, size: number): void {
+  if (hexes.length === 3) {
     const band = size / 3
-    hexes.slice(0, 3).forEach((h, i) => {
-      doc.setFillColor(h)
+    hexes.forEach((hex, i) => {
+      doc.setFillColor(hex)
       doc.rect(x, y + band * i, size, band, 'F')
     })
   } else {
-    const color = hexes.length >= 2 ? hexes[1] : hexes[0] ?? HAIR
-    doc.setFillColor(color)
+    doc.setFillColor(hexes[0] ?? HAIR)
     doc.rect(x, y, size, size, 'F')
   }
   doc.setDrawColor(HAIR)
@@ -565,20 +565,33 @@ function drawSwatch(doc: Doc, k: keyof Finishes, v: string, x: number, y: number
   doc.rect(x, y, size, size, 'S')
 }
 
-function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, stills: { view: ViewSpec; img: string }[]): void {
+function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, stills: { view: ViewSpec; img: string }[]): void {
   header(doc, home, 'Finishes & Materials', 'AS SELECTED')
 
-  const keys = FINISH_KEYS.filter((k) => home.finishOptions.includes(k))
+  const zones = exteriorZones(home)
+  const styles = (['primary', 'secondary'] as const).map((slot, index) => {
+    const value = exteriorStyle(exterior[slot] ?? authoredStyle(zones[index], finishes))
+    return { title: EXTERIOR_SLOT_LABELS[slot], label: value ? `${value.style.name} · ${value.tone.name}` : 'Original', colors: value ? [value.tone.swatch] : [] }
+  })
+  const rows = [
+    ...styles,
+    ...(['roof', 'trim', 'frames', 'door', 'interior'] as const).map((key) => ({
+      title: FINISH_TITLES[key], label: finishLabel(key, finishes[key]), colors: swatchHexes(key, finishes[key]),
+    })),
+  ]
+  const painted = Object.keys(exterior.walls ?? {}).length
+  if (painted) rows.push({ title: 'Wall paint', label: `${painted} individual ${painted === 1 ? 'wall' : 'walls'}`, colors: [] })
+
   const leftX = M
 
   if (stills.length) {
     const top = 48, bottom = 184
-    const step = keys.length > 1 ? (bottom - top) / (keys.length - 1) : 0
-    keys.forEach((k, i) => {
+    const step = rows.length > 1 ? (bottom - top) / (rows.length - 1) : 0
+    rows.forEach((row, i) => {
       const cy = top + i * step
-      drawSwatch(doc, k, finishes[k], leftX, cy - 6.5, 13)
-      text(doc, FINISH_TITLES[k].toUpperCase(), leftX + 18, cy - 1.8, { size: pt(6.2), color: MUTED, space: 0.35 })
-      text(doc, finishLabel(k, finishes[k]), leftX + 18, cy + 4.4, { size: pt(9.4), style: 'bold', color: INK })
+      drawSwatch(doc, row.colors, leftX, cy - 6.5, 13)
+      text(doc, row.title.toUpperCase(), leftX + 18, cy - 1.8, { size: pt(6.2), color: MUTED, space: 0.35 })
+      text(doc, row.label, leftX + 18, cy + 4.4, { size: pt(9.4), style: 'bold', color: INK })
     })
 
     const rx = 163, rw = RIGHT - rx
@@ -589,17 +602,17 @@ function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, stills: { vi
       text(doc, `INTERIOR ${String(i + 1).padStart(2, '0')}`, rx + rw, y + rw / 2 + 4.6, { size: pt(5.8), color: MUTED, space: 0.3, align: 'right' })
     })
   } else {
-    const perCol = Math.ceil(keys.length / 2)
+    const perCol = Math.ceil(rows.length / 2)
     const top = 48, bottom = 184
     const step = perCol > 1 ? (bottom - top) / (perCol - 1) : 0
-    keys.forEach((k, i) => {
+    rows.forEach((row, i) => {
       const col = i < perCol ? 0 : 1
-      const row = i < perCol ? i : i - perCol
+      const rowIndex = i < perCol ? i : i - perCol
       const x = M + col * 135
-      const cy = top + row * step
-      drawSwatch(doc, k, finishes[k], x, cy - 6.5, 13)
-      text(doc, FINISH_TITLES[k].toUpperCase(), x + 18, cy - 1.8, { size: pt(6.2), color: MUTED, space: 0.35 })
-      text(doc, finishLabel(k, finishes[k]), x + 18, cy + 4.4, { size: pt(9.4), style: 'bold', color: INK })
+      const cy = top + rowIndex * step
+      drawSwatch(doc, row.colors, x, cy - 6.5, 13)
+      text(doc, row.title.toUpperCase(), x + 18, cy - 1.8, { size: pt(6.2), color: MUTED, space: 0.35 })
+      text(doc, row.label, x + 18, cy + 4.4, { size: pt(9.4), style: 'bold', color: INK })
     })
   }
 
@@ -640,7 +653,7 @@ async function scoreStill(url: string): Promise<number> {
   }
 }
 
-export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, onStage?: (s: string) => void): Promise<string> {
+export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void): Promise<string> {
   const { jsPDF } = await import('jspdf')
 
   const hero = home.views.find((v) => v.id === 'hero') ?? home.views.find((v) => v.mode === 'orbit') ?? home.views[0]
@@ -680,7 +693,7 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
   doc.addPage('a4', 'landscape')
   drawPlans(doc, home)
   doc.addPage('a4', 'landscape')
-  drawFinishes(doc, home, finishes, stills)
+  drawFinishes(doc, home, finishes, exterior, stills)
 
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   window.__lastBrochure = bytes
