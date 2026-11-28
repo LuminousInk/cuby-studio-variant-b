@@ -1,3 +1,6 @@
+import { normalizeSpec } from '../builder/normalize'
+import { authoredZone, exteriorStyle, wallKey } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
 import { decodeWallPaint, emptyWallPaint, encodeWallPaint, type WallPaint } from '../model/wallFinish'
@@ -6,13 +9,14 @@ import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
 
-export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro' | 'tools'
+export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro' | 'tools' | 'credits'
 
 export interface AppState {
   homeId: string
   finishes: Finishes
   upgrades: Upgrades
   wallPaint: WallPaint
+  exterior?: ExteriorDesign
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
   look: Look
@@ -42,11 +46,17 @@ export function encodeState(s: AppState): string {
   const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
   const paint = encodeWallPaint(s.wallPaint)
   const suffix = paint !== ';' ? `!${fields}!w${paint}` : fields ? '!' + fields : ''
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}`
+  const exterior = s.exterior
+  const walls = Object.entries(exterior?.walls ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const design = exterior?.primary || exterior?.secondary || walls.length
+    ? '@' + [exterior?.primary ?? '', exterior?.secondary ?? '', ...walls.map(([key, value]) => `${encodeURIComponent(key)}=${value}`)].join(',')
+    : ''
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${design}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [legacy, packages = '', paint = ''] = code.replace(/^#/, '').split('!', 3)
+  const [configuration, design = ''] = code.replace(/^#/, '').split('@', 2)
+  const [legacy, packages = '', paint = ''] = configuration.split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
@@ -70,7 +80,34 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     if (validUpgrade(home, key, fields[index])) Object.assign(upgrades, { [key]: fields[index] })
   }
   const wallPaint = paint.startsWith('w') ? decodeWallPaint(paint.slice(1)) : emptyWallPaint()
-  return { homeId: home.id, finishes, upgrades, wallPaint, hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+  const exterior = decodeExterior(design, home)
+  return { homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }),
+    hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+}
+
+function decodeExterior(field: string, home: HomeSpec): ExteriorDesign | undefined {
+  if (!field) return undefined
+  const [primary, secondary, ...entries] = field.split(',')
+  const exterior: ExteriorDesign = {}
+  if (exteriorStyle(primary)) exterior.primary = primary
+  if (exteriorStyle(secondary)) exterior.secondary = secondary
+  if (entries.length) {
+    const keys = new Set(normalizeSpec(home).levels.flatMap((level) =>
+      level.walls.filter((wall) => wall.outside).map((wall) => wallKey(level.id, wall.id))))
+    const walls: Record<string, string> = {}
+    for (const entry of entries) {
+      const [encoded, value] = entry.split('=', 2)
+      if (!exteriorStyle(value) && !authoredZone(value)) continue
+      try {
+        const key = decodeURIComponent(encoded)
+        if (keys.has(key)) walls[key] = value
+      } catch {
+        // A damaged wall id does not invalidate the rest of the configuration.
+      }
+    }
+    if (Object.keys(walls).length) exterior.walls = walls
+  }
+  return Object.keys(exterior).length ? exterior : undefined
 }
 
 /** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */

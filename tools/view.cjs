@@ -104,6 +104,21 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const t0 = Date.now();
   await page.goto(viewer?.origin ?? src, { waitUntil: 'domcontentloaded' });
   const app = async () => framed ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
+  async function takeScreenshot(frame, file) {
+    // The canvas preserves its last frame. Stop submitting WebGL work while
+    // Chromium reads the composited page so SwiftShader can drain its queue.
+    const resume = await frame.evaluate(() => {
+      const engine = window.engine;
+      if (!engine || engine.renderPaused) return false;
+      engine.renderPaused = true;
+      return true;
+    });
+    try {
+      await page.screenshot({ path: file, timeout: 120000 });
+    } finally {
+      if (resume) await frame.evaluate(() => { window.engine.renderPaused = false; });
+    }
+  }
   // record loading stages as they appear
   const stages = [];
   let last = '', ready = false;
@@ -216,9 +231,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       }
     }
     if (a.wait) await page.waitForTimeout(a.wait);
-    if (a.shot) await page.screenshot({ path: a.shot, timeout: 120000 });
+    if (a.shot) await takeScreenshot(g, a.shot);
   }
-  if (shot) await page.screenshot({ path: shot, timeout: 120000 });
+  if (shot) await takeScreenshot(f, shot);
   const timing = await f.evaluate(() => {
     const mark = (name) => performance.getEntriesByName(name)[0]?.startTime ?? null;
     const firstFrameMs = mark('first-scene-frame'), readyMs = mark('scene-ready'), settledMs = mark('scene-settled');

@@ -10,6 +10,12 @@ import { catalogItem } from './furnitureEditing'
 const TILE_WIDTH = 216, TILE_HEIGHT = 144, COLUMNS = 6, PAGE_SIZE = 3
 const atlasCache = new WeakMap<MaterialLibrary, ThumbnailAtlas>()
 
+function disposeThumbnailGeometry(object: THREE.Object3D): void {
+  if (object.userData.asset) return
+  if (object instanceof THREE.Mesh) object.geometry.dispose()
+  for (const child of object.children) disposeThumbnailGeometry(child)
+}
+
 class ThumbnailAtlas {
   readonly canvas = document.createElement('canvas')
   private renderer: THREE.WebGLRenderer | null = null
@@ -44,7 +50,6 @@ class ThumbnailAtlas {
   private async render(entry: CatalogEntry) {
     const object = await makeObject(catalogItem(entry, [0, 0], '', `catalog-${entry.type}`), this.library.furn(), 'medium')
     if (!object) return false
-    const ownedGeometry = !object.userData.asset && !entry.type.startsWith('model:')
     try {
       await this.textures.prepare(object)
       if (!this.renderer) {
@@ -101,7 +106,7 @@ class ThumbnailAtlas {
       g.drawImage(this.renderer.domElement, x, y)
       return true
     } finally {
-      if (ownedGeometry) object.traverse((node) => { if (node instanceof THREE.Mesh) node.geometry.dispose() })
+      if (!entry.type.startsWith('model:')) disposeThumbnailGeometry(object)
     }
   }
 }

@@ -1,9 +1,10 @@
+import { authoredZone, exteriorStyle } from '../model/exterior'
 import type { Upgrades } from '../model/configuration'
 import * as THREE from 'three'
 import type { Finishes, FrameColor } from '../model/spec'
 
 // ---------------------------------------------------------------------------------------------
-// Texture sets live in public/assets/tex/<key>/{color,normal,arm}.webp (arm = AO, roughness, metal)
+// Texture sets store color, normal, and ARM (AO, roughness, metal) in tex/<key>.bin.
 // Builder geometry carries UVs in METRES, so every texture gets repeat = 1 / tileSize(m).
 // ---------------------------------------------------------------------------------------------
 
@@ -30,6 +31,50 @@ export function setAssetBase(base: string): void { assetBase = base }
 export function assetUrl(rel: string): string { return assetBase + rel }
 
 const images = new THREE.ImageLoader()
+const channels = ['color', 'normal', 'arm'] as const
+type TextureChannel = typeof channels[number]
+const texturePacks = new Map<string, Promise<Map<TextureChannel, Blob>>>()
+
+/** Read one original WebP from a material pack. Concurrent channels share the same download. */
+export async function textureSetImage(key: string, channel: TextureChannel, base = assetBase): Promise<Blob> {
+  const url = base + `tex/${key}.bin`
+  let pack = texturePacks.get(url)
+  if (!pack) {
+    pack = fetch(url).then((response) => {
+      if (!response.ok) throw new Error(`Texture pack ${url} returned ${response.status}`)
+      return response.arrayBuffer()
+    }).then((buffer) => {
+      // Three little-endian lengths, followed by the original WebP bytes in channel order.
+      const header = new DataView(buffer)
+      let offset = channels.length * 4
+      const entries = new Map<TextureChannel, Blob>()
+      for (const [index, channel] of channels.entries()) {
+        const length = header.getUint32(index * 4, true)
+        if (length) entries.set(channel, new Blob([new Uint8Array(buffer, offset, length)], { type: 'image/webp' }))
+        offset += length
+      }
+      if (offset !== buffer.byteLength) throw new Error(`Invalid texture pack ${url}`)
+      return entries
+    }).catch((error) => { texturePacks.delete(url); throw error })
+    texturePacks.set(url, pack)
+  }
+  const image = (await pack).get(channel)
+  if (!image) throw new Error(`Missing ${channel} in ${url}`)
+  return image
+}
+
+async function loadTextureImage(path: string, url: string): Promise<HTMLImageElement> {
+  const channel = /^tex\/([\w-]+)\/(color|normal|arm)\.webp$/.exec(path)
+  if (!channel) return images.loadAsync(url)
+  const blob = await textureSetImage(channel[1], channel[2] as TextureChannel, url.slice(0, -path.length))
+  const src = URL.createObjectURL(blob)
+  try {
+    return await images.loadAsync(src)
+  } finally {
+    URL.revokeObjectURL(src)
+  }
+}
+
 const textureFiles = new WeakMap<THREE.Texture, TextureFile>()
 const files = new Map<string, TextureFile>()
 const materialDependencies = new WeakMap<THREE.Material, THREE.Texture[]>()
@@ -91,10 +136,12 @@ class TextureFile {
     }
   }
 
-  load(): Promise<void> {
+  load(encoded?: string): Promise<void> {
     if (!this.full) {
       loading++
-      this.full = images.loadAsync(this.url).then((image) => this.publish(image)).catch(() => {
+      const fromFile = () => loadTextureImage(this.path, this.url)
+      const image = encoded ? images.loadAsync('data:image/webp;base64,' + encoded).catch(fromFile) : fromFile()
+      this.full = image.then((image) => this.publish(image)).catch(() => {
         this.full = null
       }).finally(() => { loading-- })
     }
@@ -102,11 +149,13 @@ class TextureFile {
   }
 }
 
+type TexturePreviews = Record<string, string | { full: string }>
+
 /** Each scene requests only files referenced by its meshes. Texture objects and full images survive home switches. */
 export class SceneTextures {
   private readonly initial = new Map<TextureFile, Promise<void>>()
   private readonly upgrades = new Set<TextureFile>()
-  private readonly previews: Promise<Record<string, string>>
+  private readonly previews: Promise<TexturePreviews>
   private opening = true
 
   constructor(home: string, signal: AbortSignal) {
@@ -122,6 +171,10 @@ export class SceneTextures {
       if (!mesh.isMesh) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material)
     })
+    return this.prepareMaterials(materials)
+  }
+
+  prepareMaterials(materials: Iterable<THREE.Material>): Promise<void> {
     const used = new Set<TextureFile>()
     for (const material of materials) {
       for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
@@ -138,8 +191,8 @@ export class SceneTextures {
     if (!work) {
       work = this.previews.then(async (previews) => {
         const preview = previews[file.path]
-        if (preview && await file.preview(preview)) this.upgrades.add(file)
-        else await file.load()
+        if (typeof preview === 'string' && await file.preview(preview)) this.upgrades.add(file)
+        else await file.load(typeof preview === 'object' ? preview.full : undefined)
       })
       this.initial.set(file, work)
     }
@@ -161,10 +214,10 @@ export class SceneTextures {
 }
 
 /** One Texture per sampling transform and one decoded source image per URL. */
-function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
+function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void, part = ''): THREE.Texture {
   const url = assetUrl(path)
   const aniso = path.startsWith('tex/') && groundTextureFolders.has(path.split('/')[1]) ? groundAniso : maxAniso
-  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}`
+  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}|${part}`
   let t = texCache.get(key)
   if (!t) {
     t = new THREE.Texture()
@@ -208,7 +261,10 @@ export interface PbrOpts {
 }
 
 export function pbr(key: TexKey, o: PbrOpts = {}): THREE.MeshStandardMaterial {
-  const ts = texSet(key, o.tile, o.rotate, o.colorTexture)
+  return pbrFromMaps(texSet(key, o.tile, o.rotate, o.colorTexture), o)
+}
+
+function pbrFromMaps(ts: TexSet, o: PbrOpts): THREE.MeshStandardMaterial {
   const params: THREE.MeshPhysicalMaterialParameters = {
     map: ts.map,
     normalMap: ts.normalMap,
@@ -290,7 +346,7 @@ function brushedMetalRoughness(): THREE.CanvasTexture {
 const sheetCache = new Map<string, TexSet>()
 
 /** Paint, normals and packed AO/roughness for roll-formed sheet or welded membrane. */
-type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane' | 'corrugated'
+type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane' | 'corrugated' | 'batten'
 
 function sheetMaps(surface: SheetSurface): TexSet {
   const cached = sheetCache.get(surface)
@@ -299,8 +355,8 @@ function sheetMaps(surface: SheetSurface): TexSet {
   const channels = [new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4)]
   const r = rng(45)
   const panWidths = surface === 'membrane' ? 2 : 4
-  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.14, corrugated: 0.18 }[surface]
-  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.25, corrugated: 0.26 }[surface]
+  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.14, corrugated: 0.18, batten: 0.31 }[surface]
+  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.25, corrugated: 0.26, batten: 0.72 }[surface]
   const tileU = course * panWidths, tileV = surface === 'membrane' ? 5 : 6
   const phases = Array.from({ length: panWidths }, () => r() * Math.PI * 2)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -308,7 +364,9 @@ function sheetMaps(surface: SheetSurface): TexSet {
     const u = (x + 0.5) * panWidths / size, v = (y + 0.5) / size * Math.PI * 2
     const panel = Math.floor(u), across = u - panel
     const seam = across > 0.5 ? across - 1 : across
+    // A batten has a flat face. Its 45 mm edges carry the relief and contact shadow.
     const fold = surface === 'corrugated' ? 0.5 + 0.5 * Math.cos(2 * Math.PI * across)
+      : surface === 'batten' ? Math.exp(-Math.pow((Math.abs(seam) - 0.073) / 0.018, 2))
       : Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.028 : 0.027), 2))
     const wash = Math.sin(3 * u * Math.PI + Math.sin(v) * 0.5) + Math.sin(7 * u * Math.PI - 2 * v)
     const pan = Math.sin(phases[panel])
@@ -414,6 +472,7 @@ export const SIDING_FINISHES: Record<string, { label: string; tint: string; roug
   'smoked-oak': { label: 'Smoked Oak', tint: '#8d8478', rough: 1.0 },
   'charcoal': { label: 'Charcoal Stain', tint: '#3b3a39', rough: 1.0 },
   'weathered': { label: 'Weathered Cedar', tint: '#b9b4ab', rough: 1.0 },
+  'arctic-white': { label: 'Arctic White', tint: '#fbf9f3', rough: 0.88 },
 }
 export const METAL_FINISHES: Record<string, { label: string; color: string; metal: number; rough: number }> = {
   'charcoal': { label: 'Charcoal', color: '#2a2c2e', metal: 0.55, rough: 0.48 },
@@ -423,6 +482,7 @@ export const METAL_FINISHES: Record<string, { label: string; color: string; meta
   'sage': { label: 'Sage', color: '#5c6b5c', metal: 0.45, rough: 0.5 },
   'white': { label: 'Bone White', color: '#e6e2d8', metal: 0.35, rough: 0.5 },
 }
+const AUTHORED_CORRUGATED_ROOF = { color: '#737570', roughness: 0.62, metalness: 0.42 }
 export const STUCCO_FINISHES: Record<string, { label: string; color: string }> = {
   'chalk': { label: 'Chalk', color: '#ebe7dd' },
   'sand': { label: 'Sand', color: '#d8c7aa' },
@@ -434,11 +494,12 @@ export const TRIM_FINISHES: Record<string, { label: string; color: string }> = {
   'bronze': { label: 'Bronze', color: '#3a2f27' },
   'white': { label: 'White', color: '#ecebe6' },
 }
-export const DOOR_FINISHES: Record<string, { label: string; color: string; wood?: boolean }> = {
+export const DOOR_FINISHES: Record<string, { label: string; color: string; wood?: TexKey }> = {
   'black': { label: 'Black', color: '#1a1b1c' },
-  'oak': { label: 'Oak', color: '#ffffff', wood: true },
+  'oak': { label: 'Oak', color: '#ffffff', wood: 'white_oak_veneer' },
   'rust': { label: 'Rust', color: '#7a3b22' },
   'sage': { label: 'Sage', color: '#55634f' },
+  'cedar': { label: 'Cedar', color: '#efcda2', wood: 'cedar' },
 }
 
 export interface InteriorPalette {
@@ -474,6 +535,11 @@ export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
     cabinet: 'ash_veneer', cabinetTint: '#d9d6d0', counter: 'concrete', counterTint: '#6f7174', tile: 'concrete', tileTint: '#5f6164',
     fabric: '#c9c7c2', fabricAccent: '#3f4a4f', metal: '#2c2c2c', rug: '#9e9a93',
   },
+  'clay-oak': {
+    label: 'Clay & Light Oak', floor: 'light_oak_floor', floorTint: '#f1deca', wall: '#e8d8c6', ceiling: '#f6eee5',
+    cabinet: 'white_oak_veneer', cabinetTint: '#e2c097', counter: 'marble', counterTint: '#fff9ef', tile: 'travertine', tileTint: '#fffaf4',
+    fabric: '#ebe1d3', fabricAccent: '#9b6047', metal: '#ab885b', rug: '#d5c3ac',
+  },
 }
 
 export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bronze: '#3a2f27', white: '#ecebe6', wood: '#8a6a4a' }
@@ -483,9 +549,9 @@ export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bron
 // ---------------------------------------------------------------------------------------------
 
 export type ArchMat =
-  | 'siding' | 'board' | 'metal' | 'stucco' | 'stone' | 'panel' | 'boardConcrete' | 'concrete' | 'foundation'
+  | 'siding' | 'board' | 'batten' | 'metal' | 'stucco' | 'stone' | 'panel' | 'boardConcrete' | 'concrete' | 'foundation'
   | 'roof' | 'roofMembrane' | 'roofGravel' | 'roofCorrugated' | 'fascia' | 'soffit' | 'soffitWhite' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
-  | 'deck' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
+  | 'deck' | 'deckIpe' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
   | 'wallInt' | 'ceiling' | 'floorWood' | 'floorTile' | 'floorStone' | 'floorCarpet' | 'baseboard' | 'stair'
   | 'cabinet' | 'counter' | 'tile' | 'fabric' | 'sofaFabric' | 'fabricAccent' | 'brass' | 'rug' | 'linen' | 'chrome' | 'blackMetal'
   | 'porcelain' | 'mirror' | 'glow' | 'lampShade' | 'mattress' | 'wood' | 'woodDark' | 'leaf' | 'soil' | 'ceramic'
@@ -520,6 +586,43 @@ function excludeRoomLights(material: THREE.MeshStandardMaterial, moonlight?: THR
   material.customProgramCacheKey = () => key + (moonlight ? '-roof-edge' : '-shell')
 }
 
+
+const exteriorRecipes: Record<string, { source: TexKey | number; tile: number; height?: number; rotate?: number; normalScale: number; roughness?: number; metalness?: number; useRoughMap?: boolean; clearcoat?: number; anisotropy?: number }> = {
+  cedar: { source: 'cedar_siding', tile: 1.1, normalScale: 1.05, roughness: 0.87, clearcoat: 0.14, anisotropy: 0.14 },
+  charred: { source: 'cedar_siding', tile: 0.94, normalScale: 1.23, clearcoat: 0.08 },
+  oak: { source: 'oak_floor', tile: 1.8, rotate: Math.PI / 2, normalScale: 0.73, roughness: 0.81, clearcoat: 0.24, anisotropy: 0.22 },
+  ipe: { source: 'deck', tile: 1.22, normalScale: 0.8, roughness: 0.79, clearcoat: 0.2, anisotropy: 0.15 },
+  'standing-seam': { source: 0, tile: 1.74, height: 3.5, normalScale: 0.85, roughness: 0.67, metalness: 0.22, useRoughMap: false },
+  galvalume: { source: 1, tile: 1.05, height: 2.2, normalScale: 0.75, roughness: 0.8, metalness: 0.68 },
+  corten: { source: 2, tile: 2.6, height: 1.9, normalScale: 0.65, roughness: 1, metalness: 0.12 },
+  stucco: { source: 'stucco_exterior', tile: 1.8, normalScale: 0.42 },
+  limewash: { source: 3, tile: 1.5, normalScale: 0.49 },
+  batten: { source: 8, tile: 1.22, height: 1.85, normalScale: 0.9 },
+  shiplap: { source: 7, tile: 1.6, normalScale: 0.72 },
+  'red-brick': { source: 4, tile: 1.42, normalScale: 1.46, roughness: 0.88 },
+  'white-brick': { source: 5, tile: 1.28, normalScale: 1.21, roughness: 0.94 },
+  ledgestone: { source: 'stone_veneer', tile: 2.0, normalScale: 0.68 },
+  ashlar: { source: 6, tile: 1.96, normalScale: 0.83 },
+  concrete: { source: 'board_concrete', tile: 1.8, rotate: Math.PI / 2, normalScale: 0.8 },
+  ribbed: { source: 1, tile: 0.57, height: 2.2, normalScale: 0.9, roughness: 0.67, metalness: 0.08, useRoughMap: false },
+}
+
+function exteriorTile(slot: number, channel: string, tile: number, height: number): THREE.Texture {
+  // Crop each repeatable tile before upload so wrapping and mipmaps never sample its neighbours.
+  const texture = tex(`tex/exterior-${channel}.webp`, channel === 'color', 1 / tile, 0, (t) => {
+    const atlas = t.image as HTMLImageElement
+    const size = atlas.width / 4
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    canvas.getContext('2d')!.drawImage(atlas, slot % 4 * size, Math.floor(slot / 4) * size, size, size, 0, 0, size, size)
+    t.image = canvas
+  }, String(slot))
+  texture.repeat.y = 1 / height
+  return texture
+}
+
+const authoredMaterialKeys = { siding: 'siding', board: 'board', batten: 'batten', metal: 'metal', panel: 'panel', stucco: 'stucco', stone: 'stone', concrete: 'boardConcrete' } as const
+
 export class MaterialLibrary {
   readonly m = {} as Record<ArchMat, THREE.MeshStandardMaterial>
   finishes: Finishes | null = null
@@ -529,6 +632,23 @@ export class MaterialLibrary {
 
   setRoofMoonlight(moon: boolean): void {
     this.moonlightOnRoofEdges.value = moon ? 0.42 : 1
+  }
+
+  prepareBatten(): void {
+    if (this.m.batten) return
+    const { map, normalMap, arm } = sheetMaps('batten')
+    const finish = SIDING_FINISHES[this.finishes?.siding ?? ''] ?? SIDING_FINISHES['natural-cedar']
+    const material = weathered(solid(finish.tint, finish.rough, 0, { map, normalMap, aoMap: arm, aoMapIntensity: 0.65 }), 'wall')
+    material.shadowSide = THREE.DoubleSide
+    excludeRoomLights(material)
+    this.m.batten = material
+  }
+
+  prepareIpeDeck(): void {
+    if (this.m.deckIpe) return
+    const material = pbr('deck', { rotate: Math.PI / 2, color: '#b5a18e' })
+    excludeRoomLights(material)
+    this.m.deckIpe = material
   }
 
   constructor(realtimeGlass = false) {
@@ -546,8 +666,7 @@ export class MaterialLibrary {
     m.roofMembrane = paintedSheet('membrane')
     m.roofGravel = weathered(pbr('gravel_light', { color: '#ede8dc', tile: 1.10, normalScale: 0.75, aoIntensity: 0.6 }), 'ballast')
     m.roofCorrugated = paintedSheet('corrugated')
-    m.roofCorrugated.color.set('#737570')
-    m.roofCorrugated.roughness = 0.62
+    m.roofCorrugated.setValues(AUTHORED_CORRUGATED_ROOF)
     m.fascia = solid('#1d1e20', 0.55, 0.5)
     m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
     m.soffitWhite = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
@@ -666,6 +785,45 @@ export class MaterialLibrary {
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }
 
+  private readonly exteriorMaterials = new Map<string, THREE.MeshStandardMaterial>()
+
+  exterior(value: string): THREE.MeshStandardMaterial {
+    const zone = authoredZone(value)
+    if (zone === 'batten') this.prepareBatten()
+    if (zone) return this.m[authoredMaterialKeys[zone]]
+    const cached = this.exteriorMaterials.get(value)
+    if (cached) return cached
+    const finish = exteriorStyle(value)
+    if (!finish) return this.m.siding
+    const recipe = exteriorRecipes[finish.style.id]
+    const { source, tile, height = tile } = recipe
+    const options = { ...recipe, color: finish.tone.tint, aoIntensity: 0.7, physical: recipe.clearcoat !== undefined }
+    let material: THREE.MeshStandardMaterial
+    if (typeof source === 'number') {
+      const channel = (name: string) => exteriorTile(source, name, tile, height)
+      material = pbrFromMaps({ map: channel('color'), normalMap: channel('normal'), arm: channel('arm') }, options)
+    } else {
+      material = pbr(source, options)
+    }
+    if (material instanceof THREE.MeshPhysicalMaterial) {
+      material.clearcoat = recipe.clearcoat ?? 0
+      material.clearcoatRoughness = 0.41
+      material.anisotropy = recipe.anisotropy ?? 0
+      material.anisotropyRotation = Math.PI / 2
+    }
+    material.shadowSide = THREE.DoubleSide
+    material.name = value
+    weathered(material, 'wall')
+    excludeRoomLights(material)
+    this.exteriorMaterials.set(value, material)
+    return material
+  }
+
+  clearExteriorMaterials(): void {
+    for (const material of this.exteriorMaterials.values()) material.dispose()
+    this.exteriorMaterials.clear()
+  }
+
   private backsplash: THREE.MeshStandardMaterial | null = null
   private kitchenMaterials: Record<'cabinet' | 'counter' | 'tile', THREE.MeshStandardMaterial> | null = null
 
@@ -693,13 +851,17 @@ export class MaterialLibrary {
     }
   }
 
-  applyFinishes(f: Finishes, upgrades: Upgrades = {}): void {
+  applyFinishes(f: Finishes, upgrades: Upgrades = {}, authoredRoof = f.roof): void {
     this.finishes = f
     const m = this.m
     const sd = SIDING_FINISHES[f.siding] ?? SIDING_FINISHES['natural-cedar']
     for (const k of ['siding', 'board', 'soffit'] as const) {
       m[k].color.set(sd.tint)
       m[k].roughness = sd.rough
+    }
+    if (m.batten) {
+      m.batten.color.set(sd.tint)
+      m.batten.roughness = sd.rough
     }
     const mt = METAL_FINISHES[f.metal] ?? METAL_FINISHES.charcoal
     for (const k of ['metal', 'panel', 'garage'] as const) {
@@ -724,6 +886,9 @@ export class MaterialLibrary {
     m.roof.color.set(rf.color)
     m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
     m.roof.roughness = rf.rough
+    m.roofCorrugated.setValues(f.roof === authoredRoof ? AUTHORED_CORRUGATED_ROOF : {
+      color: rf.color, roughness: Math.max(0.58, rf.rough), metalness: m.roof.metalness,
+    })
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
     m.roofGravel.color.set('#ede8dc').lerp(m.roof.color, 0.12)
     m.fascia.color.set(rf.color).multiplyScalar(0.8)
@@ -743,7 +908,7 @@ export class MaterialLibrary {
     m.door.color.set(dr.color)
     m.door.metalness = dr.wood ? 0 : 0.2
     m.door.roughness = dr.wood ? 0.73 : 0.45
-    swapTex(m.door, dr.wood ? 'white_oak_veneer' : null)
+    swapTex(m.door, dr.wood ?? null)
     this.applyInterior(f.interior)
     if (upgrades.flooring) {
       swapTex(m.floorWood, 'oak_floor')

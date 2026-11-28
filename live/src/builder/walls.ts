@@ -145,7 +145,7 @@ function pointInPolyEps(x: number, z: number, poly: V2[], eps: number): boolean 
 }
 
 const CLADDING_KEY: Record<string, string> = {
-  siding: 'siding', metal: 'metal', stucco: 'stucco', stone: 'stone', panel: 'panel', board: 'board', concrete: 'boardConcrete',
+  siding: 'siding', metal: 'metal', stucco: 'stucco', stone: 'stone', panel: 'panel', board: 'board', batten: 'batten', concrete: 'boardConcrete',
 }
 
 export interface WallBuildOpts {
@@ -164,6 +164,10 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
   const gb = o.gb
   const interior = o.interior ?? gb
   const w = f.wall
+  const zone = w.cladding ?? 'siding'
+  const outKey = CLADDING_KEY[zone]
+  const bucket = f.exterior ? gb.bucket(outKey) : undefined
+  const start = bucket?.idx.length ?? 0
   const ops = (w.openings ?? []).map((op) => ({ op, s0: op.at - op.width / 2, s1: op.at + op.width / 2 }))
   const elev = o.level.elevation
   for (const side of ['left', 'right'] as const) {
@@ -189,7 +193,6 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
     let contour = poly2
     for (const h of cutHoles) contour = subtractNotch(contour, h[0][0], h[1][0], h[2][1], yb)
     // material split
-    const outKey = CLADDING_KEY[w.cladding ?? 'siding'] ?? 'siding'
     const pieces: { key: string; poly: V2[] }[] = []
     if (isOut) {
       if (w.claddingFrom !== undefined) {
@@ -274,10 +277,13 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
     if (Math.abs(dl - f.t) > 0.01) continue // mitered -> joined
     const s = end === 0 ? 0 : f.len
     const y1 = f.topAt(s), y0 = elev - (f.exterior ? o.skirt : 0)
-    const capKey = f.exterior ? (CLADDING_KEY[w.cladding ?? 'siding'] ?? 'siding') : 'wallInt'
+    const capKey = f.exterior ? outKey : 'wallInt'
     const builder = f.exterior ? gb : interior
     if (end === 0) builder.quad(capKey, L(s, y0), R(s, y0), R(s, y1), L(s, y1)) // faces -dir
     else builder.quad(capKey, R(s, y0), L(s, y0), L(s, y1), R(s, y1)) // faces +dir
+  }
+  if (bucket && start < bucket.idx.length) {
+    (bucket.wallRanges ??= []).push({ id: w.id, zone, start, count: bucket.idx.length - start })
   }
 }
 

@@ -6,6 +6,7 @@ All third-party assets in Cuby Live are CC0 (public domain) unless noted. Attrib
 
 Poly Haven scans, all CC0 1.0. Rebuild the 1024 px color, OpenGL normal and packed AO/roughness/metal WebPs
 with `node fetch.mjs tex cedar_siding board_siding stucco_exterior stone_veneer board_concrete`.
+The WebPs are written to one `tex/<key>.bin` file per set.
 
 | Key (public/assets/tex) | Source | Adaptation |
 |---|---|---|
@@ -18,9 +19,30 @@ with `node fetch.mjs tex cedar_siding board_siding stucco_exterior stone_veneer 
 
 The painted panels, pitched roof coating and welded membrane maps are generated in `live/src/engine/materials.ts`.
 
+The Design catalog uses the following Poly Haven CC0 1.0 scans. The color, OpenGL normal and packed
+AO/roughness/metal tiles are distributed in three WebP sheets. Rebuild from the repository root with
+`NODE_USE_ENV_PROXY=1 node assets-pipeline/exterior-textures.mjs`.
+
+| Style | Source | Adaptation |
+|---|---|---|
+| Standing seam | [Box Profile Metal Sheet](https://polyhaven.com/a/box_profile_metal_sheet) | Neutralized and lightened the scanned profile for coil-coat colors |
+| Galvalume, ribbed panels | [Corrugated Iron 02](https://polyhaven.com/a/corrugated_iron_02) | Neutralized for mill-finish steel and scaled down the profile for ribbed panels |
+| Weathering steel | [Rusty Metal](https://polyhaven.com/a/rusty_metal) | Oxidized steel with horizontal panel joints |
+| Limewash | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Lightened plaster base for mineral tints |
+| Red brick | [Red Brick](https://polyhaven.com/a/red_brick) | Scaled to running-bond veneer |
+| Whitewashed brick | [Whitewashed Brick](https://polyhaven.com/a/whitewashed_brick) | Tintable limewashed veneer |
+| Limestone ashlar | [White Sandstone Bricks](https://polyhaven.com/a/white_sandstone_bricks) | Neutral stone scan for an ivory limestone appearance |
+| Painted shiplap | [Wood Plank Wall](https://polyhaven.com/a/wood_plank_wall) | Neutralized timber for opaque paint tints |
+| Board and batten | [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer) | Scanned grain with generated batten edges |
+
+Cedar and shou sugi ban share the Japanese Cedar Planks scan with different grain scale and tones.
+White oak uses [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks). Ipe is a visual adaptation of
+[Wood Floor Deck](https://polyhaven.com/a/wood_floor_deck). Smooth stucco, ledgestone and board-formed concrete
+reuse the corresponding authored scans above.
+
 ## Coastal Southern California planting (Palisades palette)
 
-| Key (public/assets/models) | Source | Licence | What is used | Packed size (json + webp) |
+| Key (public/assets/models) | Source | Licence | What is used | Original payload estimate |
 |---|---|---|---|---|
 | `olive`, `olive_lo` | Poly Haven "Island Tree 01", https://polyhaven.com/a/island_tree_01 (api: https://api.polyhaven.com/files/island_tree_01) | CC0 1.0 | trunk + branch meshes (simplified) and bark textures only; the canopy is regenerated (see below) | ~0.55 MB / ~0.45 MB |
 | `oak`, `oak_lo` | Poly Haven "Island Tree 02", https://polyhaven.com/a/island_tree_02 | CC0 1.0 | trunk + branch meshes and bark textures only | ~0.45 MB / ~0.4 MB |
@@ -28,7 +50,7 @@ The painted panels, pitched roof coating and welded membrane maps are generated 
 
 Pipeline (all in this directory): `dl_trees.mjs` (cache the Poly Haven glTF) -> `foliage.mjs` (reduce trunk/branches) -> `canopy.mjs`
 (drops the ~1M-triangle leaf cards and grows ~2-3k alpha-tested twig cards where the original leaves were) -> `slim.mjs` (drop normal/ORM maps,
-512 px webp, meshopt) -> `pack.mjs` (models/<key>.json + <key>_N.webp). The twig-card textures come from `gen_leaf.py`.
+512 px webp, meshopt) -> `pack.mjs` (glTF JSON with inline WebPs). The twig-card textures come from `gen_leaf.py`.
 
 Own work, released CC0:
 - `gen_leaf.py` leaf-twig card textures (olive / oak / jacaranda), baked into the tree models above.
@@ -39,19 +61,19 @@ Sources considered and not used: Quaternius / Kenney / ambientCG offered no phot
 
 ## Modern California home furniture
 
+The in-app Credits panel lists the Variant A furniture imported from Sketchfab via Objaverse (CC BY 4.0),
+Poly Haven (CC0), and the Khronos glTF Sample Assets (CC0). The source records are in
+`live/src/furniture/modelCredits.json`. To reproduce these files, run
+`node assets-pipeline/import-studio-furniture.mjs /path/to/variant-a/studio` from the repository root.
+The importer reuses Variant A's optimized web models and packs geometry, textures, and mobile LODs into one JSON per model.
+
 Poly Haven (all CC0 1.0). Pipeline: `fetch.mjs` (MODELS `f_*` entries -> cache glTF, dedup/flatten/weld,
-meshopt simplify, 1024/512 px webp, meshopt) -> `.furn-src` -> `pack.mjs` -> `.furn-out/models/f_<type>.json` + `<key>_N.webp`
--> `live/public/assets/models/`. Size = json + referenced webps.
+meshopt simplify, 1024/512 px webp, meshopt) -> `.furn-src` -> `pack.mjs` -> `.furn-out/models/f_<type>.json`
+-> `live/public/assets/models/`. Run `node assets-pipeline/lods.mjs live/public/assets/models` after replacing models to rebuild the LODs.
+The size estimates below are for the original geometry and WebP payloads.
 
 | Key | Source | Licence | Tris | Front | Packed size |
 |---|---|---|---|---|---|
-| `f_sofa` | Sofa 02, https://polyhaven.com/a/sofa_02 | CC0 1.0 | 2452 | +z | 231 KB |
-| `f_armchair` | Modern Arm Chair 01, https://polyhaven.com/a/modern_arm_chair_01 | CC0 1.0 | 8023 | +z | 469 KB |
-| `f_coffeeTable` | Modern Coffee Table 01, https://polyhaven.com/a/modern_coffee_table_01 | CC0 1.0 | 4052 | | 260 KB |
-| `f_diningChair` | Dining Chair 02, https://polyhaven.com/a/dining_chair_02 | CC0 1.0 | 19371 | +z | 425 KB |
-| `f_diningTable` | Round Wooden Table 01, https://polyhaven.com/a/round_wooden_table_01 | CC0 1.0 | 7775 | | 261 KB |
-| `f_barStool` | Metal Stool 01, https://polyhaven.com/a/metal_stool_01 | CC0 1.0 | 6667 | | 200 KB |
-| `f_nightstand` | Side Table 01, https://polyhaven.com/a/side_table_01 | CC0 1.0 | 2479 | | 119 KB |
 | `f_dresser` | Drawer Cabinet, https://polyhaven.com/a/drawer_cabinet | CC0 1.0 | 17155 | | 423 KB |
 | `f_plantPot` | Potted Plant 02, https://polyhaven.com/a/potted_plant_02 | CC0 1.0 | 12539 | | 386 KB |
 | `f_plantPot_2` | Potted Plant 04, https://polyhaven.com/a/potted_plant_04 | CC0 1.0 | 8195 | | 258 KB |
@@ -78,7 +100,6 @@ Poly Haven scans under [CC0 1.0](https://polyhaven.com/license). The `f_staging*
 | `f_stagingBowl` | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) | 82 KB |
 | `f_stagingKettle` | [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle) | 124 KB |
 | `f_stagingLemon` | [Lemon](https://polyhaven.com/a/lemon) | 45 KB |
-| `f_stagingPillow` | [Throw Pillows 01](https://polyhaven.com/a/throw_pillows_01) | 70 KB |
 | `f_stagingPlant` | [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | 93 KB |
 | `f_stagingVase` | [Ceramic Vase 04](https://polyhaven.com/a/ceramic_vase_04) | 55 KB |
 
@@ -118,7 +139,7 @@ The Art Institute of Chicago supplies the images under CC0. Each API record has 
 The terrain materials and scans below are CC0 1.0. New maps are generated with
 `fetch.mjs tex coastal_turf coastal_dry coastal_rock` and are at most 1024 px.
 The rock scans use `fetch.mjs models coastal_boulder coastal_outcrop` and
-`pack.mjs` for the same-origin glTF JSON and WebP files.
+`pack.mjs` for the same-origin glTF JSON with embedded WebP images.
 
 | Key | Source | Use |
 |---|---|---|

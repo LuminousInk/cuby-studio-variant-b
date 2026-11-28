@@ -409,7 +409,8 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     })
   }
 
-  shots.push(walkShot(greatView.name, 'Daylight draws the eye through the main living space.', entryInside, great, true))
+  const greatShot = walkShot(greatView.name, 'Daylight draws the eye through the main living space.', entryInside, great, true)
+  shots.push(greatShot)
   const kitchenView = pick('kitchen')
   const kitchen = roomPose(kitchenView)
   if (kitchen && kitchenView) {
@@ -423,7 +424,8 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
       kitchen.pitch = framing.pitch
     }
   }
-  if (kitchen) shots.push(walkShot('Kitchen', 'A place to cook with the conversation still in reach.', great, kitchen))
+  const kitchenShot = kitchen && walkShot('Kitchen', 'A place to cook with the conversation still in reach.', great, kitchen)
+  if (kitchenShot) shots.push(kitchenShot)
   const lounge = kitchen ?? great
   const deckView = pick('deckwalk')
   const deckPortal = portals.filter((portal) => portal.opening.kind === 'slider' && findDeck(outside(portal, 0.75)))
@@ -457,7 +459,9 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
   }
   shots.push(shot('View Deck', 'Open air and a longer view.', deckFrom, deck, { cut: true }))
 
-  const primary = roomPose(pick('primary', 'master', 'bedroom'))
+  const primaryView = pick('primary', 'master', 'bedroom')
+  const primary = roomPose(primaryView)
+  let primaryShot: TourShot | undefined
   if (primary) {
     const through = (portal: Portal) => {
       const p = inside(portal)
@@ -471,7 +475,25 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     const from = (deckPortal && through(deckPortal)) ??
       (route(lounge.position, primary.position) ? lounge : null) ??
       (suitePortal && through(suitePortal)) ?? primary
-    shots.push(walkShot('Primary Suite', 'A quieter room set apart from the gathering spaces.', from, primary, true))
+    const start = spec.tour?.length ? lounge : from
+    primaryShot = walkShot('Primary Suite', 'A quieter room set apart from the gathering spaces.', start, primary, true)
+    shots.push(primaryShot)
+  }
+  if (spec.tour?.length) {
+    const walkShots = new Map([
+      [greatView.id, greatShot],
+      [kitchenView?.id, kitchenShot],
+      [primaryView?.id, primaryShot],
+    ])
+    const authored = spec.tour.flatMap(({ view, title, caption }) => {
+      const camera = pick(view)
+      if (!camera) return []
+      const walk = walkShots.get(view)
+      if (walk) return [{ ...walk, title, caption }]
+      const pose = fromView(fit(camera))
+      return [shot(title, caption, pose, pose, { cut: true, duration: 0, hold: 2.4 })]
+    })
+    if (authored.length) return { shots: authored, hero }
   }
   const pullBack = wide.position.clone().lerp(center, 0.04)
   const finale = poseAt(pullBack, new Vector3(...hero.target), wide.fov, 'orbit')

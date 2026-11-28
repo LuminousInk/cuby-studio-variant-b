@@ -3,8 +3,9 @@ import { HOMES } from '../model/homes'
 import { baseEstimate, packageGroups } from '../model/configuration'
 import { INTERIOR_PALETTES } from '../engine/materials'
 import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallRoomKey } from '../model/wallFinish'
-import { decodeState, encodeState, OPTIONS } from './state'
+import { decodeState, encodeState } from './state'
 import type { AppState } from './state'
+import { wallKey } from '../model/exterior'
 
 const aspen = HOMES.find(({ id }) => id === 'aspen')!
 
@@ -38,21 +39,46 @@ describe('configuration share codes', () => {
     expect(decodeState('#' + encodeState(state), HOMES)).toEqual(state)
   })
 
+  it('round-trips two styles and individual wall finishes with legacy packages and views', () => {
+    const oldCode = 'cuby-aspen-01000000-h60-roof-deck~golden!honey'
+    const state = decodeState(oldCode, HOMES)!
+    const level = aspen.levels.find((entry) => entry.walls.filter((wall) => wall.outside).length >= 2)!
+    const [first, second] = level.walls.filter((wall) => wall.outside)
+    state.exterior = {
+      primary: 'charred:carbon',
+      secondary: 'white-brick:cream',
+      walls: { [wallKey(level.id, first.id)]: 'ledgestone:slate', [wallKey(level.id, second.id)]: 'authored:metal' },
+    }
+    expect(decodeState('#' + encodeState(state), HOMES)).toEqual(state)
+  })
+
+  it('ignores invalid exterior styles, wall ids and malformed encoded fields', () => {
+    const level = aspen.levels.find((entry) => entry.walls.some((wall) => wall.outside))!
+    const key = wallKey(level.id, level.walls.find((wall) => wall.outside)!.id)
+    const state = decodeState(`cuby-aspen@fake:natural,stucco:sand,no-wall=oak:smoked,%Q=oak:smoked,${encodeURIComponent(key)}=oak:honey`, HOMES)
+    expect(state?.exterior).toEqual({ secondary: 'stucco:sand', walls: { [key]: 'oak:honey' } })
+  })
+
   it('ignores unavailable and unknown selections while retaining valid ones', () => {
     const restored = decodeState('cuby-woodland-modern!fake.dark.panels.garden.guest', HOMES)
     expect(restored?.upgrades).toEqual({ kitchen: 'dark', landscaping: 'garden' })
   })
 
-  it('round-trips wall sides and room defaults through the URL hash alongside upgrades', () => {
+  it('round-trips interior wall sides and room defaults with and without exterior paint', () => {
     const state = decodeState('cuby-aspen!smoked.dark.panels.garden.guest', HOMES)!
     const room = wallRoomKey('main', 'custom ! accents,=;')
     const face = { id: JSON.stringify(['main', 'shared ! partition', 'left']), room }
     state.wallPaint = paintWall(paintRoom(state.wallPaint, room, 13), face, 15)
     const url = new URL('https://cuby.example/')
     url.hash = encodeState(state)
+    expect(decodeState(url.hash, HOMES)).toEqual(state)
+
+    const level = aspen.levels.find((entry) => entry.walls.some((wall) => wall.outside))!
+    const key = wallKey(level.id, level.walls.find((wall) => wall.outside)!.id)
+    state.exterior = { primary: 'charred:carbon', walls: { [key]: 'oak:honey' } }
+    url.hash = encodeState(state)
     const restored = decodeState(url.hash, HOMES)!
-    expect(restored.wallPaint).toEqual(state.wallPaint)
-    expect(restored.upgrades).toEqual(state.upgrades)
+    expect(restored).toEqual(state)
     expect(encodeState(restored)).toBe(encodeState(state))
   })
 })
@@ -84,9 +110,6 @@ describe('home package catalog', () => {
       expect(groups.some(({ key }) => key === 'adu')).toBe(home.id === 'aspen')
       for (const group of groups) {
         for (const option of group.options) {
-          for (const [key, value] of Object.entries(option.finishes ?? {})) {
-            expect(OPTIONS[key as keyof typeof OPTIONS]).toContain(value)
-          }
           if (group.key === 'interior') expect(INTERIOR_PALETTES[option.id]).toBeDefined()
         }
       }

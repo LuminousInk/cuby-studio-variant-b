@@ -1,0 +1,86 @@
+{
+  "sofa_linen": {
+    "title": "Modern Sofa",
+    "author": "3dimentionalben",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/ac92f6e97eaa43c4ad6cb8f7c65ac43f"
+  },
+  "sofa_beige": {
+    "title": "Feathers 5 Seat",
+    "author": "mohitoz",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/feathers-5-seat-fbadc209177641978444636641a6d515"
+  },
+  "SheenChair": {
+    "title": "Sheen Chair",
+    "author": "Eric Chadwick for Wayfair, LLC",
+    "license": "CC0",
+    "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair"
+  },
+  "coffee_table_round_01": {
+    "title": "Coffee Table Round 01",
+    "author": "Ulan Cabanilla",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/coffee_table_round_01"
+  },
+  "dining_chair_bentwood": {
+    "title": "Chair",
+    "author": "zhousongjiang",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/chair-d2785b57e7da45858f2fe8bf4dedd68d"
+  },
+  "dining_table_trestle": {
+    "title": "Free 3D model 004 - Dining table",
+    "author": "3D Furniture Gallery",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/8daedeb29bb444f8aaf2640131eed0a9"
+  },
+  "bar_stool_wood": {
+    "title": "Barstool Round",
+    "author": "TabbieCat",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/barstool-round-b221ad482e084c449408c229cab380d6"
+  },
+  "nightstand_oak": {
+    "title": "Alex mini",
+    "author": "WOODPORT",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/5c2dc41590754d27b99371ee89a45757"
+  },
+  "bed_dark_headboard": {
+    "title": "Bed",
+    "author": "dearsindy",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/bed-8926f6be27704713980076253a78e057"
+  },
+  "bed_oak_linen": {
+    "title": "Queen-bed",
+    "author": "lugher3d.com",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/39d113d5868d473caf71e928d1d313a6"
+  },
+  "bench_upholstered": {
+    "title": "Michael Amini MALIBU CREST Bench",
+    "author": "Charles Neal",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/michael-amini-malibu-crest-bench-14e958fe6d104a02864433899d3079b2"
+  },
+  "sideboard_midcentury": {
+    "title": "AD-012",
+    "author": "zhousongjiang",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/ad-012-7d0e63fad86240a6a827fd4d9a9ba507"
+  },
+  "floor_lamp_tripod": {
+    "title": "Drum shade floor lamp",
+    "author": "alpaca.",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/1aa6739d774348efa691340e3a12b870"
+  },
+  "table_lamp_ceramic": {
+    "title": "Modern Lamp",
+    "author": "nickvarts",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/modern-lamp-3572234e084a455ba329944e5fb309ba"
+  }
+}

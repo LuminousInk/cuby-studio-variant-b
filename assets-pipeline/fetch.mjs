@@ -10,6 +10,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, weld, simplify, textureCompress, resample, flatten, meshopt, compactPrimitive, getBounds } from '@gltf-transform/functions'
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer'
+import { writeTexturePack } from './texture-packing.mjs'
 
 const OUT = process.env.ASSET_OUTPUT_DIR ?? join(dirname(new URL(import.meta.url).pathname), '../live/public/assets')
 const CACHE = join(dirname(new URL(import.meta.url).pathname), '.cache')
@@ -125,19 +126,20 @@ async function buildArm({ arm, rough, ao, metal }, size) {
 async function doTexture(key) {
   const [src, id, size, opts = {}] = TEXTURES[key]
   const maps = src === 'ph' ? await phTextureMaps(id) : await acgTextureMaps(id)
-  const dir = join(OUT, 'tex', key)
+  const dir = join(OUT, 'tex')
   await mkdir(dir, { recursive: true })
   const color = sharp(await load(maps.color)).resize(size, size)
   if (opts.color) color.modulate(opts.color)
-  await writeFile(join(dir, 'color.webp'), await color.webp({ quality: 86 }).toBuffer())
+  const packed = { color: await color.webp({ quality: 86 }).toBuffer() }
   if (!opts.colorOnly) {
     if (maps.normal) {
       const normal = sharp(await load(maps.normal)).resize(size, size)
       const mapped = opts.cedarGaps ? await cedarGapNormal(normal, size) : normal
-      await writeFile(join(dir, 'normal.webp'), await mapped.webp({ quality: 92 }).toBuffer())
+      packed.normal = await mapped.webp({ quality: 92 }).toBuffer()
     }
-    if (opts.arm !== false) await writeFile(join(dir, 'arm.webp'), await buildArm(maps, size))
+    if (opts.arm !== false) packed.arm = await buildArm(maps, size)
   }
+  await writeTexturePack(join(dir, `${key}.bin`), packed)
   console.log('tex', key, id)
 }
 
@@ -217,13 +219,6 @@ export const MODELS = {
   iceplant: ['crystalline_iceplant', 512, 0.5],
   potted_plant_c: ['potted_plant_04', 512, 0.6],
   // --- modern California home furniture (see CREDITS.md) ---
-  f_sofa: ['sofa_02', 1024, 0.9],
-  f_armchair: ['modern_arm_chair_01', 1024, 0.9],
-  f_coffeeTable: ['modern_coffee_table_01', 1024, 0.9],
-  f_diningChair: ['dining_chair_02', 1024, 0.88],
-  f_diningTable: ['round_wooden_table_01', 1024, 0.9],
-  f_barStool: ['metal_stool_01', 512, 0.8],
-  f_nightstand: ['side_table_01', 512, 0.9],
   f_dresser: ['drawer_cabinet', 1024, 0.65],
   f_plantPot: ['potted_plant_02', 512, 0.18, 0.02],
   f_plantPot_2: ['potted_plant_04', 512, 0.9],
@@ -234,7 +229,6 @@ export const MODELS = {
   f_outdoorChair: ['outdoor_table_chair_set_01', 1024, 0.9, 0.002, /chair_01/],
   // Small staging props use compact, single-detail meshes on every quality tier.
   f_stagingBook: ['book_encyclopedia_set_01', 256, 0.16, 0.04, /book14$/],
-  f_stagingPillow: ['throw_pillows_01', 256, 0.12, 0.025, /pillow02$/],
   f_stagingVase: ['ceramic_vase_04', 384, 0.12, 0.015],
   f_stagingBowl: ['wooden_bowl_01', 384, 0.16, 0.012],
   f_stagingBasket: ['wicker_basket_01', 384, 0.15, 0.025],

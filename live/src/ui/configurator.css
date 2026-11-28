@@ -36,6 +36,7 @@
 .config-close:hover, .config-back:hover, .config-compare-btn:hover:enabled { background: rgba(255, 255, 255, .10); }
 .config-toolbar {
   display: flex;
+  flex-wrap: wrap;
   flex: none;
   align-items: center;
   justify-content: space-between;
@@ -43,7 +44,7 @@
   padding: 0 14px 8px;
   border-bottom: 1px solid var(--config-line);
 }
-.config-tabs { display: flex; align-items: center; gap: 2px; }
+.config-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .config-tabs button, .config-compare-btn, .config-back {
   font-size: 12px;
   min-height: 44px;
@@ -285,3 +286,184 @@
 .wall-settings p { margin: 0; color: var(--config-muted); font-size: 13px; line-height: 1.45; }
 .wall-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wall-settings-actions button:disabled { opacity: .45; cursor: default; }
+
+.config-toolbar-actions { display: flex; align-items: center; gap: 3px; margin-left: auto; }
+.config-review-btn {
+  min-height: 44px;
+  padding: 0 9px;
+  border: 1px solid var(--config-line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.config-review-btn:hover { background: #ffffff1a; }
+.config-toolbar:has(.config-review-btn) { gap: 4px; padding-inline: 10px; }
+.config-toolbar:has(.config-review-btn) button { min-width: 44px; padding-inline: 6px; }
+.config-toolbar:has(.config-review-btn) .config-compare-icon { display: none; }
+.exterior-body { padding-top: 7px; }
+.exterior-body:has(.exterior-materials) { display: flex; flex-direction: column; overflow: hidden; }
+.exterior-body > :not(.exterior-materials) { flex-shrink: 0; }
+.exterior-slots {
+  display: grid;
+  grid-template-columns: 1.15fr 1.3fr .65fr 1.12fr .8fr;
+  gap: 4px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--config-line);
+}
+.exterior-slots button {
+  min-height: 44px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: #e0e2df;
+}
+.exterior-slots button[aria-pressed="true"], .exterior-tools button[aria-pressed="true"] {
+  border-color: #ffffffe0;
+  background: #ffffff24;
+  color: #fff;
+}
+.exterior-slots button:hover, .exterior-tools button:hover:enabled { background: #ffffff1d; }
+.exterior-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0 0;
+}
+.exterior-tools button {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.exterior-tools button:disabled { opacity: .38; cursor: default; }
+.exterior-history { display: flex; margin-left: auto; }
+.exterior-tool-hint { min-height: 17px; margin: 0 0 3px 7px; color: #e3e1d8; font-size: 12px; }
+.exterior-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.exterior-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 52px;
+  padding: 4px 0 5px;
+}
+.exterior-active {
+  flex: 1;
+  min-width: 0;
+  min-height: 25px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding-inline: 5px;
+}
+.exterior-active strong { font-size: 13px; font-weight: 600; }
+.exterior-active button, .exterior-active > span { font-size: 11px; color: var(--config-muted); }
+.exterior-active button { align-self: start; min-height: 22px; text-decoration: underline; text-underline-offset: 2px; }
+.exterior-tones { display: flex; flex-wrap: wrap; gap: 1px; }
+.exterior-selection .exterior-tones { flex: 0 0 auto; gap: 0; }
+.exterior-tones button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.exterior-tones i {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffffff45;
+  border-radius: 50%;
+}
+.exterior-tones button[aria-pressed="true"] i { outline: 1px solid #fff; outline-offset: 3px; }
+.exterior-tones button:hover i { box-shadow: 0 0 0 3px #ffffff2c; }
+.exterior-materials {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff44 transparent;
+  margin-inline: -2px;
+  padding: 4px 2px 10px;
+}
+.exterior-materials button {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  grid-template-rows: auto minmax(24px, auto);
+  gap: 1px;
+  min-height: 83px;
+  padding: 3px 3px 4px;
+  border: 1px solid #ffffff25;
+  border-radius: 9px;
+  background: #ffffff08;
+  text-align: center;
+  line-height: 1.15;
+  font-size: 10.5px;
+  text-wrap: balance;
+}
+.exterior-materials button[aria-pressed="true"] { border-color: #fff; background: #ffffff20; }
+.exterior-materials button:hover { background: #ffffff26; }
+.exterior-ball {
+  width: 56px;
+  height: 56px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.exterior-ball:not(:has(img))::before {
+  content: '';
+  width: 79%;
+  height: 79%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 25%, #fff6, transparent 57%), radial-gradient(circle at 75% 82%, #0009, transparent 62%), var(--swatch);
+}
+.exterior-ball img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #0008);
+}
+.stage[data-wall-tool][data-wall-target] { cursor: crosshair; }
+.stage[data-wall-tool]:active { cursor: grabbing; }
+
+@media (min-width: 761px) {
+  .drawer.configurator:has(.exterior-body) { width: 396px; }
+  .exterior-materials { gap: 7px; }
+  .exterior-materials button { font-size: 11.5px; min-height: 87px; }
+  .exterior-ball { width: 61px; height: 61px; }
+}
+
+@media (max-width: 760px) {
+  .drawer.configurator:has(.exterior-body) { height: 53dvh; }
+  .app[data-configuring]:has(.exterior-body) .stage { top: -18dvh; }
+  .app[data-configuring]:has(.exterior-body) .plan-labels { top: -18dvh; }
+  .config-head { padding-top: 7px; padding-bottom: 5px; }
+  .config-head h2 { font-size: 21px; }
+  .config-toolbar { padding-bottom: 4px; }
+  .exterior-body { padding-inline: 12px; }
+}
+
+@media (max-width: 360px) {
+  .exterior-slots button { font-size: 11px; }
+  .exterior-selection { display: block; }
+  .exterior-active { flex-direction: row; justify-content: space-between; }
+}
+
+@media (max-height: 540px) {
+  .exterior-body:has(.exterior-materials) { display: block; overflow-y: auto; }
+  .exterior-materials { overflow: visible; }
+}

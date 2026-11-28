@@ -189,12 +189,12 @@ legend: a=brug(rug), b=shower(shower), c=bed(bed), d=ns1(nightstand), e=ns2(nigh
 
 ## Furniture now (world footprint corners and height)
 - rug-living rug at (-1.65, 0.42) rot 0 p {"len":2.6,"wid":2.4} → footprint (-2.95, -0.79) (-0.35, -0.79) (-0.35, 1.62) (-2.95, 1.62), height 0.01
-- sofa sofa at (-1.65, -0.97) rot 0 p {"len":2} → footprint (-2.65, -1.47) (-0.65, -1.47) (-0.65, -0.48) (-2.65, -0.48), height 0.84
-- ctable coffeeTable at (-1.65, 0.37) rot 0 p {"shape":"oval"} → footprint (-2.27, 0.02) (-1.02, 0.02) (-1.02, 0.71) (-2.27, 0.71), height 0.36
+- sofa sofa at (-1.65, -0.97) rot 0 p {"style":"track","len":2,"seats":2,"arm":"slope","fabricFinish":"linen"} → footprint (-2.65, -1.47) (-0.65, -1.47) (-0.65, -0.48) (-2.65, -0.48), height 0.84
+- ctable coffeeTable at (-1.65, 0.37) rot 0 p {"style":"plinth","shape":"rect","material":"walnut"} → footprint (-2.27, 0.02) (-1.02, 0.02) (-1.02, 0.71) (-2.27, 0.71), height 0.36
 - lounge model:lounge_chair at (-2.13, 2.00) rot 164 → footprint (-1.85, 2.55) (-2.66, 2.32) (-2.41, 1.45) (-1.60, 1.68), height 0.88
 - flamp floorLamp at (-0.34, -1.27) rot 0 → footprint (-0.53, -1.46) (-0.16, -1.46) (-0.16, -1.09) (-0.53, -1.09), height 1.60
 - plant-living plantPot at (-0.04, 2.73) rot 180 p {"h":1.6} → footprint (0.23, 3.03) (-0.24, 3.03) (-0.24, 2.51) (0.23, 2.51), height 1.36
-- art-living art at (-0.73, -3.03) rot 0 y 1.40 p {"w":1,"h":1.2,"seed":6} → footprint (-1.23, -3.04) (-0.23, -3.04) (-0.23, -3.01) (-1.23, -3.01), height 0.97
+- art-living art at (-6.08, -0.84) rot 90 y 1.50 p {"w":0.7,"h":0.92,"seed":6} → footprint (-6.08, -0.49) (-6.08, -1.19) (-6.06, -1.19) (-6.06, -0.49), height 0.88
 - krun kitchenRun at (-5.05, -2.71) rot 0 p {"len":1.5,"sinkAt":0.2,"rangeAt":-0.5,"uppers":"cabinets","fridge":true} → footprint (-6.00, -3.04) (-4.30, -3.04) (-4.30, -2.38) (-6.00, -2.38), height 2.30
 - island island at (-3.90, -0.60) rot 0 p {"len":2.4,"seats":3} → footprint (-5.10, -1.14) (-2.70, -1.14) (-2.70, -0.08) (-5.10, -0.08), height 0.91
 - stool1 barStool at (-4.70, 0.15) rot 180 → footprint (-4.53, 0.32) (-4.87, 0.32) (-4.87, -0.02) (-4.53, -0.02), height 0.65

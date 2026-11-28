@@ -199,6 +199,7 @@ export class Navigator {
   private readonly vRayOrigin = new THREE.Vector3()
   private readonly ndc = new THREE.Vector2()
   private readonly floorHits: THREE.Intersection[] = []
+  interceptTap?: (x: number, y: number) => boolean
   private readonly pickHits: THREE.Intersection[] = []
 
   constructor(camera: THREE.PerspectiveCamera, el: HTMLElement, ground: () => GroundFn, quality: Quality) {
@@ -242,7 +243,7 @@ export class Navigator {
     w.home.root.traverse((o) => {
       const mesh = o as THREE.Mesh
       // Lightmap remaps refer to the builder's original triangle order.
-      if (mesh.isMesh && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
+      if (mesh.isMesh && !mesh.userData.wallRanges && mesh.geometry.getAttribute('position')?.count && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
     })
     w.home.root.add(this.marker)
     exteriorBounds(w.home, this.exteriorBounds)
@@ -779,13 +780,13 @@ export class Navigator {
     const p = this.ptrs.get(e.pointerId)
     this.ptrs.delete(e.pointerId)
     if (!p) return
-    const duration = e.timeStamp - p.t
     if (e.type === 'pointerup' && e.button === 0 && !p.moved && this.ptrs.size === 0) {
-      if (this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)) {
-        this.lastTap = null
+      const duration = e.timeStamp - p.t
+      const painted = this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
+      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && duration < 350) {
+        this.onTap(e.clientX, e.clientY)
         return
       }
-      if (duration < 350) { this.onTap(e.clientX, e.clientY); return }
     }
     this.lastTap = null
   }

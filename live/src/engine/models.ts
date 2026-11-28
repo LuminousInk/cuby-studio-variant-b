@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder as JsMeshopt } from './vendor/meshoptReference.js'
 import { assetUrl } from './materials'
 import modelLods from './modelLods.json'
 
-// Packed glTF meshes use inline buffers plus same-origin WebP textures. Decode both the
-// inline payload and meshopt streams in JavaScript to comply with the artifact CSP.
+// Packed glTF meshes use inline buffers and WebP images. Decode buffers and
+// meshopt streams in JavaScript to comply with the artifact CSP.
 /** Decoder name exposed for diagnostics. */
 export const meshoptDecoderKind = (): string => 'js'
 
@@ -21,16 +21,22 @@ function dataUriToArrayBuffer(uri: string): ArrayBuffer {
   return out.buffer
 }
 
-// LODs and different models can share images. Reuse the decoded source while
-// keeping glTF's loader selection (including its older Safari fallback) and each sampler.
+// GLTFLoader picks this handler for both glTF images and EXT_texture_webp.
+// The artifact CSP only permits data: URLs as image sources.
+const manager = new THREE.LoadingManager()
+manager.addHandler(/^data:image\//i, new THREE.TextureLoader(manager))
+const loader = new GLTFLoader(manager)
+// Reuse decoded images across LODs while letting glTF configure each sampler.
 const modelImages = new Map<string, Promise<THREE.Texture>>()
-const loader = new GLTFLoader()
 loader.register((parser) => {
   const original = parser.loadImageSource.bind(parser)
   parser.loadImageSource = (index, imageLoader) => {
     const uri = parser.json.images?.[index]?.uri
-    if (typeof uri !== 'string' || !/^[\w-]+\.webp$/i.test(uri)) return original(index, imageLoader)
-    const key = new URL(THREE.LoaderUtils.resolveURL(uri, parser.options.path), document.baseURI).href
+    if (typeof uri !== 'string') return original(index, imageLoader)
+    const key = uri.startsWith('data:image/') ? uri
+      : /^[\w-]+\.webp$/i.test(uri) ? new URL(THREE.LoaderUtils.resolveURL(uri, parser.options.path), document.baseURI).href
+        : null
+    if (!key) return original(index, imageLoader)
     let image = modelImages.get(key)
     if (!image) {
       image = original(index, imageLoader).catch((error) => { modelImages.delete(key); throw error })
@@ -57,59 +63,127 @@ loader.register((parser: GLTFParser) => {
 const LOAD_TIMEOUT_MS = 90000
 
 const cache = new Map<string, Promise<THREE.Group>>()
+interface ModelImage { uri?: string; source?: number }
+interface ModelDocument {
+  images?: ModelImage[]
+}
+interface PackedModel extends ModelDocument {
+  extras?: { cubyLevel?: number; cubyLods?: Record<number, ModelDocument> }
+}
+interface ModelLods { levels: number[]; primary: number }
+const packedFiles = new Map<string, Promise<PackedModel>>()
 let pending = 0
 export function modelsPending(): number { return pending }
 
 type ModelLod = 5 | 15 | 50
+const lods: Record<string, ModelLods> = modelLods
 
-/** The offline levels share the full model's textures and node transforms. */
-export function modelLodKey(key: string, level?: ModelLod): string {
-  const levels = (modelLods as Record<string, number[]>)[key]
-  if (!levels || !level) return key
+function modelLodLevel(key: string, level?: ModelLod): number | undefined {
+  const levels = lods[key]?.levels
+  if (!levels || !level) return
   const best = Math.min(...levels.filter((candidate) => candidate >= level))
-  return Number.isFinite(best) ? `${key}-lod${best}` : key
+  if (Number.isFinite(best)) return best
+}
+
+/** Scene cache key, including the selected offline geometry level. */
+export function modelLodKey(key: string, level?: ModelLod): string {
+  const best = modelLodLevel(key, level)
+  return best === undefined ? key : `${key}-lod${best}`
 }
 
 export function loadModelLod(key: string, level?: ModelLod): Promise<THREE.Group> {
-  const lodKey = modelLodKey(key, level)
-  return lodKey === key ? loadModel(key) : loadModel(lodKey).catch(() => loadModel(key))
+  const best = modelLodLevel(key, level)
+  if (best === undefined) return loadModel(key)
+  return loadScene(key, best).catch(() => loadModel(key))
 }
 
-/** load assets/models/<key>.json (glTF JSON + webp textures) once; returns the scene root (do not mutate; clone or instance it) */
-export function loadModel(key: string): Promise<THREE.Group> {
-  let p = cache.get(key)
-  if (!p) {
-    pending++
-    p = new Promise<THREE.Group>((resolve, reject) => {
-      // never let one stalled download hold the whole load: give up after a generous timeout
-      let settled = false
-      const timer = setTimeout(() => { if (!settled) { settled = true; pending--; cache.delete(key); reject(new Error(`model ${key} timed out`)) } }, LOAD_TIMEOUT_MS)
-      loader.load(assetUrl(`models/${key}.json`), (gltf) => {
-        if (settled) return
-        settled = true; clearTimeout(timer)
-        pending--
-        gltf.scene.traverse((o) => {
-          const m = o as THREE.Mesh
-          if (m.isMesh) {
-            m.castShadow = true
-            m.receiveShadow = true
-            const mat = m.material as THREE.MeshStandardMaterial
-            if (mat.map) mat.map.anisotropy = 4
-            if (mat.alphaTest > 0 || mat.transparent) {
-              // foliage: alpha-test, no blending, both sides
-              mat.transparent = false
-              mat.alphaTest = Math.max(0.4, mat.alphaTest)
-              mat.side = THREE.DoubleSide
-              mat.alphaToCoverage = true
-            }
-          }
-        })
-        resolve(gltf.scene)
-      }, undefined, (e) => { if (settled) return; settled = true; clearTimeout(timer); pending--; cache.delete(key); reject(e) })
-    })
-    cache.set(key, p)
+async function fetchModelDocument(url: string): Promise<PackedModel> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`Model ${url} returned ${response.status}`)
+  return response.json()
+}
+
+function parseModelDocument(document: ModelDocument, url: string): Promise<GLTF> {
+  // Three accepts parsed glTF objects. The declaration only lists string and ArrayBuffer.
+  return loader.parseAsync(document as unknown as string, THREE.LoaderUtils.extractUrlBase(url))
+}
+
+async function parsePackedModel(url: string, level: number, primary: number): Promise<GLTF> {
+  let file = packedFiles.get(url)
+  if (!file) {
+    file = fetchModelDocument(url).catch((error) => { packedFiles.delete(url); throw error })
+    packedFiles.set(url, file)
   }
-  return p
+  const suffix = level === 0 ? 'full' : `lod${level}`
+  const geometry = primary !== 0 && level !== primary ? fetchModelDocument(url.replace(/\.json$/, `-${suffix}.json`)) : undefined
+  const [{ extras, ...base }, external] = await Promise.all([file, geometry])
+  const { cubyLods, cubyLevel, ...baseExtras } = extras ?? {}
+  const variant = external ?? cubyLods?.[level]
+  if (level !== primary && !variant) throw new Error(`Missing LOD ${level} in ${url}`)
+  const gltf = variant ? {
+    ...variant,
+    images: variant.images?.map(({ source, ...image }) => {
+      if (source === undefined) return image
+      const uri = base.images?.[source]?.uri
+      if (!uri) throw new Error(`Missing image ${source} in ${url}`)
+      return { ...image, uri }
+    }),
+  } : { ...base, extras: baseExtras }
+  return parseModelDocument(gltf, url)
+}
+
+/** Load a cached scene root. Clone or instance it before modifying it. */
+export function loadModel(key: string): Promise<THREE.Group> {
+  const variant = /^(.+)-lod(\d+)$/.exec(key)
+  if (variant) {
+    const level = Number(variant[2])
+    if (lods[variant[1]]?.levels.includes(level)) return loadScene(variant[1], level)
+  }
+  return loadScene(key)
+}
+
+function loadScene(key: string, level = 0): Promise<THREE.Group> {
+  const url = assetUrl(`models/${key}.json`)
+  const cacheKey = `${url}:${level}`
+  const cached = cache.get(cacheKey)
+  if (cached) return cached
+
+  pending++
+  let timer: ReturnType<typeof setTimeout>
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Model ${cacheKey} timed out`)), LOAD_TIMEOUT_MS)
+  })
+  const entry = lods[key]
+  // FileLoader registers a pending URL before constructing its Request. A synchronous URL
+  // failure there leaves later callers waiting for a request that never started.
+  const load = entry ? parsePackedModel(url, level, entry.primary)
+    : fetchModelDocument(url).then((document) => parseModelDocument(document, url))
+  const scene = Promise.race([load, timeout]).then(({ scene }) => {
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      m.castShadow = true
+      m.receiveShadow = true
+      const mat = m.material as THREE.MeshStandardMaterial
+      if (mat.map) mat.map.anisotropy = 4
+      if (mat.alphaTest > 0 || mat.transparent) {
+        // Foliage uses alpha testing on both sides.
+        mat.transparent = false
+        mat.alphaTest = Math.max(0.4, mat.alphaTest)
+        mat.side = THREE.DoubleSide
+        mat.alphaToCoverage = true
+      }
+    })
+    return scene
+  }).catch((error) => {
+    cache.delete(cacheKey)
+    throw error
+  }).finally(() => {
+    clearTimeout(timer)
+    pending--
+  })
+  cache.set(cacheKey, scene)
+  return scene
 }
 
 export interface MeshPart { geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4; name: string }

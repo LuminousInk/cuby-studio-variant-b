@@ -1,186 +1,53 @@
 {
-  "aircon": [
-    50,
-    15
-  ],
-  "didelta": [
-    50,
-    15
-  ],
-  "f_armchair": [
-    50,
-    15
-  ],
-  "f_barStool": [
-    50,
-    15
-  ],
-  "f_books": [
-    50,
-    15
-  ],
-  "f_coffeeTable": [
-    50,
-    15
-  ],
-  "f_diningChair": [
-    50,
-    15
-  ],
-  "f_diningTable": [
-    50,
-    15
-  ],
-  "f_dresser": [
-    50,
-    15
-  ],
-  "f_nightstand": [
-    50,
-    15
-  ],
-  "f_outdoorChair": [
-    50,
-    15
-  ],
-  "f_plantPot": [
-    50,
-    15
-  ],
-  "f_plantPot_2": [
-    50,
-    15
-  ],
-  "f_sofa": [
-    50,
-    15
-  ],
-  "f_stagingBasket": [
-    15
-  ],
-  "f_stagingBoard": [
-    15
-  ],
-  "f_stagingBook": [
-    15
-  ],
-  "f_stagingBowl": [
-    15
-  ],
-  "f_stagingKettle": [
-    15
-  ],
-  "f_stagingLemon": [
-    15
-  ],
-  "f_stagingPillow": [
-    15
-  ],
-  "f_stagingPlant": [
-    15
-  ],
-  "f_stagingVase": [
-    15
-  ],
-  "f_tableLamp": [
-    50,
-    15
-  ],
-  "f_vase": [
-    50,
-    15
-  ],
-  "f_vase_2": [
-    50,
-    15
-  ],
-  "fern": [
-    50,
-    15
-  ],
-  "grass_clump_a": [
-    50,
-    15
-  ],
-  "grass_clump_b": [
-    50,
-    15
-  ],
-  "jacaranda": [
-    50,
-    15
-  ],
-  "lounge_chair": [
-    50,
-    15
-  ],
-  "oak": [
-    50,
-    15
-  ],
-  "oak_lo": [
-    50,
-    15
-  ],
-  "olive": [
-    50,
-    15
-  ],
-  "olive_lo": [
-    50,
-    15
-  ],
-  "othonna": [
-    50,
-    15
-  ],
-  "pine_small": [
-    50,
-    15
-  ],
-  "quiver_tree": [
-    50,
-    15,
-    5
-  ],
-  "rock_moss_1": [
-    50,
-    15
-  ],
-  "rock_moss_2": [
-    50,
-    15
-  ],
-  "rooibos": [
-    50,
-    15
-  ],
-  "searsia": [
-    50,
-    15
-  ],
-  "shrub_b": [
-    50,
-    15
-  ],
-  "shrub_c": [
-    50,
-    15
-  ],
-  "stone": [
-    50,
-    15
-  ],
-  "succulent": [
-    50,
-    15
-  ],
-  "tree_small": [
-    50,
-    15
-  ],
-  "tree_small_lo": [
-    50,
-    15
-  ]
+  "aircon": {"levels":[50,15],"primary":15},
+  "bar_stool_wood": {"levels":[50],"primary":0},
+  "bed_dark_headboard": {"levels":[50],"primary":0},
+  "bed_oak_linen": {"levels":[50],"primary":0},
+  "bench_upholstered": {"levels":[50],"primary":0},
+  "coffee_table_round_01": {"levels":[50],"primary":0},
+  "didelta": {"levels":[50,15],"primary":15},
+  "dining_chair_bentwood": {"levels":[50],"primary":0},
+  "dining_table_trestle": {"levels":[50],"primary":0},
+  "f_books": {"levels":[50,15],"primary":15},
+  "f_outdoorChair": {"levels":[50,15],"primary":0},
+  "f_plantPot": {"levels":[50,15],"primary":15},
+  "f_plantPot_2": {"levels":[50,15],"primary":15},
+  "f_stagingBasket": {"levels":[15],"primary":0},
+  "f_stagingBoard": {"levels":[15],"primary":0},
+  "f_stagingBook": {"levels":[15],"primary":0},
+  "f_stagingBowl": {"levels":[15],"primary":0},
+  "f_stagingKettle": {"levels":[15],"primary":0},
+  "f_stagingLemon": {"levels":[15],"primary":0},
+  "f_stagingPlant": {"levels":[15],"primary":0},
+  "f_stagingVase": {"levels":[15],"primary":0},
+  "f_vase": {"levels":[50,15],"primary":0},
+  "f_vase_2": {"levels":[50,15],"primary":0},
+  "fern": {"levels":[50,15],"primary":0},
+  "floor_lamp_tripod": {"levels":[50],"primary":0},
+  "grass_clump_a": {"levels":[50,15],"primary":15},
+  "grass_clump_b": {"levels":[50,15],"primary":0},
+  "jacaranda": {"levels":[50,15],"primary":15},
+  "lounge_chair": {"levels":[50,15],"primary":0},
+  "oak": {"levels":[50,15],"primary":15},
+  "oak_lo": {"levels":[50,15],"primary":15},
+  "olive": {"levels":[50,15],"primary":15},
+  "olive_lo": {"levels":[50,15],"primary":15},
+  "othonna": {"levels":[50,15],"primary":15},
+  "pine_small": {"levels":[50,15],"primary":15},
+  "quiver_tree": {"levels":[50,15,5],"primary":5},
+  "rock_moss_1": {"levels":[50,15],"primary":15},
+  "rock_moss_2": {"levels":[50,15],"primary":15},
+  "rooibos": {"levels":[50,15],"primary":15},
+  "searsia": {"levels":[50,15],"primary":15},
+  "SheenChair": {"levels":[50],"primary":0},
+  "shrub_b": {"levels":[50,15],"primary":15},
+  "shrub_c": {"levels":[50,15],"primary":15},
+  "sideboard_midcentury": {"levels":[50],"primary":0},
+  "sofa_beige": {"levels":[50],"primary":0},
+  "sofa_linen": {"levels":[50],"primary":0},
+  "stone": {"levels":[50,15],"primary":0},
+  "succulent": {"levels":[50,15],"primary":15},
+  "table_lamp_ceramic": {"levels":[50],"primary":0},
+  "tree_small": {"levels":[50,15],"primary":15},
+  "tree_small_lo": {"levels":[50,15],"primary":15}
 }

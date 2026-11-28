@@ -73,6 +73,8 @@ export interface BuiltHome {
 export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number, lightmaps = false): BuiltHome {
   const spec = normalizeSpec(authored)
   const mats = lib.m as unknown as Record<string, THREE.Material>
+  if (spec.levels.some((level) => level.walls.some((wall) => wall.cladding === 'batten'))) lib.prepareBatten()
+  if (spec.platforms?.some((platform) => platform.deckFinish === 'ipe')) lib.prepareIpeDeck()
   const gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder()
   const colliders: Collider[] = []
   const rooms: RoomInfo[] = []
