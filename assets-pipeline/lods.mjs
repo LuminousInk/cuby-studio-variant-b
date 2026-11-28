@@ -1,10 +1,11 @@
 // Bake lighter versions of packed CC0 models. Run with:
 // node assets-pipeline/lods.mjs live/public/assets/models
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
+import { inlineGltfResources, lodFile, packModelLods } from './model-packing.mjs'
 
 const dir = process.argv[2]
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready])
@@ -14,16 +15,26 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 })
 
 const keys = /^(f_|aircon$|lounge_chair$|tree_small|pine_small|oak|olive|jacaranda|quiver_tree|fern|grass_clump|shrub_|rock_moss|stone|didelta|rooibos|searsia|othonna|succulent)/
-const files = (await readdir(dir)).filter((name) => name.endsWith('.json') && !/-lod\d+\.json$/.test(name) && keys.test(basename(name, '.json')))
+const names = await readdir(dir)
+const isVariant = /-(?:full|lod\d+)\.json$/
+const files = names.filter((name) => name.endsWith('.json') && !isVariant.test(name) && keys.test(basename(name, '.json')))
 const manifest = {}
 for (const file of files) {
   const key = basename(file, '.json')
   const input = join(dir, file)
-  const source = JSON.parse(await readFile(input, 'utf8'))
-  const textureNames = new Map(await Promise.all(source.images.map(async ({ uri }) => [await readFile(join(dir, uri)).then((b) => b.toString('base64')), uri])))
+  const main = JSON.parse(await readFile(input, 'utf8'))
+  let base = main
+  if (main.extras?.cubyLevel) {
+    base = JSON.parse(await readFile(join(dir, lodFile(key, 0)), 'utf8'))
+    base.images = base.images?.map(({ source, ...image }) => ({
+      ...image,
+      uri: source === undefined ? image.uri : main.images[source].uri,
+    }))
+  }
+  const variants = []
   const ratios = key.startsWith('f_staging') ? [0.15] : key === 'quiver_tree' ? [0.5, 0.15, 0.05] : [0.5, 0.15]
   for (const ratio of ratios) {
-    const doc = await io.read(input)
+    const doc = await io.readJSON({ json: base, resources: {} })
     const result = { before: 0, after: 0 }
     for (const mesh of doc.getRoot().listMeshes()) {
       for (const primitive of mesh.listPrimitives()) simplifyPrimitive(doc, primitive, key, ratio, result)
@@ -32,18 +43,23 @@ for (const file of files) {
     if (result.after > result.before * 0.9) continue
     doc.createExtension(EXTMeshoptCompression).setRequired(true)
     const { json, resources } = await io.writeJSON(doc)
-    for (const buffer of json.buffers) if (buffer.uri) buffer.uri = 'data:application/octet-stream;base64,' + Buffer.from(resources[buffer.uri]).toString('base64')
-    for (const image of json.images) {
-      const uri = textureNames.get(Buffer.from(resources[image.uri]).toString('base64'))
-      if (!uri) throw new Error(`No source texture for ${file}/${image.name}`)
-      image.uri = uri
-    }
-    const level = Math.round(ratio * 100)
-    await writeFile(join(dir, `${key}-lod${level}.json`), JSON.stringify(json))
-    ;(manifest[key] ??= []).push(level)
+    variants.push([Math.round(ratio * 100), inlineGltfResources(json, resources)])
   }
+  const pack = packModelLods(base, variants)
+  const keep = new Set()
+  for (const [level, gltf] of pack.external) {
+    const file = lodFile(key, level)
+    await writeFile(join(dir, file), JSON.stringify(gltf))
+    keep.add(file)
+  }
+  await writeFile(input, JSON.stringify(pack.main))
+  for (const file of names) {
+    if (isVariant.test(file) && file.replace(isVariant, '') === key && !keep.has(file)) await rm(join(dir, file))
+  }
+  if (pack.entry) manifest[key] = pack.entry
 }
-await writeFile(join(dir, '../../../src/engine/modelLods.json'), JSON.stringify(manifest, null, 2) + '\n')
+const entries = Object.entries(manifest).map(([key, entry]) => `  ${JSON.stringify(key)}: ${JSON.stringify(entry)}`)
+await writeFile(process.argv[3] ?? join(dir, '../../../src/engine/modelLods.json'), `{\n${entries.join(',\n')}\n}\n`)
 
 function simplifyPrimitive(doc, primitive, key, ratio, result) {
   const indices = primitive.getIndices()

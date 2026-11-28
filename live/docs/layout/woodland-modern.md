@@ -94,43 +94,43 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
  -5.3
  -5.1 ################WWWWWWWWWWWW################
  -4.9 ################WWWWWWWWWWWW################
- -4.7  ##ggg..................................##
- -4.5  ##ggg.....hhhhh........................##
- -4.3  ##ggg.....hhhhh........................##
- -4.1 m##ggg.....hhhhh........................##
- -3.9 m##ggg.....hhhhh.i......................##
- -3.7 m##ggg.....hhhhh.i......................DD
- -3.5 m##ggg.....hhhhh........................DD
- -3.3 m##ggg.....hhhhh........................DD
- -3.1 m##ggg.....hhhhh.j......................DD
- -2.9 m##ggg.....hhhhh.j......................DD
- -2.7 m##ggg.....hhhhh........................##
- -2.5 m##ggg.....hhhhh........................##
- -2.3 m##ggg.....hhhhh.k......................##
- -2.1 m##ggg.....hhhhh.k......................##
- -1.9 m##ggg.....hhhhh........................##
- -1.7  ##ggg.....hhhhh........................##
- -1.5  ##ggg.....hhhhh........................##
- -1.3  ##ggg............ee....................##ll
+ -4.7  ##hhh..................................##
+ -4.5  ##hhh.....iiiii........................##
+ -4.3  ##hhh.....iiiii........................##
+ -4.1 n##hhh.....iiiii........................##
+ -3.9 n##hhh.....iiiii.j......................##
+ -3.7 n##hhh.....iiiii.j......................DD
+ -3.5 n##hhh.....iiiii........................DD
+ -3.3 n##hhh.....iiiii........................DD
+ -3.1 n##hhh.....iiiii.k......................DD
+ -2.9 n##hhh.....iiiii.k......................DD
+ -2.7 n##hhh.....iiiii........................##
+ -2.5 n##hhh.....iiiii........................##
+ -2.3 n##hhh.....iiiii.l......................##
+ -2.1 n##hhh.....iiiii.l......................##
+ -1.9 n##hhh.....iiiii........................##
+ -1.7  ##hhh.....iiiii........................##
+ -1.5  ##hhh.....iiiii........................##
+ -1.3  ##hhh............ff....................##mm
  -1.1  ##.....................................##
  -0.9 ###.....................................##
- -0.7  DD...............ddd...................##
- -0.5  DD...............dddd..................DD
- -0.3  DD...............dddd..................DD
- -0.1  DD........aaaaaaddddda.................DD
-  0.1  ##........aaaaaaadddabbbbb.............DD
-  0.3  ##fff.....aaaaaaaaaaabbbbb.............DD
-  0.5  ##fff.....aaaaaaaaaaabbbbb.............DD
-  0.7  ##fff.....aaaaaaaaaaabbbbb.............DD
-  0.9  ##fff.....aaaaacccaaabbbbb.............DD
-  1.1  ##fff.....aaaaacccaaabbbbb.............DD
-  1.3  ##fff.....aaaaacccaaabbbbb.............DD
-  1.5  ##fff.....aaaaacccaaabbbbb.............DD
-  1.7  ##fff.....aaaaacccaaabbbbb.............DD
-  1.9  ##fff.....aaaaacccaaabbbbb.............DD
-  2.1  ##fff.....aaaaaaaaaaabbbbb.............DD
-  2.3  ##fff.....aaaaaaaaaaabbbbb.............DD
-  2.5  ##fff.....aaaaaaaaaaabbbbb.............DD
+ -0.7  DD.....................................##
+ -0.5  DD......b..............................DD
+ -0.3  DD......bbbbbbbbbbbb...................DD
+ -0.1  DD......bbbbbbbbbbbbba.................DD
+  0.1  ##......bbbbbbbbbbbbba.................DD
+  0.3  ##ggg...bbbbbbbbbbbbba.................DD
+  0.5  ##ggg....bbbbbbbbbbbba.................DD
+  0.7  ##ggg.....aaaaaaaaaaaa.................DD
+  0.9  ##ggg.....aaaaaaaaaaaa.................DD
+  1.1  ##ggg.....aaaaaaaaaaaa.................DD
+  1.3  ##ggg.....aaacccccccaa.................DD
+  1.5  ##ggg.....aaacccccccaa.................DD
+  1.7  ##ggg....eeaacccccccaa.................DD
+  1.9  ##ggg..eeeeaaaaaaaaaaa.................DD
+  2.1  ##ggg..eeeeeaaaaaaaaaa.................DD
+  2.3  ##ggg..eeeeeaaaaaaaaaa.................DD
+  2.5  ##ggg...eeaaaaaaaaaaaa.................DD
   2.7  ##........aaaaaaaaaaaa.................##
   2.9 ###.....................................##
   3.1 ###.....................................##
@@ -138,38 +138,38 @@ World plan coordinates in metres (x → east/right, z → south/front). Heights 
   3.5  #######DDDDDDDDDDDDDD######################
   3.7
 ```
-legend: a=rug-living(rug), b=sofa(sofa), c=ctable(coffeeTable), d=chair2(armchair), e=flamp(floorLamp), f=fire(fireplace), g=krun(kitchenRun), h=island(island), i=stool1(barStool), j=stool2(barStool), k=stool3(barStool), l=shelves(shelving), m=pward(wardrobe)
+legend: a=rug-living(rug), b=sofa(sofa), c=ctable(coffeeTable), d=living-art(art on wall), e=chair2(armchair), f=flamp(floorLamp), g=fire(fireplace), h=krun(kitchenRun), i=island(island), j=stool1(barStool), k=stool2(barStool), l=stool3(barStool), m=shelves(shelving), n=pward(wardrobe)
 
 ### Primary Suite (level main) — map x -10.40..-4.80, z -1.40..3.40; column ticks at whole metres (last digit of x shown)
 ```
         0    9    8    7    6    5
         |    |    |    |    |    |
- -1.3  ##     j     ##         ##c
+ -1.3  ##     k     ##         ##d
  -1.1  ##DDDD####################
- -0.9  ##....eeddddddddddhh....DD
- -0.7  ##....feddddddddddhi....DD
- -0.5  ##......dddddddddd......DD
- -0.3  ##......dddddddddd......DD
- -0.1  ##......dddddddddd......DD
-  0.1  ##....aaddddddddddaaa...##
-  0.3  WW....aaddddddddddaaa...##b
-  0.5  WW....aaddddddddddaaa...##b
-  0.7  WW....aaddddddddddaaa...##b
-  0.9  WW....aaddddddddddaaa...##b
-  1.1  WW....aaddddddddddaaa...##b
-  1.3  WW....aaddddddddddaaa...##b
-  1.5  WW....aaddddddddddaaa...##b
-  1.7  WW....aaddddddddddaaa...##b
-  1.9  ##....aaaaaaaaaaaaaaa...##b
-  2.1  ##....aaaaaaaaaaaaaaa...##b
-  2.3  ##......................##b
-  2.5  ##......................##b
+ -0.9  ##....ffeeeeeeeeeeii....DD
+ -0.7  ##....gfeeeeeeeeeeij....DD
+ -0.5  ##......eeeeeeeeee......DD
+ -0.3  ##......eeeeeeeeee......DD
+ -0.1  ##......eeeeeeeeee......DD
+  0.1  ##....aaeeeeeeeeeeaaa...##
+  0.3  WW....aaeeeeeeeeeeaaa...##c
+  0.5  WW....aaeeeeeeeeeeaaa...##c
+  0.7  WW....aaeeeeeeeeeeaaa...##c
+  0.9  WW....aaeeeeeeeeeeaaa...##c
+  1.1  WW....aaeeeeeeeeeeaaa...##c
+  1.3  WW....aaeeeeeeeeeeaaa...##c
+  1.5  WW....aaeeeeeeeeeeaaa...##c
+  1.7  WW....aaeeeeeeeeeeaaa...##c
+  1.9  ##....aaaaaaaaaaaaaaa...##c
+  2.1  ##....aaaaaaaaaaaaaaa...##c
+  2.3  ##......................##c
+  2.5  ##......................##c
   2.7  ##......................##
   2.9  ########DDDDDDDDDDDD######
   3.1  ########DDDDDDDDDDDD######
   3.3                          ###
 ```
-legend: a=prug(rug), b=fire(fireplace), c=krun(kitchenRun), d=pbed(bed), e=pns2(nightstand), f=plamp2(tableLamp), g=pcurtain(curtain), h=pns3(nightstand), i=plamp3(tableLamp), j=ptoilet(toilet)
+legend: a=prug(rug), b=living-art(art on wall), c=fire(fireplace), d=krun(kitchenRun), e=pbed(bed), f=pns2(nightstand), g=plamp2(tableLamp), h=pcurtain(curtain), i=pns3(nightstand), j=plamp3(tableLamp), k=ptoilet(toilet)
 
 ### Primary Bath (level main) — map x -10.40..-7.00, z -5.40..-0.60; column ticks at whole metres (last digit of x shown)
 ```
@@ -450,10 +450,10 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - pchair1 outdoorChair at (-10.80, 4.40) rot 20 → footprint (-11.35, 4.14) (-10.54, 3.85) (-10.25, 4.66) (-11.06, 4.95), height 0.88
 - pchair2 outdoorChair at (-8.90, 4.40) rot -20 → footprint (-9.16, 3.85) (-8.35, 4.14) (-8.64, 4.95) (-9.45, 4.66), height 0.88
 - rug-living rug at (-2.18, 1.35) rot -90 p {"len":3,"wid":2.5} → footprint (-0.93, -0.15) (-0.93, 2.85) (-3.43, 2.85) (-3.43, -0.15), height 0.01
-- sofa sofa at (-0.74, 1.35) rot -90 p {"len":2.6} → footprint (-0.25, 0.05) (-0.25, 2.65) (-1.23, 2.65) (-1.23, 0.05), height 0.84
-- ctable coffeeTable at (-2.08, 1.35) rot -90 p {"shape":"oval"} → footprint (-1.73, 0.73) (-1.73, 1.98) (-2.43, 1.98) (-2.43, 0.73), height 0.36
-- living-art art at (1.12, 3.28) rot 180 y 1.99 p {"w":1.14,"h":0.82,"frame":"oak"} → footprint (1.61, 3.28) (0.63, 3.28) (0.63, 3.26) (1.61, 3.26), height 0.82
-- chair2 armchair at (-1.64, -0.29) rot -15 → footprint (-1.93, -0.86) (-1.11, -0.64) (-1.36, 0.28) (-2.18, 0.06), height 0.84
+- sofa sofa at (-2.45, 0.10) rot -5 p {"style":"track","len":2.6,"seats":2} → footprint (-3.70, -0.50) (-1.11, -0.27) (-1.20, 0.70) (-3.79, 0.47), height 0.84
+- ctable coffeeTable at (-2.08, 1.50) rot 0 p {"style":"plinth","shape":"oval","material":"walnut"} → footprint (-2.71, 1.15) (-1.46, 1.15) (-1.46, 1.85) (-2.71, 1.85), height 0.36
+- living-art art at (-5.12, 2.76) rot 90 y 2.00 p {"w":0.42,"h":0.97,"frame":"oak"} → footprint (-5.12, 2.97) (-5.12, 2.55) (-5.10, 2.55) (-5.10, 2.97), height 0.49
+- chair2 armchair at (-3.54, 2.13) rot 116 p {"style":"track","fabricFinish":"slate","arm":"slope","legs":true} → footprint (-3.78, 2.72) (-4.15, 1.96) (-3.30, 1.54) (-2.93, 2.30), height 0.84
 - flamp floorLamp at (-1.78, -1.30) rot -90 → footprint (-1.59, -1.49) (-1.59, -1.11) (-1.97, -1.11) (-1.97, -1.49), height 1.60
 - fire fireplace at (-4.86, 1.35) rot 90 p {"len":2.4,"h":2.9} → footprint (-5.04, 2.55) (-5.04, 0.15) (-4.46, 0.15) (-4.46, 2.55), height 2.90
 - krun kitchenRun at (-4.72, -3.00) rot 90 p {"len":3.6,"sinkAt":0.5,"rangeAt":-1.1,"uppers":"none"} → footprint (-5.04, -1.20) (-5.04, -4.80) (-4.38, -4.80) (-4.38, -1.20), height 2.30
