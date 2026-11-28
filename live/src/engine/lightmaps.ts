@@ -198,7 +198,7 @@ class LightmapData {
         }
       }
       if (byId.size || cursor !== view.byteLength || staged.length === 0) return null
-      lightmaps = new ShellLightmaps(this.textures)
+      lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend)
       const bindings = staged.map((entry) => ({ ...entry, material: lightmaps!.variant(entry.mesh.material, entry.level) }))
       for (const { mesh, geometry, material } of bindings) {
         const previous = mesh.geometry
@@ -230,17 +230,20 @@ const bakedLighting = THREE.ShaderChunk.lights_fragment_maps.replace(
     }`,
 ).replace(
   'iblIrradiance += getIBLIrradiance( geometryNormal );',
-  'iblIrradiance += getIBLIrradiance( geometryNormal ) * (1.0 - 0.68 * bakedWeight);',
+  'iblIrradiance += getIBLIrradiance( geometryNormal ) * (1.0 - bakedEnvironmentBlend * bakedWeight);',
 )
 
 export class ShellLightmaps {
   private readonly weight = new THREE.Uniform(0)
   private readonly golden = new THREE.Uniform(0)
+  private readonly environmentBlend: THREE.Uniform<number>
   private readonly materials: THREE.MeshStandardMaterial[] = []
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
   private readonly bindings = new Map<LightmapMesh, THREE.MeshStandardMaterial>()
 
-  constructor(private readonly textures: Map<string, LevelAtlases>) {}
+  constructor(private readonly textures: Map<string, LevelAtlases>, environmentBlend = 0.68) {
+    this.environmentBlend = new THREE.Uniform(environmentBlend)
+  }
 
   get strength(): number { return this.weight.value }
 
@@ -256,9 +259,10 @@ export class ShellLightmaps {
     material.onBeforeCompile = (shader, renderer) => {
       source.onBeforeCompile.call(material, shader, renderer)
       shader.uniforms.bakedWeight = this.weight
+      shader.uniforms.bakedEnvironmentBlend = this.environmentBlend
       shader.uniforms.goldenBlend = this.golden
       shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
-      shader.fragmentShader = 'uniform float bakedWeight, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
+      shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
         + shader.fragmentShader.replace('#include <lights_fragment_maps>', bakedLighting)
     }
     material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap'

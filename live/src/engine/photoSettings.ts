@@ -1,3 +1,4 @@
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import type { HomeSpec, ViewSpec } from '../model/spec'
 import type { Quality } from './quality'
 
@@ -28,8 +29,20 @@ const presetViews = [
   { id: 'primary', label: 'Primary', views: ['primary', 'master', 'bedroom'] },
 ]
 
+const laPresetViews = [
+  { id: 'hero', label: 'Street arrival', views: ['hero'] },
+  { id: 'aerial', label: 'Lot and roof plan', views: ['aerial'] },
+  { id: 'great', label: 'Living room in daylight', views: ['great'] },
+  { id: 'kitchen', label: 'Galley and peninsula', views: ['kitchen'] },
+  { id: 'dining', label: 'Dining and pendant', views: ['dining'] },
+  { id: 'primary', label: 'Primary suite', views: ['master'] },
+  { id: 'bedroom', label: 'Guest bedroom', views: ['bedroom'] },
+  { id: 'bath', label: 'Bath finishes', views: ['bath'] },
+  { id: 'deck', label: 'Covered deck lounge', views: ['deckwalk'] },
+]
+
 export function photoPresets(home: HomeSpec): PhotoShot[] {
-  return presetViews.flatMap(({ id, label, views }) => {
+  return (hasLaInteriors(home) ? laPresetViews : presetViews).flatMap(({ id, label, views }) => {
     const view = views.map((key) => home.views.find((v) => v.id === key)).find(Boolean)
     return view ? [{ id, label, view }] : []
   })

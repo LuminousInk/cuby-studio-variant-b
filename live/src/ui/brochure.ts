@@ -1,3 +1,5 @@
+import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from '../model/homes/laRebuildStyles'
+import type { Upgrades } from '../model/configuration'
 import type { Engine } from '../engine/Engine'
 import type { Finishes, HomeSpec, LevelSpec, OpeningSpec, RoomSpec, V2, ViewSpec, WallSpec } from '../model/spec'
 import { normalizeLevel } from '../builder/normalize'
@@ -81,7 +83,8 @@ function hairline(doc: Doc, x0: number, y0: number, x1: number, y1: number): voi
 function footer(doc: Doc, home: HomeSpec, page: number): void {
   hairline(doc, M, 201.5, RIGHT, 201.5)
   text(doc, `CUBY STUDIO · ${home.collection.toUpperCase()} COLLECTION`, M, 205.6, { size: pt(6), color: MUTED, space: 0.4 })
-  text(doc, `${String(page).padStart(2, '0')} / 03`, RIGHT, 205.6, { size: pt(6), color: MUTED, space: 0.4, align: 'right' })
+  const total = hasLaInteriors(home) ? 3 + LA_REBUILD_STYLES.length : 3
+  text(doc, `${String(page).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, RIGHT, 205.6, { size: pt(6), color: MUTED, space: 0.4, align: 'right' })
 }
 
 function header(doc: Doc, home: HomeSpec, title: string, meta: string): void {
@@ -254,11 +257,14 @@ function drawOpening(doc: Doc, level: LevelSpec, fr: WallFrame, op: OpeningSpec,
     const good = (x?: RoomSpec) => !!x && x.kind !== 'hall' && x.kind !== 'closet'
     nIn = good(r) && !good(l) ? [-nl[0], -nl[1]] : nl
   }
-  const hinge = c(s0)
+  const hand = op.hinge === 'end' ? -1 : 1
+  if (op.hinge && (!fr.nOut || op.interior)) nIn = fr.nOut ?? nl
+  if (op.swing === 'out') nIn = [-nIn[0], -nIn[1]]
+  const hinge = c(hand === 1 ? s0 : s1)
   const leaf: V2 = [hinge[0] + nIn[0] * op.width, hinge[1] + nIn[1] * op.width]
   line(doc, P(hinge[0], hinge[1]), P(leaf[0], leaf[1]), MUTED, 0.35)
 
-  const a0 = Math.atan2(d[1], d[0])
+  const a0 = Math.atan2(hand * d[1], hand * d[0])
   const a1 = Math.atan2(nIn[1], nIn[0])
   let delta = a1 - a0
   while (delta > Math.PI) delta -= Math.PI * 2
@@ -576,7 +582,7 @@ function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: Ex
   const rows = [
     ...styles,
     ...(['roof', 'trim', 'frames', 'door', 'interior'] as const).map((key) => ({
-      title: FINISH_TITLES[key], label: finishLabel(key, finishes[key]), colors: swatchHexes(key, finishes[key]),
+      title: key === 'interior' && hasLaInteriors(home) ? 'Interior style' : FINISH_TITLES[key], label: finishLabel(key, finishes[key]), colors: swatchHexes(key, finishes[key]),
     })),
   ]
   const painted = Object.keys(exterior.walls ?? {}).length
@@ -619,6 +625,31 @@ function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: Ex
   footer(doc, home, 3)
 }
 
+function drawInteriorStyle(doc: Doc, home: HomeSpec, style: typeof LA_REBUILD_STYLES[number],
+  page: number, selected: boolean, stills: { view: ViewSpec; img: string }[]): void {
+  const { palette, description, materials } = style
+  header(doc, home, palette.label, selected ? 'SELECTED INTERIOR' : 'INTERIOR DESIGN')
+  text(doc, description, M, 40, { size: pt(9), color: MUTED })
+  const gap = 5, imageW = (RIGHT - M - gap) / 2, imageH = imageW * 0.68
+  stills.forEach(({ view, img }, i) => {
+    const x = M + i * (imageW + gap)
+    doc.setFillColor(SOFT)
+    doc.rect(x, 48, imageW, imageH, 'F')
+    if (img) doc.addImage(img, 'JPEG', x, 48, imageW, imageH)
+    text(doc, view.name.toUpperCase(), x, 48 + imageH + 5, { size: pt(6.4), color: MUTED, space: 0.35 })
+  })
+  hairline(doc, M, 151, RIGHT, 151)
+  const colors = [palette.wall, palette.floorTint, palette.cabinetTint, palette.counterTint]
+  const labels = ['Walls', 'Flooring', 'Cabinetry', 'Worktop']
+  materials.forEach((finish, i) => {
+    const x = M + i * 66
+    drawSwatch(doc, [colors[i]], x, 160, 13)
+    text(doc, labels[i].toUpperCase(), x + 17, 164.4, { size: pt(6.3), color: MUTED, space: 0.35 })
+    text(doc, finish, x + 17, 170.4, { size: pt(8.1), style: 'bold' })
+  })
+  footer(doc, home, page)
+}
+
 // --------------------------------------------------------------------------------------------
 // orchestration
 // --------------------------------------------------------------------------------------------
@@ -653,7 +684,7 @@ async function scoreStill(url: string): Promise<number> {
   }
 }
 
-export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void): Promise<string> {
+export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}): Promise<string> {
   const { jsPDF } = await import('jspdf')
 
   const hero = home.views.find((v) => v.id === 'hero') ?? home.views.find((v) => v.mode === 'orbit') ?? home.views[0]
@@ -694,6 +725,35 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
   drawPlans(doc, home)
   doc.addPage('a4', 'landscape')
   drawFinishes(doc, home, finishes, exterior, stills)
+
+  if (hasLaInteriors(home)) {
+    const views = ['great', 'master'].flatMap((id) => home.views.find((view) => view.id === id) ?? [])
+    const previousHour = engine.hour
+    const selected = laInteriorStyle(finishes.interior).id
+    const paletteUpgrades = { ...upgrades, flooring: undefined, kitchen: undefined }
+    const activeHome = () => engine.spec?.id === home.id
+    try {
+      await engine.setHour(engine.presetHour('day'))
+      for (const [index, style] of LA_REBUILD_STYLES.entries()) {
+        if (!activeHome()) throw new Error('Home changed during brochure capture')
+        onStage?.(`Capturing ${style.palette.label}…`)
+        await engine.setFinishes({ ...finishes, interior: style.id }, paletteUpgrades, false)
+        const stills = []
+        for (const view of views) {
+          if (!activeHome()) throw new Error('Home changed during brochure capture')
+          const img = await capture(engine, view, 945, 643)
+          stills.push({ view, img })
+        }
+        doc.addPage('a4', 'landscape')
+        drawInteriorStyle(doc, home, style, 4 + index, style.id === selected, stills)
+      }
+    } finally {
+      if (activeHome()) {
+        await engine.setFinishes(finishes, upgrades, false)
+        await engine.setHour(previousHour)
+      }
+    }
+  }
 
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   window.__lastBrochure = bytes

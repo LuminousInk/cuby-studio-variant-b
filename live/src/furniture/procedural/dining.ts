@@ -57,7 +57,11 @@ export function makeDiningTable(p: Params, m: FurnMats): THREE.Group {
   const topT = 0.045
   const parts: Part[] = []
   parts.push(rbox(len, topT, wid, 0.012, 0, h - topT / 2, 0, wood))
-  if (str(p, 'legs', 'four') === 'trestle') {
+  const legs = str(p, 'legs', 'four')
+  if (legs === 'pedestal') {
+    parts.push(lathe([[0, 0], [0.235, 0], [0.24, 0.025], [0.18, 0.12], [0.132, h - topT], [0, h - topT + 0.006]],
+      0, 0, 0, wood, 40))
+  } else if (legs === 'trestle') {
     const slabX = Math.max(0.32, len / 2 - 0.32)
     for (const sx of [-1, 1]) {
       // slab top overlaps 6 mm into the tabletop so no coplanar seam
@@ -94,8 +98,16 @@ export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
     parts.push(cyl(new THREE.Vector3(sx * 0.185, 0, -0.2), new THREE.Vector3(sx * 0.185, 0.78, -0.265), 0.024, 0.019, wood, 12))
   }
   // bent crest + mid rails (ends land exactly on the post centre-line at that height)
-  parts.push(...curvedRail(0.43, 0.735, -0.2613, 0.022, 0.085, 0.02, wood))
-  parts.push(...curvedRail(0.43, 0.6, -0.25, 0.02, 0.07, 0.018, wood))
+  const style = str(p, 'style', 'rail')
+  if (style === 'shell') {
+    parts.push(...curvedRail(0.43, 0.68, -0.252, 0.032, 0.19, 0.026, wood))
+  } else {
+    parts.push(...curvedRail(0.43, 0.735, -0.2613, 0.022, 0.085, 0.02, wood))
+    parts.push(...curvedRail(0.43, 0.6, -0.25, 0.02, 0.07, 0.018, wood))
+    if (style === 'ladder') {
+      parts.push(...curvedRail(0.43, 0.52, -0.242, 0.02, 0.045, 0.015, wood))
+    }
+  }
   return mergeByMaterial(parts, 'diningChair')
 }
 
@@ -147,6 +159,8 @@ export function pendantShadeDepth(p: Params): number {
   const style = str(p, 'style', 'dome')
   const radius = Math.max(0.12, num(p, 'dia', 0.4) / 2)
   if (style === 'globe') return 2 * radius
+  if (style === 'paper') return radius * 1.37
+  if (style === 'woven') return radius * 1.14
   return radius * (style === 'cone' ? 0.95 : 0.62) + 0.012
 }
 
@@ -164,6 +178,29 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
     const g = new THREE.SphereGeometry(R, 40, 24)
     g.translate(0, topY - R, 0)
     parts.push({ geo: metreUV(g), mat: m.lampShade })
+    return mergeByMaterial(parts, 'pendant')
+  }
+
+  if (style === 'paper' || style === 'woven') {
+    const paper = style === 'paper'
+    const height = pendantShadeDepth(p)
+    const steps = paper ? 36 : 16
+    const profile = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const u = i / steps
+      const radius = paper ? R * Math.sin(Math.PI * (0.14 + 0.72 * u)) * (i % 2 ? 0.97 : 1)
+        : R * (0.36 + 0.64 * (1 - u ** 2))
+      return [radius, height * u]
+    })
+    if (paper) parts.push(lathe(profile, 0, topY - height, 0, m.lampShade, 36))
+    else {
+      parts.push(lathe(profile, 0, topY - height, 0, m.wood, 36))
+      for (let i = 1; i < profile.length - 1; i += 2) {
+        const [radius, y] = profile[i]
+        parts.push(lathe([[radius, y - 0.003], [radius + 0.004, y], [radius, y + 0.003]], 0, topY - height, 0, m.woodDark, 28))
+      }
+    }
+    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY - 0.07, 0), 0.003, 0.003, m.blackMetal, 8))
+    parts.push(cyl(new THREE.Vector3(0, topY - height + 0.028, 0), new THREE.Vector3(0, topY - height + 0.04, 0), R * 0.36, R * 0.36, m.lampShade, 32))
     return mergeByMaterial(parts, 'pendant')
   }
 

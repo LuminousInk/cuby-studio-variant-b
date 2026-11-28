@@ -47,7 +47,7 @@ export function roomTemplate(t: TemplateInput): SolverObject[] {
   if (bed) {
     const ns = of('nightstand')
     const nsW = ns.length ? Math.max(...ns.map((q) => q.box.maxX - q.box.minX)) : 0
-    const bc: Constraint[] = [edge, design('solid-back', 2.5, undefined, true), design('long-wall', 3.5), design('not-facing-door', 1.2, undefined, true), design('clear-around', 1.4, 0.7), design('clear-front', 1, 0.6), design('no-slivers', 0.6)]
+    const bc: Constraint[] = [edge, design('solid-back', 2.5, undefined, bed.it.p?.lowProfile !== true), design('long-wall', 3.5), design('not-facing-door', 1.2, undefined, true), design('clear-around', 1.4, 0.7), design('clear-front', 1, 0.6), design('no-slivers', 0.6)]
     if (ns.length) bc.push(design('flank-room', ns.length > 1 ? 3 : 1.5, nsW))
     push(obj(bed, bc, { front: 0.05 }))
     of('nightstand').slice(0, 2).forEach((q, i) => push(obj(q, [edge, { type: 'relative', constraint: i % 2 ? 'right of' : 'left of', target: bed.it.id, gap: [0.02, 0.12], weight: 3, required: true }, { type: 'alignment', constraint: 'back aligned', target: bed.it.id, weight: 2, required: true }])))

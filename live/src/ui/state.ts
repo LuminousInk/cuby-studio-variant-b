@@ -1,12 +1,14 @@
+import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from '../model/homes/laRebuildStyles'
 import { normalizeSpec } from '../builder/normalize'
 import { authoredZone, exteriorStyle, wallKey } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
+import { decodeWallPaint, emptyWallPaint, encodeWallPaint, type WallPaint } from '../model/wallFinish'
 import { HOUR_MAX, HOUR_MIN, hourForHome } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
-import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
+import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES, interiorPalette } from '../engine/materials'
 
 export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro' | 'tools' | 'credits'
 
@@ -14,6 +16,7 @@ export interface AppState {
   homeId: string
   finishes: Finishes
   upgrades: Upgrades
+  wallPaint: WallPaint
   exterior?: ExteriorDesign
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
@@ -32,7 +35,7 @@ export const OPTIONS: Record<keyof Finishes, string[]> = {
   trim: Object.keys(TRIM_FINISHES),
   frames: Object.keys(FRAME_COLORS),
   door: Object.keys(DOOR_FINISHES),
-  interior: Object.keys(INTERIOR_PALETTES),
+  interior: [...Object.keys(INTERIOR_PALETTES), ...LA_REBUILD_STYLES.map(({ id }) => id)],
 }
 
 /** Legacy code and optional look and sky, followed by packages in fixed category order. */
@@ -42,17 +45,19 @@ export function encodeState(s: AppState): string {
   const sky = s.sky === DEFAULT_SKY ? '' : '~' + SKY_MODES.indexOf(s.sky)
   const look = s.look === 'Natural' && !sky ? '' : '~' + s.look.toLowerCase()
   const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
+  const paint = encodeWallPaint(s.wallPaint)
+  const suffix = paint !== ';' ? `!${fields}!w${paint}` : fields ? '!' + fields : ''
   const exterior = s.exterior
   const walls = Object.entries(exterior?.walls ?? {}).sort(([a], [b]) => a.localeCompare(b))
   const design = exterior?.primary || exterior?.secondary || walls.length
     ? '@' + [exterior?.primary ?? '', exterior?.secondary ?? '', ...walls.map(([key, value]) => `${encodeURIComponent(key)}=${value}`)].join(',')
     : ''
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${fields ? '!' + fields : ''}${design}`
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${design}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   const [configuration, design = ''] = code.replace(/^#/, '').split('@', 2)
-  const [legacy, packages = ''] = configuration.split('!', 2)
+  const [legacy, packages = '', paint = ''] = configuration.split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
@@ -68,6 +73,8 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     const v = OPTIONS[k][parseInt(d, 36)]
     if (v) (finishes as Record<string, string>)[k] = v
   })
+  if (hasLaInteriors(home)) finishes.interior = laInteriorStyle(finishes.interior).id
+  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) finishes.interior = home.finishes.interior
   const look = LOOKS.find((value) => value.toLowerCase() === lookId) ?? 'Natural'
   const sky = SKY_MODES.find((_, i) => String(i) === skyId) ?? DEFAULT_SKY
   const fields = packages.split('.')
@@ -75,8 +82,10 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   for (const [index, key] of UPGRADE_KEYS.entries()) {
     if (validUpgrade(home, key, fields[index])) Object.assign(upgrades, { [key]: fields[index] })
   }
+  const wallPaint = paint.startsWith('w') ? decodeWallPaint(paint.slice(1)) : emptyWallPaint()
   const exterior = decodeExterior(design, home)
-  return { homeId: home.id, finishes, upgrades, ...(exterior && { exterior }), hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+  return { homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }),
+    hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
 }
 
 function decodeExterior(field: string, home: HomeSpec): ExteriorDesign | undefined {
@@ -121,7 +130,7 @@ export function finishLabel(k: keyof Finishes, v: string): string {
     case 'stucco': return STUCCO_FINISHES[v]?.label ?? v
     case 'trim': return TRIM_FINISHES[v]?.label ?? v
     case 'door': return DOOR_FINISHES[v]?.label ?? v
-    case 'interior': return INTERIOR_PALETTES[v]?.label ?? v
+    case 'interior': return interiorPalette(v).label
     case 'frames': return v[0].toUpperCase() + v.slice(1)
   }
 }
@@ -135,7 +144,7 @@ export function finishSwatch(k: keyof Finishes, v: string): string {
     case 'frames': return FRAME_COLORS[v as keyof typeof FRAME_COLORS] ?? '#111'
     case 'door': return DOOR_FINISHES[v]?.wood ? 'linear-gradient(90deg,#c9a06e,#b08454)' : DOOR_FINISHES[v]?.color ?? '#111'
     case 'interior': {
-      const p = INTERIOR_PALETTES[v]
+      const p = interiorPalette(v)
       return p ? `linear-gradient(135deg, ${p.fabric} 0 33%, ${p.cabinetTint === '#ffffff' ? '#8a6446' : p.cabinetTint} 33% 66%, ${p.tileTint === '#ffffff' ? '#d9cdb8' : p.tileTint} 66%)` : '#ccc'
     }
   }

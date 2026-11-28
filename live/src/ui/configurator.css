@@ -36,6 +36,7 @@
 .config-close:hover, .config-back:hover, .config-compare-btn:hover:enabled { background: rgba(255, 255, 255, .10); }
 .config-toolbar {
   display: flex;
+  flex-wrap: wrap;
   flex: none;
   align-items: center;
   justify-content: space-between;
@@ -43,7 +44,7 @@
   padding: 0 14px 8px;
   border-bottom: 1px solid var(--config-line);
 }
-.config-tabs { display: flex; align-items: center; gap: 2px; }
+.config-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .config-tabs button, .config-compare-btn, .config-back {
   font-size: 12px;
   min-height: 44px;
@@ -274,7 +275,19 @@
   .config-comparison { padding: 8px; }
 }
 
-.config-toolbar-actions { display: flex; align-items: center; gap: 3px; }
+.wall-settings { display: grid; gap: 14px; }
+.wall-settings label { display: grid; gap: 6px; color: var(--config-muted); font-size: 13px; }
+.wall-settings select {
+  min-width: 0; min-height: 44px; width: 100%; padding: 0 10px;
+  color: #fff; color-scheme: dark; background: rgba(255,255,255,.08);
+  border: 1px solid var(--config-line); border-radius: 8px; font: inherit;
+}
+.wall-settings select option { background: #282725; }
+.wall-settings p { margin: 0; color: var(--config-muted); font-size: 13px; line-height: 1.45; }
+.wall-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wall-settings-actions button:disabled { opacity: .45; cursor: default; }
+
+.config-toolbar-actions { display: flex; align-items: center; gap: 3px; margin-left: auto; }
 .config-review-btn {
   min-height: 44px;
   padding: 0 9px;
@@ -283,6 +296,9 @@
   font-size: 12px;
 }
 .config-review-btn:hover { background: #ffffff1a; }
+.config-toolbar:has(.config-review-btn) { gap: 4px; padding-inline: 10px; }
+.config-toolbar:has(.config-review-btn) button { min-width: 44px; padding-inline: 6px; }
+.config-toolbar:has(.config-review-btn) .config-compare-icon { display: none; }
 .exterior-body { padding-top: 7px; }
 .exterior-body:has(.exterior-materials) { display: flex; flex-direction: column; overflow: hidden; }
 .exterior-body > :not(.exterior-materials) { flex-shrink: 0; }

@@ -50,19 +50,20 @@ function drawOpening(ctx: Ctx, f: WallFrame, o: OpeningSpec, s0: number, s1: num
     line(ctx, at(mid - 0.05, -h * 0.5), at(s1, -h * 0.5))
   } else if (o.kind === 'door' || o.kind === 'pivot') {
     const mid = (s0 + s1) / 2
-    const interior = f.nOut ? (f.wall.outside === 'left' ? -1 : 1)
+    const interior = f.nOut && !o.interior ? (f.wall.outside === 'left' ? -1 : 1)
       : rooms.some(({ poly }) => pointInPoly(...at(mid, h + 0.2), poly)) ? 1 : -1
     const side = (o.swing === 'out' ? -1 : 1) * interior
-    const hinge = at(s0, side * h)
+    const hand = o.hinge === 'end' ? -1 : 1
+    const hinge = at(hand === 1 ? s0 : s1, side * h)
     const width = s1 - s0
-    const angle = Math.atan2(f.dir[1], f.dir[0])
-    const open = angle - side * Math.PI / 2
+    const angle = Math.atan2(hand * f.dir[1], hand * f.dir[0])
+    const open = angle - side * hand * Math.PI / 2
     const leaf = offset(hinge, f.nl, side * width)
     ctx.lineWidth = 1.1 * u
     line(ctx, hinge, leaf)
     ctx.globalAlpha = 0.82
     ctx.beginPath()
-    ctx.arc(...hinge, width, angle, open, side > 0)
+    ctx.arc(...hinge, width, angle, open, side * hand > 0)
     ctx.stroke()
     ctx.globalAlpha = 1
   } else if (o.kind === 'garage') {

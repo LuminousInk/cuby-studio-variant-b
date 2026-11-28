@@ -88,7 +88,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   const subjects: Record<string, Record<string, string>> = {
     'woodland-modern': { great: 'fire', kitchen: 'krun' },
     aspen: { kitchen: 'krun' },
-    'la-rebuild': { great: 'lfire', kitchen: 'krun' },
+    'la-rebuild': { kitchen: 'kitchen-run', master: 'primary-bed', bedroom: 'guest-bed' },
     'desert-694': { living: 'sofa', kitchen: 'krun', bedroom: 'bed' },
     'desert-1118': { great: 'living-sofa', kitchen: 'k-run' },
   }
@@ -127,6 +127,8 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
       camera.lookAt(new THREE.Vector3(...view.target))
       camera.updateMatrixWorld(true)
       const screen = new THREE.Vector2()
+      // The narrow closet and bath detail shots frame built-ins at closer range than the room views.
+      const nearDistance = spec.id === 'la-rebuild' && ['closet', 'bath'].includes(view.id) ? 0.55 : 1
       let nearHits = 0
       const columns = 12, rows = 16
       const bottom = format === 'phone' ? -0.56 : -1
@@ -141,7 +143,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
           screen.set(-1 + 2 * (i + 0.5) / columns, y)
           ray.setFromCamera(screen, camera)
           const hit = ray.intersectObjects(opaque, false)[0]
-          if (hit && hit.distance < 1) {
+          if (hit && hit.distance < nearDistance) {
             near.set(hit.object, (near.get(hit.object) ?? 0) + 1)
             if (y < 0.2) nearHits++
           }
@@ -154,9 +156,9 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
         }
       }
       const label = `${view.id} on ${format}`
-      if (nearHits > columns * 0.6 * rows * 0.1) failures.push(`${label}: lower frustum blocked within 1 m (${nearHits} rays)`)
+      if (nearHits > columns * 0.6 * rows * 0.1) failures.push(`${label}: lower frustum blocked within ${nearDistance} m (${nearHits} rays)`)
       for (const [mesh, hits] of near) {
-        if (hits / (columns * rows) > 0.12) failures.push(`${label}: ${mesh.name || mesh.parent?.name} blocks ${hits}/${columns * rows} rays within 1 m`)
+        if (hits / (columns * rows) > 0.12) failures.push(`${label}: ${mesh.name || mesh.parent?.name} blocks ${hits}/${columns * rows} rays within ${nearDistance} m`)
       }
       for (const [seat, hits] of backs) {
         if (hits / lowerSamples > 0.30) failures.push(`${label}: ${seat.name} back covers ${hits}/${lowerSamples} lower-frame rays`)

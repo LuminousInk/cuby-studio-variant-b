@@ -1,3 +1,4 @@
+import { hasLaInteriors, laInteriorStyle } from '../model/homes/laRebuildStyles'
 import { CatmullRomCurve3, CurvePath, LineCurve3, MathUtils, QuadraticBezierCurve3, Vector3 } from 'three'
 import type { Box3, Matrix4 } from 'three'
 import type { BuiltHome, Collider, RoomInfo } from '../builder/buildHome'
@@ -205,16 +206,18 @@ function readOpenings(spec: HomeSpec, home: BuiltHome, floor: number): { portals
         const x = wall.a[0] + wall.dir[0] * at, z = wall.a[1] + wall.dir[1] * at
         const center = new Vector3(x, floor + EYE, z)
         const [nx, nz] = wall.nOut ?? wall.nl
-        const closed = kind !== 'opening' && (wall.exterior || (kind !== 'door' && kind !== 'pivot'))
+        const closed = kind !== 'opening' && ((wall.exterior && !opening.interior) || (kind !== 'door' && kind !== 'pivot'))
         const half = width / 2
         if (closed || opening.head < EYE + CLEARANCE) {
           walls.push({ a: [x - wall.dir[0] * half, z - wall.dir[1] * half], b: [x + wall.dir[0] * half, z + wall.dir[1] * half],
             r: wall.t / 2, y0: floor, y1: floor + level.ceiling })
         } else if (kind === 'door' || kind === 'pivot') {
           // Match the open leaf and its handle in buildOpening.
-          const ax = x - wall.dir[0] * (half - 0.08), az = z - wall.dir[1] * (half - 0.08)
+          const hand = opening.hinge === 'end' ? -1 : 1
+          const side = opening.swing === 'out' ? -1 : 1
+          const ax = x - hand * wall.dir[0] * (half - 0.08), az = z - hand * wall.dir[1] * (half - 0.08)
           const depth = width - 0.07
-          walls.push({ a: [ax + nx * 0.05, az + nz * 0.05], b: [ax + nx * depth, az + nz * depth],
+          walls.push({ a: [ax + side * nx * 0.05, az + side * nz * 0.05], b: [ax + side * nx * depth, az + side * nz * depth],
             r: 0.06, y0: floor, y1: floor + opening.head })
         }
         if (!wall.nOut || !['door', 'pivot', 'slider', 'opening'].includes(kind)) continue
@@ -325,6 +328,10 @@ function deckFrame(platforms: PlatformSpec[], near: Vector3, rooms: RoomInfo[], 
 type Fit = (view: ViewSpec) => ViewSpec
 
 export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: GroundFn, obstacles: TourObstacle[] = []): TourPlan | null {
+  const laRebuild = hasLaInteriors(spec)
+  const interior = laRebuild ? laInteriorStyle(spec.finishes.interior) : undefined
+  const entryCaption = laRebuild ? 'A paver walk crosses the drought-tolerant front garden to the recessed entry.'
+    : 'A sheltered threshold before stepping inside.'
   const orbit = spec.views.filter((view) => view.mode === 'orbit')
   const pick = (...ids: string[]) => ids.map((id) => spec.views.find((view) => view.id === id)).find(Boolean)
   const hero = pick('hero', 'front') ?? orbit[0]
@@ -387,13 +394,13 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     const descent = new CatmullRomCurve3([aerial.position, high, apron, near])
     const p = inside(entry)!
     entryInside = poseAt(p, p.clone().addScaledVector(entry.outward, -4), great.fov, 'walk')
-    shots.push(shot('Entry', 'A sheltered threshold before stepping inside.', aerial, approach, {
+    shots.push(shot('Entry', entryCaption, aerial, approach, {
       duration: 3.5, hold: 0.7,
       path: (t, p) => { descent.getPointAt(t, p); p.y = Math.max(p.y, ground(p.x, p.z) + EYE) },
       aim: { from: aerialView ? new Vector3(...aerialView.target) : center, to: entryTarget },
     }))
   } else {
-    shots.push(shot('Entry', 'A sheltered threshold before stepping inside.', front, front, { cut: true }))
+    shots.push(shot('Entry', entryCaption, front, front, { cut: true }))
   }
 
   const walkShot = (title: string, caption: string, from: TourPose, end: TourPose, cut = false): TourShot => {
@@ -409,7 +416,8 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     })
   }
 
-  const greatShot = walkShot(greatView.name, 'Daylight draws the eye through the main living space.', entryInside, great, true)
+  const greatShot = walkShot(greatView.name, interior ? `${interior.palette.label}. ${interior.description}`
+    : 'Daylight draws the eye through the main living space.', entryInside, great, true)
   shots.push(greatShot)
   const kitchenView = pick('kitchen')
   const kitchen = roomPose(kitchenView)
@@ -424,9 +432,15 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
       kitchen.pitch = framing.pitch
     }
   }
-  const kitchenShot = kitchen && walkShot('Kitchen', 'A place to cook with the conversation still in reach.', great, kitchen)
+  const kitchenShot = kitchen && walkShot('Kitchen', laRebuild ? 'A galley with a long breakfast peninsula opens into the living room.'
+    : 'A place to cook with the conversation still in reach.', great, kitchen)
   if (kitchenShot) shots.push(kitchenShot)
-  const lounge = kitchen ?? great
+  let lounge = kitchen ?? great
+  const dining = laRebuild ? roomPose(pick('dining')) : null
+  if (dining) {
+    shots.push(walkShot('Dining', 'A four-seat table between the kitchen and the hearth.', lounge, dining))
+    lounge = dining
+  }
   const deckView = pick('deckwalk')
   const deckPortal = portals.filter((portal) => portal.opening.kind === 'slider' && findDeck(outside(portal, 0.75)))
     .sort((a, b) => {
@@ -457,7 +471,10 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
       }
     }
   }
-  shots.push(shot('View Deck', 'Open air and a longer view.', deckFrom, deck, { cut: true }))
+  const deckShot = laRebuild
+    ? shot('Covered Deck', 'Six posts shelter an outdoor lounge beside the gravel garden paths.', deckFrom, deck, { cut: true })
+    : shot('View Deck', 'Open air and a longer view.', deckFrom, deck, { cut: true })
+  if (!laRebuild) shots.push(deckShot)
 
   const primaryView = pick('primary', 'master', 'bedroom')
   const primary = roomPose(primaryView)
@@ -472,11 +489,12 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     // Some plans have a separate suite entrance on the terrace.
     const suitePortal = portals.find(({ inside: room }) =>
       room.kind === 'bed' && pointInPoly(primary.position.x, primary.position.z, room.poly))
-    const from = (deckPortal && through(deckPortal)) ??
+    const from = (!laRebuild && deckPortal ? through(deckPortal) : null) ??
       (route(lounge.position, primary.position) ? lounge : null) ??
       (suitePortal && through(suitePortal)) ?? primary
     const start = spec.tour?.length ? lounge : from
-    primaryShot = walkShot('Primary Suite', 'A quieter room set apart from the gathering spaces.', start, primary, true)
+    primaryShot = walkShot('Primary Suite', laRebuild ? 'A quiet bedroom with a walk-in closet and a slider to the covered deck.'
+      : 'A quieter room set apart from the gathering spaces.', start, primary, true)
     shots.push(primaryShot)
   }
   if (spec.tour?.length) {
@@ -495,6 +513,7 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     })
     if (authored.length) return { shots: authored, hero }
   }
+  if (laRebuild) shots.push(deckShot)
   const pullBack = wide.position.clone().lerp(center, 0.04)
   const finale = poseAt(pullBack, new Vector3(...hero.target), wide.fov, 'orbit')
   shots.push(shot('Golden Hour', 'The last light settles on the house.', finale, wide, { cut: true, duration: 2.4, hold: 2.0 }))

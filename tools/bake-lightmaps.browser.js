@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { hasLaInteriors } from '../live/src/model/homes/laRebuildStyles'
 import { HOMES } from '../live/src/model/homes'
 import { buildHome } from '../live/src/builder/buildHome'
 import { placeFurniture } from '../live/src/furniture/catalog'
@@ -7,7 +8,7 @@ import { makeGround, buildTerrain } from '../live/src/landscape/terrain'
 import { MaterialLibrary } from '../live/src/engine/materials'
 import { Atmosphere, hourForHome } from '../live/src/engine/sky'
 import { readPhotoSky } from '../live/src/engine/photo'
-import { LIGHTMAP_VERSION, LIGHTMAP_PRESETS, lightmapFingerprint, lightmapShellKey } from '../live/src/engine/lightmapFormat'
+import { LIGHTMAP_VERSION, LIGHTMAP_PRESETS, lightmapFingerprint, lightmapReceivers, lightmapShellKey } from '../live/src/engine/lightmapFormat'
 
 window.exportLightmaps = async (ids, options) => {
   const homes = ids.length ? ids.map((id) => HOMES.find((home) => home.id === id)) : HOMES
@@ -35,11 +36,12 @@ window.exportLightmaps = async (ids, options) => {
 
 async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
   lib.applyFinishes(spec.finishes)
+  const shellOnly = hasLaInteriors(spec)
   const ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
   const home = buildHome(spec, lib, ground, true)
-  const fixtures = await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
+  const fixtures = shellOnly ? new THREE.Group() : await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
+  const receivers = lightmapReceivers(spec, [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)])
   const terrain = buildTerrain(spec.site, ground, lib, [...home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)], true, home.foundationContacts)
-  const receivers = [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)]
   const charts = new Map()
   const levels = []
   for (const { id } of spec.levels) {
@@ -60,6 +62,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
   const rows = [...charts.values()]
   const manifest = {
     version: LIGHTMAP_VERSION, shell: lightmapShellKey(spec), levels,
+    ...(shellOnly && { environmentBlend: 0.33 }),
     geometryBytes: rows.reduce((sum, row) => sum + row.remap.length * 8 + row.index.length * 4, 0),
   }
 

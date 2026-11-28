@@ -1,4 +1,5 @@
 import type { BufferGeometry, Mesh, MeshStandardMaterial } from 'three'
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import type { HomeSpec } from '../model/spec'
 
 export const LIGHTMAP_VERSION = 2
@@ -18,12 +19,21 @@ export interface LightmapManifest {
   version: number
   shell: string
   geometryBytes: number
+  /** Fraction of live diffuse IBL replaced at full bake strength. */
+  environmentBlend?: number
   levels: { id: string; width: number; height: number; meshes: LightmapEntry[] }[]
+}
+
+/** LA Rebuild floors follow the active timber finish and live room reflection. */
+export function lightmapReceivers(spec: HomeSpec, meshes: LightmapMesh[]): LightmapMesh[] {
+  return hasLaInteriors(spec) ? meshes.filter((mesh) => mesh.material.name !== 'floorWood') : meshes
 }
 
 export function lightmapShellKey(spec: HomeSpec): string {
   const { levels, roofs, roofDetails, platforms, plinth, site, furniture, openingLight } = spec
-  const json = JSON.stringify([levels, roofs, roofDetails, platforms, plinth, site, furniture, openingLight],
+  // Interior styles replace fitted furniture. One atlas can serve them all when it only receives and bounces from the shell.
+  const bakedFurniture = hasLaInteriors(spec) ? ['shell-with-live-wood'] : furniture
+  const json = JSON.stringify([levels, roofs, roofDetails, platforms, plinth, site, bakedFurniture, openingLight],
     (_key, value: unknown) => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return value
       const object = value as Record<string, unknown>

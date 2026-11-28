@@ -58,8 +58,8 @@ export class RoomProbes {
     this.pmrem = new THREE.PMREMGenerator(renderer)
   }
 
-  /** Reproject oak reflections to the room's capture point using its envelope as a proxy. */
-  projectFloorReflections(material: THREE.MeshStandardMaterial): void {
+  /** Reproject reflections to the room's capture point using its envelope as a proxy. */
+  projectRoomReflections(material: THREE.MeshStandardMaterial): void {
     if (this.sliceCapture) return
     const env = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
       'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
@@ -82,7 +82,7 @@ export class RoomProbes {
         uniform vec3 floorProbeMin, floorProbeMax, floorProbeCenter;
         ${env}`)
     }
-    material.customProgramCacheKey = () => 'oak-room-projection'
+    material.customProgramCacheKey = () => 'room-reflection-projection'
   }
 
   static key(r: { level: string; name: string }): string { return `${r.level}:${r.name}` }
@@ -189,7 +189,8 @@ export class RoomProbes {
     for (const e of this.mats) {
       const key = e.m.name
       const fill = key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.06, this.daylight)
-        : key === 'wallInt' ? 1.28 : key === 'floorWood' ? THREE.MathUtils.lerp(1.12, 0.82, this.daylight) : 1
+        : key === 'wallInt' || key.startsWith('Wall · ') ? 1.28
+        : key === 'floorWood' ? THREE.MathUtils.lerp(1.12, 0.82, this.daylight) : 1
       e.m.envMapIntensity = this.intensity * fill * (1 - (this.windowFill ? 0.30 * this.daylight : 0))
     }
   }
