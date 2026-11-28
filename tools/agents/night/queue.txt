@@ -30,3 +30,12 @@ followup2-interior-photo
 followup2-hud
 terrain-detail
 plan-import
+pack-assets
+exterior-styles
+farmhouse
+varA-furniture
+la-rebuild-styles
+varA-lighting
+landing
+sweethome3d
+gallery-tour

@@ -62,3 +62,11 @@ and results, golden files regenerated, known issues, and paths of your best scre
 The published artifact can hold at most 512 files per version (currently ~500 used). Do not add new files unless
 necessary: pack textures into atlases, reuse existing assets, delete assets you make obsolete (and grep that nothing
 references them). Prefer one combined file over many small ones.
+
+## Variant A reference (read-only)
+Another team's version of this product is checked out at /home/user/luminousink/5686g/studio (branch cuby-studio-variant-a;
+README.md and HANDOFF.md explain it). The owner prefers its lighting (Blender Cycles-baked lightmaps: tools/bake.mjs,
+tools/bake/bake.py, src/engine/bake/, src/engine/env/), its furniture (CC BY 4.0 Objaverse/Sketchfab models:
+tools/fetch_objaverse.py, tools/objaverse.json, src/engine/interior/, in-app credits) and its landing page
+(src/ui/Landing.tsx, src/ui/site/). Port ideas, code and assets from it where your task says so (keep licences and
+attribution: CC BY models need visible credits). Never modify that checkout.
