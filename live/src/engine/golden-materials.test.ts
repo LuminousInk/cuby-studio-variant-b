@@ -47,3 +47,16 @@ describe('materials golden', () => {
     expect(golden('materials-interiors', out)).toEqual([])
   })
 })
+
+it('customizes the corrugated roof and restores its authored finish', () => {
+  const { finishes } = HOMES.find(({ id }) => id === 'desert-694')!
+  const lib = new MaterialLibrary()
+  const corrugated = lib.m.roofCorrugated
+  const authored = mat(corrugated)
+
+  lib.applyFinishes({ ...finishes, roof: 'charcoal' }, {}, finishes.roof)
+  expect(mat(corrugated)).toMatchObject({ color: '2a2c2e', roughness: 0.58, metalness: 0.15 })
+
+  lib.applyFinishes(finishes, {}, finishes.roof)
+  expect(mat(corrugated)).toEqual(authored)
+})

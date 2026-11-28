@@ -479,6 +479,7 @@ export const METAL_FINISHES: Record<string, { label: string; color: string; meta
   'sage': { label: 'Sage', color: '#5c6b5c', metal: 0.45, rough: 0.5 },
   'white': { label: 'Bone White', color: '#e6e2d8', metal: 0.35, rough: 0.5 },
 }
+const AUTHORED_CORRUGATED_ROOF = { color: '#737570', roughness: 0.62, metalness: 0.42 }
 export const STUCCO_FINISHES: Record<string, { label: string; color: string }> = {
   'chalk': { label: 'Chalk', color: '#ebe7dd' },
   'sand': { label: 'Sand', color: '#d8c7aa' },
@@ -639,8 +640,7 @@ export class MaterialLibrary {
     m.roofMembrane = paintedSheet('membrane')
     m.roofGravel = weathered(pbr('gravel_light', { color: '#ede8dc', tile: 1.10, normalScale: 0.75, aoIntensity: 0.6 }), 'ballast')
     m.roofCorrugated = paintedSheet('corrugated')
-    m.roofCorrugated.color.set('#737570')
-    m.roofCorrugated.roughness = 0.62
+    m.roofCorrugated.setValues(AUTHORED_CORRUGATED_ROOF)
     m.fascia = solid('#1d1e20', 0.55, 0.5)
     m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
     m.soffitWhite = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
@@ -824,7 +824,7 @@ export class MaterialLibrary {
     }
   }
 
-  applyFinishes(f: Finishes, upgrades: Upgrades = {}): void {
+  applyFinishes(f: Finishes, upgrades: Upgrades = {}, authoredRoof = f.roof): void {
     this.finishes = f
     const m = this.m
     const sd = SIDING_FINISHES[f.siding] ?? SIDING_FINISHES['natural-cedar']
@@ -855,9 +855,9 @@ export class MaterialLibrary {
     m.roof.color.set(rf.color)
     m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
     m.roof.roughness = rf.rough
-    m.roofCorrugated.color.set(f.roof === 'galvalume' ? '#737570' : rf.color)
-    m.roofCorrugated.metalness = f.roof === 'galvalume' ? 0.42 : m.roof.metalness
-    m.roofCorrugated.roughness = f.roof === 'galvalume' ? 0.62 : Math.max(0.58, rf.rough)
+    m.roofCorrugated.setValues(f.roof === authoredRoof ? AUTHORED_CORRUGATED_ROOF : {
+      color: rf.color, roughness: Math.max(0.58, rf.rough), metalness: m.roof.metalness,
+    })
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
     m.roofGravel.color.set('#ede8dc').lerp(m.roof.color, 0.12)
     m.fascia.color.set(rf.color).multiplyScalar(0.8)

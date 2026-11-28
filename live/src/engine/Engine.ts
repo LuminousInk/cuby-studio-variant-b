@@ -458,7 +458,7 @@ export class Engine {
       ? null : fetchLightmapManifest(spec, lightmapLoad.signal)
     this.upgrades = upgrades
     this.lib.furn(true)
-    this.lib.applyFinishes(finishes ?? spec.finishes, upgrades)
+    this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
     this.ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
     const manifest = await manifestRequest
     if (token !== this.loadToken || this.disposed) return
@@ -753,7 +753,7 @@ export class Engine {
     this.windowEnvironment.setBounds(next.bounds)
     this.world.add(next.root)
     this.buildSolarUpgrade()
-    if (finishes) this.lib.applyFinishes(finishes, this.upgrades)
+    if (finishes) this.lib.applyFinishes(finishes, this.upgrades, spec.finishes.roof)
     void this.sceneTextures?.prepare(next.root)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
     this.syncPlanLevels()
@@ -1245,7 +1245,7 @@ export class Engine {
   }
 
   private applyConfiguration(finishes: Finishes, upgrades: Upgrades): Promise<void> | undefined {
-    this.lib.applyFinishes(finishes, upgrades)
+    this.lib.applyFinishes(finishes, upgrades, this.spec?.finishes.roof)
     this.lightmaps?.syncFinishes()
     const textures = this.sceneTextures?.prepare(this.world)
     if (this.solarUpgrade) this.solarUpgrade.visible = !!upgrades.solar
