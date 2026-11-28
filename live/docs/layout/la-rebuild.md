@@ -2,352 +2,329 @@
 
 World plan coordinates in metres (x → east/right, z → south/front). Heights are absolute unless stated.
 
-## Level 'main' (Main level), floor at y = 0.45, flat ceiling 2.80 m above the floor
+## Level 'main' (Main level), floor at y = 0.45, flat ceiling 2.70 m above the floor
 
 ### Rooms
-- garage "Garage" (garage): x 0.00..3.40, z -3.40..3.20; polygon (0.00, 3.20) (3.40, 3.20) (3.40, -3.40) (0.00, -3.40)
-- great "Great Room" (living, vaulted): x 3.40..9.95, z -3.40..3.20; polygon (3.40, 3.20) (8.25, 3.20) (9.65, 3.20) (9.95, 3.20) (9.95, -0.81) (8.20, -0.81) (8.20, -3.40) (3.40, -3.40)
-- hall "Hall + Dining Nook" (hall): x 9.95..12.41, z -3.40..3.20; polygon (9.95, 3.20) (11.75, 3.20) (11.75, -0.81) (12.41, -0.81) (12.41, -3.40) (9.95, -3.40)
-- bath "Bath" (bath): x 8.20..9.95, z -3.40..-0.81; polygon (8.20, -0.81) (9.95, -0.81) (9.95, -3.40) (8.20, -3.40)
-- bedroom "Bedroom" (bed): x 11.75..15.74, z -2.00..3.20; polygon (11.75, 3.20) (15.74, 3.20) (15.74, -2.00) (11.75, -2.00)
-- master "Primary Suite" (bed): x 12.41..15.74, z -6.15..-2.00; polygon (12.41, -2.00) (15.74, -2.00) (15.74, -6.15) (12.41, -6.15)
+- garage "Garage" (garage): x 0.07..3.46, z -3.00..3.39; polygon (0.07, 3.39) (3.46, 3.39) (3.46, 3.07) (3.46, -3.00) (0.07, -3.00)
+- great "Kitchen & Living" (living, vaulted): x 3.46..11.37, z -3.00..3.07; polygon (3.46, 3.07) (11.37, 3.07) (11.37, 0.85) (11.37, -1.17) (11.37, -3.00) (3.46, -3.00)
+- hall "Hall" (hall): x 11.37..13.96, z -1.17..0.85; polygon (11.37, 0.85) (13.96, 0.85) (13.96, -1.17) (12.53, -1.17) (11.37, -1.17)
+- bath "Bath" (bath): x 13.96..15.59, z -1.95..0.85; polygon (13.96, 0.85) (15.59, 0.85) (15.59, -1.95) (13.96, -1.95) (13.96, -1.17)
+- bedroom "Bedroom" (bed): x 11.37..15.59, z 0.85..3.07; polygon (11.37, 3.07) (15.59, 3.07) (15.59, 0.85) (13.96, 0.85) (11.37, 0.85)
+- master "Primary Suite" (bed): x 12.53..15.59, z -5.98..-1.17; polygon (12.53, -1.17) (13.96, -1.17) (13.96, -1.95) (15.59, -1.95) (15.59, -5.98) (12.53, -5.98) (12.53, -3.00)
+- closet "Primary Closet" (closet): x 11.37..12.53, z -3.00..-1.17; polygon (11.37, -1.17) (12.53, -1.17) (12.53, -3.00) (11.37, -3.00)
 
 ### Walls (centre lines; faces are ± thickness/2) and openings
-- w-gar-front: fl (0.00, 3.20) → gf (3.40, 3.20), length 3.40, thickness 0.32, exterior
-  - garage gar-door: centre (1.70, 3.20), spans (0.40, 3.20)–(3.00, 3.20), sill 0.00, head 2.30 above floor
-- w-front-a: gf (3.40, 3.20) → fe1 (8.25, 3.20), length 4.85, thickness 0.32, exterior
-  - window k-win: centre (4.60, 3.20), spans (4.05, 3.20)–(5.15, 3.20), sill 1.10, head 2.30 above floor
-  - window l-win-a: centre (6.00, 3.20), spans (5.35, 3.20)–(6.65, 3.20), sill 0.70, head 2.35 above floor
-  - window l-win-b: centre (7.45, 3.20), spans (6.80, 3.20)–(8.10, 3.20), sill 0.70, head 2.35 above floor
-- w-front-entry: fe1 (8.25, 3.20) → fe2 (9.65, 3.20), length 1.40, thickness 0.32, exterior
-  - door entry: centre (8.95, 3.20), spans (8.43, 3.20)–(9.48, 3.20), sill 0.00, head 2.15 above floor
-- w-front-b: fe2 (9.65, 3.20) → fh (9.95, 3.20), length 0.30, thickness 0.32, exterior
-- w-front-hall: fh (9.95, 3.20) → fh2 (11.75, 3.20), length 1.80, thickness 0.32, exterior
-  - window hall-win: centre (10.85, 3.20), spans (10.45, 3.20)–(11.25, 3.20), sill 1.50, head 2.30 above floor
-- w-front-bed: fh2 (11.75, 3.20) → fr (15.74, 3.20), length 3.99, thickness 0.32, exterior
-  - window bed-win: centre (13.75, 3.20), spans (12.45, 3.20)–(15.05, 3.20), sill 0.75, head 2.35 above floor
-- w-east-bed: fr (15.74, 3.20) → es (15.74, -2.00), length 5.20, thickness 0.32, exterior
-  - window bed-east-win: centre (15.74, 0.80), spans (15.74, 1.45)–(15.74, 0.15), sill 0.90, head 2.30 above floor
-- w-east-master: es (15.74, -2.00) → br (15.74, -6.15), length 4.15, thickness 0.32, exterior
-  - window m-east-win: centre (15.74, -4.00), spans (15.74, -3.25)–(15.74, -4.75), sill 0.80, head 2.30 above floor
-- w-master-back: br (15.74, -6.15) → bm (12.41, -6.15), length 3.33, thickness 0.32, exterior
-  - window m-back-win: centre (14.44, -6.15), spans (15.14, -6.15)–(13.74, -6.15), sill 0.90, head 2.35 above floor
-- w-master-west: bm (12.41, -6.15) → bi (12.41, -3.40), length 2.75, thickness 0.32, exterior
-  - slider m-slider: centre (12.41, -4.80), spans (12.41, -5.70)–(12.41, -3.90), sill 0.00, head 2.20 above floor
-- w-back-hall: bi (12.41, -3.40) → bj (9.95, -3.40), length 2.46, thickness 0.32, exterior
-  - window nook-win: centre (11.21, -3.40), spans (11.66, -3.40)–(10.76, -3.40), sill 1.50, head 2.30 above floor
-- w-back-bath: bj (9.95, -3.40) → be (8.20, -3.40), length 1.75, thickness 0.32, exterior
-  - window bath-win: centre (9.25, -3.40), spans (9.60, -3.40)–(8.90, -3.40), sill 1.60, head 2.25 above floor
-- w-back-living: be (8.20, -3.40) → gb (3.40, -3.40), length 4.80, thickness 0.32, exterior
-  - slider deck-slider: centre (7.00, -3.40), spans (8.00, -3.40)–(6.00, -3.40), sill 0.00, head 2.25 above floor
-- w-back-garage: gb (3.40, -3.40) → bl (0.00, -3.40), length 3.40, thickness 0.32, exterior
-  - window gar-back-win: centre (1.70, -3.40), spans (2.15, -3.40)–(1.25, -3.40), sill 1.80, head 2.40 above floor
-- w-west-garage: bl (0.00, -3.40) → fl (0.00, 3.20), length 6.60, thickness 0.32, exterior
-  - window gar-west-win: centre (0.00, 1.20), spans (0.00, 0.75)–(0.00, 1.65), sill 1.70, head 2.40 above floor
-- i-garage: gf (3.40, 3.20) → gb (3.40, -3.40), length 6.60, thickness 0.20, exterior
-  - door man-door: centre (3.40, 2.00), spans (3.40, 2.45)–(3.40, 1.55), sill 0.00, head 2.10 above floor
-- i-hall-w: fh (9.95, 3.20) → hj1 (9.95, -0.81), length 4.01, thickness 0.12
-- i-bath-n: bw (8.20, -0.81) → hj1 (9.95, -0.81), length 1.75, thickness 0.12
-- i-bath-e: hj1 (9.95, -0.81) → bj (9.95, -3.40), length 2.59, thickness 0.12
-  - door d-bath: centre (9.95, -2.68), spans (9.95, -2.28)–(9.95, -3.08), sill 0.00, head 2.10 above floor
-- i-bath-w: bw (8.20, -0.81) → be (8.20, -3.40), length 2.59, thickness 0.12
-- i-bed-w1: fh2 (11.75, 3.20) → hj2 (11.75, -0.81), length 4.01, thickness 0.12
-  - door d-bed: centre (11.75, 0.20), spans (11.75, 0.63)–(11.75, -0.22), sill 0.00, head 2.10 above floor
-- i-bed-w2: hj2 (11.75, -0.81) → bdm (11.75, -2.00), length 1.19, thickness 0.12
-- i-hall-ne: hj2 (11.75, -0.81) → hj3 (12.41, -0.81), length 0.66, thickness 0.12
-- i-mst-w1: hj3 (12.41, -0.81) → mdm (12.41, -2.00), length 1.19, thickness 0.32
-- i-mst-w2: mdm (12.41, -2.00) → bi (12.41, -3.40), length 1.40, thickness 0.32
-  - door d-master: centre (12.41, -2.75), spans (12.41, -2.33)–(12.41, -3.17), sill 0.00, head 2.10 above floor
-- i-bed-mst: mdm (12.41, -2.00) → es (15.74, -2.00), length 3.33, thickness 0.12
-- i-bed-s: bdm (11.75, -2.00) → mdm (12.41, -2.00), length 0.66, thickness 0.12
+- w-gar-front: garageFrontLeft (0.07, 3.39) → garageFrontRight (3.46, 3.39), length 3.40, thickness 0.13, exterior
+  - garage gar-door: centre (1.76, 3.39), spans (0.31, 3.39)–(3.20, 3.39), sill 0.00, head 2.28 above floor
+- w-gar-return: garageFrontRight (3.46, 3.39) → frontLeft (3.46, 3.07), length 0.32, thickness 0.27, exterior
+- w-front-a: frontLeft (3.46, 3.07) → frontHall (11.37, 3.07), length 7.91, thickness 0.26, exterior
+  - window k-win: centre (4.56, 3.07), spans (4.06, 3.07)–(5.06, 3.07), sill 1.10, head 2.30 above floor
+  - window l-win-a: centre (8.02, 3.07), spans (7.03, 3.07)–(9.01, 3.07), sill 0.58, head 2.35 above floor
+  - door entry: centre (10.55, 3.07), spans (10.05, 3.07)–(11.05, 3.07), sill 0.00, head 2.15 above floor
+- w-front-bed: frontHall (11.37, 3.07) → frontRight (15.59, 3.07), length 4.22, thickness 0.26, exterior
+  - window bed-win: centre (14.05, 3.07), spans (13.05, 3.07)–(15.05, 3.07), sill 0.83, head 2.35 above floor
+- w-east-bed: frontRight (15.59, 3.07) → eastBedroom (15.59, 0.85), length 2.22, thickness 0.30, exterior
+- w-east-bath: eastBedroom (15.59, 0.85) → eastBath (15.59, -1.95), length 2.80, thickness 0.30, exterior
+- w-east-master: eastBath (15.59, -1.95) → rearRight (15.59, -5.98), length 4.03, thickness 0.30, exterior
+- w-master-back: rearRight (15.59, -5.98) → rearPrimary (12.53, -5.98), length 3.06, thickness 0.28, exterior
+  - window m-back-win: centre (14.10, -5.98), spans (15.08, -5.98)–(13.12, -5.98), sill 0.76, head 2.25 above floor
+- w-master-west: rearPrimary (12.53, -5.98) → deckCorner (12.53, -3.00), length 2.98, thickness 0.27, exterior
+  - slider m-slider: centre (12.53, -4.42), spans (12.53, -5.41)–(12.53, -3.43), sill 0.00, head 2.20 above floor
+- w-back-closet: deckCorner (12.53, -3.00) → greatBack (11.37, -3.00), length 1.16, thickness 0.26, exterior
+- w-back-living: greatBack (11.37, -3.00) → garageBackRight (3.46, -3.00), length 7.91, thickness 0.26, exterior
+- w-back-garage: garageBackRight (3.46, -3.00) → garageBackLeft (0.07, -3.00), length 3.40, thickness 0.26, exterior
+- w-west-garage: garageBackLeft (0.07, -3.00) → garageFrontLeft (0.07, 3.39), length 6.39, thickness 0.13, exterior
+- i-garage: frontLeft (3.46, 3.07) → garageBackRight (3.46, -3.00), length 6.07, thickness 0.27, exterior
+  - door man-door: centre (3.46, -1.96), spans (3.46, -1.49)–(3.46, -2.43), sill 0.00, head 2.10 above floor
+- i-closet-west: greatBack (11.37, -3.00) → hallNorth (11.37, -1.17), length 1.83, thickness 0.19
+- i-great-hall: hallNorth (11.37, -1.17) → hallSouth (11.37, 0.85), length 2.02, thickness 0.19
+  - opening hall-passage: centre (11.37, -0.16), spans (11.37, -1.07)–(11.37, 0.76), sill 0.00, head 2.35 above floor
+- i-bed-west: hallSouth (11.37, 0.85) → frontHall (11.37, 3.07), length 2.22, thickness 0.19
+- i-closet-hall: hallNorth (11.37, -1.17) → closetMouth (12.53, -1.17), length 1.16, thickness 0.19
+- i-primary-hall: closetMouth (12.53, -1.17) → bathDoorNorth (13.96, -1.17), length 1.43, thickness 0.19
+  - door d-master: centre (13.23, -1.17), spans (12.79, -1.17)–(13.67, -1.17), sill 0.00, head 2.10 above floor
+- i-closet: deckCorner (12.53, -3.00) → closetMouth (12.53, -1.17), length 1.83, thickness 0.27
+  - opening closet-opening: centre (12.53, -2.09), spans (12.53, -2.54)–(12.53, -1.63), sill 0.00, head 2.18 above floor
+- i-bath-north: bathNorth (13.96, -1.95) → eastBath (15.59, -1.95), length 1.63, thickness 0.19
+- i-bath-upper: bathDoorNorth (13.96, -1.17) → bathNorth (13.96, -1.95), length 0.78, thickness 0.19
+- i-bath-west: bathSouth (13.96, 0.85) → bathDoorNorth (13.96, -1.17), length 2.02, thickness 0.19
+  - door d-bath: centre (13.96, 0.18), spans (13.96, 0.61)–(13.96, -0.24), sill 0.00, head 2.10 above floor
+- i-bed-hall: bathSouth (13.96, 0.85) → hallSouth (11.37, 0.85), length 2.59, thickness 0.19
+  - door d-bed: centre (12.10, 0.85), spans (12.58, 0.85)–(11.62, 0.85), sill 0.00, head 2.10 above floor
+- i-bed-bath: eastBedroom (15.59, 0.85) → bathSouth (13.96, 0.85), length 1.63, thickness 0.19
 
 ## Platforms (decks / terraces)
-- deck: top y 0.43, polygon (5.96, -3.40) (5.96, -6.85) (12.41, -6.85) (12.41, -3.40)
-- landing: top y 0.42, polygon (8.25, 3.20) (8.25, 4.40) (9.65, 4.40) (9.65, 3.20)
+- deck: top y 0.43, polygon (5.92, -3.12) (5.92, -6.57) (12.40, -6.57) (12.40, -3.12)
+- landing: top y 0.42, polygon (9.77, 3.20) (9.77, 4.48) (11.15, 4.48) (11.15, 3.20)
 
 ## Room maps (20 cm cells; # wall, D door/opening, W window, letters = furniture (see legend), . open floor; x across, z down)
 
-### Garage (level main) — map x -0.40..3.80, z -3.80..3.60; column ticks at whole metres (last digit of x shown)
+### Garage (level main) — map x -0.33..3.86, z -3.40..3.79; column ticks at whole metres (last digit of x shown)
 ```
         0    1    2    3
         |    |    |    |
- -3.7
- -3.5  #######WWWWW########
- -3.3  #######WWWWW########
- -3.1  ##...............##b
- -2.9  ##...............##b
- -2.7  ##...............##b
- -2.5  ##...............##b
- -2.3  ##...............##b
- -2.1  ##...............##b
- -1.9  ##...............##b
- -1.7  ##...............##b
- -1.5  ##...............##b
- -1.3  ##...............##b
- -1.1  ##...............##b
- -0.9  ##...............##b
- -0.7  ##...............##b
- -0.5  ##aa.............##b
- -0.3  ##aa.............##b
- -0.1  ##aa.............##b
-  0.1  ##aa.............##b
-  0.3  ##aa.............##b
-  0.5  ##aa.............##b
-  0.7  ##...............##b
-  0.9  WW...............##b
-  1.1  WW...............##b
-  1.3  WW...............##
-  1.5  WW...............##
-  1.7  ##...............DD
-  1.9  ##...............DD
-  2.1  ##...............DD
-  2.3  ##...............DD
-  2.5  ##...............##
+ -3.3
+ -3.1  ####################
+ -2.9  ####################
+ -2.7  ##bbbbb..........##
+ -2.5  ##...............##
+ -2.3  ##...............DD
+ -2.1  ##...............DD
+ -1.9  ##a..............DD
+ -1.7  ##a..............DD
+ -1.5  ##a..............DD
+ -1.3  ##a..............##
+ -1.1  ##a..............##c
+ -0.9  ##a..............##c
+ -0.7  ##a..............##c
+ -0.5  ##a..............##c
+ -0.3  ##...............##c
+ -0.1  ##...............##c
+  0.1  ##...............##c
+  0.3  ##...............##c
+  0.5  ##...............##c
+  0.7  ##...............##c
+  0.9  ##...............##c
+  1.1  ##...............##c
+  1.3  ##...............##c
+  1.5  ##...............##c
+  1.7  ##...............##c
+  1.9  ##...............##c
+  2.1  ##...............##c
+  2.3  ##...............##c
+  2.5  ##...............##c
   2.7  ##...............##
-  2.9  ##...............##
-  3.1  ###DDDDDDDDDDDDD####
-  3.3  ###DDDDDDDDDDDDD####
-  3.5
+  2.9  ##...............###
+  3.1  ##...............###
+  3.3  ##DDDDDDDDDDDDDDD##
+  3.5                   ##
+  3.7
 ```
-legend: a=gshelves(shelving), b=krun(kitchenRun)
+legend: a=shelves(shelving), b=garage-bench(bench), c=kitchen-run(kitchenRun)
 
-### Great Room (level main) — map x 3.00..10.35, z -3.80..3.60; column ticks at whole metres (last digit of x shown)
+### Kitchen & Living (level main) — map x 3.06..11.77, z -3.40..3.47; column ticks at whole metres (last digit of x shown)
 ```
-      3    4    5    6    7    8    9    0
-      |    |    |    |    |    |    |    |
- -3.7
- -3.5 ###############DDDDDDDDDD####WWWW####
- -3.3 ###############DDDDDDDDDD####WWWW####
- -3.1  ##bbb...................#ttt     #
- -2.9  ##bbb...................#ttt     D
- -2.7  ##bbb...................#ttt     D
- -2.5  ##bbb...................#ttt     D
- -2.3  ##bbb...................#        D
- -2.1  ##bbb...................#     uuu#
- -1.9  ##bbb...ccccc...........#     uuu#
- -1.7  ##bbb...ccccc...........#vvvvvvvv#
- -1.5  ##bbb...ccccc...........#vvvvvvvv#
- -1.3  ##bbb...ccccc.dd........#vvvvvvvv#
- -1.1  ##bbb...ccccc.dd........#vvvvvvvv#
- -0.9  ##bbb...ccccc.ee........##########
- -0.7  ##bbb...ccccc.ee...mmmmm.......pp#
- -0.5  ##bbb...ccccc.ff..ammmmmaaaaaa.pp#
- -0.3  ##bbb...ccccc.ff..aammmmaaaaaa.pp#
- -0.1  ##bbb...ccccc.....aammmmaaaaaa...#
-  0.1  ##bbb...ccccc.....aamaaaaaaaaa.nn#
-  0.3  ##bbb...ccccc.....aaaaaaaaaaaa.nn#
-  0.5  ##bbb.............aaaaallllaaa.nn#
-  0.7  ##bbb.............aaaaallllaaa.nn#
-  0.9  ##bbb.............aaaaallllaaa.nn#
-  1.1  ##bbb...jj.hh.....aaaaallllaaa.nn#
-  1.3  ##......jj.hh.....aaaaaaaaaaaa.nn#rr
-  1.5  ##.....qqqqqqq.kkkkkkkkkkkaaaa.nn#rr
-  1.7  DD.....qqqqqqq.kkkkkkkkkkkaaaa.nn#rr
-  1.9  DD.....qqqqqqq.kkkkkkkkkkkaaaa.nn#rr
-  2.1  DD.....qqqqqqq.kkkkkkkkkkkaaaa...#rr
-  2.3  DD......ii.gg..kkkkkkkkkkkaaaa...#rr
-  2.5  ##......ii.gg....................#
-  2.7  ##..............oo...............#ss
-  2.9  ##..............oo...............#ss
-  3.1 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####
-  3.3 #####WWWWWW#WWWWWW#WWWWWW##DDDDD#####
-  3.5                     wwwwwww
+      3    4    5    6    7    8    9    0    1
+      |    |    |    |    |    |    |    |    |
+ -3.3                                      vvv
+ -3.1 ############################################
+ -2.9 ############################################
+ -2.7  ##........................hhhhhhhhh...rr#uu
+ -2.5  ##.................pp.....hhhhhhhhh...rr#
+ -2.3  DD.................pp.....hhhhhhhhh.....#
+ -2.1  DD...............mmmmmmm................#
+ -1.9  DD.............ooommsmmnnn..............#
+ -1.7  DD.............ooommmmmnnn..............#
+ -1.5  DD.................qq...................#
+ -1.3  ##.................qq...kk..............###
+ -1.1  ##ccc......ddd.........kkkk.............###
+ -0.9  ##ccc......ddd.........kkkkk............D
+ -0.7  ##ccc......ddd..........kkk.............D
+ -0.5  ##ccc......dddee........akaaaaaaaaaaa...D b
+ -0.3  ##ccc......dddee........aaaaaaaaaaaaa...D b
+ -0.1  ##ccc......ddd..........aaaajjjjjaaaa...D b
+  0.1  ##ccc......ddd..........aaaajjjjjaaaa...D
+  0.3  ##ccc......dddff........aaaajjjjjaaaa...D
+  0.5  ##ccc......dddff........aaaaaaaaaaaaa...D
+  0.7  ##ccc......ddd........llaaaaaaaaaaaaa...D
+  0.9  ##ccc......ddd........llaaaaaaaaaaaaa...##D
+  1.1  ##ccc......dddgg........aiiiiiiiiiiia...#
+  1.3  ##ccc......ddd...........iiiiiiiiiii....#
+  1.5  ##ccc......ddd...........iiiiiiiiiii....#
+  1.7  ##ccc......ddd...........iiiiiiiiiii....#
+  1.9  ##ccc......ddd...........iiiiiiiiiii....#
+  2.1  ##ccc......ddd..........................#
+  2.3  ##ccc......ddd..........................#tt
+  2.5  ##ccc......ddd..........................#tt
+  2.7  ##.........ddd..........................#tt
+  2.9  ####WWWWW##########WWWWWWWWWW#####DDDDD####
+  3.1  ####WWWWW##########WWWWWWWWWW#####DDDDD####
+  3.3 D##
+  3.5  ##
 ```
-legend: a=lrug(rug), b=krun(kitchenRun), c=kisl(island), d=ks1(barStool), e=ks2(barStool), f=ks3(barStool), g=dc1(diningChair), h=dc2(diningChair), i=dc3(diningChair), j=dc4(diningChair), k=lsofa(sofa), l=lct(coffeeTable), m=llounge(model:lounge_chair), n=lfire(fireplace), o=flamp(floorLamp), p=lplant(plantPot), q=dtable2(diningTable), r=hdesk(desk), s=hchair(diningChair), t=bvan(vanity), u=btoilet(toilet), v=bshower(shower), w=furn1(planterUrn)
+legend: a=living-rug(rug), b=hall-runner(rug), c=kitchen-run(kitchenRun), d=peninsula(island), e=stool-0(barStool), f=stool-1(barStool), g=stool-2(barStool), h=fireplace(fireplace), i=sofa(sofa), j=coffee(coffeeTable), k=lounge(armchair), l=living-lamp(floorLamp), m=dining-table(diningTable), n=dining-chair-0(diningChair), o=dining-chair-1(diningChair), p=dining-chair-2(diningChair), q=dining-chair-3(diningChair), r=living-plant(plantPot), s=dining-vessel(vase), t=guest-dresser(dresser), u=closet-storage(wardrobe), v=deck-planter(lowPlanter)
 
-### Hall + Dining Nook (level main) — map x 9.55..12.81, z -3.80..3.60; column ticks at whole metres (last digit of x shown)
+### Hall (level main) — map x 10.97..14.36, z -1.57..1.25; column ticks at whole metres (last digit of x shown)
 ```
-        0    1    2
+      1    2    3    4
+      |    |    |    |
+ -1.5  ##    ##     ##e
+ -1.3  ########DDDDD##e
+ -1.1  ########DDDDD##
+ -0.9  DD...........##b
+ -0.7  DD...........##b
+ -0.5  DD.aaaaaaaa..##
+ -0.3  DD.aaaaaaaa..##
+ -0.1  DD.aaaaaaaa..DD
+  0.1  DD...........DD
+  0.3  DD...........DD
+  0.5  DD...........DD
+  0.7  ##DDDDD#########
+  0.9  ##DDDDD#########
+  1.1  ##        cccccc
+  1.3  ##        cccccc
+```
+legend: a=hall-runner(rug), b=bath-mat(rug), c=guest-rug(rug), d=hall-art(art on wall), e=shower(shower)
+
+### Bath (level main) — map x 13.56..15.99, z -2.35..1.25; column ticks at whole metres (last digit of x shown)
+```
+        4    5    6
         |    |    |
- -3.7              ##
- -3.5 ######WWWWW####
- -3.3 ######WWWWW####
- -3.1  ##....hh....DD
- -2.9  DD....hh....DD
- -2.7  DD..........DD
- -2.5  DD..........DD
- -2.3  DD..........##
- -2.1 l##........######
- -1.9 l##......gg#.## i
- -1.7 m##......gg#.## j
- -1.5 m##......gg#.##
- -1.3 m##......gg#.##
- -1.1 m##......gg#.##
- -0.9 ###......gg#### a
- -0.7 d##......gg# ## a
- -0.5 d##........#    a
- -0.3 d##........#    a
- -0.1  ##........D    a
-  0.1 b##........D    a
-  0.3 b##........D    a
-  0.5 b##........D    a
-  0.7 b##........#    a
-  0.9 b##........#    a
-  1.1 b##........#
-  1.3 b##eeeeee..#
-  1.5 b##eeeeee..#
-  1.7 b##eeeeee..#kk
-  1.9 b##eeeeee..#kk
-  2.1  ##eeeeee..#kk
-  2.3  ##eeeeee..#kk
-  2.5  ##........#kk
-  2.7  ##ff......#kk
-  2.9  ##ff......#kk
-  3.1 #####WWW#######WW
-  3.3 #####WWW#######WW
+ -2.3     hhhih##
+ -2.0  ##########
+ -1.9  ##########
+ -1.6  ##cccccc##
+ -1.5  ##cccccc##
+ -1.3 D##......##
+ -1.1 D##......##
+ -0.9  ##aaa...##
+ -0.6  ##aaaddd##
+ -0.4  ##...ddd##
+ -0.3  ##......##
+ -0.0  DD......##
+  0.1  DD....ee##
+  0.4  DD....ee##
+  0.6  DD....ee##
+  0.8 ###########
+  1.0 ###########
+  1.1 bbbbb  fg##
+```
+legend: a=bath-mat(rug), b=guest-rug(rug), c=shower(shower), d=toilet(toilet), e=vanity(vanity), f=guest-nightstand(nightstand), g=guest-lamp(tableLamp), h=primary-dresser(dresser), i=primary-dresser-vase(vase)
+
+### Bedroom (level main) — map x 10.97..15.99, z 0.45..3.47; column ticks at whole metres (last digit of x shown)
+```
+      1    2    3    4    5    6
+      |    |    |    |    |    |
+  0.5  DD           DD    bb##
+  0.8  ##DDDDD################
+  0.9  ##DDDDD################
+  1.1  ##........aaaaaaa..de##
+  1.4  ##........aaaaaaa....##
+  1.6  ##.......cccccccccccc##
+  1.8  ##.......cccccccccccc##
+  1.9  ##.......cccccccccccc##
+  2.2  ##.......cccccccccccc##
+  2.4  ##f......cccccccccccc##
+  2.5  ##f......cccccccccccc##
+  2.8  ##f.......aaaaaaa....##
+  3.0 ##########WWWWWWWWWW####
+  3.2 ##########WWWWWWWWWW####
+  3.4
   3.5
 ```
-legend: a=brug(rug), b=lfire(fireplace), c=lart(art on wall), d=lplant(plantPot), e=hdesk(desk), f=hchair(diningChair), g=hbench(bench), h=hplant(plantPot), i=bns1(nightstand), j=blamp1(tableLamp), k=bdresser(dresser), l=btoilet(toilet), m=bshower(shower)
+legend: a=guest-rug(rug), b=vanity(vanity), c=guest-bed(bed), d=guest-nightstand(nightstand), e=guest-lamp(tableLamp), f=guest-dresser(dresser)
 
-### Bath (level main) — map x 7.80..10.35, z -3.80..-0.41; column ticks at whole metres (last digit of x shown)
+### Primary Suite (level main) — map x 12.13..15.99, z -6.38..-0.77; column ticks at whole metres (last digit of x shown)
 ```
-       8    9    0
-       |    |    |
- -3.7
- -3.5 D#####WWW####
- -3.3 D#####WWW####
- -3.1  ##dd.....#
- -2.9  ##dd.....D
- -2.7  ##dd.....D
- -2.5  ##dd.....D
- -2.3  ##.......D
- -2.1  ##....eee#
- -1.9  ##....eee#
- -1.7  ##fffffff#
- -1.5  ##fffffff#
- -1.3  ##fffffff#
- -1.1  ##fffffff#
- -0.9  ##########
- -0.7 b       cc#
- -0.5 baaaaaa cc#
+          3    4    5    6
+          |    |    |    |
+ -6.3
+ -6.1  ####WWWWWWWWWW###
+ -5.9  ####WWWWWWWWWW###
+ -5.7  ##....gfeeeeeee##
+ -5.5  ##......eeeeeee##
+ -5.3  DD......eeeeeee##
+ -5.1  DD..bbbbeeeeeee##
+ -4.9  DD..bbbbeeeeeee##
+ -4.7  DD..bbbbeeeeeee##
+ -4.5  DD..bbbbeeeeeee##
+ -4.3  DD..bbbbeeeeeee##
+ -4.1  DD..bbbbeeeeeee##
+ -3.9  DD..bbbbeeeeeee##
+ -3.7  DD..bbbbbbbbbbb##
+ -3.5  DD..bbbbbbbbbbb##
+ -3.3  ##..bbbbbbbbbbb##
+ -3.1 ###.............##
+ -2.9 ###.............##
+ -2.7 k##.............##
+ -2.5  DD.............##
+ -2.3  DD........hhhih##
+ -2.1  DD.....##########
+ -1.9  DD.....##########
+ -1.7  DD.....##cccccc##
+ -1.5  ##.....##cccccc##
+ -1.3 ###DDDDD##cccccc##
+ -1.1 ###DDDDD##      ##
+ -0.9         ##aaaa  ##
+ -0.7         ##aaaddd##
 ```
-legend: a=lrug(rug), b=llounge(model:lounge_chair), c=lplant(plantPot), d=bvan(vanity), e=btoilet(toilet), f=bshower(shower)
+legend: a=bath-mat(rug), b=primary-rug(rug), c=shower(shower), d=toilet(toilet), e=primary-bed(bed), f=primary-nightstand(nightstand), g=primary-lamp(tableLamp), h=primary-dresser(dresser), i=primary-dresser-vase(vase), j=primary-art(art on wall), k=closet-storage(wardrobe)
 
-### Bedroom (level main) — map x 11.35..16.14, z -2.40..3.60; column ticks at whole metres (last digit of x shown)
+### Primary Closet (level main) — map x 10.97..12.93, z -3.40..-0.77; column ticks at whole metres (last digit of x shown)
 ```
-         2    3    4    5    6
-         |    |    |    |    |
- -2.3     ##    kkkkkkkkklm##
- -2.1  ######################
- -1.9 b##.##.ddcccccccccee.##
- -1.7 b##.##.fdccccccccceg.##
- -1.5 b##.##...ccccccccc...##
- -1.3 b##.##...ccccccccc...##
- -1.1 b##.##...ccccccccc...##
- -0.9 b#####.aacccccccccaa.##
- -0.7 b##.##.aacccccccccaa.##
- -0.5  ##....aacccccccccaa.##
- -0.3  ##....aacccccccccaa.##
- -0.1  DD....aacccccccccaa.##
-  0.1  DD....aacccccccccaa.##
-  0.3  DD....aacccccccccaa.WW
-  0.5  DD....aacccccccccaa.WW
-  0.7  ##....aacccccccccaa.WW
-  0.9  ##....aaaiiiiiiiaaa.WW
-  1.1  ##.......iiiiiii....WW
-  1.3  ##..................WW
-  1.5  ##..................##
-  1.7  ##hh................##
-  1.9  ##hh................##
-  2.1  ##hh................##
-  2.3  ##hh................##
-  2.5  ##hh................##
-  2.7  ##hh..............jj##
-  2.9  ##hh..............jj##
-  3.1 ######WWWWWWWWWWWW#####
-  3.3 ######WWWWWWWWWWWW#####
-  3.5
+      1    2
+      |    |
+ -3.3        ##
+ -3.1 #########
+ -2.9 #########
+ -2.7 a##bbbb##
+ -2.5 a##....DD
+ -2.3  ##....DD
+ -2.1  ##....DD
+ -1.9  ##....DD
+ -1.7  ##....DD
+ -1.5  ##....##
+ -1.3  ########D
+ -1.1  ########D
+ -0.9  DD
+ -0.7  DD
 ```
-legend: a=brug(rug), b=hbench(bench), c=bbed(bed), d=bns1(nightstand), e=bns2(nightstand), f=blamp1(tableLamp), g=blamp2(tableLamp), h=bdresser(dresser), i=bbench(bench), j=bplant(plantPot), k=mbed(bed), l=mns1(nightstand), m=mlamp1(tableLamp)
-
-### Primary Suite (level main) — map x 12.01..16.14, z -6.55..-1.60; column ticks at whole metres (last digit of x shown)
-```
-      2    3    4    5    6
-      |    |    |    |    |
- -6.5
- -6.3  ########WWWWWWW####
- -6.1  ########WWWWWWW####
- -5.9  ##ll.....kkkkkkkk##
- -5.7  DDll.....kkkkkkkk##
- -5.5  DD...............##
- -5.3  DD...............##
- -5.1  DD.aaaaaaaaaaaaaa##
- -4.9  DD.aaaaaaaaaaaaaa##
- -4.7  DD.aaagggggggggaaWW
- -4.5  DD.aaagggggggggaaWW
- -4.3  DD.aaagggggggggaaWW
- -4.1  DD.aaagggggggggaaWW
- -3.9  ##.aaagggggggggaaWW
- -3.7  ##.aaagggggggggaaWW
- -3.5 ###.aaagggggggggaaWW
- -3.3 ###.aaagggggggggaaWW
- -3.1  DD.aaagggggggggaa##
- -2.9  DD....ggggggggg..##
- -2.7  DD....ggggggggg..##
- -2.5  DD....ggggggggghh##
- -2.3  ##....gggggggggih##
- -2.1 ####################
- -1.9  ##cecbbbbbbbbbfd ##
- -1.7  ##cccbbbbbbbbbdd ##
-```
-legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blamp1(tableLamp), f=blamp2(tableLamp), g=mbed(bed), h=mns1(nightstand), i=mlamp1(tableLamp), j=mlamp2(tableLamp), k=mdresser(dresser), l=mplant(plantPot)
+legend: a=living-plant(plantPot), b=closet-storage(wardrobe)
 
 ## Furniture now (world footprint corners and height)
-- gshelves shelving at (0.34, 0.00) rot 90 p {"len":1.4} → footprint (0.17, 0.70) (0.17, -0.70) (0.51, -0.70) (0.51, 0.70), height 2.24
-- krun kitchenRun at (3.83, -0.97) rot 90 p {"len":4.5,"sinkAt":1.2,"rangeAt":-0.8,"uppers":"cabinets"} → footprint (3.50, 1.28) (3.50, -3.22) (4.16, -3.22) (4.16, 1.28), height 2.30
-- kisl island at (5.35, -0.75) rot 90 p {"len":2.4,"seats":3} → footprint (4.81, 0.45) (4.81, -1.95) (5.87, -1.95) (5.87, 0.45), height 0.91
-- ks1 barStool at (6.27, -1.15) rot -90 → footprint (6.44, -1.32) (6.44, -0.98) (6.10, -0.98) (6.10, -1.32), height 0.65
-- ks2 barStool at (6.27, -0.75) rot -90 → footprint (6.44, -0.92) (6.44, -0.58) (6.10, -0.58) (6.10, -0.92), height 0.65
-- ks3 barStool at (6.27, -0.35) rot -90 → footprint (6.44, -0.52) (6.44, -0.18) (6.10, -0.18) (6.10, -0.52), height 0.65
-- kpend1 pendant at (5.35, -1.15) rot 0 y ceiling p {"style":"cone","drop":1.5} → footprint (5.15, -1.35) (5.55, -1.35) (5.55, -0.95) (5.15, -0.95), height 1.73
-- kpend2 pendant at (5.35, -0.35) rot 0 y ceiling p {"style":"cone","drop":1.5} → footprint (5.15, -0.55) (5.55, -0.55) (5.55, -0.15) (5.15, -0.15), height 1.73
-- dc1 diningChair at (5.66, 2.33) rot 180 → footprint (5.88, 2.61) (5.44, 2.61) (5.44, 2.12) (5.88, 2.12), height 0.78
-- dc2 diningChair at (5.66, 1.21) rot 0 → footprint (5.44, 0.93) (5.88, 0.93) (5.88, 1.42) (5.44, 1.42), height 0.78
-- dc3 diningChair at (4.96, 2.33) rot 180 → footprint (5.18, 2.61) (4.74, 2.61) (4.74, 2.12) (5.18, 2.12), height 0.78
-- dc4 diningChair at (4.96, 1.21) rot 0 → footprint (4.74, 0.93) (5.18, 0.93) (5.18, 1.42) (4.74, 1.42), height 0.78
-- dpend pendant at (5.31, 1.77) rot 0 y ceiling p {"style":"globe","drop":1.55,"dia":0.4} → footprint (5.11, 1.57) (5.51, 1.57) (5.51, 1.97) (5.11, 1.97), height 1.95
-- lrug rug at (8.00, 1.00) rot 90 p {"len":3,"wid":2.3} → footprint (6.85, 2.50) (6.85, -0.50) (9.15, -0.50) (9.15, 2.50), height 0.01
-- lsofa sofa at (7.23, 1.85) rot 180 p {"style":"track","len":2.25,"seats":2,"arm":"slope","fabricFinish":"linen"} → footprint (8.36, 2.34) (6.11, 2.34) (6.11, 1.36) (8.36, 1.36), height 0.84
-- lct coffeeTable at (8.13, 0.88) rot 90 p {"style":"plinth","shape":"round","material":"walnut","len":0.78,"wid":0.78} → footprint (7.74, 1.27) (7.74, 0.49) (8.52, 0.49) (8.52, 1.27), height 0.36
-- llounge model:lounge_chair at (7.55, -0.39) rot 12 → footprint (7.04, -0.74) (7.87, -0.92) (8.06, -0.04) (7.23, 0.14), height 0.88
-- lfire fireplace at (9.70, 1.00) rot -90 p {"len":2,"h":2.7} → footprint (9.89, 0.00) (9.89, 2.00) (9.30, 2.00) (9.30, 0.00), height 2.70
-- lart art at (9.86, 2.48) rot -90 y 1.58 p {"w":0.86,"h":0.81,"seed":5} → footprint (9.86, 2.06) (9.86, 2.90) (9.84, 2.90) (9.84, 2.06), height 0.81
-- flamp floorLamp at (6.56, 2.76) rot 0 → footprint (6.37, 2.57) (6.75, 2.57) (6.75, 2.95) (6.37, 2.95), height 1.60
-- lplant plantPot at (9.58, -0.47) rot -90 p {"h":1.6} → footprint (9.88, -0.74) (9.88, -0.27) (9.36, -0.27) (9.36, -0.74), height 1.36
-- dtable2 diningTable at (5.31, 1.77) rot 180 p {"len":1.4,"wid":0.9} → footprint (6.01, 2.22) (4.61, 2.22) (4.61, 1.32) (6.01, 1.32), height 0.75
-- hdesk desk at (10.72, 1.55) rot 180 → footprint (11.37, 2.39) (10.07, 2.39) (10.07, 1.25) (11.37, 1.25), height 1.13
-- hchair diningChair at (10.23, 2.75) rot 180 → footprint (10.45, 3.03) (10.01, 3.03) (10.01, 2.54) (10.45, 2.54), height 0.78
-- hbench bench at (11.49, -1.31) rot -90 → footprint (11.68, -1.95) (11.68, -0.68) (11.30, -0.68) (11.30, -1.95), height 0.45
-- hplant plantPot at (11.12, -2.96) rot 0 p {"h":1.4} → footprint (10.88, -3.23) (11.30, -3.23) (11.30, -2.74) (10.88, -2.74), height 1.20
-- bbed bed at (14.07, -0.31) rot 0 p {"size":"queen"} → footprint (13.19, -1.93) (14.95, -1.93) (14.95, 0.77) (13.19, 0.77), height 1.16
-- bns1 nightstand at (12.90, -1.73) rot 0 p {"w":0.45} → footprint (12.67, -1.94) (13.12, -1.94) (13.12, -1.53) (12.67, -1.53), height 0.52
-- bns2 nightstand at (15.20, -1.73) rot 0 p {"w":0.45} → footprint (14.97, -1.94) (15.42, -1.94) (15.42, -1.53) (14.97, -1.53), height 0.52
-- blamp1 tableLamp at (12.90, -1.77) rot 0 y 0.97 → footprint (12.79, -1.88) (13.00, -1.88) (13.00, -1.67) (12.79, -1.67), height 0.55
-- blamp2 tableLamp at (15.20, -1.77) rot 0 y 0.97 → footprint (15.09, -1.88) (15.30, -1.88) (15.30, -1.67) (15.09, -1.67), height 0.55
-- bdresser dresser at (12.06, 2.26) rot 90 → footprint (11.82, 3.01) (11.82, 1.51) (12.30, 1.51) (12.30, 3.01), height 0.78
-- brug rug at (14.07, -0.03) rot 0 p {"len":2.65,"wid":2} → footprint (12.74, -1.03) (15.40, -1.03) (15.40, 0.97) (12.74, 0.97), height 0.01
-- bbench bench at (14.07, 0.99) rot 0 → footprint (13.44, 0.79) (14.70, 0.79) (14.70, 1.18) (13.44, 1.18), height 0.45
-- bart art at (14.07, -1.93) rot 0 y 1.81 p {"w":1.4,"h":0.7,"seed":3} → footprint (13.62, -1.94) (14.52, -1.94) (14.52, -1.91) (13.62, -1.91), height 0.70
-- bplant plantPot at (15.32, 2.75) rot 180 p {"h":1.5} → footprint (15.57, 3.04) (15.12, 3.04) (15.12, 2.53) (15.57, 2.53), height 1.28
-- mbed bed at (14.30, -3.69) rot 180 p {"size":"queen"} → footprint (15.17, -2.07) (13.42, -2.07) (13.42, -4.77) (15.17, -4.77), height 1.16
-- mns1 nightstand at (15.41, -2.26) rot 180 p {"w":0.36} → footprint (15.59, -2.06) (15.22, -2.06) (15.22, -2.47) (15.59, -2.47), height 0.52
-- mlamp1 tableLamp at (15.41, -2.26) rot 0 y 0.97 → footprint (15.30, -2.37) (15.51, -2.37) (15.51, -2.16) (15.30, -2.16), height 0.55
-- mlamp2 tableLamp at (14.80, -5.74) rot 0 y 1.23 → footprint (14.69, -5.85) (14.90, -5.85) (14.90, -5.64) (14.69, -5.64), height 0.55
-- mdresser dresser at (14.80, -5.74) rot 0 → footprint (14.05, -5.98) (15.55, -5.98) (15.55, -5.50) (14.05, -5.50), height 0.78
-- mrug rug at (14.20, -4.04) rot 180 p {"len":2.65,"wid":2.15} → footprint (15.52, -2.97) (12.87, -2.97) (12.87, -5.12) (15.52, -5.12), height 0.01
-- mart art at (14.30, -2.06) rot 180 y 1.81 p {"w":1.5,"h":0.7,"seed":8} → footprint (14.75, -2.06) (13.84, -2.06) (13.84, -2.09) (14.75, -2.09), height 0.70
-- bvan vanity at (8.50, -2.78) rot 90 p {"len":0.9,"depth":0.45,"sinks":1} → footprint (8.26, -2.33) (8.26, -3.23) (8.72, -3.23) (8.72, -2.33), height 1.64
-- btoilet toilet at (9.54, -1.98) rot -90 → footprint (9.89, -2.17) (9.89, -1.79) (9.23, -1.79) (9.23, -2.17), height 0.75
-- bshower shower at (9.07, -1.32) rot 180 p {"w":1.6,"d":0.9} → footprint (9.88, -0.88) (8.27, -0.88) (8.27, -1.78) (9.88, -1.78), height 2.13
-- dsofa outdoorSofa at (9.00, -6.15) rot 0 p {"len":2.1} → footprint (7.95, -6.58) (10.05, -6.58) (10.05, -5.72) (7.95, -5.72), height 0.88
-- dchair1 outdoorChair at (8.30, -5.05) rot 90 → footprint (7.87, -4.62) (7.87, -5.48) (8.73, -5.48) (8.73, -4.62), height 0.88
-- dchair2 outdoorChair at (10.45, -5.05) rot -90 → footprint (10.88, -5.48) (10.88, -4.62) (10.02, -4.62) (10.02, -5.48), height 0.88
-- durn planterUrn at (6.85, -6.35) rot 0 p {"h":0.8,"seed":4} → footprint (6.24, -6.96) (7.49, -6.96) (7.49, -5.72) (6.24, -5.72), height 1.75
-- dpot plantPot at (11.50, -6.40) rot 0 p {"h":1.1} → footprint (11.28, -6.64) (11.65, -6.64) (11.65, -6.20) (11.28, -6.20), height 0.95
-- dlow lowPlanter at (6.40, -4.30) rot 0 → footprint (6.10, -4.60) (6.70, -4.60) (6.70, -4.00) (6.10, -4.00), height 0.57
-- furn1 planterUrn at (7.70, 4.00) rot 0 p {"h":0.75,"seed":2} → footprint (7.03, 3.34) (8.30, 3.34) (8.30, 4.68) (7.03, 4.68), height 1.72
-- fpot1 plantPot at (10.15, 4.00) rot 0 p {"h":1.2} → footprint (9.92, 3.75) (10.31, 3.75) (10.31, 4.21) (9.92, 4.21), height 1.03
-- fac model:aircon at (-1.05, -0.90) rot 90 → footprint (-1.27, -0.02) (-1.27, -1.81) (-0.89, -1.81) (-0.89, -0.02), height 0.92
-- mplant plantPot at (12.80, -5.75) rot 0 p {"h":1.1} → footprint (12.58, -5.98) (12.95, -5.98) (12.95, -5.54) (12.58, -5.54), height 0.95
+- shelves shelving at (0.31, -1.23) rot 90 p {"woodFinish":"light-oak","procedural":false,"len":1.48,"d":0.34,"h":1.72} → footprint (0.13, -0.48) (0.13, -1.97) (0.48, -1.97) (0.48, -0.48), height 1.96
+- garage-bench bench at (0.68, -2.70) rot 0 p {"len":1.08,"d":0.36} → footprint (0.15, -2.87) (1.20, -2.87) (1.20, -2.53) (0.15, -2.53), height 0.45
+- kitchen-run kitchenRun at (3.91, 0.67) rot 90 p {"len":3.74,"sinkAt":-1.29,"rangeAt":0.09,"uppers":"shelves"} → footprint (3.59, 2.54) (3.59, -1.20) (4.25, -1.20) (4.25, 2.54), height 2.30
+- peninsula island at (5.79, 0.86) rot 90 p {"len":4.05,"depth":0.66,"seats":3} → footprint (5.45, 2.89) (5.45, -1.17) (6.12, -1.17) (6.12, 2.89), height 0.91
+- stool-0 barStool at (6.34, -0.33) rot -90 p {"dia":0.36} → footprint (6.52, -0.51) (6.52, -0.15) (6.16, -0.15) (6.16, -0.51), height 0.65
+- stool-1 barStool at (6.34, 0.38) rot -90 p {"dia":0.36} → footprint (6.52, 0.20) (6.52, 0.56) (6.16, 0.56) (6.16, 0.20), height 0.65
+- stool-2 barStool at (6.34, 1.09) rot -90 p {"dia":0.36} → footprint (6.52, 0.91) (6.52, 1.27) (6.16, 1.27) (6.16, 0.91), height 0.65
+- peninsula-pendant-1 pendant at (5.79, -0.18) rot 0 y ceiling p {"style":"cone","dia":0.33} → footprint (5.62, -0.35) (5.96, -0.35) (5.96, -0.01) (5.62, -0.01), height 1.10
+- peninsula-pendant-2 pendant at (5.79, 1.45) rot 0 y ceiling p {"style":"cone","dia":0.33} → footprint (5.62, 1.28) (5.96, 1.28) (5.96, 1.62) (5.62, 1.62), height 1.10
+- fireplace fireplace at (9.36, -2.63) rot 0 p {"len":1.66,"h":1.07} → footprint (8.53, -2.81) (10.19, -2.81) (10.19, -2.23) (8.53, -2.23), height 1.07
+- sofa sofa at (9.36, 1.43) rot 180 p {"style":"track","len":2.38,"seats":2,"arm":"slope"} → footprint (10.55, 1.92) (8.17, 1.92) (8.17, 0.94) (10.55, 0.94), height 0.84
+- coffee coffeeTable at (9.36, 0.15) rot 180 p {"shape":"oval","material":"stone","len":1.08,"wid":0.58,"staging":2} → footprint (9.90, 0.44) (8.82, 0.44) (8.82, -0.14) (9.90, -0.14), height 0.36
+- lounge armchair at (8.27, -0.94) rot 45 p {"len":0.72,"depth":0.76} → footprint (7.71, -0.99) (8.22, -1.50) (8.79, -0.93) (8.28, -0.42), height 0.84
+- living-lamp floorLamp at (7.84, 0.88) rot 0 p {"boundShade":true,"h":1.48} → footprint (7.64, 0.68) (8.03, 0.68) (8.03, 1.07) (7.64, 1.07), height 1.48
+- dining-table diningTable at (7.34, -1.87) rot 0 p {"len":1.34,"wid":0.75,"legs":"trestle","procedural":true} → footprint (6.66, -2.25) (8.01, -2.25) (8.01, -1.50) (6.66, -1.50), height 0.75
+- dining-chair-0 diningChair at (8.12, -1.87) rot -90 p {"style":"rail","fabric":"main","procedural":true} → footprint (8.40, -2.10) (8.40, -1.65) (7.91, -1.65) (7.91, -2.10), height 0.78
+- dining-chair-1 diningChair at (6.56, -1.87) rot 90 p {"style":"rail","fabric":"main","procedural":true} → footprint (6.27, -1.65) (6.27, -2.10) (6.76, -2.10) (6.76, -1.65), height 0.78
+- dining-chair-2 diningChair at (7.34, -2.36) rot 0 p {"style":"rail","fabric":"main","procedural":true} → footprint (7.11, -2.64) (7.56, -2.64) (7.56, -2.15) (7.11, -2.15), height 0.78
+- dining-chair-3 diningChair at (7.34, -1.39) rot 180 p {"style":"rail","fabric":"main","procedural":true} → footprint (7.56, -1.11) (7.11, -1.11) (7.11, -1.60) (7.56, -1.60), height 0.78
+- dining-pendant pendant at (7.34, -1.87) rot 0 y ceiling p {"style":"cone","dia":0.38,"table":"dining-table"} → footprint (7.15, -2.06) (7.52, -2.06) (7.52, -1.69) (7.15, -1.69), height 1.12
+- living-rug rug at (9.36, 0.28) rot 180 p {"pattern":"border","len":2.8,"wid":1.9} → footprint (10.76, 1.23) (7.96, 1.23) (7.96, -0.67) (10.76, -0.67), height 0.01
+- living-art art at (7.43, -2.86) rot 0 y 1.49 p {"print":65925,"frame":"oak","w":1.55,"h":0.93} → footprint (6.87, -2.87) (7.99, -2.87) (7.99, -2.84) (6.87, -2.84), height 0.93
+- living-plant plantPot at (10.99, -2.66) rot 0 p {"h":1.23,"seed":65925,"procedural":true} → footprint (10.77, -2.87) (11.26, -2.87) (11.26, -2.42) (10.77, -2.42), height 1.07
+- dining-vessel vase at (7.34, -1.87) rot 0 y 1.20 p {"h":0.19,"branches":3} → footprint (7.23, -1.98) (7.44, -1.98) (7.44, -1.81) (7.23, -1.81), height 0.34
+- hall-art art at (12.07, -1.07) rot 0 y 1.63 p {"print":64729,"frame":"oak","w":0.52,"h":0.64} → footprint (11.81, -1.07) (12.32, -1.07) (12.32, -1.05) (11.81, -1.05), height 0.64
+- hall-runner rug at (12.59, -0.25) rot 0 p {"pattern":"border","len":1.72,"wid":0.66} → footprint (11.73, -0.58) (13.45, -0.58) (13.45, 0.08) (11.73, 0.08), height 0.01
+- shower shower at (14.73, -1.57) rot 0 p {"w":1.19,"d":0.6} → footprint (14.13, -1.87) (15.33, -1.87) (15.33, -1.26) (14.13, -1.26), height 2.13
+- toilet toilet at (15.08, -0.53) rot -90 p {} → footprint (15.43, -0.72) (15.43, -0.34) (14.77, -0.34) (14.77, -0.72), height 0.75
+- vanity vanity at (15.22, 0.36) rot -90 p {"len":0.6,"depth":0.37,"sinks":1} → footprint (15.42, -0.01) (15.42, 0.73) (15.03, 0.73) (15.03, -0.01), height 1.64
+- bath-mat rug at (14.53, -0.81) rot 0 p {"pattern":"border","len":0.6,"wid":0.4} → footprint (14.23, -1.01) (14.83, -1.01) (14.83, -0.61) (14.23, -0.61), height 0.01
+- guest-bed bed at (13.99, 1.99) rot -90 p {"size":"twin","style":"upholstered","channels":3,"headH":0.91} → footprint (15.44, 1.42) (15.44, 2.56) (12.97, 2.56) (12.97, 1.42), height 1.16
+- guest-nightstand nightstand at (15.24, 1.15) rot -90 p {"woodFinish":"light-oak","procedural":false,"w":0.32} → footprint (15.44, 0.99) (15.44, 1.31) (15.03, 1.31) (15.03, 0.99), height 0.52
+- guest-lamp tableLamp at (15.24, 1.15) rot 0 y 0.97 p {"h":0.5} → footprint (15.13, 1.05) (15.34, 1.05) (15.34, 1.25) (15.13, 1.25), height 0.50
+- guest-dresser dresser at (11.63, 2.55) rot 90 p {"woodFinish":"light-oak","procedural":false,"len":0.78,"d":0.32} → footprint (11.47, 2.93) (11.47, 2.16) (11.79, 2.16) (11.79, 2.93), height 0.78
+- guest-rug rug at (13.85, 1.99) rot -90 p {"pattern":"border","len":1.95,"wid":1.55} → footprint (14.62, 1.01) (14.62, 2.97) (13.07, 2.97) (13.07, 1.01), height 0.01
+- guest-art art at (15.44, 1.99) rot -90 y 1.81 p {"print":64818,"frame":"oak","w":0.82,"h":0.6} → footprint (15.44, 1.58) (15.44, 2.40) (15.41, 2.40) (15.41, 1.58), height 0.53
+- primary-bed bed at (14.67, -4.73) rot 0 p {"style":"wood","headH":0.71,"size":"full","procedural":true,"platform":0.22,"lowProfile":true} → footprint (13.90, -5.84) (15.43, -5.84) (15.43, -3.71) (13.90, -3.71), height 0.71
+- primary-nightstand nightstand at (13.66, -5.69) rot 0 p {"woodFinish":"light-oak","procedural":false,"w":0.34,"d":0.29,"h":0.49} → footprint (13.49, -5.83) (13.83, -5.83) (13.83, -5.55) (13.49, -5.55), height 0.49
+- primary-lamp tableLamp at (13.66, -5.69) rot 0 y 0.94 p {"h":0.5} → footprint (13.56, -5.79) (13.76, -5.79) (13.76, -5.59) (13.56, -5.59), height 0.50
+- primary-dresser dresser at (14.88, -2.23) rot 180 p {"woodFinish":"light-oak","procedural":false,"len":1.06,"d":0.36} → footprint (15.41, -2.05) (14.35, -2.05) (14.35, -2.41) (15.41, -2.41), height 0.78
+- primary-rug rug at (14.32, -4.18) rot 0 p {"pattern":"border","len":2.25,"wid":1.9} → footprint (13.19, -5.13) (15.44, -5.13) (15.44, -3.23) (13.19, -3.23), height 0.01
+- primary-dresser-vase vase at (15.09, -2.23) rot 0 y 1.23 p {"h":0.19,"branches":3} → footprint (14.99, -2.34) (15.20, -2.34) (15.20, -2.17) (14.99, -2.17), height 0.34
+- primary-art art at (15.44, -3.94) rot -90 y 1.57 p {"print":65937,"frame":"oak","w":1.38,"h":0.77} → footprint (15.44, -4.42) (15.44, -3.46) (15.41, -3.46) (15.41, -4.42), height 0.77
+- closet-storage wardrobe at (11.95, -2.74) rot 0 p {"len":0.91,"d":0.245,"h":2.08} → footprint (11.49, -2.86) (12.41, -2.86) (12.41, -2.61) (11.49, -2.61), height 2.08
+- deck-sofa outdoorSofa at (8.27, -6.03) rot 0 p {"len":2.02,"depth":0.77} → footprint (7.26, -6.41) (9.28, -6.41) (9.28, -5.65) (7.26, -5.65), height 0.88
+- deck-chair outdoorChair at (7.03, -4.72) rot 110 p {} → footprint (6.77, -4.17) (6.48, -4.98) (7.29, -5.27) (7.58, -4.46), height 0.88
+- deck-coffee outdoorCoffeeTable at (8.26, -4.92) rot 0 p {"w":0.93,"d":0.52} → footprint (7.82, -5.16) (8.70, -5.16) (8.70, -4.68) (7.82, -4.68), height 0.72
+- deck-chair-east outdoorChair at (9.82, -5.36) rot -90 p {"len":0.71,"depth":0.73} → footprint (10.19, -5.71) (10.19, -5.01) (9.45, -5.01) (9.45, -5.71), height 0.88
+- garden-table outdoorCoffeeTable at (3.96, -6.11) rot 0 p {"w":0.57,"d":0.56} → footprint (3.69, -6.37) (4.23, -6.37) (4.23, -5.85) (3.69, -5.85), height 0.72
+- deck-lantern planterUrn at (6.36, -6.06) rot 0 p {"h":0.54,"seed":4} → footprint (5.75, -6.67) (7.00, -6.67) (7.00, -5.43) (5.75, -5.43), height 1.50
+- deck-planter lowPlanter at (10.69, -3.47) rot 0 → footprint (10.39, -3.77) (10.99, -3.77) (10.99, -3.17) (10.39, -3.17), height 0.57
+- entry-urn planterUrn at (11.87, 4.19) rot 0 p {"h":0.67,"seed":12} → footprint (11.35, 3.64) (12.50, 3.64) (12.50, 4.81) (11.35, 4.81), height 1.64
+- garden-bench outdoorSofa at (4.83, -6.08) rot 90 p {"len":1.48,"depth":0.68} → footprint (4.49, -5.34) (4.49, -6.82) (5.17, -6.82) (5.17, -5.34), height 0.88
+- heat-pump model:aircon at (-0.98, -1.84) rot 90 p {} → footprint (-1.20, -0.96) (-1.20, -2.75) (-0.82, -2.75) (-0.82, -0.96), height 0.92
 
 ## Lint violations now (0)
