@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ReactNode } from 'react'
 import { useIsPresent } from 'motion/react'
 import type { Engine } from '../engine/Engine'
-import { assetUrl, INTERIOR_PALETTES } from '../engine/materials'
+import { INTERIOR_PALETTES, textureSetImage } from '../engine/materials'
 import type { CladdingZone, FloorZone, FurnitureItem, HomeSpec, OpeningSpec, RoomKind, V2 } from '../model/spec'
 import { ITEM_FINISHES, itemFinishKinds } from '../furniture/catalog'
 import type { CatalogEntry } from '../furniture/catalog'
@@ -36,6 +36,27 @@ const ROOM_KINDS: RoomKind[] = ['living', 'kitchen', 'dining', 'bed', 'bath', 'h
 const OPENING_KINDS: OpeningSpec['kind'][] = ['window', 'slider', 'door', 'pivot', 'garage', 'opening']
 const ROOF_DIR_LABEL: Record<string, string> = { n: 'back', s: 'front', e: 'right', w: 'left', ns: 'ridge front–back', ew: 'ridge side–side' }
 const NO_FURNITURE: FurnitureItem[] = []
+
+function FinishSwatch({ color, texture }: { color: string; texture: string | null }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const swatch = ref.current
+    if (!swatch || !texture) return
+    let active = true
+    let url: string | undefined
+    void textureSetImage(texture, 'color').then((blob) => {
+      if (!active) return
+      url = URL.createObjectURL(blob)
+      swatch.style.backgroundImage = `url("${url}")`
+    }).catch(() => {})
+    return () => {
+      active = false
+      swatch.style.backgroundImage = ''
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [texture])
+  return <i ref={ref} style={{ backgroundColor: color }} />
+}
 
 export function EditorPanel({ engine, home, showModel, onToggleView, onClose, onToast, onSaveHome }: {
   engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => boolean
@@ -523,7 +544,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
                 {Object.entries(ITEM_FINISHES[kind]).map(([key, option]) => {
                   const tex = kind === 'fabric' ? 'fabric_weave' : kind === 'wood' ? INTERIOR_PALETTES[key].cabinet : null
                   return <button key={key} aria-pressed={f.p?.[`${kind}Finish`] === key} onClick={() => apply(updateFurniture(spec, f.id, { p: { [`${kind}Finish`]: key } }))}>
-                    <i style={{ backgroundColor: option.color, backgroundImage: tex ? `url("${assetUrl(`tex/${tex}/color.webp`)}")` : undefined }} />{option.label}
+                    <FinishSwatch color={option.color} texture={tex} />{option.label}
                   </button>
                 })}
               </div>

@@ -6,6 +6,7 @@ All third-party assets in Cuby Live are CC0 (public domain) unless noted. Attrib
 
 Poly Haven scans, all CC0 1.0. Rebuild the 1024 px color, OpenGL normal and packed AO/roughness/metal WebPs
 with `node fetch.mjs tex cedar_siding board_siding stucco_exterior stone_veneer board_concrete`.
+The WebPs are written to one `tex/<key>.bin` file per set.
 
 | Key (public/assets/tex) | Source | Adaptation |
 |---|---|---|
@@ -41,7 +42,7 @@ reuse the corresponding authored scans above.
 
 ## Coastal Southern California planting (Palisades palette)
 
-| Key (public/assets/models) | Source | Licence | What is used | Packed size (json + webp) |
+| Key (public/assets/models) | Source | Licence | What is used | Original payload estimate |
 |---|---|---|---|---|
 | `olive`, `olive_lo` | Poly Haven "Island Tree 01", https://polyhaven.com/a/island_tree_01 (api: https://api.polyhaven.com/files/island_tree_01) | CC0 1.0 | trunk + branch meshes (simplified) and bark textures only; the canopy is regenerated (see below) | ~0.55 MB / ~0.45 MB |
 | `oak`, `oak_lo` | Poly Haven "Island Tree 02", https://polyhaven.com/a/island_tree_02 | CC0 1.0 | trunk + branch meshes and bark textures only | ~0.45 MB / ~0.4 MB |
@@ -49,7 +50,7 @@ reuse the corresponding authored scans above.
 
 Pipeline (all in this directory): `dl_trees.mjs` (cache the Poly Haven glTF) -> `foliage.mjs` (reduce trunk/branches) -> `canopy.mjs`
 (drops the ~1M-triangle leaf cards and grows ~2-3k alpha-tested twig cards where the original leaves were) -> `slim.mjs` (drop normal/ORM maps,
-512 px webp, meshopt) -> `pack.mjs` (models/<key>.json + <key>_N.webp). The twig-card textures come from `gen_leaf.py`.
+512 px webp, meshopt) -> `pack.mjs` (glTF JSON with inline WebPs). The twig-card textures come from `gen_leaf.py`.
 
 Own work, released CC0:
 - `gen_leaf.py` leaf-twig card textures (olive / oak / jacaranda), baked into the tree models above.
@@ -61,8 +62,9 @@ Sources considered and not used: Quaternius / Kenney / ambientCG offered no phot
 ## Modern California home furniture
 
 Poly Haven (all CC0 1.0). Pipeline: `fetch.mjs` (MODELS `f_*` entries -> cache glTF, dedup/flatten/weld,
-meshopt simplify, 1024/512 px webp, meshopt) -> `.furn-src` -> `pack.mjs` -> `.furn-out/models/f_<type>.json` + `<key>_N.webp`
--> `live/public/assets/models/`. Size = json + referenced webps.
+meshopt simplify, 1024/512 px webp, meshopt) -> `.furn-src` -> `pack.mjs` -> `.furn-out/models/f_<type>.json`
+-> `live/public/assets/models/`. Run `node assets-pipeline/lods.mjs live/public/assets/models` after replacing models to rebuild the LODs.
+The size estimates below are for the original geometry and WebP payloads.
 
 | Key | Source | Licence | Tris | Front | Packed size |
 |---|---|---|---|---|---|
@@ -139,7 +141,7 @@ The Art Institute of Chicago supplies the images under CC0. Each API record has 
 The terrain materials and scans below are CC0 1.0. New maps are generated with
 `fetch.mjs tex coastal_turf coastal_dry coastal_rock` and are at most 1024 px.
 The rock scans use `fetch.mjs models coastal_boulder coastal_outcrop` and
-`pack.mjs` for the same-origin glTF JSON and WebP files.
+`pack.mjs` for the same-origin glTF JSON with embedded WebP images.
 
 | Key | Source | Use |
 |---|---|---|

@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Finishes, FrameColor } from '../model/spec'
 
 // ---------------------------------------------------------------------------------------------
-// Texture sets live in public/assets/tex/<key>/{color,normal,arm}.webp (arm = AO, roughness, metal)
+// Texture sets store color, normal, and ARM (AO, roughness, metal) in tex/<key>.bin.
 // Builder geometry carries UVs in METRES, so every texture gets repeat = 1 / tileSize(m).
 // ---------------------------------------------------------------------------------------------
 
@@ -31,6 +31,50 @@ export function setAssetBase(base: string): void { assetBase = base }
 export function assetUrl(rel: string): string { return assetBase + rel }
 
 const images = new THREE.ImageLoader()
+const channels = ['color', 'normal', 'arm'] as const
+type TextureChannel = typeof channels[number]
+const texturePacks = new Map<string, Promise<Map<TextureChannel, Blob>>>()
+
+/** Read one original WebP from a material pack. Concurrent channels share the same download. */
+export async function textureSetImage(key: string, channel: TextureChannel, base = assetBase): Promise<Blob> {
+  const url = base + `tex/${key}.bin`
+  let pack = texturePacks.get(url)
+  if (!pack) {
+    pack = fetch(url).then((response) => {
+      if (!response.ok) throw new Error(`Texture pack ${url} returned ${response.status}`)
+      return response.arrayBuffer()
+    }).then((buffer) => {
+      // Three little-endian lengths, followed by the original WebP bytes in channel order.
+      const header = new DataView(buffer)
+      let offset = channels.length * 4
+      const entries = new Map<TextureChannel, Blob>()
+      for (const [index, channel] of channels.entries()) {
+        const length = header.getUint32(index * 4, true)
+        if (length) entries.set(channel, new Blob([new Uint8Array(buffer, offset, length)], { type: 'image/webp' }))
+        offset += length
+      }
+      if (offset !== buffer.byteLength) throw new Error(`Invalid texture pack ${url}`)
+      return entries
+    }).catch((error) => { texturePacks.delete(url); throw error })
+    texturePacks.set(url, pack)
+  }
+  const image = (await pack).get(channel)
+  if (!image) throw new Error(`Missing ${channel} in ${url}`)
+  return image
+}
+
+async function loadTextureImage(path: string, url: string): Promise<HTMLImageElement> {
+  const channel = /^tex\/([\w-]+)\/(color|normal|arm)\.webp$/.exec(path)
+  if (!channel) return images.loadAsync(url)
+  const blob = await textureSetImage(channel[1], channel[2] as TextureChannel, url.slice(0, -path.length))
+  const src = URL.createObjectURL(blob)
+  try {
+    return await images.loadAsync(src)
+  } finally {
+    URL.revokeObjectURL(src)
+  }
+}
+
 const textureFiles = new WeakMap<THREE.Texture, TextureFile>()
 const files = new Map<string, TextureFile>()
 const materialDependencies = new WeakMap<THREE.Material, THREE.Texture[]>()
@@ -92,10 +136,12 @@ class TextureFile {
     }
   }
 
-  load(): Promise<void> {
+  load(encoded?: string): Promise<void> {
     if (!this.full) {
       loading++
-      this.full = images.loadAsync(this.url).then((image) => this.publish(image)).catch(() => {
+      const fromFile = () => loadTextureImage(this.path, this.url)
+      const image = encoded ? images.loadAsync('data:image/webp;base64,' + encoded).catch(fromFile) : fromFile()
+      this.full = image.then((image) => this.publish(image)).catch(() => {
         this.full = null
       }).finally(() => { loading-- })
     }
@@ -103,11 +149,13 @@ class TextureFile {
   }
 }
 
+type TexturePreviews = Record<string, string | { full: string }>
+
 /** Each scene requests only files referenced by its meshes. Texture objects and full images survive home switches. */
 export class SceneTextures {
   private readonly initial = new Map<TextureFile, Promise<void>>()
   private readonly upgrades = new Set<TextureFile>()
-  private readonly previews: Promise<Record<string, string>>
+  private readonly previews: Promise<TexturePreviews>
   private opening = true
 
   constructor(home: string, signal: AbortSignal) {
@@ -143,8 +191,8 @@ export class SceneTextures {
     if (!work) {
       work = this.previews.then(async (previews) => {
         const preview = previews[file.path]
-        if (preview && await file.preview(preview)) this.upgrades.add(file)
-        else await file.load()
+        if (typeof preview === 'string' && await file.preview(preview)) this.upgrades.add(file)
+        else await file.load(typeof preview === 'object' ? preview.full : undefined)
       })
       this.initial.set(file, work)
     }

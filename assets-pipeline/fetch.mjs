@@ -10,6 +10,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, weld, simplify, textureCompress, resample, flatten, meshopt, compactPrimitive, getBounds } from '@gltf-transform/functions'
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer'
+import { writeTexturePack } from './texture-packing.mjs'
 
 const OUT = process.env.ASSET_OUTPUT_DIR ?? join(dirname(new URL(import.meta.url).pathname), '../live/public/assets')
 const CACHE = join(dirname(new URL(import.meta.url).pathname), '.cache')
@@ -125,19 +126,20 @@ async function buildArm({ arm, rough, ao, metal }, size) {
 async function doTexture(key) {
   const [src, id, size, opts = {}] = TEXTURES[key]
   const maps = src === 'ph' ? await phTextureMaps(id) : await acgTextureMaps(id)
-  const dir = join(OUT, 'tex', key)
+  const dir = join(OUT, 'tex')
   await mkdir(dir, { recursive: true })
   const color = sharp(await load(maps.color)).resize(size, size)
   if (opts.color) color.modulate(opts.color)
-  await writeFile(join(dir, 'color.webp'), await color.webp({ quality: 86 }).toBuffer())
+  const packed = { color: await color.webp({ quality: 86 }).toBuffer() }
   if (!opts.colorOnly) {
     if (maps.normal) {
       const normal = sharp(await load(maps.normal)).resize(size, size)
       const mapped = opts.cedarGaps ? await cedarGapNormal(normal, size) : normal
-      await writeFile(join(dir, 'normal.webp'), await mapped.webp({ quality: 92 }).toBuffer())
+      packed.normal = await mapped.webp({ quality: 92 }).toBuffer()
     }
-    if (opts.arm !== false) await writeFile(join(dir, 'arm.webp'), await buildArm(maps, size))
+    if (opts.arm !== false) packed.arm = await buildArm(maps, size)
   }
+  await writeTexturePack(join(dir, `${key}.bin`), packed)
   console.log('tex', key, id)
 }
 
