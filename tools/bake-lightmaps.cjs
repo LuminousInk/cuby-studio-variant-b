@@ -1,60 +1,80 @@
-// xvfb-run -a node tools/bake-lightmaps.cjs [home ...] [--samples 24] [--density 9] [--cpu|--gpu]
+// BAKE_PYTHON=/tmp/cuby-cycles/bin/python node tools/bake-lightmaps.cjs [home ...]
 const { chromium } = require('playwright')
 const { deflateRawSync } = require('node:zlib')
-const { mkdir, writeFile, rename, rm } = require('node:fs/promises')
+const { mkdir, readFile, readdir, writeFile, rename, rm } = require('node:fs/promises')
 const { join, resolve } = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { existsSync, realpathSync } = require('node:fs')
 const { randomUUID } = require('node:crypto')
+const { parseArgs } = require('node:util')
+const { spawn } = require('node:child_process')
 
 const root = resolve(__dirname, '../live')
 const publicDir = join(root, 'public/assets/lightmaps')
-const args = process.argv.slice(2)
-const homes = []
-const options = { samples: 24, density: 9, cpu: !existsSync('/dev/dri/renderD128') }
-for (let i = 0; i < args.length; i++) {
-  const arg = args[i]
-  if (arg === '--samples' || arg === '--density') {
-    const value = Number(args[++i])
-    if (!Number.isInteger(value) || value < 1) throw new Error(`Invalid ${arg}`)
-    options[arg.slice(2)] = value
-  } else if (arg === '--cpu' || arg === '--gpu') options.cpu = arg === '--cpu'
-  else if (/^[\w-]+$/.test(arg)) homes.push(arg)
-  else throw new Error(`Unknown argument ${arg}`)
-}
+const { values, positionals: homes } = parseArgs({
+  allowPositionals: true,
+  options: {
+    cache: { type: 'string', default: '/tmp/cuby-lightmaps' },
+    density: { type: 'string', default: '10' },
+    threads: { type: 'string', default: '4' },
+    'export-only': { type: 'boolean' },
+    'from-cache': { type: 'boolean' },
+    'publish-cache': { type: 'boolean' },
+  },
+})
+const cache = resolve(values.cache)
+const python = process.env.BAKE_PYTHON ?? '/tmp/cuby-cycles/bin/python'
+const density = Number(values.density)
+const threads = Number(values.threads)
+if (![density, threads].every((v) => Number.isInteger(v) && v > 0)) throw new Error('Invalid density or thread count')
+if (!homes.every((name) => /^[\w-]+$/.test(name))) throw new Error('Invalid home ID')
 
-async function main() {
+async function exportScenes() {
   const { createServer } = await import(pathToFileURL(join(root, 'node_modules/vite/dist/node/index.js')))
   const atlasPath = join(root, 'node_modules/xatlasjs/dist/node')
   const { Api } = await import(pathToFileURL(join(atlasPath, 'api.mjs')))
   const atlas = await new Promise((ready) => {
     const instance = new (Api(require(join(atlasPath, 'xatlas.js'))))(() => ready(instance))
   })
-  const tracerSource = realpathSync(join(root, 'node_modules/three-gpu-pathtracer/src'))
   const server = await createServer({
     root,
-    resolve: { alias: { '@bake-tracer': tracerSource } },
-    server: { host: '127.0.0.1', port: 0, watch: null, hmr: false, fs: { allow: [resolve(root, '..'), tracerSource] } },
+    cacheDir: join(cache, 'vite'),
+    plugins: [{
+      name: 'resolve-bake-dependencies',
+      enforce: 'pre',
+      resolveId(id, importer) {
+        if (importer?.endsWith('/bake-lightmaps.browser.js') && /^three(?:\/|$)/.test(id)) {
+          return this.resolve(id, join(root, 'index.html'), { skipSelf: true })
+        }
+      },
+    }],
+    server: { host: '127.0.0.1', port: 0, watch: null, hmr: false, fs: { allow: [resolve(root, '..')] } },
   })
   let browser
   try {
     await server.listen()
     const { port } = server.httpServer.address()
-    const chromiumArgs = ['--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--enable-unsafe-swiftshader']
-    chromiumArgs.push(options.cpu ? '--use-angle=swiftshader' : '--use-angle=gl')
-    browser = await chromium.launch({ headless: false, args: chromiumArgs })
+    browser = await chromium.launch({
+      channel: 'chromium',
+      args: ['--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+    })
     const page = await browser.newPage()
+    const exported = []
     page.on('console', (message) => console.log(message.text()))
     page.on('pageerror', (error) => console.error(error))
-    await page.exposeFunction('unwrapLightmap', (meshes, density) => unwrap(atlas, meshes, density))
-    await page.exposeFunction('writeLightmaps', writeHome)
+    await page.exposeFunction('unwrapLightmap', (meshes, rate) => unwrap(atlas, meshes, rate))
+    await page.exposeFunction('writeBakeInput', (home, file, base64) => writeInput(home, file, Buffer.from(base64, 'base64')))
+    await page.exposeFunction('writeBakeLayout', async (home, manifest, rows, presets) => {
+      await writeLayout(home, manifest, rows, presets)
+      exported.push(home)
+    })
     await page.route('**/__lightmap_bake__', (route) => route.fulfill({
       contentType: 'text/html',
       body: '<!doctype html><script type="module" src="/@fs' + join(__dirname, 'bake-lightmaps.browser.js') + '"></script>',
     }))
     await page.goto(`http://127.0.0.1:${port}/__lightmap_bake__`)
-    await page.waitForFunction(() => typeof window.bakeLightmaps === 'function', null, { timeout: 60_000 })
-    await page.evaluate(({ homes, options }) => window.bakeLightmaps(homes, options), { homes, options })
+    await page.waitForFunction(() => typeof window.exportLightmaps === 'function', null, { timeout: 60_000 })
+    await page.evaluate(({ homes, density }) => window.exportLightmaps(homes, { density }), { homes, density })
+    return exported
   } finally {
     await browser?.close()
     await server.close()
@@ -64,23 +84,35 @@ async function main() {
 function unwrap(atlas, meshes, density) {
   atlas.createAtlas()
   try {
+    const indicesByMesh = new Map(meshes.map(({ id, indices }) => [id, indices]))
     for (const { id, positions, normals, indices } of meshes) {
       if (positions.length / 3 > 65535) throw new Error(`${id} exceeds xatlas's 16-bit input`)
       if (!atlas.addMesh(Uint16Array.from(indices), Float32Array.from(positions), Float32Array.from(normals), null, id, true)) {
         throw new Error(`Could not unwrap ${id}`)
       }
     }
-    const result = atlas.generateAtlas({}, { texelsPerUnit: density, padding: 3, maxChartSize: 768 })
+    const result = atlas.generateAtlas({}, { texelsPerUnit: density, padding: 5, maxChartSize: 768 })
     if (result.atlasCount !== 1) throw new Error(`Expected a single atlas, got ${result.atlasCount}`)
-    return { width: result.width, height: result.height, meshes: result.meshes.map((mesh) => ({
-      id: mesh.mesh, remap: Array.from(mesh.oldIndexes), index: Array.from(mesh.index), uv: Array.from(mesh.vertex.coords1),
-    })) }
+    const rows = result.meshes.map((mesh) => {
+      const original = indicesByMesh.get(mesh.mesh)
+      if (mesh.index.length !== original.length || mesh.index.some((value, i) => mesh.oldIndexes[value] !== original[i])) {
+        throw new Error(`xatlas changed triangle order for ${mesh.mesh}`)
+      }
+      return { id: mesh.mesh, remap: Array.from(mesh.oldIndexes), index: Array.from(mesh.index), uv: Array.from(mesh.vertex.coords1) }
+    })
+    return { width: result.width, height: result.height, meshes: rows }
   } finally {
     atlas.destroyAtlas()
   }
 }
 
-async function writeHome(home, manifest, rows, images) {
+async function writeInput(home, file, bytes) {
+  const directory = join(cache, home)
+  await mkdir(directory, { recursive: true })
+  await writeFile(join(directory, file), bytes)
+}
+
+async function writeLayout(home, manifest, rows, presets) {
   const bytes = Buffer.alloc(manifest.geometryBytes)
   let cursor = 0
   for (const { remap, uv, index } of rows) {
@@ -93,23 +125,54 @@ async function writeHome(home, manifest, rows, images) {
     for (const value of index) { bytes.writeUInt32LE(value, cursor); cursor += 4 }
   }
   if (cursor !== bytes.length) throw new Error('UV buffer size mismatch')
+  await Promise.all([
+    writeInput(home, 'uv.bin', deflateRawSync(bytes, { level: 9 })),
+    writeInput(home, 'manifest.json', JSON.stringify(manifest)),
+    writeInput(home, 'presets.json', JSON.stringify(presets)),
+  ])
+}
+
+async function runCycles(home, publishOnly) {
+  const input = join(cache, home)
+  const out = join(input, 'result')
+  await mkdir(out, { recursive: true })
+  await new Promise((resolve, reject) => {
+    const args = ['-u', join(__dirname, 'bake-lightmaps.py'), input, out, '--threads', String(threads)]
+    if (publishOnly) args.push('--pack-only')
+    const child = spawn(python, args, {
+      stdio: 'inherit', env: { ...process.env, BLENDER_USER_RESOURCES: join(cache, 'blender') },
+    })
+    child.on('error', reject)
+    child.on('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`Cycles failed for ${home} (${signal ?? code})`)))
+  })
+  const manifest = JSON.parse(await readFile(join(out, 'manifest.json')))
+  const presets = Object.keys(JSON.parse(await readFile(join(input, 'presets.json'))))
+  const atlases = manifest.levels.flatMap(({ id }) => presets.map((preset) => `${id}-${preset}.webp`))
+  const names = [...atlases, 'uv.bin', 'manifest.json']
+  const files = await Promise.all(names.map(async (name) => [
+    name, await readFile(join(name === 'uv.bin' ? input : out, name)),
+  ]))
+  const size = files.reduce((sum, [, data]) => sum + data.length, 0)
+  if (size > 1_500_000) throw new Error(`${home} exceeds the lightmap transfer budget (${size} bytes)`)
   const directory = join(publicDir, home)
-  const files = [
-    ['uv.bin', deflateRawSync(bytes, { level: 9 })],
-    ...images.map(({ level, webp }) => [`${level}.webp`, Buffer.from(webp, 'base64')]),
-    ['manifest.json', Buffer.from(JSON.stringify(manifest))],
-  ]
-  const total = files.reduce((sum, [, value]) => sum + value.length, 0)
-  if (total > 1_500_000) throw new Error(`${home} exceeds transfer budget (${total} bytes)`)
   await mkdir(directory, { recursive: true })
   const suffix = `.${randomUUID()}.tmp`
   try {
-    await Promise.all(files.map(([name, value]) => writeFile(join(directory, name + suffix), value)))
+    await Promise.all(files.map(([name, data]) => writeFile(join(directory, name + suffix), data)))
     for (const [name] of files) await rename(join(directory, name + suffix), join(directory, name))
+    const staleAtlases = (await readdir(directory)).filter((name) => name.endsWith('.webp') && !atlases.includes(name))
+    await Promise.all(staleAtlases.map((name) => rm(join(directory, name), { force: true })))
   } finally {
     await Promise.all(files.map(([name]) => rm(join(directory, name + suffix), { force: true })))
   }
-  console.log(`${home}: ${total} bytes (${files.map(([name, value]) => `${name} ${value.length}`).join(', ')})`)
+  console.log(`${home}: ${atlases.length} Cycles atlases, ${size} bytes including UVs and manifest`)
+}
+
+async function main() {
+  const publishOnly = values['publish-cache']
+  const exported = values['from-cache'] || publishOnly ? homes : await exportScenes()
+  if (!exported.length) throw new Error('Specify home IDs when reusing cached scenes or atlases')
+  if (!values['export-only']) for (const home of exported) await runCycles(home, publishOnly)
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1 })

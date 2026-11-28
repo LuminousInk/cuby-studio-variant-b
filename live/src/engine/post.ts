@@ -143,7 +143,9 @@ class ExposureEffect extends Effect {
         'gl_FragColor=vec4(l*mask);',
         // Filter highlights out of the log average. The green mip channel holds the remaining sample weight.
         `if (interiorMeter > 0.5) {
-          float weight = 1.0 - smoothstep(0.45, 0.8, l);
+          vec2 fromCenter = (vUv - 0.5) * vec2(2.0, 1.6);
+          float centerWeight = mix(1.0, 0.28, smoothstep(0.18, 1.0, length(fromCenter)));
+          float weight = centerWeight * (1.0 - smoothstep(0.45, 0.8, l));
           float logLuminance = (log2(max(l, 0.016)) + 8.0) / 8.0;
           gl_FragColor = vec4(logLuminance * weight, weight, 0.0, 1.0);
         } else gl_FragColor = vec4(l * mask, 1.0, 0.0, 1.0);`,

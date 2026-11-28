@@ -96,22 +96,34 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const depth = num(p, 'depth', cfg.depth)
   const seats = Math.max(1, Math.round(num(p, 'seats', cfg.seats)))
   const armStyle = str(p, 'arm', 'track')
-  const modern = str(p, 'style', '') === 'track'
+  const style = str(p, 'style', '')
+  const modern = style === 'track'
+  const platform = style === 'platform'
+  const midcentury = style === 'midcentury'
+  const cloud = style === 'cloud'
   const upholstery = str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
 
-  const AW = 0.16 // arm width
-  const plinthH = modern ? 0.065 : 0.04 // recessed wood base
+  const AW = cloud ? 0.25 : platform || midcentury ? 0.12 : 0.16 // arm width
+  const plinthH = midcentury ? 0.17 : platform ? 0.105 : modern ? 0.065 : 0.04 // recessed wood base
   const plinthIn = 0.045
-  const bodyTop = 0.27 // top of the upholstered deck (under the seat cushions)
+  const bodyTop = platform ? 0.21 : 0.27 // top of the upholstered deck (under the seat cushions)
   const seatH = 0.16 // gives a 0.43 seat top
   const backD = 0.16
-  const backTop = modern ? 0.70 : cfg.backTop
+  const backTop = platform ? 0.6 : cloud ? 0.72 : modern ? 0.70 : cfg.backTop
   const zFront = depth / 2
   const zBackFront = -depth / 2 + backD
   const parts: Part[] = []
 
   // recessed wood plinth (runs 20 mm up into the carcass, never coplanar)
-  if (modern && bool(p, 'legs', false)) {
+  if (midcentury || platform) {
+    const wood = midcentury ? m.woodDark : m.wood
+    const top = plinthH + 0.025
+    parts.push(rbox(len - 0.055, 0.055, depth - 0.036, 0.014, 0, plinthH, 0, wood))
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(cyl(new THREE.Vector3(x * (len / 2 - 0.10), top, z * (depth / 2 - 0.10)),
+        new THREE.Vector3(x * (len / 2 - 0.06), 0, z * (depth / 2 - 0.07)), 0.028, 0.015, wood, 12))
+    }
+  } else if (modern && bool(p, 'legs', false)) {
     for (const x of [-1, 1]) for (const z of [-1, 1]) {
       parts.push(rbox(0.073, plinthH + 0.02, 0.073, 0.008, x * (len / 2 - 0.12), (plinthH + 0.02) / 2, z * (depth / 2 - 0.12), m.woodDark))
     }
@@ -120,7 +132,7 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   }
 
   // back panel (2 mm narrower than the arms so nothing shares a plane)
-  parts.push(rbox(len - 0.004, backTop - plinthH, backD, 0.03, 0, plinthH + (backTop - plinthH) / 2, -depth / 2 + backD / 2, upholstery))
+  parts.push(rbox(len - 0.004, backTop - plinthH, backD, cloud ? 0.077 : 0.03, 0, plinthH + (backTop - plinthH) / 2, -depth / 2 + backD / 2, upholstery))
 
   // seat deck, tucked 10 mm into each arm
   const deckD = zFront - zBackFront + 0.004
@@ -128,9 +140,9 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   parts.push(rbox(len - 2 * AW + 0.02, bodyTop - plinthH, deckD, 0.018, 0, plinthH + (bodyTop - plinthH) / 2, deckZ, upholstery))
 
   // arms: square 'track' or soft bull-nose 'slope'
-  const armH = (modern ? 0.56 : 0.6) - plinthH
-  const armR = armStyle === 'slope' ? 0.07 : 0.02
-  for (const s of [-1, 1]) parts.push(rbox(AW, armH, deckD, armR, s * (len / 2 - AW / 2), plinthH + armH / 2, deckZ, upholstery))
+  const armH = (platform ? 0.44 : midcentury ? 0.51 : modern ? 0.56 : 0.60) - plinthH
+  const armR = cloud ? 0.119 : armStyle === 'slope' ? 0.07 : 0.02
+  for (const s of [-1, 1]) parts.push(rbox(AW, armH, deckD, armR, s * (len / 2 - AW / 2), plinthH + armH / 2, deckZ, platform ? m.wood : upholstery))
 
   // seat cushions (4 mm shadow gap to the arms, 8 mm between seats)
   const innerW = len - 2 * AW
@@ -182,7 +194,8 @@ export function makeCoffeeTable(p: Params, m: FurnMats): THREE.Group {
   const finish = str(p, 'material', 'wood')
   const topMat = finish === 'stone' ? m.counter : finish === 'walnut' ? m.woodDark : m.wood
 
-  const t = 0.06 // solid thick top
+  const legged = bool(p, 'legged', false)
+  const t = legged ? 0.034 : 0.06
   const edge = 0.022
   const inset = 0.1
   const plinthH = h - t + 0.004 // 4 mm into the top, never coplanar
@@ -195,7 +208,14 @@ export function makeCoffeeTable(p: Params, m: FurnMats): THREE.Group {
     const R = shape === 'round' ? Math.min(len, wid) / 2 : len / 2
     const sz = shape === 'round' ? 1 : wid / len
     parts.push(disc(R, t, edge, 0, h - t, 0, 1, sz, topMat, 64))
-    parts.push(disc(R - inset, plinthH, 0.01, 0, 0, 0, 1, sz, topMat, 48))
+    if (legged) {
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2 * Math.PI / 3 + Math.PI / 2
+        const x = Math.cos(a) * R, z = Math.sin(a) * R * sz
+        parts.push(cyl(new THREE.Vector3(x * 0.63, h - t + 0.005, z * 0.63),
+          new THREE.Vector3(x * 0.82, 0, z * 0.82), 0.025, 0.015, topMat, 14))
+      }
+    } else parts.push(disc(R - inset, plinthH, 0.01, 0, 0, 0, 1, sz, topMat, 48))
   }
 
   return mergeByMaterial(parts, 'coffeeTable')
@@ -320,6 +340,21 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
 export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
   const hL = num(p, 'h', 0.55)
   const parts: Part[] = []
+  const style = str(p, 'style', 'ceramic')
+  if (style === 'paper' || style === 'mushroom') {
+    const h = num(p, 'h', 0.46)
+    const paper = style === 'paper'
+    const stem = paper ? m.woodDark : m.brass
+    parts.push(lathe([[0, 0], [0.085, 0], [0.087, 0.016], [0.043, 0.032], [0.023, 0.052], [0.021, h * 0.64]],
+      0, 0, 0, stem, 28))
+    const shade = Array.from({ length: paper ? 37 : 15 }, (_, i, points = paper ? 36 : 14): [number, number] => {
+      const u = i / points
+      const radius = (paper ? 0.139 * Math.sin(Math.PI * (0.17 + 0.66 * u)) : 0.155 * Math.sqrt(1 - u * u))
+      return [Math.max(0.006, radius * (paper && i % 2 ? 0.96 : 1)), h * (0.43 + 0.57 * u)]
+    })
+    parts.push(lathe(shade, 0, 0, 0, m.lampShade, 32))
+    return mergeByMaterial(parts, 'tableLamp')
+  }
 
   // ceramic body
   parts.push(
@@ -372,8 +407,20 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
   band.holes.push(hole)
   const binding = new THREE.ShapeGeometry(band, 6)
   binding.rotateX(-Math.PI / 2).translate(0, RUG_HEIGHT + 0.0004, 0)
-  return mergeByMaterial([
-    { geo: metreUV(geo), mat: m.rug },
-    { geo: metreUV(binding), mat: m.fabric },
-  ], 'rug')
+  const pattern = str(p, 'pattern', 'plain')
+  const line = str(p, 'line', '')
+  const bindingMat = line ? tinted(m.fabricAccent, line) : pattern === 'border' ? m.fabricAccent : m.fabric
+  const parts: Part[] = [{ geo: metreUV(geo), mat: m.rug }, { geo: metreUV(binding), mat: bindingMat }]
+  if (pattern === 'stripe' || pattern === 'grid') {
+    const mark = line ? bindingMat : m.fabricAccent
+    for (const end of [-1, 1]) for (const offset of [0.14, 0.18, 0.24]) {
+      parts.push(box(len - 0.12, 0.0003, 0.009, 0, RUG_HEIGHT + 0.0005, end * (wid / 2 - offset), mark))
+    }
+    if (pattern === 'grid') {
+      for (const spacing of [-0.31, -0.16, 0.16, 0.31]) {
+        parts.push(box(0.012, 0.0003, wid - 0.14, len * spacing, RUG_HEIGHT + 0.0009, 0, mark))
+      }
+    }
+  }
+  return mergeByMaterial(parts, 'rug')
 }

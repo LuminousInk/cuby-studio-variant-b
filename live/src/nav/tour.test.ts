@@ -38,7 +38,7 @@ it('fits a wide eye-level view with the lens and keeps the camera on its turf', 
 })
 
 for (const spec of HOMES) {
-  it.each([1.6, 390 / 664])(`${spec.name} has seven clear tour stops at aspect %f`, (aspect) => {
+  it.each([1.6, 390 / 664])(`${spec.name} has clear tour stops at aspect %f`, (aspect) => {
     const ground = makeGround(spec.site)
     const home = buildHome(spec, lib, ground)
     const bounds = new Box3().setFromObject(home.walls).expandByObject(home.roofs)
@@ -46,7 +46,8 @@ for (const spec of HOMES) {
     expect(plan).not.toBeNull()
     expect(plan.shots.map((s) => s.title)).toEqual(spec.tour?.map(({ title }) => title) ?? [
       spec.name, 'Entry', spec.views.find((v) => v.id === 'great' || v.id === 'living')!.name,
-      'Kitchen', 'View Deck', 'Primary Suite', 'Golden Hour',
+      'Kitchen', ...(spec.id === 'la-rebuild' ? ['Dining', 'Primary Suite', 'Covered Deck'] : ['View Deck', 'Primary Suite']),
+      'Golden Hour',
     ])
     expect(plan.shots.find((s) => s.title === 'Kitchen')?.cut).toBeFalsy()
     const greatName = spec.views.find((v) => v.id === 'great' || v.id === 'living')!.name

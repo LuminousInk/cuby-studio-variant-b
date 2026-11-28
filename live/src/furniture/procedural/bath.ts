@@ -85,6 +85,17 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
     const mw = Math.min(0.6, bw - 0.1), mh = 0.71
     const my = 1.3 + mh / 2
     for (const cx of centers) {
+      if (p.mirrorShape === 'round') {
+        const disc = (radius: number, z: number, mat: THREE.Material) => {
+          const shape = new THREE.CircleGeometry(radius, 40)
+          shape.translate(cx, my, cabBack + z)
+          parts.push({ geo: metreUV(shape), mat })
+        }
+        disc(mw * 0.53, 0.021, m.glow)
+        disc(mw * 0.51, 0.038, m.brass)
+        disc(mw * 0.48, 0.041, m.mirror)
+        continue
+      }
       parts.push(rbox(mw + 0.022, mh + 0.022, 0.018, 0.007, cx, my, cabBack + 0.018, m.glow))
       parts.push(rbox(mw + 0.005, mh + 0.005, 0.02, 0.008, cx, my, cabBack + 0.032, m.brass))
       parts.push(rbox(mw, mh, 0.012, 0.005, cx, my, cabBack + 0.039, m.mirror))
