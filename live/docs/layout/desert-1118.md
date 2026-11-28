@@ -375,7 +375,7 @@ legend: a=pri-rug(rug), b=ens-shower(shower), c=b2-bed(bed), d=b2-ns1(nightstand
 - p-urn1 planterUrn at (5.55, 4.98) rot 0 p {"h":0.75,"seed":4} → footprint (4.94, 4.37) (6.19, 4.37) (6.19, 5.61) (4.94, 5.61), height 1.70
 - p-urn2 planterUrn at (5.65, 6.27) rot 0 p {"h":0.6,"seed":5} → footprint (5.08, 5.62) (6.23, 5.62) (6.23, 6.91) (5.08, 6.91), height 1.57
 - p-bowl lowPlanter at (3.90, 5.90) rot 0 → footprint (3.60, 5.60) (4.20, 5.60) (4.20, 6.20) (3.60, 6.20), height 0.57
-- ac-1 model:aircon at (6.70, 3.60) rot -90 → footprint (6.92, 2.71) (6.92, 4.51) (6.54, 4.51) (6.54, 2.71), height 0.93
+- ac-1 model:aircon at (6.70, 3.60) rot -90 → footprint (6.92, 2.72) (6.92, 4.51) (6.54, 4.51) (6.54, 2.72), height 0.92
 - t-sofa outdoorSofa at (-3.90, -6.80) rot 180 p {"len":2.1} → footprint (-2.85, -6.37) (-4.95, -6.37) (-4.95, -7.23) (-2.85, -7.23), height 0.88
 - t-table outdoorCoffeeTable at (-3.90, -7.60) rot 0 → footprint (-4.44, -7.88) (-3.36, -7.88) (-3.36, -7.32) (-4.44, -7.32), height 0.72
 - t-chair outdoorChair at (-5.70, -6.90) rot 90 → footprint (-6.13, -6.47) (-6.13, -7.33) (-5.27, -7.33) (-5.27, -6.47), height 0.88

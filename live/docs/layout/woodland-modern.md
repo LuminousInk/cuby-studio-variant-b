@@ -446,7 +446,7 @@ legend: a=b3dresser(dresser), b=bvan(vanity), c=bshower(shower), d=btoilet(toile
 - urn1 planterUrn at (2.10, 6.10) rot 0 p {"h":0.82,"seed":3} → footprint (1.45, 5.49) (2.67, 5.49) (2.67, 6.65) (1.45, 6.65), height 1.78
 - urn2 planterUrn at (-4.60, 5.90) rot 0 p {"h":0.6,"seed":7} → footprint (-5.16, 5.37) (-3.96, 5.37) (-3.96, 6.54) (-5.16, 6.54), height 1.55
 - bowl1 lowPlanter at (0.50, 6.30) rot 0 → footprint (0.20, 6.00) (0.80, 6.00) (0.80, 6.60) (0.20, 6.60), height 0.57
-- ac model:aircon at (2.15, 3.95) rot 0 → footprint (1.26, 3.73) (3.06, 3.73) (3.06, 4.11) (1.26, 4.11), height 0.93
+- ac model:aircon at (2.15, 3.95) rot 0 → footprint (1.27, 3.73) (3.06, 3.73) (3.06, 4.11) (1.27, 4.11), height 0.92
 - pchair1 outdoorChair at (-10.80, 4.40) rot 20 → footprint (-11.35, 4.14) (-10.54, 3.85) (-10.25, 4.66) (-11.06, 4.95), height 0.88
 - pchair2 outdoorChair at (-8.90, 4.40) rot -20 → footprint (-9.16, 3.85) (-8.35, 4.14) (-8.64, 4.95) (-9.45, 4.66), height 0.88
 - rug-living rug at (-2.18, 1.35) rot -90 p {"len":3,"wid":2.5} → footprint (-0.93, -0.15) (-0.93, 2.85) (-3.43, 2.85) (-3.43, -0.15), height 0.01

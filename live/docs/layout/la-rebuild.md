@@ -347,7 +347,7 @@ legend: a=mrug(rug), b=bbed(bed), c=bns1(nightstand), d=bns2(nightstand), e=blam
 - dlow lowPlanter at (6.40, -4.30) rot 0 → footprint (6.10, -4.60) (6.70, -4.60) (6.70, -4.00) (6.10, -4.00), height 0.57
 - furn1 planterUrn at (7.70, 4.00) rot 0 p {"h":0.75,"seed":2} → footprint (7.03, 3.34) (8.30, 3.34) (8.30, 4.68) (7.03, 4.68), height 1.72
 - fpot1 plantPot at (10.15, 4.00) rot 0 p {"h":1.2} → footprint (9.92, 3.75) (10.31, 3.75) (10.31, 4.21) (9.92, 4.21), height 1.03
-- fac model:aircon at (-1.05, -0.90) rot 90 → footprint (-1.27, -0.01) (-1.27, -1.81) (-0.89, -1.81) (-0.89, -0.01), height 0.93
+- fac model:aircon at (-1.05, -0.90) rot 90 → footprint (-1.27, -0.02) (-1.27, -1.81) (-0.89, -1.81) (-0.89, -0.02), height 0.92
 - mplant plantPot at (12.80, -5.75) rot 0 p {"h":1.1} → footprint (12.58, -5.98) (12.95, -5.98) (12.95, -5.54) (12.58, -5.54), height 0.95
 
 ## Lint violations now (0)

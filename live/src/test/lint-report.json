@@ -1,6 +1,21 @@
 {
  "woodland-modern": [],
- "aspen": [],
+ "aspen": [
+  {
+   "rule": "covers-opening",
+   "level": "main",
+   "item": "living-art",
+   "wall": "w-great-s",
+   "msg": "living-art (art at 3.02, 2.83) covers slider 'gr-slider' on wall 'w-great-s' (opening spans 3.56–8.56 m along the wall, the art 8.63–9.49); move it to a solid stretch of wall"
+  },
+  {
+   "rule": "covers-opening",
+   "level": "main",
+   "item": "living-art",
+   "wall": "w-great-s",
+   "msg": "living-art (art at 3.02, 2.83) covers window 'gr-win-e' on wall 'w-great-s' (opening spans 9.56–11.56 m along the wall, the art 8.63–9.49); move it to a solid stretch of wall"
+  }
+ ],
  "la-rebuild": [],
  "desert-694": [],
  "desert-1118": []
