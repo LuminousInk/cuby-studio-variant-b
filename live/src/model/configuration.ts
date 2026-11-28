@@ -1,4 +1,5 @@
 import type { Finishes, HomeSpec, SolarSpec } from './spec'
+import type { ExteriorDesign } from './exterior'
 
 export const UPGRADE_KEYS = ['flooring', 'kitchen', 'solar', 'landscaping', 'adu'] as const
 export type UpgradeKey = (typeof UPGRADE_KEYS)[number]
@@ -16,24 +17,13 @@ interface Package {
   description: string
   delta: number
   swatch?: string
-  finishes?: Partial<Finishes>
 }
 
 export interface PackageGroup {
-  key: 'exterior' | 'interior' | UpgradeKey
+  key: 'interior' | UpgradeKey
   name: string
   options: Package[]
   selected: Package
-}
-
-const standardExterior = { id: 'standard', name: 'Original exterior', description: 'The siding, roof and trim specified for this plan.', delta: 0 }
-
-const warmExterior: Partial<Finishes> = { siding: 'weathered', metal: 'bronze', stucco: 'sand', roof: 'bronze', trim: 'bronze', frames: 'bronze', door: 'oak' }
-const darkExterior: Partial<Finishes> = { siding: 'charcoal', metal: 'charcoal', stucco: 'greige', roof: 'charcoal', trim: 'black', frames: 'black', door: 'black' }
-const lightExterior: Partial<Finishes> = { siding: 'weathered', metal: 'white', stucco: 'chalk', roof: 'galvalume', trim: 'white', frames: 'white', door: 'sage' }
-
-function exteriorFinishes(home: HomeSpec, palette: Partial<Finishes>): Partial<Finishes> {
-  return Object.fromEntries(home.finishOptions.filter((key) => key !== 'interior').map((key) => [key, palette[key] ?? home.finishes[key]]))
 }
 
 export function hasStandardSolar(home: HomeSpec): boolean {
@@ -52,29 +42,6 @@ export const OPTIONAL_SOLAR: Record<string, { roof: string; array: SolarSpec }> 
 
 export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgrades): PackageGroup[] {
   const areaPrice = (rate: number) => Math.round(home.facts.sqft * rate / 50) * 50
-  const plaster = home.finishOptions.includes('stucco')
-  const metal = home.finishOptions.includes('metal')
-  const original = { ...standardExterior, finishes: exteriorFinishes(home, home.finishes) }
-  const exterior = [
-    original,
-    {
-      id: 'dune', name: 'Dune', delta: areaPrice(3.5), swatch: 'linear-gradient(135deg,#c1b6a8 48%,#6f5040 49%,#6f5040 72%,#9d8264 73%)',
-      description: plaster ? 'Sand plaster, weathered timber and bronze trim.' : 'Weathered timber, dark bronze roofing and an oak entry.',
-      finishes: exteriorFinishes(home, warmExterior),
-    },
-    {
-      id: 'midnight', name: 'Midnight', delta: areaPrice(5), swatch: 'linear-gradient(135deg,#5b5450 48%,#3e3e41 49%,#3e3e41 72%,#22272b 73%)',
-      description: plaster ? 'Greige plaster, charcoal-stained timber and black frames.' : 'Charcoal-stained timber with a dark roof and black frames.',
-      finishes: exteriorFinishes(home, darkExterior),
-    },
-    {
-      id: 'coastal', name: 'Coastal', delta: areaPrice(4.5), swatch: 'linear-gradient(135deg,#e4dfd4 48%,#b9b5ac 49%,#b9b5ac 72%,#798a73 73%)',
-      description: metal ? 'Bone-white metal, silver roofing and a sage entry.' : 'Silver roofing, pale trim and a sage entry.',
-      finishes: exteriorFinishes(home, lightExterior),
-    },
-  ]
-  const custom: Package = { id: 'custom', name: 'Custom exterior', description: 'Individual siding, trim or roof choices.', delta: areaPrice(5) }
-  const selectedExterior = exterior.find((option) => Object.entries(option.finishes ?? {}).every(([key, value]) => finishes[key as keyof Finishes] === value)) ?? custom
   const interior = [
     { id: 'light-oak', name: 'Light Oak & Limestone', description: 'Warm white walls, pale oak and light stone.', delta: finishesCost('light-oak') },
     { id: 'walnut', name: 'Walnut & Travertine', description: 'Cream walls, rich walnut and warm travertine.', delta: finishesCost('walnut') },
@@ -104,7 +71,6 @@ export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgr
   }
 
   const groups: PackageGroup[] = [
-    { key: 'exterior', name: 'Exterior palette', options: exterior, selected: selectedExterior },
     { key: 'interior', name: 'Interior palette', options: interior, selected: interior.find((option) => option.id === finishes.interior) ?? interior[0] },
     group('flooring', 'Flooring', [
       { id: 'standard', name: 'Palette flooring', description: 'Wood flooring coordinated with your interior palette.', delta: 0, swatch: '#c3a786' },
@@ -152,8 +118,9 @@ export function baseEstimate(home: HomeSpec): { price: number; basis: string } {
   return { price: home.facts.sqft * rate, basis: `${home.facts.sqft.toLocaleString('en-US')} sq ft × $${rate}/sq ft` }
 }
 
-export function hasPreviewChanges(home: HomeSpec, finishes: Finishes, upgrades: Upgrades): boolean {
-  return home.finishOptions.some((key) => finishes[key] !== home.finishes[key]) ||
+export function hasPreviewChanges(home: HomeSpec, finishes: Finishes, upgrades: Upgrades, exterior?: ExteriorDesign): boolean {
+  return !!(exterior?.primary || exterior?.secondary || Object.keys(exterior?.walls ?? {}).length) ||
+    (Object.keys(home.finishes) as (keyof Finishes)[]).some((key) => finishes[key] !== home.finishes[key]) ||
     !!(upgrades.flooring || upgrades.kitchen || upgrades.landscaping) ||
     showsSolar(home, upgrades.solar) !== hasStandardSolar(home)
 }

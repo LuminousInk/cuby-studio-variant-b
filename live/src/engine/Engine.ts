@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
+import { EMPTY_EXTERIOR } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
+import { ExteriorWalls } from './exteriorWalls'
+import { MaterialBalls } from './materialBalls'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
 import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
@@ -94,6 +98,11 @@ export class Engine {
   terrain: TerrainResult | null = null
   ground: GroundFn = () => 0
   time: TimeKey = 'golden'
+  private exteriorDesign: ExteriorDesign = EMPTY_EXTERIOR
+  private exteriorWalls: ExteriorWalls | null = null
+  private exteriorRevision = 0
+  private materialBalls: MaterialBalls | null = null
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
@@ -201,6 +210,7 @@ export class Engine {
     this.probes?.projectFloorReflections(this.lib.m.floorWood)
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
     this.nav.onModeChange = (m) => {
+      if (m === 'plan') this.exteriorWalls?.clearFeedback()
       this.applyModeVisibility(m)
       this.applyRoomLight()
       if (!this.capturing) this.events.onModeChange?.(m)
@@ -241,7 +251,7 @@ export class Engine {
     this.post.clouds?.restoreContext()
     const spec = this.spec
     const hour = this.hour
-    if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, undefined, this.upgrades).then(() => {
+    if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, undefined, this.upgrades, null, this.exteriorDesign).then(() => {
       this.applyHour(hour)
       this.updateSkyEnvironment()
       this.events.onContextLost?.(false)
@@ -275,6 +285,7 @@ export class Engine {
       this.nav.update(dt)
       this.terrain?.ocean?.advance(dt)
     }
+    if (this.exteriorWalls?.step(performance.now())) this.post.accum?.reset()
     const touring = this.tour?.moving ?? false
     this.post.setAccumulationEnabled(!touring && !this.comparing)
     if (touring || this.comparing) {
@@ -425,7 +436,7 @@ export class Engine {
   // ------------------------------------------------------------------------------------------
   private siteEdit: { camera: NavSnapshot; hour: number; level: string | null } | null = null
 
-  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null): Promise<void> {
+  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null, exterior: ExteriorDesign = EMPTY_EXTERIOR): Promise<void> {
     if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
@@ -437,6 +448,7 @@ export class Engine {
     progress(0.05, 'Preparing site')
     // clear the previous home
     this.clearWorld()
+    this.exteriorDesign = exterior
     if (this.spec?.id !== spec.id) this.planLevelId = null
     this.spec = spec
     const lightmapLoad = this.lightmapLoad = new AbortController()
@@ -453,6 +465,8 @@ export class Engine {
     // house
     progress(0.15, 'Building the house')
     this.home = buildHome(spec, this.lib, this.ground, manifest !== null)
+    this.exteriorWalls = new ExteriorWalls(this.home, spec, this.lib)
+    this.exteriorWalls.apply(this.exteriorDesign)
     this.world.add(this.home.root)
     this.buildSolarUpgrade()
     this.buildLightPool()
@@ -716,7 +730,7 @@ export class Engine {
   async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
     if (this.spec?.id === spec.id && (this.siteEdit || JSON.stringify(this.spec.site) !== JSON.stringify(spec.site))) {
       const siteEdit = this.siteEdit ??= { camera: this.nav.snapshot(), hour: this.hour, level: this.planLevelId }
-      const pending = this.loadHome(spec, finishes ?? this.lib.finishes ?? undefined, undefined, this.upgrades, siteEdit)
+      const pending = this.loadHome(spec, finishes ?? this.lib.finishes ?? undefined, undefined, this.upgrades, siteEdit, this.exteriorDesign)
       const token = this.loadToken
       try { await pending }
       finally { if (token === this.loadToken) this.siteEdit = null }
@@ -731,8 +745,11 @@ export class Engine {
     const next = buildHome(spec, this.lib, this.ground)
     this.spec = spec
     this.world.remove(old.root)
+    this.exteriorWalls?.dispose()
     old.dispose()
     this.home = next
+    this.exteriorWalls = new ExteriorWalls(next, spec, this.lib)
+    this.exteriorWalls.apply(this.exteriorDesign)
     this.windowEnvironment.setBounds(next.bounds)
     this.world.add(next.root)
     this.buildSolarUpgrade()
@@ -868,6 +885,8 @@ export class Engine {
   }
 
   private clearWorld(): void {
+    this.exteriorWalls?.dispose()
+    this.exteriorWalls = null
     this.stopTour()
     this.tourObstacles = []
     this.replaceContacts(null)
@@ -1180,6 +1199,45 @@ export class Engine {
 
   setLook(look: Look): void { this.post.setLook(look) }
 
+  setExterior(design: ExteriorDesign): void {
+    this.exteriorDesign = design
+    void this.applyExterior(design, !this.reducedMotion.matches)
+  }
+
+  private async applyExterior(design: ExteriorDesign, animate = false): Promise<void> {
+    const walls = this.exteriorWalls
+    const revision = ++this.exteriorRevision
+    if (!walls) return
+    const materials = walls.prepare(design)
+    const prepared = this.sceneTextures?.prepareMaterials(materials)
+    if (materials.some((material) => material.map && !material.map.image)) await prepared
+    if (walls !== this.exteriorWalls || revision !== this.exteriorRevision) return
+    walls.apply(design, animate)
+    if (this.nav.mode === 'plan') this.applyModeVisibility('plan')
+    this.post.accum?.reset()
+  }
+
+  pickExteriorWall(x: number, y: number) {
+    return this.nav.mode !== 'plan' && !this.capturing && !this.photo
+      ? this.exteriorWalls?.pick(this.nav.pick(x, y), this.exteriorDesign) ?? null
+      : null
+  }
+
+  highlightExteriorWall(key: string | null): void {
+    this.exteriorWalls?.highlight(key)
+    this.post.accum?.reset()
+  }
+
+  async prepareMaterialBalls(values: string[]): Promise<void> {
+    await this.sceneTextures?.prepareMaterials(values.map((value) => this.lib.exterior(value)))
+  }
+
+  materialBall(value: string): string | undefined {
+    if (this.disposed || this.contextLost || this.capturing || this.photo) return undefined
+    const ball = this.materialBalls ??= new MaterialBalls(this.renderer)
+    return ball.get(value) ?? ball.render(value, this.lib.exterior(value))
+  }
+
   setFinishes(finishes: Finishes, upgrades = this.upgrades): void {
     this.upgrades = upgrades
     this.applyConfiguration(finishes, upgrades)
@@ -1322,6 +1380,8 @@ export class Engine {
     const upgrades = this.upgrades
     const token = this.loadToken
     const marker = this.nav.marker.visible
+    this.exteriorWalls?.clearFeedback()
+    await this.applyExterior(this.exteriorDesign)
     const aspect = this.camera.aspect
     const width = Math.min(this.canvas.width, Math.round(1280 * Math.min(1, aspect)))
     const height = Math.round(width / aspect)
@@ -1349,6 +1409,7 @@ export class Engine {
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
       await this.applyConfiguration(baseline, {})
+      await this.applyExterior(EMPTY_EXTERIOR)
       const before = await still()
       return { before, after, width, height }
     } finally {
@@ -1356,6 +1417,7 @@ export class Engine {
       this.comparisonOrigin = null
       if (token === this.loadToken && !this.disposed) {
         this.applyConfiguration(finishes, upgrades)
+        void this.applyExterior(this.exteriorDesign)
         this.nav.marker.visible = marker
       }
       if (!this.disposed && !this.contextLost) this.resize()
@@ -1529,6 +1591,8 @@ export class Engine {
     this.post.dispose()
     this.sun.dispose()
     this.farSun?.dispose()
+    this.lib.clearExteriorMaterials()
+    this.materialBalls?.dispose()
     this.renderer.dispose()
   }
 }

@@ -1,3 +1,4 @@
+import { authoredZone, exteriorStyle } from '../model/exterior'
 import type { Upgrades } from '../model/configuration'
 import * as THREE from 'three'
 import type { Finishes, FrameColor } from '../model/spec'
@@ -122,6 +123,10 @@ export class SceneTextures {
       if (!mesh.isMesh) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material)
     })
+    return this.prepareMaterials(materials)
+  }
+
+  prepareMaterials(materials: Iterable<THREE.Material>): Promise<void> {
     const used = new Set<TextureFile>()
     for (const material of materials) {
       for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
@@ -161,10 +166,10 @@ export class SceneTextures {
 }
 
 /** One Texture per sampling transform and one decoded source image per URL. */
-function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
+function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void, part = ''): THREE.Texture {
   const url = assetUrl(path)
   const aniso = path.startsWith('tex/') && groundTextureFolders.has(path.split('/')[1]) ? groundAniso : maxAniso
-  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}`
+  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}|${part}`
   let t = texCache.get(key)
   if (!t) {
     t = new THREE.Texture()
@@ -208,7 +213,10 @@ export interface PbrOpts {
 }
 
 export function pbr(key: TexKey, o: PbrOpts = {}): THREE.MeshStandardMaterial {
-  const ts = texSet(key, o.tile, o.rotate, o.colorTexture)
+  return pbrFromMaps(texSet(key, o.tile, o.rotate, o.colorTexture), o)
+}
+
+function pbrFromMaps(ts: TexSet, o: PbrOpts): THREE.MeshStandardMaterial {
   const params: THREE.MeshPhysicalMaterialParameters = {
     map: ts.map,
     normalMap: ts.normalMap,
@@ -520,6 +528,43 @@ function excludeRoomLights(material: THREE.MeshStandardMaterial, moonlight?: THR
   material.customProgramCacheKey = () => key + (moonlight ? '-roof-edge' : '-shell')
 }
 
+
+const exteriorRecipes: Record<string, { source: TexKey | number; tile: number; height?: number; rotate?: number; normalScale: number; roughness?: number; metalness?: number; useRoughMap?: boolean; clearcoat?: number; anisotropy?: number }> = {
+  cedar: { source: 'cedar_siding', tile: 1.1, normalScale: 1.05, roughness: 0.87, clearcoat: 0.14, anisotropy: 0.14 },
+  charred: { source: 'cedar_siding', tile: 0.94, normalScale: 1.23, clearcoat: 0.08 },
+  oak: { source: 'oak_floor', tile: 1.8, rotate: Math.PI / 2, normalScale: 0.73, roughness: 0.81, clearcoat: 0.24, anisotropy: 0.22 },
+  ipe: { source: 'deck', tile: 1.22, normalScale: 0.8, roughness: 0.79, clearcoat: 0.2, anisotropy: 0.15 },
+  'standing-seam': { source: 0, tile: 1.74, height: 3.5, normalScale: 0.85, roughness: 0.67, metalness: 0.22, useRoughMap: false },
+  galvalume: { source: 1, tile: 1.05, height: 2.2, normalScale: 0.75, roughness: 0.8, metalness: 0.68 },
+  corten: { source: 2, tile: 2.6, height: 1.9, normalScale: 0.65, roughness: 1, metalness: 0.12 },
+  stucco: { source: 'stucco_exterior', tile: 1.8, normalScale: 0.42 },
+  limewash: { source: 3, tile: 1.5, normalScale: 0.49 },
+  batten: { source: 8, tile: 1.22, height: 1.85, normalScale: 0.9 },
+  shiplap: { source: 7, tile: 1.6, normalScale: 0.72 },
+  'red-brick': { source: 4, tile: 1.42, normalScale: 1.46, roughness: 0.88 },
+  'white-brick': { source: 5, tile: 1.28, normalScale: 1.21, roughness: 0.94 },
+  ledgestone: { source: 'stone_veneer', tile: 2.0, normalScale: 0.68 },
+  ashlar: { source: 6, tile: 1.96, normalScale: 0.83 },
+  concrete: { source: 'board_concrete', tile: 1.8, rotate: Math.PI / 2, normalScale: 0.8 },
+  ribbed: { source: 1, tile: 0.57, height: 2.2, normalScale: 0.9, roughness: 0.67, metalness: 0.08, useRoughMap: false },
+}
+
+function exteriorTile(slot: number, channel: string, tile: number, height: number): THREE.Texture {
+  // Crop each repeatable tile before upload so wrapping and mipmaps never sample its neighbours.
+  const texture = tex(`tex/exterior-${channel}.webp`, channel === 'color', 1 / tile, 0, (t) => {
+    const atlas = t.image as HTMLImageElement
+    const size = atlas.width / 4
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    canvas.getContext('2d')!.drawImage(atlas, slot % 4 * size, Math.floor(slot / 4) * size, size, size, 0, 0, size, size)
+    t.image = canvas
+  }, String(slot))
+  texture.repeat.y = 1 / height
+  return texture
+}
+
+const authoredMaterialKeys = { siding: 'siding', board: 'board', metal: 'metal', panel: 'panel', stucco: 'stucco', stone: 'stone', concrete: 'boardConcrete' } as const
+
 export class MaterialLibrary {
   readonly m = {} as Record<ArchMat, THREE.MeshStandardMaterial>
   finishes: Finishes | null = null
@@ -666,6 +711,44 @@ export class MaterialLibrary {
     for (const k of INTERIOR_MATS) m[k].envMapIntensity = 0.32
   }
 
+  private readonly exteriorMaterials = new Map<string, THREE.MeshStandardMaterial>()
+
+  exterior(value: string): THREE.MeshStandardMaterial {
+    const zone = authoredZone(value)
+    if (zone) return this.m[authoredMaterialKeys[zone]]
+    const cached = this.exteriorMaterials.get(value)
+    if (cached) return cached
+    const finish = exteriorStyle(value)
+    if (!finish) return this.m.siding
+    const recipe = exteriorRecipes[finish.style.id]
+    const { source, tile, height = tile } = recipe
+    const options = { ...recipe, color: finish.tone.tint, aoIntensity: 0.7, physical: recipe.clearcoat !== undefined }
+    let material: THREE.MeshStandardMaterial
+    if (typeof source === 'number') {
+      const channel = (name: string) => exteriorTile(source, name, tile, height)
+      material = pbrFromMaps({ map: channel('color'), normalMap: channel('normal'), arm: channel('arm') }, options)
+    } else {
+      material = pbr(source, options)
+    }
+    if (material instanceof THREE.MeshPhysicalMaterial) {
+      material.clearcoat = recipe.clearcoat ?? 0
+      material.clearcoatRoughness = 0.41
+      material.anisotropy = recipe.anisotropy ?? 0
+      material.anisotropyRotation = Math.PI / 2
+    }
+    material.shadowSide = THREE.DoubleSide
+    material.name = value
+    weathered(material, 'wall')
+    excludeRoomLights(material)
+    this.exteriorMaterials.set(value, material)
+    return material
+  }
+
+  clearExteriorMaterials(): void {
+    for (const material of this.exteriorMaterials.values()) material.dispose()
+    this.exteriorMaterials.clear()
+  }
+
   private backsplash: THREE.MeshStandardMaterial | null = null
   private kitchenMaterials: Record<'cabinet' | 'counter' | 'tile', THREE.MeshStandardMaterial> | null = null
 
@@ -724,6 +807,9 @@ export class MaterialLibrary {
     m.roof.color.set(rf.color)
     m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
     m.roof.roughness = rf.rough
+    m.roofCorrugated.color.set(f.roof === 'galvalume' ? '#737570' : rf.color)
+    m.roofCorrugated.metalness = f.roof === 'galvalume' ? 0.42 : m.roof.metalness
+    m.roofCorrugated.roughness = f.roof === 'galvalume' ? 0.62 : Math.max(0.58, rf.rough)
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
     m.roofGravel.color.set('#ede8dc').lerp(m.roof.color, 0.12)
     m.fascia.color.set(rf.color).multiplyScalar(0.8)
