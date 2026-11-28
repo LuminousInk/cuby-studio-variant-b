@@ -1,13 +1,14 @@
 // Re-pack assets into types the artifact host serves:
-//  * models/<key>.glb  ->  models/<key>.json  (glTF JSON, mesh buffer embedded as base64) + models/<key>_N.webp textures
+//  * models/<key>.glb  ->  models/<key>.json  (glTF JSON with inline mesh buffers and images)
 //  * hdri/<key>.hdr    ->  hdri/<key>.webp    (lossless RGBE: left half RGB mantissas, right half exponent) + hdri/<key>.json (sun)
 //   node pack.mjs <srcAssetsDir> <outAssetsDir>
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
-import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import { join, basename } from 'node:path'
+import { inlineGltfResources } from './model-packing.mjs'
 
 const [src, out] = process.argv.slice(2)
 await MeshoptDecoder.ready
@@ -20,18 +21,12 @@ for (const f of (await readdir(join(src, 'models'))).filter((n) => n.endsWith('.
   try {
   const key = basename(f, '.glb')
   const doc = await io.read(join(src, 'models', f))
-  // name textures so they become separate files
-  doc.getRoot().listTextures().forEach((t, i) => { t.setURI(`${key}_${i}.webp`); t.setMimeType('image/webp') })
+  // Preserve the original format of each encoded texture.
+  doc.getRoot().listTextures().forEach((t, i) => {
+    t.setURI(`${key}_${i}.${t.getMimeType().split('/')[1]}`)
+  })
   const { json, resources } = await io.writeJSON(doc)
-  for (const b of json.buffers ?? []) {
-    // meshopt adds a URI-less fallback buffer: leave it alone
-    if (!b.uri || !resources[b.uri]) continue
-    b.uri = 'data:application/octet-stream;base64,' + Buffer.from(resources[b.uri]).toString('base64')
-  }
-  for (const img of json.images ?? []) {
-    if (img.uri && resources[img.uri]) await writeFile(join(out, 'models', img.uri), resources[img.uri])
-  }
-  await writeFile(join(out, 'models', `${key}.json`), JSON.stringify(json))
+  await writeFile(join(out, 'models', `${key}.json`), JSON.stringify(inlineGltfResources(json, resources)))
   console.log('model', key)
   } catch (e) { console.log('FAIL model', f, e.message); process.exitCode = 1 }
 }
@@ -85,4 +80,3 @@ for (const f of (await readdir(join(src, 'hdri'))).filter((n) => n.endsWith('.hd
   await writeFile(join(out, 'hdri', `${key}.json`), JSON.stringify({ width: W, height: H, sunTheta: (u - 0.5) * Math.PI * 2, sunPhi: (v - 0.5) * Math.PI }))
   console.log('hdri', key, W, H)
 }
-void rm

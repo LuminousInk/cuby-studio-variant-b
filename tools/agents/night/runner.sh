@@ -90,9 +90,23 @@ gate() {  # typecheck, full tests (no new failures vs main), build, headed smoke
   local ok=0
   for run in "aspen hero --phone --q low" "woodland-modern great --phone --q medium" "la-rebuild aerial --phone --q medium"; do
     set -- $run; local home=$1 view=$2; shift 2
-    xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "/tmp/cuby-dist/gate-$t" --home "$home" --view "$view" "$@" \
-      --settle 6000 --fps 300 --shot "/tmp/cuby-shots/gate-$t-$home-$view.png" --json "$N/$t.smoke-$home.json" > /dev/null 2>&1
-    python3 - "$N/$t.smoke-$home.json" >> "$g" 2>&1 <<'PY' || ok=1
+    local smoke="$N/$t.smoke-$home.json"
+    if ! rm -f "$smoke"; then
+      echo "GATE: could not clear old smoke report for $home $view" >> "$g"
+      ok=1
+      continue
+    fi
+    if ! xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "/tmp/cuby-dist/gate-$t" --home "$home" --view "$view" "$@" \
+      --settle 6000 --fps 300 --shot "/tmp/cuby-shots/gate-$t-$home-$view.png" --json "$smoke" > /dev/null 2>> "$g"; then
+      echo "GATE: viewer command failed for $home $view" >> "$g"
+      ok=1
+    fi
+    if [ ! -f "$smoke" ]; then
+      echo "GATE: viewer did not write a smoke report for $home $view" >> "$g"
+      ok=1
+      continue
+    fi
+    python3 - "$smoke" >> "$g" 2>&1 <<'PY' || ok=1
 import json, sys
 d = json.load(open(sys.argv[1]))
 bad = [l for l in d.get('log', []) if l.startswith('[error]') or l.startswith('[pageerror]')]

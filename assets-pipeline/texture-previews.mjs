@@ -1,8 +1,9 @@
 // Build the small opening texture packs from production viewer traces.
 // node assets-pipeline/texture-previews.mjs live/public/assets <trace.json> [...]
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
+import { textureChannel } from './texture-packing.mjs'
 
 const [root, ...traces] = process.argv.slice(2)
 await mkdir(join(root, 'previews'), { recursive: true })
@@ -15,10 +16,17 @@ for (const trace of traces) {
 }
 for (const [home, files] of homes) {
   const previews = {}
+  const packs = new Map()
   for (const path of [...files].sort()) {
-    if (!/^tex\/[\w-]+\/(color|normal|arm)\.webp$/.test(path)) continue
-    const source = join(root, path)
-    if ((await stat(source)).size < 32_000) continue
+    const match = /^tex\/([\w-]+)\/(color|normal|arm)\.webp$/.exec(path)
+    if (!match) continue
+    const [, key, channel] = match
+    if (!packs.has(key)) packs.set(key, await readFile(join(root, 'tex', key + '.bin')))
+    const source = textureChannel(packs.get(key), channel)
+    if (source.length < 32_000) {
+      previews[path] = { full: source.toString('base64') }
+      continue
+    }
     const webp = await sharp(source).resize({ width: 128, height: 128, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 74 }).toBuffer()
     previews[path] = webp.toString('base64')
