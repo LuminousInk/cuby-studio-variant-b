@@ -145,7 +145,7 @@ function pointInPolyEps(x: number, z: number, poly: V2[], eps: number): boolean 
 }
 
 const CLADDING_KEY: Record<string, string> = {
-  siding: 'siding', metal: 'metal', stucco: 'stucco', stone: 'stone', panel: 'panel', board: 'board', concrete: 'boardConcrete',
+  siding: 'siding', metal: 'metal', stucco: 'stucco', stone: 'stone', panel: 'panel', board: 'board', batten: 'batten', concrete: 'boardConcrete',
 }
 
 export interface WallBuildOpts {

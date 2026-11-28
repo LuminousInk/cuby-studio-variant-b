@@ -44,7 +44,8 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'model:lounge_chair', label: 'Lounge chair', group: 'Living' }, { type: 'coffeeTable', label: 'Coffee table', group: 'Living' },
   { type: 'mediaConsole', label: 'Media console + TV', group: 'Living', p: { tv: true } }, { type: 'rug', label: 'Rug', group: 'Living' },
   { type: 'fireplace', label: 'Fireplace', group: 'Living' }, { type: 'shelving', label: 'Bookcase', group: 'Living' },
-  { type: 'kitchenRun', label: 'Kitchen run', group: 'Kitchen' }, { type: 'island', label: 'Island', group: 'Kitchen' }, { type: 'barStool', label: 'Counter stool', group: 'Kitchen' },
+  { type: 'kitchenRun', label: 'Kitchen run', group: 'Kitchen' }, { type: 'fridge', label: 'Panel-ready fridge', group: 'Kitchen' },
+  { type: 'island', label: 'Island', group: 'Kitchen' }, { type: 'barStool', label: 'Counter stool', group: 'Kitchen' },
   { type: 'diningSet', label: 'Dining set', group: 'Dining' }, { type: 'diningTable', label: 'Dining table', group: 'Dining' }, { type: 'diningChair', label: 'Dining chair', group: 'Dining' },
   { type: 'bed', label: 'Bed', group: 'Bedroom', p: { size: 'queen' } }, { type: 'nightstand', label: 'Nightstand', group: 'Bedroom' }, { type: 'dresser', label: 'Dresser', group: 'Bedroom' },
   { type: 'bench', label: 'Bench', group: 'Bedroom' }, { type: 'wardrobe', label: 'Wardrobe', group: 'Bedroom' },
@@ -65,7 +66,7 @@ export const ITEM_FINISHES: Record<FinishKind, Record<string, { label: string; c
     slate: { label: 'Slate', color: INTERIOR_PALETTES.ash.fabricAccent },
   },
   wood: Object.fromEntries(Object.entries(INTERIOR_PALETTES).map(([key, palette]) =>
-    [key, { label: key === 'light-oak' ? 'Light Oak' : key === 'walnut' ? 'Walnut' : 'Ash', color: palette.cabinetTint }])),
+    [key, { label: key === 'light-oak' ? 'Light Oak' : key === 'walnut' ? 'Walnut' : key === 'ash' ? 'Ash' : palette.label, color: palette.cabinetTint }])),
   metal: METAL_FINISHES,
 }
 const finishKeys = {
@@ -144,7 +145,7 @@ export function makeItem(type: string, p: Params, m: FurnMats, tier: Quality['ti
 }
 
 // These fixtures are part of the static shell for the daylight bake.
-export const BAKED_FIXTURES = new Set(['kitchenRun', 'island', 'fireplace', 'vanity', 'wardrobe'])
+export const BAKED_FIXTURES = new Set(['kitchenRun', 'fridge', 'island', 'fireplace', 'vanity', 'wardrobe'])
 const FIXTURE_RECEIVERS = new Set(['cabinet', 'counter', 'tile', 'wood', 'woodDark'])
 
 /** floor height for an item: room floor, platform top or terrain */
@@ -184,7 +185,7 @@ export async function placeFurniture(
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
   const create = (it: FurnitureItem) => {
-    const mats = it.type === 'kitchenRun' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
+    const mats = it.type === 'kitchenRun' || it.type === 'fridge' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
     return makeObject(resolvePendant(it, spec), mats, splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)
   }
   const stream = opts.stream
@@ -332,6 +333,8 @@ function furnitureScans(it: FurnitureItem): AssetModel[] | undefined {
   const style = it.p?.style
   const procedural = (it.type === 'sofa' || it.type === 'armchair') && style === 'track'
     || it.type === 'coffeeTable' && style === 'plinth'
+    || it.type === 'diningTable' && typeof it.p?.legs === 'string'
+    || it.type === 'diningChair' && typeof it.p?.fabric === 'string'
   return assetsOn && !procedural ? ASSET_MODELS[it.type] : undefined
 }
 /** decor is fitted by height (a vase is a vase); seating and tables by footprint */

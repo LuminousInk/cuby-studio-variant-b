@@ -206,7 +206,12 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
     const n = 4
     const ph = (h - fw) / n
     const panelW = w - 0.04, joint = Math.min(0.006, ph / 6)
-    const panel = (cx: number, cy: number, sx: number, sy: number) => member(gb, 'garage', F, cx, cy, zc - 0.02, sx, sy, 0.045)
+    const panel = (cx: number, cy: number, sx: number, sy: number) =>
+      member(gb, op.garagePanels === 'door' ? 'door' : 'garage', F, cx, cy, zc - 0.02, sx, sy, 0.045)
+    if (op.garagePanels === 'door') {
+      for (let i = 0; i < n; i++) panel(0, y0 + ph * (i + 0.5), panelW, ph - joint * 2)
+      return
+    }
     for (let i = 0; i < n - 1; i++) panel(0, y0 + ph * (i + 0.5), panelW, ph - joint * 2)
     // Glazed sectional top leaf, with narrow structural stiles between the lights.
     const rowBottom = y0 + ph * (n - 1) + joint, rowTop = rowBottom + ph - 2 * joint

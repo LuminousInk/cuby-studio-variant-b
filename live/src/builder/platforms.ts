@@ -5,10 +5,11 @@ import { GeoBuilder, signedArea, v3 } from './geo'
 const MAT: Record<PlatformSpec['material'], string> = { deck: 'deck', concrete: 'concrete', stone: 'pavers', pavers: 'pavers' }
 
 export function buildPlatform(gb: GeoBuilder, p: PlatformSpec, groundAt: (x: number, z: number) => number): void {
-  const key = MAT[p.material]
+  const deck = p.deckFinish === 'ipe' ? 'deckIpe' : 'deck'
+  const key = p.material === 'deck' ? deck : MAT[p.material]
   const poly = signedArea(p.poly) > 0 ? p.poly : [...p.poly].reverse()
   // body: from below grade to the top, skirt material on the sides
-  const skirtKey = p.skirt === 'deck' ? 'deck' : p.skirt === 'stone' ? 'pavers' : p.material === 'deck' ? 'fascia' : 'concrete'
+  const skirtKey = p.skirt === 'deck' ? deck : p.skirt === 'stone' ? 'pavers' : p.material === 'deck' ? 'fascia' : 'concrete'
   const bottom = p.thickness === undefined ? -0.4 : p.top - p.thickness
   const surfaceBottom = p.top - 0.04
   const bodyTop = p.material === 'deck' || p.thickness !== undefined ? surfaceBottom : p.top
@@ -39,6 +40,7 @@ export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop
   const rh = rise / n
   const tread = run / n
   const rotY = Math.atan2(d[0], d[1])
+  const deck = key === 'deck' || key === 'deckIpe'
   for (let i = 0; i < n; i++) {
     const yT = yTop - rh * (i + 1)
     const s0 = tread * i, s1 = tread * (i + 1)
@@ -49,14 +51,14 @@ export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop
       const yS = yBot + rh * (i + 1)
       gb.box(key, v3(cx, yS - 0.02, cz), v3(width, 0.04, tread + 0.02), rotY)
       gb.box('wallInt', v3(cx, yS - rh / 2 - 0.02, cz), v3(width - 0.02, rh - 0.04, tread), rotY)
-    } else if (key === 'deck') {
-      gb.box('deck', v3(cx, yT + rh - 0.02, cz), v3(width, 0.04, tread + 0.03), rotY)
+    } else if (deck) {
+      gb.box(key, v3(cx, yT + rh - 0.02, cz), v3(width, 0.04, tread + 0.03), rotY)
     } else {
       const h = yT + rh - (yBot - 0.2)
       gb.box(key, v3(cx, (yBot - 0.2) + h / 2, cz), v3(width, h, tread + 0.02), rotY)
     }
   }
-  if (key === 'deck') {
+  if (deck) {
     // stringers
     const nl: V2 = [d[1], -d[0]]
     for (const sgn of [-1, 1]) {

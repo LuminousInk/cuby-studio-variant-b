@@ -125,6 +125,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   const uppers = str(p, 'uppers', 'shelves')
   const hasFridge = bool(p, 'fridge', true)
   const hasRange = bool(p, 'range', true)
+  const hasHood = hasRange && bool(p, 'hood', true)
   const parts: Part[] = []
   let chimney: { x: number; z: number; width: number; depth: number; bottom: number } | undefined
 
@@ -238,7 +239,9 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
         new THREE.Vector3(x, fy1 - 0.068, ovenFace + 0.024), 0.014, 0.014, m.stainless, 14))
     }
     parts.push(...barPull(rangeX, fy1 - 0.159, ovenFace + 0.001, ovenW - 0.075, m.stainless))
+  }
 
+  if (hasHood) {
     // Tapered millwork hood with a real inset liner, baffles and task light.
     const hoodD = Math.min(0.5, depth - 0.06), hz = backZ + hoodD / 2
     const hoodW = 0.9
@@ -263,7 +266,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
 
   // Uppers split around the hood, each side only when wide enough.
   const segs: Segment[] = []
-  if (hasRange) {
+  if (hasHood) {
     const cand: Segment[] = [
       { x0: baseX0 + 0.02, x1: Math.min(hoodX - 0.47, baseX1 - 0.02) },
       { x0: Math.max(hoodX + 0.47, baseX0 + 0.02), x1: baseX1 - 0.02 },
@@ -303,27 +306,39 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
     }
   }
 
-  // Fridge / pantry column at the +X end: panel-ready doors, vertical bar pulls
-  if (hasFridge) {
-    const fw = len / 2 - baseX1, fcx = baseX1 + fw / 2
-    parts.push(box(fw, toeH, toeFrontZ - backZ, fcx, toeH / 2, (backZ + toeFrontZ) / 2, m.blackMetal))
-    parts.push(box(fw, 2.3 - toeH, carcD, fcx, (toeH + 2.3) / 2, carcCz, m.cabinet))
-    const doorZ = frontZ - panelT / 2
-    for (const [a, b] of [[0.103, 0.7], [0.706, 2.2], [2.206, 2.294]] as Array<[number, number]>) {
-      parts.push(rbox(fw - gap, b - a, panelT, 0.0025, fcx, (a + b) / 2, doorZ, m.cabinet))
-    }
-    // Dark recessed gaskets sit behind the 6 mm door reveals.
-    for (const y of [0.703, 2.203]) {
-      parts.push(box(fw - gap, 0.008, 0.004, fcx, y, carcFrontZ + 0.003, m.blackMetal))
-    }
-    const pullX = baseX1 + Math.min(0.15, fw * 0.24)
-    parts.push(...barPull(pullX, 1.33, frontZ + 0.006, 0.58, m.brass, true))
-    parts.push(...barPull(pullX, 0.42, frontZ + 0.006, 0.32, m.brass, true))
-  }
+  if (hasFridge) parts.push(...fridgeParts(baseX1, len / 2, depth, m))
 
   const run = mergeByMaterial(parts, 'kitchen-run')
   run.userData.chimney = chimney
   return run
+}
+
+/** Panel-ready fridge used at the end of a run or as a separate tall cabinet. */
+function fridgeParts(x0: number, x1: number, depth: number, m: FurnMats): Part[] {
+  const parts: Part[] = []
+  const fw = x1 - x0, fcx = (x0 + x1) / 2
+  const toeH = 0.1, backZ = -depth / 2, frontZ = depth / 2 - 0.02, panelT = 0.02, gap = 0.003
+  const carcFrontZ = frontZ - panelT, carcD = carcFrontZ - backZ, carcCz = (backZ + carcFrontZ) / 2
+  const toeFrontZ = frontZ - 0.06
+  parts.push(box(fw, toeH, toeFrontZ - backZ, fcx, toeH / 2, (backZ + toeFrontZ) / 2, m.blackMetal))
+  parts.push(box(fw, 2.3 - toeH, carcD, fcx, (toeH + 2.3) / 2, carcCz, m.cabinet))
+  const doorZ = frontZ - panelT / 2
+  for (const [a, b] of [[0.103, 0.7], [0.706, 2.2], [2.206, 2.294]] as Array<[number, number]>) {
+    parts.push(rbox(fw - gap, b - a, panelT, 0.0025, fcx, (a + b) / 2, doorZ, m.cabinet))
+  }
+  // Dark recessed gaskets sit behind the 6 mm door reveals.
+  for (const y of [0.703, 2.203]) {
+    parts.push(box(fw - gap, 0.008, 0.004, fcx, y, carcFrontZ + 0.003, m.blackMetal))
+  }
+  const pullX = x0 + Math.min(0.15, fw * 0.24)
+  parts.push(...barPull(pullX, 1.33, frontZ + 0.006, 0.58, m.brass, true))
+  parts.push(...barPull(pullX, 0.42, frontZ + 0.006, 0.32, m.brass, true))
+  return parts
+}
+
+export function makeFridge(p: Params, m: FurnMats): THREE.Group {
+  const w = Math.max(0.58, num(p, 'w', 0.92))
+  return mergeByMaterial(fridgeParts(-w / 2, w / 2, Math.max(0.5, num(p, 'depth', 0.64)), m), 'fridge')
 }
 
 // ---------------------------------------------------------------------------------------------
