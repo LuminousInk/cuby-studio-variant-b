@@ -38,10 +38,18 @@ export function setTextureDependencies(material: THREE.Material, textures: THREE
   materialDependencies.set(material, textures)
 }
 const texCache = new Map<string, THREE.Texture>()
+const groundTextureFolders = new Set([
+  'coastal_turf', 'coastal_dry', 'coastal_rock', 'forest_ground', 'grass', 'desert_ground',
+  'sandy_gravel', 'gravel_light', 'pebbles', 'river_pebbles', 'mud_leaves', 'stone_path', 'concrete',
+])
 let maxAniso = 8
+let groundAniso = 8
 let loading = 0
 
-export function setMaxAnisotropy(n: number): void { maxAniso = n }
+export function setMaxAnisotropy(n: number, ground = n): void {
+  maxAniso = n
+  groundAniso = ground
+}
 
 /** Pending image loads, including changes to finishes after the initial scene is shown. */
 export function texturesPending(): number { return loading }
@@ -155,13 +163,14 @@ export class SceneTextures {
 /** One Texture per sampling transform and one decoded source image per URL. */
 function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void): THREE.Texture {
   const url = assetUrl(path)
-  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}`
+  const aniso = path.startsWith('tex/') && groundTextureFolders.has(path.split('/')[1]) ? groundAniso : maxAniso
+  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}`
   let t = texCache.get(key)
   if (!t) {
     t = new THREE.Texture()
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.anisotropy = maxAniso
+    t.anisotropy = aniso
     t.repeat.set(rep, rep)
     t.rotation = rot
     let file = files.get(url)

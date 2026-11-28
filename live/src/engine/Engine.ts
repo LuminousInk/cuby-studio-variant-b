@@ -155,7 +155,8 @@ export class Engine {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     // the scene is static: render the shadow map only when the sun, the house or the loaded assets change
     this.renderer.shadowMap.autoUpdate = false
-    setMaxAnisotropy(Math.min(this.quality.aniso, this.renderer.capabilities.getMaxAnisotropy()))
+    const deviceAniso = this.renderer.capabilities.getMaxAnisotropy()
+    setMaxAnisotropy(Math.min(this.quality.aniso, deviceAniso), deviceAniso)
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
     this.lib = new MaterialLibrary(this.quality.tier !== 'high')
     this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
