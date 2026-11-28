@@ -6,9 +6,11 @@ import { buildHome } from '../builder/buildHome'
 import { placeFurniture } from '../furniture/catalog'
 import { makeGround } from '../landscape/terrain'
 import { HOMES } from '../model/homes'
+import { hasLaInteriors, laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import { emptyWallPaint, paintWall, wallRoomKey } from '../model/wallFinish'
 import '../nav/Navigator'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
+import { lightmapReceivers } from './lightmapFormat'
 import type { LightmapMesh } from './lightmapFormat'
 import { MaterialLibrary } from './materials'
 import { WallFinishes } from './wallFinishes'
@@ -42,14 +44,19 @@ describe('shipped daylight atlases', () => {
       const size = ['manifest.json', 'uv.bin', ...manifest!.levels.map(({ id }) => `${id}.webp`)]
         .reduce((total, name) => total + readFileSync(new URL(`${spec.id}/${name}`, path)).length, 0)
       expect(size).toBeLessThanOrEqual(1_500_000)
-      const ground = makeGround(spec.site)
+      const shellOnly = hasLaInteriors(spec)
+      const ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
       const lib = new MaterialLibrary()
       lib.furn(true)
       lib.applyFinishes(spec.finishes)
       const home = buildHome(spec, lib, ground, true)
-      const furniture = await placeFurniture(spec, lib, home, ground, { ...options, configurableKitchen: true })
-      const receivers = [...home.lightmapMeshes,
-        ...furniture.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
+      const furniture = shellOnly && options.bakeOnly
+        ? null
+        : await placeFurniture(spec, lib, home, ground, {
+          ...options, lightmaps: !shellOnly && options.lightmaps, configurableKitchen: true,
+        })
+      const receivers = lightmapReceivers(spec, [...home.lightmapMeshes,
+        ...(furniture?.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel) ?? [])])
       for (const mesh of home.lightmapMeshes) mesh.geometry.computeBoundsTree({ indirect: true })
       const data = await fetchLightmapData(spec.id, manifest!, signal)
       const bake = data?.apply(receivers)
@@ -71,27 +78,32 @@ describe('shipped daylight atlases', () => {
     expect(await fetchLightmapManifest(edited, new AbortController().signal)).toBeNull()
   })
 
-  it('keeps the same baked UVs and triangle count after regrouping wall finishes', async () => {
-    const spec = HOMES.find(({ id }) => id === 'woodland-modern')!
+  it.each([
+    { id: 'woodland-modern', roomId: 'primary', wall: ['i-l-mid', 'right'], sides: 2 },
+    { id: 'la-rebuild', roomId: 'great', wall: ['w-back-living', 'left'], sides: 1 },
+  ])('keeps the same baked UVs and triangle count after regrouping wall finishes in $id', async ({ id, roomId, wall, sides }) => {
+    const authored = HOMES.find((home) => home.id === id)!
+    const shellOnly = hasLaInteriors(authored)
+    const spec = shellOnly ? laSpecWithInterior(authored, 'japandi') : authored
     const signal = new AbortController().signal
     const manifest = (await fetchLightmapManifest(spec, signal))!
     const lib = new MaterialLibrary()
     lib.furn(true)
     lib.applyFinishes(spec.finishes)
-    const ground = makeGround(spec.site)
+    const ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
     const home = buildHome(spec, lib, ground, true)
-    const furniture = await placeFurniture(spec, lib, home, ground, { bakeOnly: true, configurableKitchen: true })
-    const receivers = [...home.lightmapMeshes,
-      ...furniture.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
+    const furniture = shellOnly ? null : await placeFurniture(spec, lib, home, ground, { bakeOnly: true, configurableKitchen: true })
+    const receivers = lightmapReceivers(spec, [...home.lightmapMeshes,
+      ...(furniture?.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel) ?? [])])
     const daylight = (await fetchLightmapData(spec.id, manifest, signal))!.apply(receivers)!
     const mesh = home.lightmapMeshes.find((mesh) => mesh.geometry.hasAttribute('wallFace'))! as Mesh<
       LightmapMesh['geometry'], MeshStandardMaterial | MeshStandardMaterial[]>
     const bakedGeometry = mesh.geometry
     const bakedMaterial = mesh.material as MeshStandardMaterial
-    const room = wallRoomKey('main', 'primary')
+    const room = wallRoomKey('main', roomId)
     const backWall = [...home.wallFaces.values()].filter((side) =>
-      side.room === room && side.id === JSON.stringify(['main', 'i-l-mid', 'right']))
-    expect(backWall).toHaveLength(2)
+      side.room === room && side.id === JSON.stringify(['main', ...wall]))
+    expect(backWall).toHaveLength(sides)
     const [face] = backWall
     const wallFinishes = new WallFinishes(1)
     try {

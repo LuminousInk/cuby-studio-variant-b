@@ -5,6 +5,7 @@ import type { ExteriorDesign } from '../model/exterior'
 import { ExteriorWalls } from './exteriorWalls'
 import { MaterialBalls } from './materialBalls'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
+import { hasLaInteriors, laInteriorStyle, laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
 import { emptyWallPaint } from '../model/wallFinish'
@@ -13,6 +14,7 @@ import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, textur
 import { RoomProbes } from './probes'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { ShellLightmaps } from './lightmaps'
+import { lightmapReceivers } from './lightmapFormat'
 import type { LightmapMesh } from './lightmapFormat'
 import { pickedWall, WallFinishes } from './wallFinishes'
 import { Post } from './post'
@@ -108,6 +110,7 @@ export class Engine {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
+  private readonly interiorTaskLight = new THREE.PointLight('#fff2dd', 0, 5.5, 2)
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
   private readonly exteriorBounce = new THREE.HemisphereLight('#f3e6d4', '#9a7751', 0)
   private bounceAtHour = 0
@@ -146,9 +149,20 @@ export class Engine {
   private sceneTextures: SceneTextures | null = null
   private preparingScene = true
   private streaming: Promise<void> = Promise.resolve()
+  private furnishing: Promise<void> = Promise.resolve()
+  private interiorChange: Promise<void> = Promise.resolve()
+  private interiorRevision = 0
+  private interiorFade: Animation | null = null
 
   /** Captures and exports use the finished scene even if requested during background loading. */
-  whenSettled(): Promise<void> { return this.streaming }
+  async whenSettled(): Promise<void> {
+    await this.streaming
+    let pending: Promise<void>
+    do {
+      pending = this.interiorChange
+      await pending
+    } while (pending !== this.interiorChange)
+  }
 
   private async waitForScene(): Promise<void> {
     const token = this.loadToken
@@ -451,6 +465,15 @@ export class Engine {
     this.stopPhoto()
     this.preparingScene = true
     this.streaming = Promise.resolve()
+    this.furnishing = Promise.resolve()
+    this.interiorChange = Promise.resolve()
+    this.interiorRevision++
+    this.interiorFade?.cancel()
+    this.interiorFade = null
+    if (hasLaInteriors(spec)) {
+      finishes = this.canonicalFinishes(spec, finishes ?? spec.finishes)
+      spec = laSpecWithInterior(spec, finishes.interior)
+    }
     const token = ++this.loadToken
     performance.clearMarks('scene-settled')
     performance.clearMarks('opening-textures')
@@ -522,16 +545,24 @@ export class Engine {
     this.applyModeVisibility(this.nav.mode)
     if (view.mode === 'walk') {
       progress(0.65, 'Furnishing')
-      await this.prepareFurniture(spec, textures, manifest, lightmapLoad.signal, token, view).catch((error) => {
+      this.furnishing = this.prepareFurniture(spec, textures, manifest, lightmapLoad.signal, token, view).catch((error) => {
         if (token === this.loadToken) console.warn('furnishing failed', error)
       })
+      await this.furnishing
     }
     if (token !== this.loadToken || this.disposed) return
     this.preparingScene = false
     this.shadowsDirty = true
     performance.mark('opening-textures', { detail: textures.openingFiles() })
     this.loadedAt = performance.now()
-    this.streaming = this.streamHome(spec, textures, manifest, lightmapLoad.signal, token, view.mode !== 'walk').catch((error) => {
+    const active = () => token === this.loadToken && !lightmapLoad.signal.aborted && !this.disposed && !this.contextLost
+    const afterOpening = this.afterOpening(active)
+    if (view.mode !== 'walk') {
+      this.furnishing = afterOpening.then(async (ready) => {
+        if (ready) await this.prepareFurniture(spec, textures, manifest, lightmapLoad.signal, token)
+      }).catch((error) => { if (active()) console.warn('furnishing failed', error) })
+    }
+    this.streaming = this.streamHome(spec, textures, lightmapLoad.signal, active, afterOpening, this.furnishing).catch((error) => {
       if (!lightmapLoad.signal.aborted) console.warn('scene streaming failed', error)
     })
     progress(1, 'Ready')
@@ -546,18 +577,19 @@ export class Engine {
     return active()
   }
 
-  private async streamHome(spec: HomeSpec, textures: SceneTextures, manifest: Awaited<ReturnType<typeof fetchLightmapManifest>>,
-    signal: AbortSignal, token: number, needsFurniture: boolean): Promise<void> {
-    const active = () => !signal.aborted && !this.disposed && !this.contextLost
-    // The UI uses two paints to hand over from the poster. Give that frame the GPU before streaming.
+  private async afterOpening(active: () => boolean): Promise<boolean> {
+    // Give the first painted frame the GPU before background work.
     for (let i = 0; i < 3 && active(); i++) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    if (!await this.idle(active)) return
+    return this.idle(active)
+  }
+
+  private async streamHome(spec: HomeSpec, textures: SceneTextures, signal: AbortSignal, active: () => boolean,
+    afterOpening: Promise<boolean>, furnishing: Promise<void>): Promise<void> {
+    if (!await afterOpening || !active()) return
     const refine = textures.refine(() => this.idle(active))
     await Promise.all([
       this.prepareVegetation(spec, textures, signal),
-      needsFurniture && token === this.loadToken
-        ? this.prepareFurniture(spec, textures, manifest, signal, token).catch((error) => { if (active()) console.warn('furnishing failed', error) })
-        : null,
+      furnishing,
       this.atmosphere.loadStars(),
       refine,
     ])
@@ -600,7 +632,7 @@ export class Engine {
     const active = () => token === this.loadToken && !signal.aborted && !this.contextLost
     const stream = openingView ? undefined : { active, pause: () => this.idle(active) }
     const [furnishing, lighting] = await Promise.allSettled([
-      placeFurniture(spec, this.lib, home, terrain.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null, stream }),
+      placeFurniture(spec, this.lib, home, terrain.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null && !hasLaInteriors(spec), stream }),
       manifest ? fetchLightmapData(spec.id, manifest, signal) : null,
     ])
     const bake = lighting.status === 'fulfilled' ? lighting.value : null
@@ -620,10 +652,10 @@ export class Engine {
     if (bake) {
       this.wallFinishes.reset()
       this.probes?.apply(null)
-      this.lightmaps = bake.apply([
+      this.lightmaps = bake.apply(lightmapReceivers(spec, [
         ...home.lightmapMeshes,
         ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
-      ])
+      ]))
       this.applyWallPaint()
     }
     this.furnitureRoot = furn
@@ -757,6 +789,8 @@ export class Engine {
     if (!this.home || !this.terrain) return
     this.stopTour()
     const token = ++this.loadToken
+    this.interiorRevision++
+    this.interiorFade?.cancel()
     const old = this.home
     this.probes?.clear()
     this.clearLightmaps(false)
@@ -861,14 +895,28 @@ export class Engine {
 
   /** room light only while walking inside; outside and in plan view the sky lights everything */
   private applyRoomLight(): void {
-    if (!this.probes) return
     const key = this.nav.mode === 'walk' ? this.roomKey : null
+    const taskLight = this.interiorTaskLight
+    if (key && taskLight.intensity > 0) { if (!taskLight.parent) this.scene.add(taskLight) }
+    else taskLight.removeFromParent()
+    if (!this.probes) return
     this.probes.current = key
     this.probes.setWindowFill(key !== null && this.windowLightCount > 0)
     this.probes.apply(key)
   }
 
   private setRoomWindows(room: BuiltHome['rooms'][number] | undefined): void {
+    const spec = this.spec
+    const taskLight = this.interiorTaskLight
+    taskLight.intensity = 0
+    if (spec && hasLaInteriors(spec) && room && ['bath', 'closet', 'garage', 'hall'].includes(room.kind)) {
+      const fixture = spec.lights?.find((light) => light.interior && pointInPoly(light.pos[0], light.pos[2], room.poly))
+      if (fixture) {
+        taskLight.position.set(...fixture.pos)
+        taskLight.position.y -= 0.28
+        taskLight.intensity = room.kind === 'garage' ? 6 : room.kind === 'bath' ? 2.4 : 2.7
+      }
+    }
     const openings = room && this.windowLights.children.length ? this.home?.daylightOpenings
       .filter(({ level, pos }) => level === room.level && pointInPoly(pos.x, pos.z, room.poly))
       .sort((a, b) => b.width * b.height - a.width * a.height) : undefined
@@ -942,6 +990,7 @@ export class Engine {
     this.home = null
     this.roomKey = null
     this.setRoomWindows(undefined)
+    this.interiorTaskLight.removeFromParent()
   }
 
   /** shadow camera hugging the house + near landscape */
@@ -1150,8 +1199,9 @@ export class Engine {
     const lamps = (spec.furniture ?? []).filter((item) => item.type === 'pendant' || item.type === 'floorLamp')
       .map((item) => resolvePendant(item, spec))
     const firstLevel = spec.levels[0].id
-    const rooms = home.rooms.filter((r) => r.area >= 3 && !['garage', 'closet'].includes(r.kind))
-      .sort((a, b) => b.area - a.area).slice(0, tier === 'high' ? 8 : 5)
+    const laRebuild = hasLaInteriors(spec)
+    const rooms = home.rooms.filter((r) => laRebuild || (r.area >= 3 && !['garage', 'closet'].includes(r.kind)))
+      .sort((a, b) => b.area - a.area).slice(0, tier === 'high' || laRebuild ? 8 : 5)
     for (const r of rooms) {
       const level = spec.levels.find(({ id }) => id === r.level)!
       const room = level.rooms.find(({ id }) => id === r.id)
@@ -1200,7 +1250,10 @@ export class Engine {
   }
 
   /** warm interior + sconce lighting for dusk/night (k 0..1) */
+  private nightMix = 0
+
   private setNightLights(k: number): void {
+    this.nightMix = k
     const m = this.lib.m
     const level = THREE.MathUtils.smoothstep(k, 0.06, 1)
     this.practicals = level
@@ -1262,10 +1315,95 @@ export class Engine {
     return ball.get(value) ?? ball.render(value, this.lib.exterior(value))
   }
 
-  setFinishes(finishes: Finishes, upgrades = this.upgrades): void {
-    this.upgrades = upgrades
-    this.applyConfiguration(finishes, upgrades)
-    if (this.home) this.probes?.invalidate(this.home.rooms)
+  private canonicalFinishes(spec: HomeSpec, finishes: Finishes): Finishes {
+    return hasLaInteriors(spec) ? { ...finishes, interior: laInteriorStyle(finishes.interior).id } : finishes
+  }
+
+  setFinishes(finishes: Finishes, upgrades = this.upgrades, animate = true): Promise<void> {
+    const spec = this.spec
+    if (!spec || !hasLaInteriors(spec)) {
+      this.upgrades = upgrades
+      const prepared = this.applyConfiguration(finishes, upgrades)
+      if (this.home) this.probes?.invalidate(this.home.rooms)
+      return prepared ?? Promise.resolve()
+    }
+    const token = this.loadToken
+    const revision = ++this.interiorRevision
+    const pending = this.furnishing.then(async () => {
+      if (token !== this.loadToken || revision !== this.interiorRevision) return
+      await this.configureLaInterior(this.canonicalFinishes(spec, finishes), upgrades, revision, animate)
+    })
+    this.interiorChange = pending.catch(() => {})
+    return pending
+  }
+
+  private async configureLaInterior(finishes: Finishes, upgrades: Upgrades, revision: number, animate: boolean): Promise<void> {
+    const { spec, home, sceneTextures } = this
+    if (!spec || !home) return
+    const next = laSpecWithInterior(spec, finishes.interior)
+    if (next === spec) {
+      if (!this.comparing) this.upgrades = upgrades
+      await this.applyConfiguration(finishes, upgrades)
+      this.probes?.invalidate(home.rooms)
+      return
+    }
+    const active = () => spec === this.spec && home === this.home && revision === this.interiorRevision &&
+      !this.disposed && !this.contextLost
+    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
+    let root: THREE.Group | undefined
+    let installed = false
+    let fade: Animation | undefined
+    try {
+      root = await placeFurniture(next, this.lib, home, this.ground, this.furnitureOptions(contacts))
+      if (!active()) return
+      await sceneTextures?.prepare(root)
+      if (!active()) return
+      if (animate && !this.reducedMotion.matches && !this.tour) {
+        this.interiorFade?.cancel()
+        fade = this.canvas.animate([{ opacity: 1 }, { opacity: 0.22 }], { duration: 140, fill: 'forwards' })
+        this.interiorFade = fade
+        await fade.finished.catch(() => {})
+        if (!active()) return
+      }
+      if (!this.comparing) this.upgrades = upgrades
+      const materials = this.applyConfiguration(finishes, upgrades)
+      const old = this.furnitureRoot
+      this.spec = next
+      this.furnitureRoot = root
+      this.world.add(root)
+      installed = true
+      if (old) {
+        old.removeFromParent()
+        this.disposeBatches(old)
+      }
+      this.replaceContacts(contacts.mesh)
+      this.tourObstacles = contacts.tourObstacles
+      this.nav.setSpawnFurniture(contacts.tourObstacles, animate && !this.capturing)
+      this.applyModeVisibility(this.nav.mode)
+      this.buildLightPool()
+      this.setNightLights(this.nightMix)
+      this.refreshRoomLight()
+      this.windowProbePending = true
+      this.shadowsDirty = true
+      this.probes?.invalidate(home.rooms)
+      await materials
+      if (this.interiorFade === fade && fade) {
+        fade.cancel()
+        const reveal = this.canvas.animate([{ opacity: 0.22 }, { opacity: 1 }], { duration: 250 })
+        this.interiorFade = reveal
+        await reveal.finished.catch(() => {})
+        if (this.interiorFade === reveal) this.interiorFade = null
+      }
+    } finally {
+      if (this.interiorFade === fade && fade) {
+        fade.cancel()
+        this.interiorFade = null
+      }
+      if (!installed) {
+        this.disposeContacts(contacts.mesh)
+        if (root) this.disposeBatches(root)
+      }
+    }
   }
 
   preloadWallFinishes(): void { void this.wallFinishes.preload() }
@@ -1468,7 +1606,9 @@ export class Engine {
       this.post.setSize(width, height)
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
-      await this.applyConfiguration(baseline, {})
+      if (this.spec && hasLaInteriors(this.spec)) {
+        await this.configureLaInterior(this.canonicalFinishes(this.spec, baseline), {}, ++this.interiorRevision, false)
+      } else await this.applyConfiguration(baseline, {})
       checkScene()
       if (this.wallFinishes.activeMaterials().length) this.displayWallPaint(emptyWallPaint())
       await this.applyExterior(EMPTY_EXTERIOR)
@@ -1476,15 +1616,22 @@ export class Engine {
       const before = await still()
       return { before, after, width, height }
     } finally {
-      this.capturing = this.comparing = false
-      this.comparisonOrigin = null
-      if (token === this.loadToken && !this.disposed) {
-        this.applyConfiguration(finishes, upgrades)
-        if (Object.keys(this.wallPaint.rooms).length || Object.keys(this.wallPaint.faces).length) this.displayWallPaint(this.wallPaint)
-        void this.applyExterior(this.exteriorDesign)
-        this.nav.marker.visible = marker
+      try {
+        if (token === this.loadToken && !this.disposed) {
+          if (this.spec && hasLaInteriors(this.spec)) {
+            await this.configureLaInterior(finishes, upgrades, ++this.interiorRevision, false)
+          } else this.applyConfiguration(finishes, upgrades)
+        }
+      } finally {
+        this.capturing = this.comparing = false
+        this.comparisonOrigin = null
+        if (token === this.loadToken && !this.disposed) {
+          if (Object.keys(this.wallPaint.rooms).length || Object.keys(this.wallPaint.faces).length) this.displayWallPaint(this.wallPaint)
+          void this.applyExterior(this.exteriorDesign)
+          this.nav.marker.visible = marker
+        }
+        if (!this.disposed && !this.contextLost) this.resize()
       }
-      if (!this.disposed && !this.contextLost) this.resize()
     }
   }
 
@@ -1515,6 +1662,7 @@ export class Engine {
       this.camera.aspect = width / height
       this.camera.updateProjectionMatrix()
       this.nav.jumpTo(view, { immediate: true, fit: false })
+      if (this.spec && hasLaInteriors(this.spec)) this.settleExposure()
       this.post.accum?.reset()
       const start = performance.now()
       let frames = 0

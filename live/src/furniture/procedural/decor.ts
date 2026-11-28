@@ -74,7 +74,7 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   const options = artworks.map((work) => ({ ...work, mismatch: Math.abs(Math.log((work.width / work.height) / aspect)) }))
   const best = Math.min(...options.map((work) => work.mismatch))
   const suitable = options.filter((work) => work.mismatch <= best + 0.24)
-  const work = suitable[seed % suitable.length]
+  const work = artworks.find(({ id }) => id === p.print) ?? suitable[seed % suitable.length]
   const matBorder = hasFrame ? Math.min(maxW, maxH) * 0.065 : 0
   const border = hasFrame ? fw + matBorder : 0
   const artAspect = work.width / work.height

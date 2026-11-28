@@ -121,7 +121,7 @@ class LightmapData {
         }
       }
       if (byId.size || cursor !== view.byteLength || staged.length === 0) return null
-      lightmaps = new ShellLightmaps(this.bitmaps)
+      lightmaps = new ShellLightmaps(this.bitmaps, this.manifest.environmentBlend)
       const bindings = staged.map((entry) => ({ ...entry, material: lightmaps!.variant(entry.mesh.material, entry.level) }))
       for (const { mesh, geometry, material } of bindings) {
         const previous = mesh.geometry
@@ -150,7 +150,7 @@ export class ShellLightmaps {
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
   private readonly bindings = new Map<LightmapMesh, THREE.MeshStandardMaterial>()
 
-  constructor(bitmaps: Map<string, ImageBitmap>) {
+  constructor(bitmaps: Map<string, ImageBitmap>, private readonly environmentBlend = 0.65) {
     for (const [level, bitmap] of bitmaps) {
       const texture = new THREE.Texture(bitmap)
       texture.colorSpace = THREE.SRGBColorSpace
@@ -177,7 +177,7 @@ export class ShellLightmaps {
       shader.uniforms.bakedDaylight = this.daylight
       shader.fragmentShader = 'uniform float bakedDaylight;\n' + shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
-        '#include <lights_fragment_maps>\niblIrradiance *= 1.0 - 0.65 * bakedDaylight;',
+        '#include <lights_fragment_maps>\niblIrradiance *= 1.0 - bakedDaylight;',
       )
     }
     material.customProgramCacheKey = () => source.customProgramCacheKey() + '|baked-daylight'
@@ -208,7 +208,7 @@ export class ShellLightmaps {
 
   update(sky: number, enabled: boolean): void {
     const brightness = enabled ? sky : 0
-    this.daylight.value = THREE.MathUtils.smoothstep(brightness, 0.015, 0.28)
+    this.daylight.value = this.environmentBlend * THREE.MathUtils.smoothstep(brightness, 0.015, 0.28)
     for (const material of this.materials) material.lightMapIntensity = IRRADIANCE_RANGE * brightness * 1.12
   }
 

@@ -23,6 +23,7 @@ const SIZES: Record<string, SizeSpec> = {
   queen: { w: 1.6, l: 2.03 },
   king: { w: 1.93, l: 2.03 },
   twin: { w: 0.99, l: 1.91 },
+  full: { w: 1.37, l: 1.91 },
 }
 
 const FOLD_R = 0.035 // radius of the roll where the cloth turns down over the mattress edge
@@ -176,14 +177,16 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const style = str(p, 'style', 'upholstered')
   const headH = num(p, 'headH', 1.15)
   const withThrow = bool(p, 'throw', true)
+  const lowProfile = bool(p, 'lowProfile', false)
   const isTwin = sizeKey === 'twin'
-  const matFrame = style === 'wood' ? m.wood : m.fabric
+  const timber = style === 'wood' || style === 'slatted'
+  const matFrame = timber ? m.wood : m.fabric
 
   const mattressW = spec.w
   const mattressL = spec.l
   const frameW = mattressW + 0.16
   const frameL = mattressL + 0.12
-  const platformH = 0.3
+  const platformH = num(p, 'platform', 0.3)
   const mattressH = 0.24
   const parts: Part[] = []
 
@@ -211,7 +214,16 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const headBottom = Math.max(0, legH - 0.02)
   const headHeight = Math.max(headH, platformH + 0.35) - headBottom
 
-  if (style === 'wood') {
+  if (style === 'slatted') {
+    const slats = Math.floor(frameW / 0.077)
+    const pitch = frameW / slats
+    for (let i = 0; i < slats; i++) {
+      parts.push(rbox(pitch * 0.72, headHeight, 0.045, 0.008, (i + 0.5) * pitch - frameW / 2, headBottom + headHeight / 2, headZ, m.wood))
+    }
+    for (const railY of [headBottom + 0.18, headBottom + headHeight - 0.064]) {
+      parts.push(rbox(frameW, 0.042, 0.045, 0.006, 0, railY, headZ - 0.021, m.wood))
+    }
+  } else if (style === 'wood') {
     parts.push(rbox(frameW, headHeight, headT, 0.012, 0, headBottom + headHeight / 2, headZ, m.wood))
     // shadow gap where the slab meets the frame
     parts.push(box(frameW - 0.02, 0.006, 0.004, 0, headBottom + 0.004, headZ + headT / 2 + 0.001, m.woodDark))
@@ -219,7 +231,7 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
     const backT = 0.045
     const cushionT = headT - backT
     parts.push(rbox(frameW, headHeight, backT, 0.008, 0, headBottom + headHeight / 2, headZ - headT / 2 + backT / 2, m.fabric))
-    const channels = 3
+    const channels = Math.max(1, num(p, 'channels', 3))
     const gap = 0.004
     const chW = (frameW - gap * (channels - 1)) / channels
     const chH = headHeight - 0.06
@@ -253,14 +265,14 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
 
   // ---- pillows ----------------------------------------------------------------------------
   const headFrontZ = headZ + headT / 2
-  const shamSize = 0.65
+  const shamSize = lowProfile ? 0.26 : 0.65
   const shamT = 0.14
   const shamCount = isTwin ? 1 : 2
   const shamY = mattTop + shamSize / 2 - 0.06
   const shamZ = headFrontZ + shamT / 2 - 0.02
   for (let i = 0; i < shamCount; i++) {
     const x = shamCount === 1 ? 0 : (i === 0 ? -1 : 1) * (mattressW / 4 - 0.01)
-    parts.push(cushion(shamSize, shamSize, shamT, x, shamY, shamZ, m.linen, 0.14, 0))
+    parts.push(cushion(lowProfile ? 0.55 : shamSize, shamSize, shamT, x, shamY, shamZ, m.linen, 0.14, 0))
   }
 
   const pillowW = isTwin ? 0.62 : mattressW > 1.75 ? 0.72 : 0.66
@@ -276,7 +288,7 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   }
 
   // lumbar pillow in accent fabric, front and centre
-  const lumH = 0.24
+  const lumH = lowProfile ? 0.20 : 0.24
   const lum = cushion(isTwin ? 0.4 : 0.5, lumH, 0.16, 0, 0, 0, m.fabricAccent, 0.16)
   lum.geo.rotateX(THREE.MathUtils.degToRad(-8))
   lum.geo.translate(0, mattTop + lumH / 2 + 0.02, shamZ + shamT / 2 + pillowD - 0.05)

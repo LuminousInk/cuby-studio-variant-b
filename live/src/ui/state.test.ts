@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { HOMES } from '../model/homes'
+import { LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
 import { baseEstimate, packageGroups } from '../model/configuration'
-import { INTERIOR_PALETTES } from '../engine/materials'
+import { interiorPalette } from '../engine/materials'
 import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallRoomKey } from '../model/wallFinish'
 import { decodeState, encodeState } from './state'
 import type { AppState } from './state'
@@ -50,6 +51,17 @@ describe('configuration share codes', () => {
       walls: { [wallKey(level.id, first.id)]: 'ledgestone:slate', [wallKey(level.id, second.id)]: 'authored:metal' },
     }
     expect(decodeState('#' + encodeState(state), HOMES)).toEqual(state)
+  })
+
+  it('round-trips every LA Rebuild style and upgrades legacy palette links', () => {
+    const home = HOMES.find(({ id }) => id === 'la-rebuild')!
+    const start = decodeState('cuby-la-rebuild-zzzzzzz1', HOMES)!
+    expect(start.finishes.interior).toBe('mid-century-modern')
+    const wallPaint = paintRoom(start.wallPaint, wallRoomKey('main', 'great'), 13)
+    for (const { id } of LA_REBUILD_STYLES) {
+      const state = { ...start, finishes: { ...home.finishes, interior: id }, wallPaint }
+      expect(decodeState(encodeState(state), HOMES)).toEqual(state)
+    }
   })
 
   it('ignores invalid exterior styles, wall ids and malformed encoded fields', () => {
@@ -110,7 +122,7 @@ describe('home package catalog', () => {
       expect(groups.some(({ key }) => key === 'adu')).toBe(home.id === 'aspen')
       for (const group of groups) {
         for (const option of group.options) {
-          if (group.key === 'interior') expect(INTERIOR_PALETTES[option.id]).toBeDefined()
+          if (group.key === 'interior') expect(interiorPalette(option.id).label).toBe(option.name)
         }
       }
     })

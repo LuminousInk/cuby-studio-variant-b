@@ -38,6 +38,10 @@ export interface OpeningSpec {
   frame?: FrameColor
   /** door leaf swing for kind 'door': which side it opens to (relative to a->b, 'left'|'right') */
   swing?: 'in' | 'out'
+  /** End of the opening measured from the wall's a to b corners. Defaults to start. */
+  hinge?: 'start' | 'end'
+  /** Use an interior door assembly beneath exterior cladding on a shared wall. */
+  interior?: boolean
   /** add a small canopy above (doors) */
   canopy?: boolean
   /** full-height glazed leaf for exterior doors */

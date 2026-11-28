@@ -7,7 +7,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ede9e1",
+   "color": "efeae0",
    "emissive": "000000",
    "roughness": 0.6,
    "metalness": 0,
@@ -239,7 +239,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "b08d57",
+   "color": "6f5939",
    "emissive": "000000",
    "roughness": 0.52,
    "metalness": 1,
@@ -280,7 +280,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f2e6d6",
+   "color": "e8c59b",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -372,7 +372,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f4f2ed",
+   "color": "f5f2eb",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -604,7 +604,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "f9f1e3",
    "emissive": "000000",
    "roughness": 0.51,
    "metalness": 0,
@@ -623,8 +623,8 @@
    "map": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -640,8 +640,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -657,8 +657,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -674,8 +674,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -880,7 +880,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "e9e3d8",
+   "color": "dfcfb9",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -972,7 +972,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "7d8a6a",
+   "color": "7d865c",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -1272,7 +1272,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "ebd6bc",
    "emissive": "000000",
    "roughness": 0.75,
    "metalness": 0,
@@ -1364,7 +1364,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "faf1e4",
    "emissive": "000000",
    "sheenColor": "000000",
    "specularColor": "fff2e0",
@@ -2860,7 +2860,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d8ccb6",
+   "color": "c5b8a0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -3044,9 +3044,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "e9e3d8",
+   "color": "dfcfb9",
    "emissive": "000000",
-   "sheenColor": "e9e3d8",
+   "sheenColor": "dfcfb9",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.9,
@@ -3540,7 +3540,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f2e6d6",
+   "color": "e8c59b",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -3816,7 +3816,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "ebd6bc",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -3932,7 +3932,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "efebe3",
+   "color": "f1ece2",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4234,7 +4234,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "b08d57",
+   "color": "6f5939",
    "emissive": "000000",
    "roughness": 0.52,
    "metalness": 1,
@@ -4275,7 +4275,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f2e6d6",
+   "color": "e8c59b",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4415,7 +4415,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "f9f1e3",
    "emissive": "000000",
    "roughness": 0.51,
    "metalness": 0,
@@ -4434,8 +4434,8 @@
    "map": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -4451,8 +4451,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -4468,8 +4468,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -4485,8 +4485,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     0.7143,
-     0.7143
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -4507,7 +4507,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "e9e3d8",
+   "color": "dfcfb9",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4599,7 +4599,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "7d8a6a",
+   "color": "7d865c",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5207,7 +5207,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d8ccb6",
+   "color": "c5b8a0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5299,9 +5299,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "e9e3d8",
+   "color": "dfcfb9",
    "emissive": "000000",
-   "sheenColor": "e9e3d8",
+   "sheenColor": "dfcfb9",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.9,
@@ -5535,7 +5535,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "ebd6bc",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,

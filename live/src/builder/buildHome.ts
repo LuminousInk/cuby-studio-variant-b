@@ -133,7 +133,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
         wallSides.push({ index, ends: side === 'left' ? f.left : f.right, outward: [sign * f.nl[0], sign * f.nl[1]] })
         return index
       } })
-      for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior)
+      for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior && !op.interior)
       // colliders: solid centreline pieces between doors / full-height openings
       let segs: [number, number][] = [[0, f.len]]
       for (const op of f.wall.openings ?? []) {

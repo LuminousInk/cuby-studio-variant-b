@@ -49,7 +49,6 @@ export class WallFinishes {
     const y = Math.floor(surface / 2) * cell
     for (const [channel, texture] of textures.entries()) {
       const canvas = texture.image as HTMLCanvasElement
-      canvas.width = canvas.height = cell
       canvas.getContext('2d')!.drawImage(this.atlas, x + channel * cell, y, cell, cell, 0, 0, cell, cell)
       texture.needsUpdate = true
     }
@@ -68,10 +67,11 @@ export class WallFinishes {
       const fallback = [finish.surface === 'limewash' ? '#d0d0d0' : finish.color, '#8080ff', '#ffbc00']
       textures = fallback.map((color, channel) => {
         const canvas = document.createElement('canvas')
-        canvas.width = canvas.height = 1
+        // Keep the dimensions fixed if WebGL uploads the fallback before the atlas arrives.
+        canvas.width = canvas.height = cell
         const ctx = canvas.getContext('2d')!
         ctx.fillStyle = color
-        ctx.fillRect(0, 0, 1, 1)
+        ctx.fillRect(0, 0, cell, cell)
         const texture = new THREE.CanvasTexture(canvas)
         texture.colorSpace = channel === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace
         texture.name = `${finish.surface} · ${['albedo', 'normal', 'ARM'][channel]}`

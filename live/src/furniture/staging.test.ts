@@ -43,7 +43,12 @@ it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
     expect(staged(coffee, 'branchVase').min.y).toBeCloseTo(book.min.y, 4)
   }
   staged(support('sofa'), 'throw')
-  staged(support('diningSet') ?? support('diningTable'), 'vase')
+  if (spec.id === 'la-rebuild') {
+    const table = support('diningTable')!
+    const vessel = root.getObjectByName('item:dining-vessel')
+    expect(vessel?.position.y).toBeCloseTo(table.position.y + 0.75)
+    staged(table, 'bowl')
+  } else staged(support('diningSet') ?? support('diningTable'), 'vase')
   staged(support('nightstand'), 'book')
 
   const island = support('island')!
@@ -57,7 +62,7 @@ it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
   expect(stool.position.distanceTo(island.position)).toBeLessThan(Math.hypot(oldStool.x - island.position.x, oldStool.z - island.position.z))
 
   const vanity = support('vanity')!
-  expect(staged(vanity, 'plant').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
+  if (spec.id !== 'la-rebuild') expect(staged(vanity, 'plant').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
   expect(staged(vanity, 'basket').min.y).toBeCloseTo(vanity.position.y, 4)
   staged(vanity, 'towels')
   const desk = support('desk')

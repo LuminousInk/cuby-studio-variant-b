@@ -9,6 +9,7 @@ import { equirect_functions } from '@bake-tracer/shader/sampling/equirect_sampli
 import { shape_sampling_functions } from '@bake-tracer/shader/sampling/shape_sampling_functions.glsl.js'
 import { pcg_functions } from '@bake-tracer/shader/rand/pcg.glsl.js'
 import { util_functions } from '@bake-tracer/shader/common/util_functions.glsl.js'
+import { hasLaInteriors } from '../live/src/model/homes/laRebuildStyles'
 import { HOMES } from '../live/src/model/homes'
 import { buildHome } from '../live/src/builder/buildHome'
 import { BAKED_FIXTURES, placeFurniture } from '../live/src/furniture/catalog'
@@ -16,7 +17,7 @@ import { makeGround, buildTerrain } from '../live/src/landscape/terrain'
 import { MaterialLibrary } from '../live/src/engine/materials'
 import { Atmosphere } from '../live/src/engine/sky'
 import { readPhotoSky } from '../live/src/engine/photo'
-import { LIGHTMAP_VERSION, IRRADIANCE_RANGE, lightmapFingerprint, lightmapShellKey } from '../live/src/engine/lightmapFormat'
+import { LIGHTMAP_VERSION, IRRADIANCE_RANGE, lightmapFingerprint, lightmapReceivers, lightmapShellKey } from '../live/src/engine/lightmapFormat'
 
 window.bakeLightmaps = async (ids, options) => {
   const homes = ids.length ? ids.map((id) => HOMES.find((home) => home.id === id)) : HOMES
@@ -46,10 +47,11 @@ window.bakeLightmaps = async (ids, options) => {
 async function bakeHome(renderer, atmosphere, skyScene, lib, spec, { samples, density, cpu }) {
   console.log(`Building ${spec.id}`)
   lib.applyFinishes(spec.finishes)
-  const ground = makeGround(spec.site)
+  const shellOnly = hasLaInteriors(spec)
+  const ground = makeGround(spec.site, shellOnly ? Object.values(spec.levels[0].corners) : undefined)
   const home = buildHome(spec, lib, ground, true)
-  const fixtures = await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
-  const receivers = [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)]
+  const fixtures = shellOnly ? new THREE.Group() : await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
+  const receivers = lightmapReceivers(spec, [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)])
   atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
   atmosphere.setHour(12)
   atmosphere.captureEnvironment()
@@ -106,6 +108,7 @@ async function bakeHome(renderer, atmosphere, skyScene, lib, spec, { samples, de
     }
     await window.writeLightmaps(spec.id, {
       version: LIGHTMAP_VERSION, shell: lightmapShellKey(spec, BAKED_FIXTURES), levels,
+      ...(shellOnly && { environmentBlend: 0.33 }),
       geometryBytes: rows.reduce((sum, row) => sum + row.remap.length * 8 + row.index.length * 4, 0),
     }, rows, images)
   } finally {
