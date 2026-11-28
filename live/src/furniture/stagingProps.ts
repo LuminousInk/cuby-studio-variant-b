@@ -3,7 +3,7 @@ import type { FurnMats, Part } from './kit'
 import { box, cyl, lathe, mergeByMaterial, rbox, tinted, tube } from './kit'
 import { makeVase } from './procedural/decor'
 
-export type Prop = 'book' | 'pillow' | 'vase' | 'branchVase' | 'candle' | 'bowl' | 'board' | 'kettle' | 'lemon' | 'plant' | 'tray' | 'basket' | 'towels'
+export type Prop = 'book' | 'vase' | 'branchVase' | 'candle' | 'bowl' | 'board' | 'kettle' | 'lemon' | 'plant' | 'tray' | 'basket' | 'towels'
 export type Size = [width: number, height: number, depth: number]
 export type LoadProp = (prop: Prop) => Promise<THREE.Object3D | null>
 
@@ -41,9 +41,6 @@ function fallback(prop: Prop, m: FurnMats): THREE.Group {
         box(0.97, 0.15, 0.72, 0, 0.125, 0, m.linen), box(1, 0.15, 0.05, 0, 0.125, 0.365, cover))
       break
     }
-    case 'pillow':
-      parts.push(rbox(1, 1, 0.45, 0.2, 0, 0.5, 0, m.fabricAccent))
-      break
     case 'vase':
       parts.push(lathe([[0, 0], [0.32, 0], [0.47, 0.17], [0.48, 0.45], [0.34, 0.73], [0.21, 0.94], [0.21, 1], [0.16, 1], [0.17, 0.88]], 0, 0, 0, m.ceramic, 20))
       break

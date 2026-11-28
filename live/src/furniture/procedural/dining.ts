@@ -104,7 +104,10 @@ export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
  * when chairs >= 6), fabric/wood (chairs). Chairs are tucked so the seat front sits 80 mm
  * under the tabletop edge.
  */
-export function makeDiningSet(p: Params, m: FurnMats): THREE.Group {
+export function makeDiningSet(p: Params, m: FurnMats, models?: {
+  table: THREE.Object3D | null
+  chair: THREE.Object3D | null
+}): THREE.Group {
   const len = num(p, 'len', 2.2)
   const wid = num(p, 'wid', 0.95)
   const chairs = Math.max(2, Math.round(num(p, 'chairs', 6)))
@@ -116,9 +119,9 @@ export function makeDiningSet(p: Params, m: FurnMats): THREE.Group {
 
   const group = new THREE.Group()
   group.name = 'diningSet'
-  group.add(makeDiningTable(p, m))
+  group.add(models?.table ?? makeDiningTable(p, m))
   const place = (x: number, z: number, rot: number): void => {
-    const chair = makeDiningChair(p, m)
+    const chair = models?.chair?.clone(true) ?? makeDiningChair(p, m)
     chair.position.set(x, 0, z)
     chair.rotation.y = rot
     group.add(chair)

@@ -13,7 +13,7 @@ import { batchByCluster } from '../engine/batch'
 import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
 import { localPoint, snapAll, snapToWall, type LocalBox } from './snap'
-import { pendantShadeDepth } from './procedural/dining'
+import { makeDiningSet, pendantShadeDepth } from './procedural/dining'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
 import { dressRooms, tuckStools } from './staging'
@@ -77,19 +77,29 @@ const finishKinds = Object.keys(finishKeys) as FinishKind[]
 
 // The scanned materials use their own UVs. Map the known furniture surfaces by model and material.
 const scannedFinishes: Record<string, Record<string, FinishKind>> = {
-  f_sofa: { sofa_02: 'fabric' },
-  f_armchair: { modern_arm_chair_01_legs: 'wood', modern_arm_chair_01_pillow: 'fabric' },
-  f_coffeeTable: { modern_coffee_table_01: 'wood' },
-  f_diningChair: { dining_chair_02: 'wood' },
-  f_diningTable: { round_wooden_table_01: 'wood' },
-  f_nightstand: { side_table_01: 'wood' },
-  f_barStool: { metal_stool_01: 'metal' },
+  sofa_linen: { '1003': 'fabric', '1004': 'fabric', '1005': 'fabric', '1006': 'fabric', '1002': 'fabric' },
+  sofa_beige: { Material_2145965798: 'fabric', Clean_Chrome_Matte: 'metal' },
+  SheenChair: { 'wood Brown': 'wood', 'fabric Mystere Mango Velvet': 'fabric', metal: 'metal' },
+  coffee_table_round_01: { coffee_table_round_01: 'wood' },
+  dining_chair_bentwood: { wood: 'wood' },
+  dining_table_trestle: {
+    'Oak_-_Hazel_-_Top_3K': 'wood', 'Oak_-_Hazel_-_End_grain_2K': 'wood',
+    'Metal_-_Midnight_black': 'metal', 'Metal_-_Sunset_gold': 'metal',
+  },
+  nightstand_oak: { Alex_mini: 'wood' },
+  bench_upholstered: { velvet_2_s_f: 'fabric', Material_2145970781: 'wood' },
+  sideboard_midcentury: { wood: 'wood' },
+  floor_lamp_tripod: { Lamp_Shade_Outside: 'fabric', Black_Metal: 'metal' },
+  table_lamp_ceramic: { 'fabric.002': 'fabric', 'metal.002': 'metal' },
   f_outdoorChair: { outdoor_table_chair_set_01_chair: 'metal' },
 }
 
 export function itemFinishKinds(it: FurnitureItem, proceduralNames: ReadonlySet<string>): FinishKind[] {
-  const scan = furnitureScans(it)?.[0]
-  if (scan) return [...new Set(Object.values(scannedFinishes[scan.key] ?? {}))]
+  const scan = furnitureScan(it)
+  const surfaces = scan && scannedFinishes[scan.key]
+  if (surfaces) return [...new Set(Object.values(surfaces))]
+  if (scan?.key === 'bar_stool_wood') return ['metal']
+  if (scan && it.type !== 'bed') return []
   return finishKinds.filter((kind) => finishKeys[kind].some((name) => proceduralNames.has(name)))
 }
 
@@ -215,8 +225,12 @@ export async function placeFurniture(
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
+    let bedsideLamp: ReturnType<typeof makeObject> | undefined
     await dressRooms(staged, m, kitchen, (prop) => !stream || stream.active() ? loadStagingModel(prop, opts.tier) : Promise.resolve(null),
-      () => makeItem('tableLamp', {}, m, opts.tier), (item) => hashId(`${spec.id}:${item.id}`) % 4)
+      async () => {
+        bedsideLamp ??= makeObject({ id: 'staging:bedside-lamp', type: 'tableLamp', x: 0, z: 0 }, m, opts.tier)
+        return (await bedsideLamp)?.clone(true) ?? null
+      }, (item) => hashId(`${spec.id}:${item.id}`) % 4)
     if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
@@ -320,45 +334,62 @@ export async function placeFurniture(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Scanned CC0 models (Poly Haven, see assets-pipeline/CREDITS.md) stand in for the procedural pieces they match.
+// Objaverse, Poly Haven and Khronos models stand in for the procedural pieces they match.
 // The procedural item still defines the footprint: the model is turned to face +z and fitted into the procedural
 // bounding box, so layouts, wall snapping and the layout lint mean exactly the same thing with either. ?procedural
 // switches the models off.
 // ---------------------------------------------------------------------------------------------
-interface AssetModel { key: string; size?: [number, number, number]; front?: '+z' | '-z' | '+x' | '-x' }
+interface AssetModel {
+  key: string
+  studio?: boolean
+  front?: '+z' | '-z' | '+x' | '-x'
+}
 const ASSET_MODELS = (Object.values(import.meta.glob('./assetModels.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, AssetModel[]>
 const assetsOn = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural')
-function furnitureScans(it: FurnitureItem): AssetModel[] | undefined {
-  const style = it.p?.style
-  const procedural = (it.type === 'sofa' || it.type === 'armchair') && style === 'track'
-    || it.type === 'coffeeTable' && style === 'plinth'
-  return assetsOn && !procedural ? ASSET_MODELS[it.type] : undefined
+function furnitureScan(it: FurnitureItem): AssetModel | undefined {
+  const options = ASSET_MODELS[it.type]
+  if (!assetsOn || !options?.length) return
+  const p = it.p ?? {}
+  switch (it.type) {
+    case 'sofa':
+      if (p.material === 'leather' || p.woodFinish) return
+      return options[num(p, 'len', 2.4) >= 2.55 ? 1 : 0]
+    case 'armchair':
+      if (p.material === 'leather') return
+      break
+    case 'bed':
+      if (p.size === 'twin' || p.throw === false || (p.style !== 'wood' && (p.fabricFinish || p.woodFinish))) return
+      return options[p.style === 'wood' ? 1 : 0]
+    case 'coffeeTable':
+      if (p.shape === 'rect' || p.material === 'stone' || p.material === 'walnut') return
+      break
+    case 'diningChair':
+      if (p.fabricFinish || p.fabric) return
+      break
+    case 'barStool':
+      if (p.metalFinish || p.fabricFinish || p.seat === 'leather') return
+      break
+    case 'floorLamp':
+      if (p.arc || p.boundShade) return
+      break
+  }
+  return options[hashId(it.id) % options.length]
 }
-/** decor is fitted by height (a vase is a vase); seating and tables by footprint */
-// These scans support other objects authored at the procedural tabletop height.
-const TABLETOP_MODELS = new Set(['nightstand', 'coffeeTable', 'diningTable'])
+/** Freestanding decor keeps its proportions when resized. */
 const FIT_BY_HEIGHT = new Set(['plantPot', 'vase', 'tableLamp', 'floorLamp', 'books'])
 const SMALL_LOD = new Set([...FIT_BY_HEIGHT, 'diningChair', 'barStool', 'coffeeTable', 'nightstand', 'model:aircon'])
 const FRONT_TURN: Record<string, number> = { '+z': 0, '-z': Math.PI, '+x': -Math.PI / 2, '-x': Math.PI / 2 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const sofaFinishes = new WeakMap<THREE.MeshStandardMaterial, WeakMap<THREE.Material, THREE.MeshStandardMaterial>>()
 
-/** The scan's baked brown colour is nearly black. Keep the seam and leather normals over the live palette. */
+/** Keep the source fabric maps while the upholstery follows the live palette. */
 function sofaFinish(source: THREE.MeshStandardMaterial, fabric: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   let variants = sofaFinishes.get(source)
   if (!variants) sofaFinishes.set(source, variants = new WeakMap())
   const existing = variants.get(fabric)
   if (existing) return existing
   const finish = source.clone()
-  finish.map = null
   finish.color = fabric.color
-  // The packed leather map still carries occlusion around stitches and folds in its red channel.
-  finish.aoMap = source.roughnessMap
-  finish.aoMapIntensity = 0.7
-  finish.roughnessMap = null
-  finish.roughness = 0.55
-  finish.metalnessMap = null
-  finish.metalness = 0
   variants.set(fabric, finish)
   return finish
 }
@@ -383,17 +414,23 @@ async function loadStagingModel(prop: Parameters<LoadProp>[0], tier?: Quality['t
   } catch { return null }
 }
 
-function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, front: AssetModel['front']): THREE.Object3D {
+const fittedBounds = new WeakMap<THREE.Object3D, THREE.Box3>()
+function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Object3D, type: string, asset: AssetModel): THREE.Object3D {
   const turn = new THREE.Group()
   turn.add(model)
-  turn.rotation.y = FRONT_TURN[front ?? '+z'] ?? 0
-  turn.updateMatrixWorld(true)
-  const mb = new THREE.Box3().setFromObject(turn), pb = new THREE.Box3().setFromObject(proc)
+  turn.rotation.y = FRONT_TURN[asset.front ?? '+z']
+  let mb = fittedBounds.get(source)
+  if (!mb) {
+    // Match the same conservative bounds used by snapping and walk collision.
+    mb = new THREE.Box3().setFromObject(turn)
+    fittedBounds.set(source, mb)
+  }
+  const pb = new THREE.Box3().setFromObject(proc)
   if (mb.isEmpty() || pb.isEmpty()) return proc
   const ms = mb.getSize(new THREE.Vector3()), ps = pb.getSize(new THREE.Vector3())
   const out = new THREE.Group()
   out.add(turn)
-  if (TABLETOP_MODELS.has(type)) {
+  if (asset.studio) {
     out.scale.set(ps.x / Math.max(ms.x, 1e-6), ps.y / Math.max(ms.y, 1e-6), ps.z / Math.max(ms.z, 1e-6))
   } else if (FIT_BY_HEIGHT.has(type)) {
     // fitted to the authored size, whatever units the scan came in (no absolute clamp: those would break cm/mm models)
@@ -401,16 +438,13 @@ function fitModel(model: THREE.Object3D, proc: THREE.Object3D, type: string, fro
   } else {
     const sx = ps.x / Math.max(ms.x, 1e-6), sz = ps.z / Math.max(ms.z, 1e-6)
     const s = Math.min(sx, sz)
-    // Keep a bedside table's authored top height so its lamp still lands on it.
-    const sy = type === 'nightstand' ? ps.y / Math.max(ms.y, 1e-6) : s
     // Limit horizontal stretch to keep the scan's proportions recognisable.
-    out.scale.set(clamp(sx, s * 0.85, s * 1.2), sy, clamp(sz, s * 0.85, s * 1.2))
+    out.scale.set(clamp(sx, s * 0.85, s * 1.2), s, clamp(sz, s * 0.85, s * 1.2))
   }
-  out.updateMatrixWorld(true)
-  const fb = new THREE.Box3().setFromObject(out)
-  const fc = fb.getCenter(new THREE.Vector3()), pc = pb.getCenter(new THREE.Vector3())
-  out.position.set(pc.x - fc.x, pb.min.y - fb.min.y, pc.z - fc.z)
+  const fc = mb.getCenter(new THREE.Vector3()).multiply(out.scale), pc = pb.getCenter(new THREE.Vector3())
+  out.position.set(pc.x - fc.x, pb.min.y - mb.min.y * out.scale.y, pc.z - fc.z)
   const wrap = new THREE.Group()
+  wrap.name = asset.key
   wrap.add(out)
   wrap.userData = { ...proc.userData, asset: true }
   wrap.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true } })
@@ -428,30 +462,41 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
     } catch { return null }
   }
   const p = it.type === 'art' ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`) } : it.p ?? {}
-  const proc = makeItem(it.type, p, furnitureMaterials(it, m), tier)
-  const options = furnitureScans(it)
-  if (!proc || !options?.length) return proc
-  const pick = options[hashId(it.id) % options.length]
+  if (it.type === 'diningSet' && assetsOn) {
+    const [table, chair] = await Promise.all([
+      makeObject({ ...it, type: 'diningTable' }, m, tier),
+      makeObject({ ...it, type: 'diningChair' }, m, tier),
+    ])
+    return makeDiningSet(p, m, { table, chair })
+  }
+  const mats = furnitureMaterials(it, m)
+  const proc = makeItem(it.type, p, mats, tier)
+  const pick = furnitureScan(it)
+  if (!proc || !pick) return proc
   try {
-    const model = (await loadModelLod(pick.key, lod)).clone(true)
-    if (pick.key === 'f_sofa' && m.fabric instanceof THREE.MeshStandardMaterial) {
-      const fabric = m.fabric
-      model.traverse((node) => {
-        if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial) {
-          node.material = sofaFinish(node.material, fabric)
-        }
-      })
-    }
+    const source = await loadModelLod(pick.key, lod)
+    const model = source.clone(true)
     const surfaces = scannedFinishes[pick.key]
-    if (surfaces && it.p) model.traverse((node) => {
+    const oakBedParts: [string, THREE.Material][] = pick.key === 'bed_oak_linen' ? [
+      ['queen_bed_Curtins1', mats.linen], ['queen_bed4_', mats.linen],
+      ['queen_bed5_', mats.fabricAccent], ['queen_bed6_', mats.linen],
+      ['queen_bed7_', mats.fabric], ['pCube42143476_', mats.wood],
+      ['pCube42143475_', mats.wood], ['polySurface285047_', mats.linen],
+    ] : []
+    const upholstery = p.style === 'track' ? mats.sofaFabric ?? mats.fabric : mats.fabric
+    model.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
+      const bedPart = oakBedParts.find(([prefix]) => node.name.startsWith(prefix))
+      if (bedPart) { node.material = bedPart[1]; return }
       const finish = (material: THREE.Material) => {
-        const kind = surfaces[material.name]
-        return kind ? itemMaterial(material, kind, it.p?.[`${kind}Finish`], true) : material
+        const kind = surfaces?.[material.name]
+        if (kind === 'fabric' && it.type === 'sofa' && material instanceof THREE.MeshStandardMaterial
+          && upholstery instanceof THREE.MeshStandardMaterial) return sofaFinish(material, upholstery)
+        return kind ? itemMaterial(material, kind, p[`${kind}Finish`], true) : material
       }
       node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material)
     })
-    const fitted = fitModel(model, proc, it.type, pick.front)
+    const fitted = fitModel(source, model, proc, it.type, pick)
     if (fitted !== proc) proc.traverse((node) => { if (node instanceof THREE.Mesh) node.geometry.dispose() })
     return fitted
   } catch { return proc }

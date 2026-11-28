@@ -40,6 +40,12 @@ Sources considered and not used: Quaternius / Kenney / ambientCG offered no phot
 
 ## Modern California home furniture
 
+The in-app Credits panel lists the Variant A furniture imported from Sketchfab via Objaverse (CC BY 4.0),
+Poly Haven (CC0), and the Khronos glTF Sample Assets (CC0). The source records are in
+`live/src/furniture/modelCredits.json`. To reproduce these files, run
+`node assets-pipeline/import-studio-furniture.mjs /path/to/variant-a/studio` from the repository root.
+The importer reuses Variant A's optimized web models and packs geometry, textures, and mobile LODs into one JSON per model.
+
 Poly Haven (all CC0 1.0). Pipeline: `fetch.mjs` (MODELS `f_*` entries -> cache glTF, dedup/flatten/weld,
 meshopt simplify, 1024/512 px webp, meshopt) -> `.furn-src` -> `pack.mjs` -> `.furn-out/models/f_<type>.json`
 -> `live/public/assets/models/`. Run `node assets-pipeline/lods.mjs live/public/assets/models` after replacing models to rebuild the LODs.
@@ -47,13 +53,6 @@ The size estimates below are for the original geometry and WebP payloads.
 
 | Key | Source | Licence | Tris | Front | Packed size |
 |---|---|---|---|---|---|
-| `f_sofa` | Sofa 02, https://polyhaven.com/a/sofa_02 | CC0 1.0 | 2452 | +z | 231 KB |
-| `f_armchair` | Modern Arm Chair 01, https://polyhaven.com/a/modern_arm_chair_01 | CC0 1.0 | 8023 | +z | 469 KB |
-| `f_coffeeTable` | Modern Coffee Table 01, https://polyhaven.com/a/modern_coffee_table_01 | CC0 1.0 | 4052 | | 260 KB |
-| `f_diningChair` | Dining Chair 02, https://polyhaven.com/a/dining_chair_02 | CC0 1.0 | 19371 | +z | 425 KB |
-| `f_diningTable` | Round Wooden Table 01, https://polyhaven.com/a/round_wooden_table_01 | CC0 1.0 | 7775 | | 261 KB |
-| `f_barStool` | Metal Stool 01, https://polyhaven.com/a/metal_stool_01 | CC0 1.0 | 6667 | | 200 KB |
-| `f_nightstand` | Side Table 01, https://polyhaven.com/a/side_table_01 | CC0 1.0 | 2479 | | 119 KB |
 | `f_dresser` | Drawer Cabinet, https://polyhaven.com/a/drawer_cabinet | CC0 1.0 | 17155 | | 423 KB |
 | `f_plantPot` | Potted Plant 02, https://polyhaven.com/a/potted_plant_02 | CC0 1.0 | 12539 | | 386 KB |
 | `f_plantPot_2` | Potted Plant 04, https://polyhaven.com/a/potted_plant_04 | CC0 1.0 | 8195 | | 258 KB |
@@ -80,7 +79,6 @@ Poly Haven scans under [CC0 1.0](https://polyhaven.com/license). The `f_staging*
 | `f_stagingBowl` | [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) | 82 KB |
 | `f_stagingKettle` | [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle) | 124 KB |
 | `f_stagingLemon` | [Lemon](https://polyhaven.com/a/lemon) | 45 KB |
-| `f_stagingPillow` | [Throw Pillows 01](https://polyhaven.com/a/throw_pillows_01) | 70 KB |
 | `f_stagingPlant` | [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | 93 KB |
 | `f_stagingVase` | [Ceramic Vase 04](https://polyhaven.com/a/ceramic_vase_04) | 55 KB |
 

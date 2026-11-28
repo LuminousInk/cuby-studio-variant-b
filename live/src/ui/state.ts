@@ -5,7 +5,7 @@ import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES } from '../engine/materials'
 
-export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro' | 'tools'
+export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'intro' | 'tools' | 'credits'
 
 export interface AppState {
   homeId: string
