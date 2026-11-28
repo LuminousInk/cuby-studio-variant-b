@@ -1,6 +1,6 @@
 import type { HomeSpec } from '../spec'
 import { woodland } from './woodland'
-import { getOverride } from './overrides'
+import { getOverride, isCustomHome } from './overrides'
 
 // Every module in this folder that exports a HomeSpec joins the collection automatically
 // (the worker models write new homes here). Woodland Modern stays first.
@@ -21,6 +21,10 @@ export const HOMES: HomeSpec[] = [woodland, ...found.filter((h) => h.id !== wood
 
 /** the home, or this device's edited version of it */
 export function homeById(id: string): HomeSpec {
+  if (isCustomHome(id)) {
+    const saved = getOverride(id)
+    if (saved?.id === id && saved.levels?.length && saved.views?.length) return saved
+  }
   const base = HOMES.find((h) => h.id === id) ?? HOMES[0]
   return getOverride(base.id) ?? base
 }

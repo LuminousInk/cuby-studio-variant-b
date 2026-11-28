@@ -21,9 +21,10 @@ function vnoise(x: number, z: number): number {
 
 export type GroundFn = (x: number, z: number) => number
 
-export function makeGround(site: SiteSpec): GroundFn {
+export function makeGround(site: SiteSpec, building: V2[] = []): GroundFn {
   const mounds = site.mounds ?? []
   const coast = makeCoast(site), sea = oceanLevel(site)
+  const lotGrade = site.boundary && site.slope ? tracedGrade(site.boundary, site.slope, building) : null
   const grading = site.slope?.grading?.length ? site.slope.grading.map(prepGrade) : null
   return (x: number, z: number) => {
     let h = 0
@@ -39,9 +40,38 @@ export function makeGround(site: SiteSpec): GroundFn {
     }
     const d = Math.hypot(x, z)
     const far = THREE.MathUtils.smoothstep(d, 22, 60)
-    const natural = h + vnoise(x, z) * (0.12 + far * 0.9) + hillside(site, x, z) + (coast ? coastalShoulder(coast, x, z) : 0)
+    const hill = hillside(site, x, z)
+    const natural = h + vnoise(x, z) * (0.12 + far * 0.9) + (lotGrade ? lotGrade(x, z, hill) : hill) +
+      (coast ? coastalShoulder(coast, x, z) : 0)
     const shaped = grading ? graded(grading, natural, x, z) : natural
     return coast ? coastalHeight(coast, x, z, shaped, sea) : shaped
+  }
+}
+
+/** A survey grade applies inside the lot and eases into the natural hillside along its perimeter. */
+function tracedGrade(boundary: V2[], slope: NonNullable<SiteSpec['slope']>, building: V2[]) {
+  const box = (points: V2[]) => new THREE.Box2().setFromPoints(points.map(([x, z]) => new THREE.Vector2(x, z)))
+  const lot = box(boundary)
+  const pad = building.length ? box(building).expandByScalar(0.5) : null
+  const centre = (pad ?? lot).getCenter(new THREE.Vector2())
+  const apron = 8
+  const a = THREE.MathUtils.degToRad(slope.toward)
+  const sin = Math.sin(a), cos = Math.cos(a)
+  return (x: number, z: number, hill: number) => {
+    if (x < lot.min.x - apron || x > lot.max.x + apron || z < lot.min.y - apron || z > lot.max.y + apron) return hill
+    let blend = 1
+    if (!pointInPoly(x, z, boundary)) {
+      let distance = apron
+      for (let i = 0; i < boundary.length; i++) distance = Math.min(distance, segmentDistance(x, z, boundary[i], boundary[(i + 1) % boundary.length]))
+      blend = 1 - THREE.MathUtils.smoothstep(distance, 0, apron)
+    }
+    const along = (x - centre.x) * sin + (z - centre.y) * cos
+    let height = THREE.MathUtils.clamp(-slope.grade * along, -(slope.drop ?? 40), 35)
+    if (pad) {
+      const distance = Math.hypot(Math.max(0, pad.min.x - x, x - pad.max.x), Math.max(0, pad.min.y - z, z - pad.max.y))
+      height = THREE.MathUtils.clamp(height, -distance * 0.45, distance * 0.45)
+    }
+    return THREE.MathUtils.lerp(hill, height, blend)
   }
 }
 
@@ -136,7 +166,7 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
   const coast = makeCoast(site)
   const paths = sitePaths(site.paths ?? [], coast)
   const g = adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
-  const mask = site.climate === 'palisades' ? makeGroundMask({ ...site, paths }, excl, contacts, views) : null
+  const mask = site.climate === 'palisades' || site.boundary ? makeGroundMask({ ...site, paths }, excl, contacts, views) : null
   const daylight = new THREE.Uniform(1)
   const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight) : lawnMaterial(site.ground)
   if (mask) {
@@ -231,6 +261,7 @@ export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibr
     return [...left, ...right.reverse()]
   })
   const lawnAt = (x: number, z: number) => {
+    if (site.boundary && !pointInPoly(x, z, site.boundary)) return 0
     for (const poly of excl) if (pointInPoly(x, z, poly)) return 0
     for (const poly of beds) if (pointInPoly(x, z, poly)) return 0
     for (const poly of site.noGrass ?? []) if (pointInPoly(x, z, poly)) return 0

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
+import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
 import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
@@ -422,7 +423,10 @@ export class Engine {
   }
 
   // ------------------------------------------------------------------------------------------
-  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}): Promise<void> {
+  private siteEdit: { camera: NavSnapshot; hour: number; level: string | null } | null = null
+
+  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null): Promise<void> {
+    if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
     this.streaming = Promise.resolve()
@@ -436,13 +440,14 @@ export class Engine {
     if (this.spec?.id !== spec.id) this.planLevelId = null
     this.spec = spec
     const lightmapLoad = this.lightmapLoad = new AbortController()
-    const textures = this.sceneTextures = new SceneTextures(spec.id, lightmapLoad.signal)
-    const manifestRequest = new URLSearchParams(location.search).get('lightmaps') === 'off'
+    const builtIn = !isCustomHome(spec.id)
+    const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', lightmapLoad.signal)
+    const manifestRequest = !builtIn || new URLSearchParams(location.search).get('lightmaps') === 'off'
       ? null : fetchLightmapManifest(spec, lightmapLoad.signal)
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades)
-    this.ground = makeGround(spec.site)
+    this.ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
     const manifest = await manifestRequest
     if (token !== this.loadToken || this.disposed) return
     // house
@@ -459,7 +464,10 @@ export class Engine {
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
     // camera to the first view immediately so something is on screen
     const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
-    this.nav.jumpTo(view, { immediate: true })
+    if (siteEdit) {
+      this.planLevelId = siteEdit.level
+      this.nav.restore(siteEdit.camera)
+    } else this.nav.jumpTo(view, { immediate: true })
     this.syncPlanLevels()
     progress(0.3, 'Lighting')
     const initialTextures = textures.prepare(this.world)
@@ -469,7 +477,8 @@ export class Engine {
     })
     if (token !== this.loadToken || this.disposed) return
     this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
-    this.setTime(spec.openingLight?.sky ?? spec.site.sky, true)
+    if (siteEdit) this.setHour(siteEdit.hour)
+    else this.setTime(spec.openingLight?.sky ?? spec.site.sky, true)
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
       const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(exteriorViews) : []
@@ -637,7 +646,7 @@ export class Engine {
         .map((bed) => ({ ...bed, density: 0.65, rocks: 0, plants: ['grassPlume', 'rosemary', 'lavender'] }))
       if (beds.length && await pause()) {
         const { climate, ground, sky, sunAzimuth, sunElevation } = spec.site
-        const garden = await buildVegetation({ climate, ground, sky, sunAzimuth, sunElevation, beds }, { ...planting, rng: 379 })
+        const garden = await buildVegetation({ climate, ground, sky, sunAzimuth, sunElevation, beds, boundary: spec.site.boundary }, { ...planting, rng: 379 })
         if (active()) await textures.prepare(garden)
         if (!active()) { this.disposeBatches(garden); return }
         garden.visible = !!this.upgrades.landscaping
@@ -703,8 +712,16 @@ export class Engine {
     if (this.contacts) (this.contacts.material as THREE.ShaderMaterial).uniforms.daylight.value = this.skyBrightness
   }
 
-  /** fast path for the editor: rebuild only the house + furniture from an edited spec */
+  /** Rebuild the edited house, and reload the site if its terrain or planting inputs changed. */
   async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
+    if (this.spec?.id === spec.id && (this.siteEdit || JSON.stringify(this.spec.site) !== JSON.stringify(spec.site))) {
+      const siteEdit = this.siteEdit ??= { camera: this.nav.snapshot(), hour: this.hour, level: this.planLevelId }
+      const pending = this.loadHome(spec, finishes ?? this.lib.finishes ?? undefined, undefined, this.upgrades, siteEdit)
+      const token = this.loadToken
+      try { await pending }
+      finally { if (token === this.loadToken) this.siteEdit = null }
+      return
+    }
     if (!this.home || !this.terrain) return
     this.stopTour()
     const token = ++this.loadToken

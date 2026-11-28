@@ -634,3 +634,52 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
   .editor .ed-heading { display: none; }
   .catalog-pages { gap: 2px; }
 }
+
+.ed-drawing-bar, .ed-drawing-actions, .ed-drawing-measurement, .ed-save-home {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ed-drawing-bar { padding: 2px 12px 6px; flex: none; }
+.ed-drawing-bar button, .ed-drawing-upload, .ed-drawing-actions button, .ed-drawing-title button {
+  padding: 0 9px;
+  min-height: 34px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.ed-drawing-bar button[aria-pressed=true], .ed-drawing-actions button[aria-pressed=true], .ed-drawing-upload { background: var(--glass-strong); }
+.ed-drawing-upload { position: relative; display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; }
+.ed-drawing-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.ed-drawing-upload:focus-within { outline: 2px solid var(--text); }
+.ed-drawing-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ed-drawing-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-drawing-controls { display: grid; gap: 6px; }
+.ed-drawing-controls .ed-hint { margin: 0; }
+.ed-drawing-actions label { display: inline-flex; align-items: center; gap: 4px; }
+.ed-drawing-actions input[type=number], .ed-save-home input {
+  padding: 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: #17242a;
+  color: var(--text);
+  font: inherit;
+}
+.ed-drawing-actions input[type=number] { width: 57px; }
+.ed-drawing-actions input[type=range] { width: 64px; }
+.ed-save-home input { flex: 1 1 140px; min-width: 0; }
+@media (max-width: 760px) {
+  .ed-drawing-bar { padding-inline: 7px; }
+  .ed-drawing-bar button, .ed-drawing-upload, .ed-drawing-actions button { min-height: 40px; }
+}
+.custom-home-thumb {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #cbded4;
+  background: #30443e;
+  background-image: linear-gradient(#a3bfad1b 1px, transparent 1px), linear-gradient(90deg, #a3bfad1b 1px, transparent 1px);
+  background-size: 20px 20px;
+}

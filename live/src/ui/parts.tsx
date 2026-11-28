@@ -1,10 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion, useIsPresent, useReducedMotion } from 'motion/react'
-import { HOMES } from '../model/homes'
+import type { HomeSpec } from '../model/spec'
+import { isCustomHome } from '../model/homes/overrides'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
 import { SKY_MODES, type SkyMode } from '../engine/weather'
-import { CubyMark, IconClose, IconNext, IconPlay } from './icons'
+import { CubyMark, IconClose, IconNext, IconPlan, IconPlay } from './icons'
 import { homePoster, posterLayout } from './LoadingScene'
 import { fade, Selection, spring } from './motion'
 
@@ -58,18 +59,17 @@ export function SkyControl({ sky, onSky }: { sky: SkyMode; onSky: (sky: SkyMode)
   )
 }
 
-const collections = [...new Set(HOMES.map((h) => h.collection))]
-const showFilters = collections.length > 1
-
-export function Collection({ current, intro, onPick, onClose, onTour }: {
-  current: string; intro: boolean; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
+export function Collection({ homes, current, intro, onPick, onClose, onTour }: {
+  homes: HomeSpec[]; current: string; intro: boolean; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
 }) {
   const [filter, setFilter] = useState('All')
   const dialog = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const present = useIsPresent()
   const reduced = useReducedMotion()
-  const list = filter === 'All' ? HOMES : HOMES.filter((h) => h.collection === filter)
+  const collections = [...new Set(homes.map((h) => h.collection))]
+  const showFilters = collections.length > 1
+  const list = filter === 'All' ? homes : homes.filter((h) => h.collection === filter)
 
   useLayoutEffect(() => { title.current?.focus({ preventScroll: true }) }, [])
 
@@ -103,7 +103,7 @@ export function Collection({ current, intro, onPick, onClose, onTour }: {
             {intro ? 'Choose a home to explore' : showFilters ? 'Home collection' : collections[0]}
           </h2>
           {intro && onTour && <button className="tour-launch collection-tour" onClick={onTour}>
-            <IconPlay size={16} /> Tour {HOMES.find((home) => home.id === current)?.name}
+            <IconPlay size={16} /> Tour {homes.find((home) => home.id === current)?.name}
           </button>}
         </div>
         <button className="col-close glass" onClick={onClose} aria-label="Close collection"><IconClose /></button>
@@ -121,8 +121,8 @@ export function Collection({ current, intro, onPick, onClose, onTour }: {
             initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
             transition={{ ...spring, delay: reduced ? 0 : i * 0.045 }}>
             <div className="thumb">
-              <motion.img src={homePoster(h.id)} alt="" draggable={false} loading={h.id === current ? 'eager' : 'lazy'}
-                layoutId={reduced ? undefined : posterLayout(h.id)} transition={{ layout: spring }} />
+              {isCustomHome(h.id) ? <div className="custom-home-thumb" aria-hidden="true"><IconPlan size={46} /></div> : <motion.img src={homePoster(h.id)} alt="" draggable={false} loading={h.id === current ? 'eager' : 'lazy'}
+                layoutId={reduced ? undefined : posterLayout(h.id)} transition={{ layout: spring }} />}
               {h.id === current && <span className="badge glass">Viewing</span>}
             </div>
             <div className="hc-body">

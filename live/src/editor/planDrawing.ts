@@ -1,3 +1,5 @@
+import type { DrawingAction } from './PlanCanvas'
+import type { DrawingUnderlay } from './drawingImport'
 import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, V2 } from '../model/spec'
 import type { WallFrame } from '../builder/walls'
 import type { ItemBounds } from '../model/lint'
@@ -237,6 +239,11 @@ export interface Drawing {
   collision: boolean
   ghosts: (PlanItem & { warning: boolean })[]
   roof: boolean
+  drawing?: DrawingUnderlay
+  drawingAction: DrawingAction | null
+  drawingPoints: V2[]
+  drawingHover: V2 | null
+  site: boolean
 }
 
 export function drawPlan(ctx: Ctx, data: Drawing) {
@@ -247,12 +254,42 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(scale, scale)
-  const gridStep = scale < 15 ? 2 : 1
+  if (data.drawing) {
+    const { image, centre, rotation, metresPerPixel, opacity } = data.drawing
+    const w = image.width * metresPerPixel, h = image.height * metresPerPixel
+    ctx.save()
+    ctx.translate(...centre)
+    ctx.rotate(rotation * Math.PI / 180)
+    ctx.globalAlpha = opacity
+    ctx.drawImage(image, -w / 2, -h / 2, w, h)
+    ctx.restore()
+  }
+  const gridStep = scale < 15 ? Math.max(2, 2 ** Math.ceil(Math.log2(3 / scale))) : 1
   const x0 = -x * u, x1 = (width - x) * u, y0 = -y * u, y1 = (height - y) * u
   ctx.strokeStyle = '#d0e5e309'
   ctx.lineWidth = 0.6 * u
   for (let i = Math.ceil(x0 / gridStep) * gridStep; i < x1; i += gridStep) line(ctx, [i, y0], [i, y1])
   for (let j = Math.ceil(y0 / gridStep) * gridStep; j < y1; j += gridStep) line(ctx, [x0, j], [x1, j])
+  const boundary = data.site ? spec.site.boundary : undefined
+  if (boundary && data.drawingAction !== 'lot') {
+    path(ctx, boundary, true)
+    ctx.fillStyle = '#92e9b428'
+    ctx.fill()
+    ctx.strokeStyle = '#9ce8b8'
+    ctx.lineWidth = 2 * u
+    ctx.stroke()
+    const slope = spec.site.slope
+    if (slope?.grade && data.drawingAction !== 'slope') {
+      const centre = boundary.reduce<V2>((sum, [x, z]) => [sum[0] + x / boundary.length, sum[1] + z / boundary.length], [0, 0])
+      const a = slope.toward * Math.PI / 180
+      const dir: V2 = [Math.sin(a), Math.cos(a)]
+      const end = offset(centre, dir, 30 * u)
+      line(ctx, offset(centre, dir, -25 * u), end)
+      path(ctx, [offset(end, [Math.sin(a - 0.5), Math.cos(a - 0.5)], -10 * u), end,
+        offset(end, [Math.sin(a + 0.5), Math.cos(a + 0.5)], -10 * u)])
+      ctx.stroke()
+    }
+  }
   const index = spec.levels.indexOf(level)
   if (index === 0) for (const p of spec.platforms ?? []) {
     if (p.poly.length < 3) continue
@@ -302,7 +339,8 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
       if (s === f.len) return face[1]
       return offset(offset(f.a, f.dir, s), f.nl, f.t / 2 * (left ? 1 : -1))
     }
-    ctx.fillStyle = selected('wall', id) ? accent : f.exterior ? '#f1f3ed' : f.wall.low ? '#859994' : '#aabdbc'
+    ctx.fillStyle = selected('wall', id) ? accent
+      : f.exterior ? '#f1f3ed' : f.wall.low ? '#859994' : data.drawing ? '#c4f4d8' : '#aabdbc'
     const solid = (a: number, b: number) => {
       if (b - a < 0.001) return
       path(ctx, [side(a, true), side(b, true), side(b, false), side(a, false)], true)
@@ -355,6 +393,20 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     ctx.lineWidth = 3 * u
     line(ctx, lerp(a, b, (opening.at - opening.width / 2) / len), lerp(a, b, (opening.at + opening.width / 2) / len))
   }
+  if (data.drawingAction && data.drawingPoints.length) {
+    const { drawingPoints: points, drawingHover: next, drawingAction: action } = data
+    const color = action === 'lot' || action === 'slope' ? '#9ce8b8' : accent
+    ctx.strokeStyle = color
+    ctx.lineWidth = 2 * u
+    path(ctx, points)
+    ctx.stroke()
+    if (next && (action === 'lot' || action === 'room' || points.length === 1)) {
+      ctx.setLineDash([5 * u, 4 * u])
+      line(ctx, points.at(-1)!, next)
+      ctx.setLineDash([])
+    }
+    for (const p of points) drawDot(p, 4)
+  }
   ctx.restore()
 
   // The north marker and graphic scale sit in the sheet margin and stay readable during zoom.
@@ -370,7 +422,7 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
   ctx.stroke()
   path(ctx, [[nx, ny - 11], [nx, ny + 5], [nx - 6, ny + 9]], true)
   ctx.fill()
-  const ft = [1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * 0.3048 * scale >= 42) ?? 200
+  const ft = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((n) => n * 0.3048 * scale >= 42) ?? 2000
   const bar = ft * 0.3048 * scale, sx = 18, sy = height - 22
   ctx.font = `500 10px ${font}`
   for (const [a, text] of [[0, '0'], [bar, `${ft} ft`]] as const) ctx.fillText(text, sx + a, sy - 6)
