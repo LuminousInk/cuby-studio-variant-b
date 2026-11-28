@@ -1,15 +1,17 @@
 import '../test/domStub'
 import { readFileSync } from 'node:fs'
-import type { WebGLRenderer } from 'three'
+import type { Mesh, MeshStandardMaterial, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildHome } from '../builder/buildHome'
 import { placeFurniture } from '../furniture/catalog'
 import { makeGround } from '../landscape/terrain'
 import { HOMES } from '../model/homes'
+import { emptyWallPaint, paintWall, wallRoomKey } from '../model/wallFinish'
 import '../nav/Navigator'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { LightmapMesh } from './lightmapFormat'
 import { MaterialLibrary } from './materials'
+import { WallFinishes } from './wallFinishes'
 
 const path = new URL('../../public/assets/lightmaps/', import.meta.url)
 const renderer = {
@@ -67,5 +69,45 @@ describe('shipped daylight atlases', () => {
     const corners = edited.levels[0].corners
     corners[Object.keys(corners)[0]][0] += 0.25
     expect(await fetchLightmapManifest(edited, new AbortController().signal)).toBeNull()
+  })
+
+  it('keeps the same baked UVs and triangle count after regrouping wall finishes', async () => {
+    const spec = HOMES.find(({ id }) => id === 'woodland-modern')!
+    const signal = new AbortController().signal
+    const manifest = (await fetchLightmapManifest(spec, signal))!
+    const lib = new MaterialLibrary()
+    lib.furn(true)
+    lib.applyFinishes(spec.finishes)
+    const ground = makeGround(spec.site)
+    const home = buildHome(spec, lib, ground, true)
+    const furniture = await placeFurniture(spec, lib, home, ground, { bakeOnly: true, configurableKitchen: true })
+    const receivers = [...home.lightmapMeshes,
+      ...furniture.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
+    const daylight = (await fetchLightmapData(spec.id, manifest, signal))!.apply(receivers)!
+    const mesh = home.lightmapMeshes.find((mesh) => mesh.geometry.hasAttribute('wallFace'))! as Mesh<
+      LightmapMesh['geometry'], MeshStandardMaterial | MeshStandardMaterial[]>
+    const bakedGeometry = mesh.geometry
+    const bakedMaterial = mesh.material as MeshStandardMaterial
+    const room = wallRoomKey('main', 'primary')
+    const backWall = [...home.wallFaces.values()].filter((side) =>
+      side.room === room && side.id === JSON.stringify(['main', 'i-l-mid', 'right']))
+    expect(backWall).toHaveLength(2)
+    const [face] = backWall
+    const wallFinishes = new WallFinishes(1)
+    try {
+      wallFinishes.apply(home, paintWall(emptyWallPaint(), face, 13), daylight, new Map())
+      expect(mesh.geometry.index!.count).toBe(bakedGeometry.index!.count)
+      expect(mesh.geometry.getAttribute('uv2').array).toEqual(bakedGeometry.getAttribute('uv2').array)
+      expect(mesh.geometry.groups).toHaveLength(2)
+      expect((mesh.material as MeshStandardMaterial[]).find((mat) => mat.name === 'Wall · Zellige tile')?.lightMap)
+        .toBe(bakedMaterial.lightMap)
+      wallFinishes.reset()
+      expect(mesh.geometry).toBe(bakedGeometry)
+      expect(mesh.material).toBe(bakedMaterial)
+    } finally {
+      wallFinishes.dispose()
+      daylight.dispose()
+      home.dispose()
+    }
   })
 })

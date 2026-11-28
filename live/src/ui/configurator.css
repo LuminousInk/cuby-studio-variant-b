@@ -273,3 +273,15 @@
   .app[data-configuring] .plan-labels { top: -12dvh; }
   .config-comparison { padding: 8px; }
 }
+
+.wall-settings { display: grid; gap: 14px; }
+.wall-settings label { display: grid; gap: 6px; color: var(--config-muted); font-size: 13px; }
+.wall-settings select {
+  min-width: 0; min-height: 44px; width: 100%; padding: 0 10px;
+  color: #fff; color-scheme: dark; background: rgba(255,255,255,.08);
+  border: 1px solid var(--config-line); border-radius: 8px; font: inherit;
+}
+.wall-settings select option { background: #282725; }
+.wall-settings p { margin: 0; color: var(--config-muted); font-size: 13px; line-height: 1.45; }
+.wall-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wall-settings-actions button:disabled { opacity: .45; cursor: default; }

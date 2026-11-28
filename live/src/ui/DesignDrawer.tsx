@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
+import { DEFAULT_WALL_FINISH, WALL_FINISHES, wallRoomKey } from '../model/wallFinish'
 import { baseEstimate, hasPreviewChanges, packageGroups, validUpgrade, type PackageGroup, type Upgrades } from '../model/configuration'
 import type { ComparisonStills } from '../engine/Engine'
 import { LOOKS, type Look } from '../engine/looks'
@@ -20,6 +21,11 @@ interface Props {
   ready: boolean
   shareLink: string
   hasSaved: boolean
+  roomName: string | null
+  canUndoWallPaint: boolean
+  onStartWallPainting: () => void
+  onUndoWallPaint: () => void
+  onWallDefault: (room: string, finish: number) => void
   onChange: (finishes: Finishes, upgrades: Upgrades) => void
   onHour: HourFn
   onSky?: (sky: SkyMode) => void
@@ -31,10 +37,14 @@ interface Props {
   onClose: () => void
 }
 
-export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, onChange, onHour, onSky, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
+export function DesignDrawer({
+  home, state, golden, ready, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
+  onUndoWallPaint, onWallDefault, onChange, onHour, onSky, onLook, onSave, onLoad, onShare, onCompare, onClose,
+}: Props) {
   const { finishes, upgrades, look, hour } = state
   const lookSelectionId = useId()
-  const [screen, setScreen] = useState<'packages' | 'settings' | 'review'>('packages')
+  const [screen, setScreen] = useState<'packages' | 'settings' | 'walls' | 'review'>('packages')
+  const [selectedRoom, setSelectedRoom] = useState<string>()
   const [active, setActive] = useState<PackageGroup['key'] | null>('exterior')
   const [codeOpen, setCodeOpen] = useState(false)
   const [notice, setNotice] = useState('')
@@ -45,7 +55,12 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
   const groups = packageGroups(home, finishes, upgrades)
   const base = baseEstimate(home)
   const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
-  const canCompare = ready && hasPreviewChanges(home, finishes, upgrades)
+  const canCompare = ready && (hasPreviewChanges(home, finishes, upgrades)
+    || Object.keys(state.wallPaint.rooms).length > 0 || Object.keys(state.wallPaint.faces).length > 0)
+  const rooms = home.levels.flatMap((level) => level.rooms.map((room) => ({
+    key: wallRoomKey(level.id, room.id), name: room.name, level: level.name,
+  })))
+  const room = rooms.find(({ key }) => key === selectedRoom) ?? rooms.find(({ name }) => name === roomName) ?? rooms[0]
 
   function goTo(next: typeof screen) {
     setScreen(next)
@@ -102,6 +117,7 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
           <div className="config-tabs" role="group" aria-label="Design controls">
             <button aria-pressed={screen === 'packages'} onClick={() => goTo('packages')}>Packages</button>
             <button aria-pressed={screen === 'settings'} onClick={() => goTo('settings')}>View &amp; finishes</button>
+            <button aria-pressed={screen === 'walls'} onClick={() => goTo('walls')}>Walls</button>
           </div>
           <button className="config-compare-btn" disabled={!canCompare}
             title={canCompare ? undefined : 'Choose a previewable option to compare'}
@@ -110,6 +126,31 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
       )}
 
       <div className="config-body" ref={body}>
+        {screen === 'walls' && (
+          <section className="group wall-settings" aria-labelledby="room-wall-title">
+            <h3 className="group-title" id="room-wall-title">Room wall finish</h3>
+            {room && <>
+              <label>Room
+                <select value={room.key} onChange={(event) => setSelectedRoom(event.currentTarget.value)}>
+                  {rooms.map(({ key, name, level }) => (
+                    <option key={key} value={key}>{home.levels.length > 1 ? `${name} · ${level}` : name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Default finish
+                <select disabled={!ready} value={state.wallPaint.rooms[room.key] ?? DEFAULT_WALL_FINISH}
+                  onChange={(event) => onWallDefault(room.key, Number(event.currentTarget.value))}>
+                  {WALL_FINISHES.map((finish, index) => <option key={finish.id} value={index}>{finish.label}</option>)}
+                </select>
+              </label>
+              <p>Walls with their own finish keep it when you change the room default.</p>
+            </>}
+            <div className="wall-settings-actions">
+              <button className="config-action" disabled={!ready} onClick={onStartWallPainting}>Paint walls in 3D</button>
+              <button className="config-action secondary" disabled={!canUndoWallPaint} onClick={onUndoWallPaint}>Undo</button>
+            </div>
+          </section>
+        )}
         {screen === 'packages' && groups.map((group) => (
           <section className="config-group" key={group.key}>
             <h3>

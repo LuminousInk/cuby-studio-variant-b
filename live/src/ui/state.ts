@@ -1,5 +1,6 @@
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
+import { decodeWallPaint, emptyWallPaint, encodeWallPaint, type WallPaint } from '../model/wallFinish'
 import { HOUR_MAX, HOUR_MIN, hourForHome } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
@@ -11,6 +12,7 @@ export interface AppState {
   homeId: string
   finishes: Finishes
   upgrades: Upgrades
+  wallPaint: WallPaint
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
   look: Look
@@ -38,11 +40,13 @@ export function encodeState(s: AppState): string {
   const sky = s.sky === DEFAULT_SKY ? '' : '~' + SKY_MODES.indexOf(s.sky)
   const look = s.look === 'Natural' && !sky ? '' : '~' + s.look.toLowerCase()
   const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${fields ? '!' + fields : ''}`
+  const paint = encodeWallPaint(s.wallPaint)
+  const suffix = paint !== ';' ? `!${fields}!w${paint}` : fields ? '!' + fields : ''
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [legacy, packages = ''] = code.replace(/^#/, '').split('!', 2)
+  const [legacy, packages = '', paint = ''] = code.replace(/^#/, '').split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
@@ -65,7 +69,8 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   for (const [index, key] of UPGRADE_KEYS.entries()) {
     if (validUpgrade(home, key, fields[index])) Object.assign(upgrades, { [key]: fields[index] })
   }
-  return { homeId: home.id, finishes, upgrades, hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+  const wallPaint = paint.startsWith('w') ? decodeWallPaint(paint.slice(1)) : emptyWallPaint()
+  return { homeId: home.id, finishes, upgrades, wallPaint, hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
 }
 
 /** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */

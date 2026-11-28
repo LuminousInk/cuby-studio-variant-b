@@ -151,6 +151,7 @@ const CLADDING_KEY: Record<string, string> = {
 export interface WallBuildOpts {
   gb: GeoBuilder
   interior?: GeoBuilder
+  paintable?: (side: 'left' | 'right', needsRoom: boolean) => number
   level: LevelSpec
   /** extend exterior cladding below the floor by this much (covers the rim) */
   skirt: number
@@ -213,7 +214,7 @@ export function buildWall(f: WallFrame, o: WallBuildOpts): void {
       const cladding = pc.key !== 'wallInt'
       const uvFrame = cladding
         ? { ...frame, origin: frame.origin.clone().addScaledVector(uAxis, -frame.origin.dot(uAxis)), wallEdge }
-        : frame
+        : { ...frame, wallFace: o.paintable?.(side, isOut) }
       const builder = isOut ? gb : interior
       builder.polygon(pc.key, pc.poly.map(([s, y]) => P(s, y)), uvFrame, holes3)
     }

@@ -3,11 +3,14 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
 import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, HomeSpec, V2, ViewSpec } from '../model/spec'
+import { emptyWallPaint } from '../model/wallFinish'
+import type { WallPaint } from '../model/wallFinish'
 import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { ShellLightmaps } from './lightmaps'
 import type { LightmapMesh } from './lightmapFormat'
+import { pickedWall, WallFinishes } from './wallFinishes'
 import { Post } from './post'
 import './shadowKernel'
 import { LandscapeLights } from './landscapeLights'
@@ -129,6 +132,8 @@ export class Engine {
   private tourObstacles: TourObstacle[] = []
   private lightmapLoad: AbortController | null = null
   private lightmaps: ShellLightmaps | null = null
+  private readonly wallFinishes: WallFinishes
+  private wallPaint = emptyWallPaint()
   private sceneTextures: SceneTextures | null = null
   private preparingScene = true
   private streaming: Promise<void> = Promise.resolve()
@@ -139,6 +144,7 @@ export class Engine {
   private async waitForScene(): Promise<void> {
     const token = this.loadToken
     await this.whenSettled()
+    await this.wallFinishes.ready()
     if (this.disposed || token !== this.loadToken) throw new Error('Scene changed during preparation')
   }
   private skyBrightness = 0
@@ -198,7 +204,9 @@ export class Engine {
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
-    this.probes?.projectFloorReflections(this.lib.m.floorWood)
+    this.probes?.projectRoomReflections(this.lib.m.floorWood)
+    this.wallFinishes = new WallFinishes(Math.min(this.quality.aniso, deviceAniso),
+      (material) => this.probes?.projectRoomReflections(material))
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
     this.nav.onModeChange = (m) => {
       this.applyModeVisibility(m)
@@ -425,7 +433,8 @@ export class Engine {
   // ------------------------------------------------------------------------------------------
   private siteEdit: { camera: NavSnapshot; hour: number; level: string | null } | null = null
 
-  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null): Promise<void> {
+  async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null,
+    wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint()): Promise<void> {
     if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
@@ -439,6 +448,7 @@ export class Engine {
     this.clearWorld()
     if (this.spec?.id !== spec.id) this.planLevelId = null
     this.spec = spec
+    this.wallPaint = wallPaint
     const lightmapLoad = this.lightmapLoad = new AbortController()
     const builtIn = !isCustomHome(spec.id)
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', lightmapLoad.signal)
@@ -462,6 +472,7 @@ export class Engine {
     this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts, exteriorViews)
     this.world.add(this.terrain.group)
     this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
+    const wallTextures = this.applyWallPaint()
     // camera to the first view immediately so something is on screen
     const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
     if (siteEdit) {
@@ -471,7 +482,7 @@ export class Engine {
     this.syncPlanLevels()
     progress(0.3, 'Lighting')
     const initialTextures = textures.prepare(this.world)
-    await Promise.all([this.atmosphere.ready, initialTextures]).catch((error) => {
+    await Promise.all([this.atmosphere.ready, initialTextures, wallTextures]).catch((error) => {
       if (token === this.loadToken) this.preparingScene = false
       throw error
     })
@@ -590,10 +601,15 @@ export class Engine {
       this.disposeBatches(furn)
       return
     }
-    this.lightmaps = bake?.apply([
-      ...home.lightmapMeshes,
-      ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
-    ]) ?? null
+    if (bake) {
+      this.wallFinishes.reset()
+      this.probes?.apply(null)
+      this.lightmaps = bake.apply([
+        ...home.lightmapMeshes,
+        ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
+      ])
+      this.applyWallPaint()
+    }
     this.furnitureRoot = furn
     this.world.add(furn)
     this.replaceContacts(contacts.mesh)
@@ -739,6 +755,7 @@ export class Engine {
     if (finishes) this.lib.applyFinishes(finishes, this.upgrades)
     void this.sceneTextures?.prepare(next.root)
     this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
+    this.applyWallPaint()
     this.syncPlanLevels()
     this.applyModeVisibility(this.nav.mode)
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
@@ -799,7 +816,7 @@ export class Engine {
       [...reflective, ...(this.lightmaps?.variantsOf(reflective) ?? [])])
     if (!this.probes) return
     const interior = INTERIOR_MATS.map((k) => this.lib.m[k])
-    const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? [])]
+    const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? []), ...this.wallFinishes.activeMaterials()]
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
     this.probes.setMaterials(mats)
     this.probes.invalidate(this.home.rooms)
@@ -859,6 +876,7 @@ export class Engine {
   }
 
   private clearLightmaps(cancelLoad = true): void {
+    this.wallFinishes.reset()
     if (cancelLoad) {
       this.lightmapLoad?.abort()
       this.lightmapLoad = null
@@ -1186,6 +1204,41 @@ export class Engine {
     if (this.home) this.probes?.invalidate(this.home.rooms)
   }
 
+  preloadWallFinishes(): void { void this.wallFinishes.preload() }
+
+  getWallAt(x: number, y: number) {
+    if (!this.home || this.capturing || this.nav.mode === 'plan') return
+    const hit = this.nav.pick(x, y, this.furnitureRoot)
+    return hit ? pickedWall(this.home, hit) : undefined
+  }
+
+  setWallPaint(paint: WallPaint): void {
+    this.wallPaint = paint
+    this.displayWallPaint(paint)
+  }
+
+  private displayWallPaint(paint: WallPaint): void {
+    const ready = this.applyWallPaint(paint)
+    this.applyModeVisibility(this.nav.mode)
+    this.refreshRoomLight()
+    this.post.accum?.reset()
+    if (ready) {
+      const token = this.loadToken
+      void ready.then(() => {
+        if (token !== this.loadToken) return
+        if (this.home) this.probes?.invalidate(this.home.rooms)
+        this.post.accum?.reset()
+      })
+    }
+  }
+
+  private applyWallPaint(paint = this.wallPaint): Promise<void> | undefined {
+    if (!this.home || !this.spec) return
+    const elevations = new Map(this.spec.levels.map(({ id, elevation }) => [id, elevation]))
+    this.wallFinishes.apply(this.home, paint, this.lightmaps, elevations)
+    if (this.wallFinishes.activeMaterials().length) return this.wallFinishes.preload()
+  }
+
   private applyConfiguration(finishes: Finishes, upgrades: Upgrades): Promise<void> | undefined {
     this.lib.applyFinishes(finishes, upgrades)
     this.lightmaps?.syncFinishes()
@@ -1349,6 +1402,7 @@ export class Engine {
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
       await this.applyConfiguration(baseline, {})
+      if (this.wallFinishes.activeMaterials().length) this.displayWallPaint(emptyWallPaint())
       const before = await still()
       return { before, after, width, height }
     } finally {
@@ -1356,6 +1410,7 @@ export class Engine {
       this.comparisonOrigin = null
       if (token === this.loadToken && !this.disposed) {
         this.applyConfiguration(finishes, upgrades)
+        if (Object.keys(this.wallPaint.rooms).length || Object.keys(this.wallPaint.faces).length) this.displayWallPaint(this.wallPaint)
         this.nav.marker.visible = marker
       }
       if (!this.disposed && !this.contextLost) this.resize()
@@ -1525,6 +1580,7 @@ export class Engine {
     this.clearWorld()
     this.nav.dispose()
     this.probes?.dispose()
+    this.wallFinishes.dispose()
     this.atmosphere.dispose()
     this.post.dispose()
     this.sun.dispose()

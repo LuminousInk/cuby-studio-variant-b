@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { HomeSpec, V2 } from '../model/spec'
 import type { MaterialLibrary } from '../engine/materials'
-import { GeoBuilder, centroid, signedArea, v3 } from './geo'
+import { wallRoomKey } from '../model/wallFinish'
+import type { PaintableFace } from '../model/wallFinish'
+import { GeoBuilder, centroid, pointInPoly, signedArea, v3 } from './geo'
 import { buildWall, wallFrames } from './walls'
 import { buildOpening, buildSconce } from './openings'
 import { buildRoof } from './roofs'
@@ -13,6 +15,40 @@ export interface Collider { a: V2; b: V2; r: number; y0: number; y1: number }
 
 export interface RoomInfo { id: string; name: string; kind: string; level: string; poly: V2[]; center: V2; area: number; floorY: number }
 
+interface WallSide {
+  index: number
+  ends: [V2, V2]
+  outward: V2
+}
+
+/** Join segments with a common endpoint, plane and room into one paintable wall. */
+function joinWallSides(sides: WallSide[], faces: Map<number, PaintableFace>): void {
+  const parents = new Map<number, number>()
+  const ends = new Map<string, number>()
+  const root = (index: number): number => {
+    while (parents.has(index)) index = parents.get(index)!
+    return index
+  }
+  for (const { index, ends: points, outward } of sides) {
+    const room = faces.get(index)!.room
+    if (!room) continue
+    for (const point of points) {
+      const key = JSON.stringify([room, ...[...point, ...outward].map((v) => Math.round(v * 10_000))])
+      const neighbor = ends.get(key)
+      if (neighbor === undefined) { ends.set(key, index); continue }
+      const a = root(index), b = root(neighbor)
+      if (a !== b) parents.set(a, b)
+    }
+  }
+  const walls = new Map<number, PaintableFace>()
+  for (const { index } of sides) {
+    const first = root(index), face = faces.get(index)!
+    const existing = walls.get(first)
+    if (!existing || face.id < existing.id) walls.set(first, face)
+  }
+  for (const { index } of sides) faces.set(index, walls.get(root(index))!)
+}
+
 export interface BuiltHome {
   root: THREE.Group
   walls: THREE.Group
@@ -22,6 +58,7 @@ export interface BuiltHome {
   colliders: Collider[]
   walkables: THREE.Mesh[]
   lightmapMeshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]
+  wallFaces: Map<number, PaintableFace>
   rooms: RoomInfo[]
   bounds: THREE.Box3
   footprint: V2[][]
@@ -39,6 +76,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder()
   const colliders: Collider[] = []
   const rooms: RoomInfo[] = []
+  const wallFaces: BuiltHome['wallFaces'] = new Map()
   const footprint: V2[][] = []
   const foundationContacts: BuiltHome['foundationContacts'] = []
   const sconces: BuiltHome['sconces'] = []
@@ -65,8 +103,34 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     const receiver = lightmaps ? { level: level.id, walls: new GeoBuilder(), floors: new GeoBuilder(), ceilings: new GeoBuilder() } : null
     if (receiver) receivers.push(receiver)
     const frames = wallFrames(level, spec.roofs, above)
+    const wallSides: WallSide[] = []
+    const paintRooms = level.rooms.map((room) => {
+      const poly = roomPoly(level, room)
+      return { key: wallRoomKey(level.id, room.id), poly, area: Math.abs(signedArea(poly)) }
+    }).sort((a, b) => a.area - b.area)
     for (const f of frames) {
-      buildWall(f, { gb: gbWalls, interior: receiver?.walls, level, skirt })
+      buildWall(f, { gb: gbWalls, interior: receiver?.walls, level, skirt, paintable: (side, needsRoom) => {
+        // A wall graph already splits physical partitions at T-junctions. For open-plan
+        // zones, use the room adjoining the greatest span of this side.
+        const offset = (f.t / 2 + 0.035) * (side === 'left' ? 1 : -1)
+        const points = [0.08, 0.25, 0.5, 0.75, 0.92].map((u) => [
+          f.a[0] + f.dir[0] * f.len * u + f.nl[0] * offset,
+          f.a[1] + f.dir[1] * f.len * u + f.nl[1] * offset,
+        ])
+        let room: string | null = null
+        let coverage = 0
+        for (const { key, poly } of paintRooms) {
+          const inside = points.filter(([x, z]) => pointInPoly(x, z, poly)).length
+          if (inside > coverage) { coverage = inside; room = key }
+        }
+        // Some raised facades have exterior cladding above an adjoining room.
+        if (needsRoom && !room) return 0
+        const index = wallFaces.size + 1
+        wallFaces.set(index, { id: JSON.stringify([level.id, f.wall.id, side]), room })
+        const sign = side === 'left' ? 1 : -1
+        wallSides.push({ index, ends: side === 'left' ? f.left : f.right, outward: [sign * f.nl[0], sign * f.nl[1]] })
+        return index
+      } })
       for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior)
       // colliders: solid centreline pieces between doors / full-height openings
       let segs: [number, number][] = [[0, f.len]]
@@ -171,6 +235,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
         buildStairRail(gbBase, a, b, level.elevation, above.elevation)
       }
     }
+    joinWallSides(wallSides, wallFaces)
     for (const room of level.rooms) {
       buildFloor(receiver?.floors ?? gbBase, level, room)
       if (room.ceiling !== 'open') {
@@ -239,7 +304,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, rooms, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, wallFaces, rooms, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {

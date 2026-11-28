@@ -142,3 +142,15 @@ and [ambientCG Concrete 034](https://ambientcg.com/view?id=Concrete034).
 [ambientCG Tiles 010](https://ambientcg.com/view?id=Tiles010) (CC0 1.0) supplies the
 glazed backsplash in kitchens and vanities. The 512 px set uses the existing
 WebP color and OpenGL normal maps plus packed ambient occlusion and roughness.
+
+## Interior wall finishes
+
+The wall finish atlas (`live/public/assets/tex/wall-finishes.webp`) contains
+sRGB base color, OpenGL tangent normals, and linear AO/roughness/metalness.
+The original surface recipes and derived maps are dedicated to the public domain
+under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+They incorporate [Plaster 001](https://ambientcg.com/a/Plaster001),
+[Concrete 034](https://ambientcg.com/a/Concrete034), and [Carpet 016](https://ambientcg.com/a/Carpet016)
+from ambientCG, and [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer)
+and [Natural Walnut Veneer](https://polyhaven.com/a/natural_walnut_veneer) from Poly Haven. Run
+`python assets-pipeline/wall_finishes.py` from the repository root to rebuild it.
