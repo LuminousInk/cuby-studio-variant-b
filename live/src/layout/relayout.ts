@@ -29,7 +29,7 @@ export interface Candidate {
 }
 
 /** stay where they are: plumbing, built-ins, kitchen, things fixed to walls or ceilings */
-export const FIXED = new Set(['kitchenRun', 'island', 'vanity', 'toilet', 'shower', 'tub', 'fireplace', 'wardrobe', 'curtain', 'downlight', 'model:aircon'])
+export const FIXED = new Set(['kitchenRun', 'fridge', 'island', 'vanity', 'toilet', 'shower', 'tub', 'fireplace', 'wardrobe', 'curtain', 'downlight', 'model:aircon'])
 const ATTACHED = new Set([...FIXED, 'barStool'])
 const SURFACE_TOPS = new Set(['nightstand', 'dresser', 'desk', 'mediaConsole', 'coffeeTable', 'diningTable', 'shelving', 'bench'])
 const isSurface = (it: FurnitureItem) => SURFACE_ITEMS.has(it.type) || (it.type === 'plantPot' && typeof it.y === 'number')

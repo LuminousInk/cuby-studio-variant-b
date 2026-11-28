@@ -416,8 +416,9 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     })
   }
 
-  shots.push(walkShot(greatView.name, interior ? `${interior.palette.label}. ${interior.description}`
-    : 'Daylight draws the eye through the main living space.', entryInside, great, true))
+  const greatShot = walkShot(greatView.name, interior ? `${interior.palette.label}. ${interior.description}`
+    : 'Daylight draws the eye through the main living space.', entryInside, great, true)
+  shots.push(greatShot)
   const kitchenView = pick('kitchen')
   const kitchen = roomPose(kitchenView)
   if (kitchen && kitchenView) {
@@ -431,8 +432,9 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
       kitchen.pitch = framing.pitch
     }
   }
-  if (kitchen) shots.push(walkShot('Kitchen', laRebuild ? 'A galley with a long breakfast peninsula opens into the living room.'
-    : 'A place to cook with the conversation still in reach.', great, kitchen))
+  const kitchenShot = kitchen && walkShot('Kitchen', laRebuild ? 'A galley with a long breakfast peninsula opens into the living room.'
+    : 'A place to cook with the conversation still in reach.', great, kitchen)
+  if (kitchenShot) shots.push(kitchenShot)
   let lounge = kitchen ?? great
   const dining = laRebuild ? roomPose(pick('dining')) : null
   if (dining) {
@@ -474,7 +476,9 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     : shot('View Deck', 'Open air and a longer view.', deckFrom, deck, { cut: true })
   if (!laRebuild) shots.push(deckShot)
 
-  const primary = roomPose(pick('primary', 'master', 'bedroom'))
+  const primaryView = pick('primary', 'master', 'bedroom')
+  const primary = roomPose(primaryView)
+  let primaryShot: TourShot | undefined
   if (primary) {
     const through = (portal: Portal) => {
       const p = inside(portal)
@@ -485,11 +489,29 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     // Some plans have a separate suite entrance on the terrace.
     const suitePortal = portals.find(({ inside: room }) =>
       room.kind === 'bed' && pointInPoly(primary.position.x, primary.position.z, room.poly))
-    const from = (!laRebuild && deckPortal && through(deckPortal)) ||
-      (route(lounge.position, primary.position) ? lounge : null) ||
-      (suitePortal && through(suitePortal)) || primary
-    shots.push(walkShot('Primary Suite', laRebuild ? 'A quiet bedroom with a walk-in closet and a slider to the covered deck.'
-      : 'A quieter room set apart from the gathering spaces.', from, primary, true))
+    const from = (!laRebuild && deckPortal ? through(deckPortal) : null) ??
+      (route(lounge.position, primary.position) ? lounge : null) ??
+      (suitePortal && through(suitePortal)) ?? primary
+    const start = spec.tour?.length ? lounge : from
+    primaryShot = walkShot('Primary Suite', laRebuild ? 'A quiet bedroom with a walk-in closet and a slider to the covered deck.'
+      : 'A quieter room set apart from the gathering spaces.', start, primary, true)
+    shots.push(primaryShot)
+  }
+  if (spec.tour?.length) {
+    const walkShots = new Map([
+      [greatView.id, greatShot],
+      [kitchenView?.id, kitchenShot],
+      [primaryView?.id, primaryShot],
+    ])
+    const authored = spec.tour.flatMap(({ view, title, caption }) => {
+      const camera = pick(view)
+      if (!camera) return []
+      const walk = walkShots.get(view)
+      if (walk) return [{ ...walk, title, caption }]
+      const pose = fromView(fit(camera))
+      return [shot(title, caption, pose, pose, { cut: true, duration: 0, hold: 2.4 })]
+    })
+    if (authored.length) return { shots: authored, hero }
   }
   if (laRebuild) shots.push(deckShot)
   const pullBack = wide.position.clone().lerp(center, 0.04)

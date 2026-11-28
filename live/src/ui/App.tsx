@@ -6,6 +6,8 @@ import type { NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
 import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
+import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, WALL_FINISHES } from '../model/wallFinish'
+import type { WallPaint } from '../model/wallFinish'
 import { HOMES, homeById } from '../model/homes'
 import { getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
 import { EMPTY_EXTERIOR } from '../model/exterior'
@@ -57,7 +59,7 @@ function initialState(): AppState {
   if (fromHash) return fromHash
   const q = new URLSearchParams(location.search)
   const h = homeById(q.get('home') ?? HOMES[0].id)
-  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), look: 'Natural', sky: DEFAULT_SKY, viewId: q.get('view') }
+  return { homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, wallPaint: emptyWallPaint(), hour: hourForHome(h), look: 'Natural', sky: DEFAULT_SKY, viewId: q.get('view') }
 }
 
 export function App() {
@@ -71,6 +73,11 @@ export function App() {
   const opener = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
   const [state, setState] = useState<AppState>(initialState)
+  const wallPaint = useRef(state.wallPaint)
+  const wallUndo = useRef<WallPaint[]>([])
+  const [painting, setPainting] = useState(false)
+  const [wallSwatch, setWallSwatch] = useState(1)
+  const [eyedropper, setEyedropper] = useState(false)
   const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
   const [editorModel, setEditorModel] = useState(false)
@@ -97,7 +104,8 @@ export function App() {
   const skyEnabled = ready && !!engineRef.current?.post.weather
   const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
   const showingPoster = !collectionOpen && (!ready || handoffHome === home.id)
-  const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !showingPoster && !panel && !timeOpen && !touring)
+  const paintActive = painting && !hideUi && !showingPoster && !panel && !timeOpen && !touring && mode !== 'plan'
+  const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !showingPoster && !panel && !timeOpen && !touring && !paintActive)
   const selectedMode = requestedMode ?? mode
   const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
   const toolsOpen = panel === 'tools'
@@ -184,7 +192,8 @@ export function App() {
       engine.events.onProgress = (p, label) => {
         if (current && p < 1) setProgress({ p, label })
       }
-      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades, null, state.exterior).then(() => {
+      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades,
+        null, state.exterior, wallPaint.current).then(() => {
         if (!current) return
         engine.setHour(state.hour)
         const q = new URLSearchParams(location.search)
@@ -211,6 +220,43 @@ export function App() {
   }, [shareCode])
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
+
+  const updateWallPaint = useCallback((next: WallPaint, record = true) => {
+    if (next === wallPaint.current) return
+    if (record) wallUndo.current = [...wallUndo.current.slice(-39), wallPaint.current]
+    wallPaint.current = next
+    engineRef.current?.setWallPaint(next)
+    setState((current) => ({ ...current, wallPaint: next }))
+  }, [])
+
+  const undoWallPaint = () => {
+    const previous = wallUndo.current.pop()
+    if (previous) updateWallPaint(previous, false)
+  }
+
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine || !paintActive) return
+    engine.nav.onWallPress = (x, y, held) => {
+      const face = engine.getWallAt(x, y)
+      if (!face) return false
+      const current = wallPaint.current
+      if (eyedropper) {
+        const sample = resolveWallFinish(current, face)
+        setWallSwatch(sample)
+        setEyedropper(false)
+        flash(`Sampled ${wallFinish(sample).label}`)
+      } else if (held && face.room) {
+        updateWallPaint(paintRoom(current, face.room, wallSwatch, engine.home?.wallFaces.values()))
+        flash(`Room painted · ${wallFinish(wallSwatch).label}`)
+      } else {
+        updateWallPaint(paintWall(current, face, wallSwatch))
+        flash(`Wall painted · ${wallFinish(wallSwatch).label}`)
+      }
+      return true
+    }
+    return () => { engine.nav.onWallPress = null }
+  }, [paintActive, eyedropper, wallSwatch, updateWallPaint, flash])
 
   const closePanel = useCallback(() => {
     if (collectionOpen && !opener.current) opener.current = brandRef.current
@@ -267,8 +313,13 @@ export function App() {
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
+      setPainting(false)
+      setEyedropper(false)
+      wallUndo.current = []
+      const nextPaint = wallPaint.current = emptyWallPaint()
       exteriorHistory.current = { past: [], future: [] }
-      setState((s) => ({ ...s, exterior: undefined, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), viewId: null }))
+      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {},
+        wallPaint: nextPaint, exterior: undefined, hour: hourForHome(h), viewId: null }))
     }
     closePanel()
   }
@@ -323,6 +374,9 @@ export function App() {
       if (!saved || saved.homeId !== home.id) return false
       exteriorHistory.current = { past: [], future: [] }
       void engineRef.current?.setFinishes(saved.finishes, saved.upgrades).catch(() => flash('The interior could not load'))
+      wallUndo.current = []
+      wallPaint.current = saved.wallPaint
+      engineRef.current?.setWallPaint(saved.wallPaint)
       engineRef.current?.setExterior(saved.exterior ?? EMPTY_EXTERIOR)
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
@@ -361,6 +415,19 @@ export function App() {
     const engine = engineRef.current
     engine?.setMode(m)
     setRequestedMode(engine?.nav.mode === m ? null : m)
+  }
+
+  const startWallPainting = () => {
+    engineRef.current?.preloadWallFinishes()
+    setEyedropper(false)
+    setPainting(true)
+    closePanel()
+    if (mode !== 'walk') goMode('walk')
+  }
+
+  const finishWallPainting = () => {
+    setPainting(false)
+    setEyedropper(false)
   }
 
   const onModeKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -459,11 +526,15 @@ export function App() {
       <LayoutGroup>
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
           data-configuring={panel === 'design' ? '' : undefined}
+          data-wall-paint={paintActive ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
           <div className="viewer-ui" inert={collectionOpen || showingPoster || touring} onKeyDown={(event) => {
             if (event.key === 'Escape' && (panel || timeOpen)) {
               event.preventDefault()
               closePanel()
+            } else if (event.key === 'Escape' && paintActive) {
+              event.preventDefault()
+              finishWallPainting()
             }
           }}>
             <canvas ref={canvasRef} className="stage" inert={toolsOpen} />
@@ -527,6 +598,26 @@ export function App() {
 
             {/* ---------------- bottom: modes + views ---------------- */}
             <nav className="bottom" aria-label="Scene controls" inert={toolsOpen}>
+              {paintActive && (
+                <section className="wall-tray glass" aria-label="Paint walls">
+                  <div className="wall-tray-head">
+                    <strong>{wallFinish(wallSwatch).label}</strong>
+                    <button aria-pressed={eyedropper} onClick={() => setEyedropper((value) => !value)}>Eyedropper</button>
+                    <button disabled={!wallUndo.current.length} onClick={undoWallPaint}>Undo</button>
+                    <button onClick={finishWallPainting}>Done</button>
+                  </div>
+                  <div className="wall-swatches" role="group" aria-label="Wall finishes">
+                    {WALL_FINISHES.map((finish, index) => (
+                      <button key={finish.id} title={finish.label} aria-label={finish.label}
+                        aria-pressed={!eyedropper && wallSwatch === index}
+                        onClick={() => { setWallSwatch(index); setEyedropper(false) }}>
+                        <span style={{ background: finish.swatch }} />
+                      </button>
+                    ))}
+                  </div>
+                  <p>{eyedropper ? 'Tap a wall to pick up its finish.' : 'Tap a wall to paint. Press and hold to paint the room.'}</p>
+                </section>
+              )}
               <div className="views glass">
                 <motion.div ref={viewStrip} className="view-scroll" layoutScroll role="group" aria-label="Viewpoints"
                   onScroll={(e) => updateViewEdges(e.currentTarget)}>
@@ -567,7 +658,7 @@ export function App() {
             </nav>
 
             {/* ---------------- walk HUD ---------------- */}
-            {!touring && !toast && mode === 'walk' && state.viewId === null && room && <div className="room-label">{room}</div>}
+            {!touring && !toast && !paintActive && mode === 'walk' && state.viewId === null && room && <div className="room-label">{room}</div>}
             {ready && !touring && !panel && !timeOpen && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
             <GestureHints hint={hint} />
             {ready && !touring && mode === 'plan' && <PlanLabels key={plan.levelId} engine={engineRef.current} levelId={plan.levelId} />}
@@ -577,6 +668,8 @@ export function App() {
                 {panel === 'design' && (
                   <DesignDrawer key={`design-${home.id}`} home={home} state={state} engine={ready ? engineRef.current : null} ready={ready} shareLink={shareLink.href}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
+                    roomName={room} onStartWallPainting={startWallPainting} canUndoWallPaint={wallUndo.current.length > 0}
+                    onUndoWallPaint={undoWallPaint} onWallDefault={(key, finish) => updateWallPaint(paintRoom(wallPaint.current, key, finish))}
                     onChange={setConfiguration} onExterior={changeExterior}
                     canUndo={exteriorHistory.current.past.length > 0} canRedo={exteriorHistory.current.future.length > 0}
                     onUndo={() => stepExterior('undo')} onRedo={() => stepExterior('redo')}

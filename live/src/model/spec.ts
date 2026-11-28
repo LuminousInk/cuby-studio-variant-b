@@ -6,7 +6,7 @@
 export type V2 = [number, number]
 export type V3 = [number, number, number]
 
-export type CladdingZone = 'siding' | 'metal' | 'stucco' | 'stone' | 'panel' | 'board' | 'concrete'
+export type CladdingZone = 'siding' | 'metal' | 'stucco' | 'stone' | 'panel' | 'board' | 'batten' | 'concrete'
 export type FloorZone = 'wood' | 'tile' | 'stone' | 'concrete' | 'carpet' | 'deck'
 export type FrameColor = 'black' | 'bronze' | 'white' | 'wood'
 
@@ -46,6 +46,8 @@ export interface OpeningSpec {
   canopy?: boolean
   /** full-height glazed leaf for exterior doors */
   glazed?: boolean
+  /** use the entry-door material on solid garage panels */
+  garagePanels?: 'door'
 }
 
 export interface WallSpec {
@@ -80,6 +82,8 @@ export interface RoomSpec {
   ceiling?: 'flat' | 'vault' | 'open'
   /** override flat ceiling height above the level floor */
   ceilingHeight?: number
+  /** Optional exposed timber finish beneath the roof. */
+  ceilingFinish?: 'wood'
   /** accent wall colour for bedrooms etc. (hex) */
   accent?: string
 }
@@ -160,6 +164,7 @@ export interface PlatformSpec {
   /** absolute top height */
   top: number
   material: 'deck' | 'concrete' | 'stone' | 'pavers'
+  deckFinish?: 'ipe'
   /** structural depth below the platform top, for raised platforms with exposed undersides */
   thickness?: number
   /** stairs leaving the platform */
@@ -318,6 +323,12 @@ export interface HomeSpec {
   site: SiteSpec
   /** Opening light preset independent of the site's sun orientation. */
   openingLight?: { sky: SiteSpec['sky']; sunElevation: number }
+  interiorLighting?: {
+    /** Upper hemisphere tint for diffuse daylight in walk mode. */
+    daylightTint?: string
+    /** Use the sky environment for reflections throughout the interior. */
+    reflections?: 'sky'
+  }
   levels: LevelSpec[]
   roofs: RoofSpec[]
   /** Exterior roof finishes and equipment. Equipment positions are offsets from the roof centre. */
@@ -329,6 +340,8 @@ export interface HomeSpec {
   furniture?: FurnitureItem[]
   lights?: LightSpec[]
   views: ViewSpec[]
+  /** Optional guided tour in presentation order, using the home's named views. */
+  tour?: { view: string; title: string; caption: string }[]
   /** height of the exposed foundation band */
   plinth?: number
 }

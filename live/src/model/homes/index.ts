@@ -14,7 +14,7 @@ for (const [path, mod] of Object.entries(mods)) {
   }
 }
 
-const ORDER = ['woodland-modern', 'aspen', 'la-rebuild', 'desert-694', 'desert-1118']
+const ORDER = ['woodland-modern', 'aspen', 'modern-farmhouse', 'la-rebuild', 'desert-694', 'desert-1118']
 export const HOMES: HomeSpec[] = [woodland, ...found.filter((h) => h.id !== woodland.id)]
   .filter((h, i, a) => a.findIndex((x) => x.id === h.id) === i)
   .sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99))

@@ -44,16 +44,18 @@ for (const spec of HOMES) {
     const bounds = new Box3().setFromObject(home.walls).expandByObject(home.roofs)
     const plan = buildTour(spec, home, (view) => fitViewToAspect(view, aspect, bounds), ground)!
     expect(plan).not.toBeNull()
-    expect(plan.shots.map((s) => s.title)).toEqual([
+    expect(plan.shots.map((s) => s.title)).toEqual(spec.tour?.map(({ title }) => title) ?? [
       spec.name, 'Entry', spec.views.find((v) => v.id === 'great' || v.id === 'living')!.name,
       'Kitchen', ...(spec.id === 'la-rebuild' ? ['Dining', 'Primary Suite', 'Covered Deck'] : ['View Deck', 'Primary Suite']),
       'Golden Hour',
     ])
-    expect(plan.shots[3].cut).toBeFalsy()
-    for (const index of [2, 5]) {
+    expect(plan.shots.find((s) => s.title === 'Kitchen')?.cut).toBeFalsy()
+    const greatName = spec.views.find((v) => v.id === 'great' || v.id === 'living')!.name
+    for (const title of [greatName, 'Primary Suite']) {
+      const stop = plan.shots.find((s) => s.title === title)!
       const start = newPose()
-      plan.shots[index].sample(0, start)
-      expect(start.position.distanceTo(plan.shots[index].end.position), plan.shots[index].title).toBeGreaterThan(0.5)
+      stop.sample(0, start)
+      expect(start.position.distanceTo(stop.end.position), stop.title).toBeGreaterThan(0.5)
     }
     home.root.updateMatrixWorld(true)
     const ray = new Raycaster()

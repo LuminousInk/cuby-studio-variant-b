@@ -347,7 +347,7 @@ function brushedMetalRoughness(): THREE.CanvasTexture {
 const sheetCache = new Map<string, TexSet>()
 
 /** Paint, normals and packed AO/roughness for roll-formed sheet or welded membrane. */
-type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane' | 'corrugated'
+type SheetSurface = 'wall' | 'panel' | 'roof' | 'membrane' | 'corrugated' | 'batten'
 
 function sheetMaps(surface: SheetSurface): TexSet {
   const cached = sheetCache.get(surface)
@@ -356,8 +356,8 @@ function sheetMaps(surface: SheetSurface): TexSet {
   const channels = [new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4), new Uint8ClampedArray(size * size * 4)]
   const r = rng(45)
   const panWidths = surface === 'membrane' ? 2 : 4
-  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.14, corrugated: 0.18 }[surface]
-  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.25, corrugated: 0.26 }[surface]
+  const course = { wall: 0.42, panel: 0.96, roof: 0.46, membrane: 1.14, corrugated: 0.18, batten: 0.31 }[surface]
+  const seamDepth = { wall: 0.32, panel: 0.19, roof: 0.37, membrane: 0.25, corrugated: 0.26, batten: 0.72 }[surface]
   const tileU = course * panWidths, tileV = surface === 'membrane' ? 5 : 6
   const phases = Array.from({ length: panWidths }, () => r() * Math.PI * 2)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -365,7 +365,9 @@ function sheetMaps(surface: SheetSurface): TexSet {
     const u = (x + 0.5) * panWidths / size, v = (y + 0.5) / size * Math.PI * 2
     const panel = Math.floor(u), across = u - panel
     const seam = across > 0.5 ? across - 1 : across
+    // A batten has a flat face. Its 45 mm edges carry the relief and contact shadow.
     const fold = surface === 'corrugated' ? 0.5 + 0.5 * Math.cos(2 * Math.PI * across)
+      : surface === 'batten' ? Math.exp(-Math.pow((Math.abs(seam) - 0.073) / 0.018, 2))
       : Math.exp(-Math.pow(seam / (surface === 'membrane' ? 0.028 : 0.027), 2))
     const wash = Math.sin(3 * u * Math.PI + Math.sin(v) * 0.5) + Math.sin(7 * u * Math.PI - 2 * v)
     const pan = Math.sin(phases[panel])
@@ -471,6 +473,7 @@ export const SIDING_FINISHES: Record<string, { label: string; tint: string; roug
   'smoked-oak': { label: 'Smoked Oak', tint: '#8d8478', rough: 1.0 },
   'charcoal': { label: 'Charcoal Stain', tint: '#3b3a39', rough: 1.0 },
   'weathered': { label: 'Weathered Cedar', tint: '#b9b4ab', rough: 1.0 },
+  'arctic-white': { label: 'Arctic White', tint: '#fbf9f3', rough: 0.88 },
 }
 export const METAL_FINISHES: Record<string, { label: string; color: string; metal: number; rough: number }> = {
   'charcoal': { label: 'Charcoal', color: '#2a2c2e', metal: 0.55, rough: 0.48 },
@@ -492,11 +495,12 @@ export const TRIM_FINISHES: Record<string, { label: string; color: string }> = {
   'bronze': { label: 'Bronze', color: '#3a2f27' },
   'white': { label: 'White', color: '#ecebe6' },
 }
-export const DOOR_FINISHES: Record<string, { label: string; color: string; wood?: boolean }> = {
+export const DOOR_FINISHES: Record<string, { label: string; color: string; wood?: TexKey }> = {
   'black': { label: 'Black', color: '#1a1b1c' },
-  'oak': { label: 'Oak', color: '#ffffff', wood: true },
+  'oak': { label: 'Oak', color: '#ffffff', wood: 'white_oak_veneer' },
   'rust': { label: 'Rust', color: '#7a3b22' },
   'sage': { label: 'Sage', color: '#55634f' },
+  'cedar': { label: 'Cedar', color: '#efcda2', wood: 'cedar' },
 }
 
 export interface InteriorPalette {
@@ -532,6 +536,11 @@ export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
     cabinet: 'ash_veneer', cabinetTint: '#d9d6d0', counter: 'concrete', counterTint: '#6f7174', tile: 'concrete', tileTint: '#5f6164',
     fabric: '#c9c7c2', fabricAccent: '#3f4a4f', metal: '#2c2c2c', rug: '#9e9a93',
   },
+  'clay-oak': {
+    label: 'Clay & Light Oak', floor: 'light_oak_floor', floorTint: '#f1deca', wall: '#e8d8c6', ceiling: '#f6eee5',
+    cabinet: 'white_oak_veneer', cabinetTint: '#e2c097', counter: 'marble', counterTint: '#fff9ef', tile: 'travertine', tileTint: '#fffaf4',
+    fabric: '#ebe1d3', fabricAccent: '#9b6047', metal: '#ab885b', rug: '#d5c3ac',
+  },
 }
 
 export const interiorPalette = (id: string): InteriorPalette =>
@@ -544,9 +553,9 @@ export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bron
 // ---------------------------------------------------------------------------------------------
 
 export type ArchMat =
-  | 'siding' | 'board' | 'metal' | 'stucco' | 'stone' | 'panel' | 'boardConcrete' | 'concrete' | 'foundation'
+  | 'siding' | 'board' | 'batten' | 'metal' | 'stucco' | 'stone' | 'panel' | 'boardConcrete' | 'concrete' | 'foundation'
   | 'roof' | 'roofMembrane' | 'roofGravel' | 'roofCorrugated' | 'fascia' | 'soffit' | 'soffitWhite' | 'trim' | 'frame' | 'glass' | 'door' | 'garage' | 'post'
-  | 'deck' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
+  | 'deck' | 'deckIpe' | 'pavers' | 'gutter' | 'solar' | 'solarFrame' | 'railing'
   | 'wallInt' | 'ceiling' | 'floorWood' | 'floorTile' | 'floorStone' | 'floorCarpet' | 'baseboard' | 'stair'
   | 'cabinet' | 'counter' | 'tile' | 'fabric' | 'sofaFabric' | 'fabricAccent' | 'brass' | 'rug' | 'linen' | 'chrome' | 'blackMetal'
   | 'porcelain' | 'mirror' | 'glow' | 'lampShade' | 'mattress' | 'wood' | 'woodDark' | 'leaf' | 'soil' | 'ceramic'
@@ -616,7 +625,7 @@ function exteriorTile(slot: number, channel: string, tile: number, height: numbe
   return texture
 }
 
-const authoredMaterialKeys = { siding: 'siding', board: 'board', metal: 'metal', panel: 'panel', stucco: 'stucco', stone: 'stone', concrete: 'boardConcrete' } as const
+const authoredMaterialKeys = { siding: 'siding', board: 'board', batten: 'batten', metal: 'metal', panel: 'panel', stucco: 'stucco', stone: 'stone', concrete: 'boardConcrete' } as const
 
 export class MaterialLibrary {
   readonly m = {} as Record<ArchMat, THREE.MeshStandardMaterial>
@@ -627,6 +636,23 @@ export class MaterialLibrary {
 
   setRoofMoonlight(moon: boolean): void {
     this.moonlightOnRoofEdges.value = moon ? 0.42 : 1
+  }
+
+  prepareBatten(): void {
+    if (this.m.batten) return
+    const { map, normalMap, arm } = sheetMaps('batten')
+    const finish = SIDING_FINISHES[this.finishes?.siding ?? ''] ?? SIDING_FINISHES['natural-cedar']
+    const material = weathered(solid(finish.tint, finish.rough, 0, { map, normalMap, aoMap: arm, aoMapIntensity: 0.65 }), 'wall')
+    material.shadowSide = THREE.DoubleSide
+    excludeRoomLights(material)
+    this.m.batten = material
+  }
+
+  prepareIpeDeck(): void {
+    if (this.m.deckIpe) return
+    const material = pbr('deck', { rotate: Math.PI / 2, color: '#b5a18e' })
+    excludeRoomLights(material)
+    this.m.deckIpe = material
   }
 
   constructor(realtimeGlass = false) {
@@ -767,6 +793,7 @@ export class MaterialLibrary {
 
   exterior(value: string): THREE.MeshStandardMaterial {
     const zone = authoredZone(value)
+    if (zone === 'batten') this.prepareBatten()
     if (zone) return this.m[authoredMaterialKeys[zone]]
     const cached = this.exteriorMaterials.get(value)
     if (cached) return cached
@@ -836,6 +863,10 @@ export class MaterialLibrary {
       m[k].color.set(sd.tint)
       m[k].roughness = sd.rough
     }
+    if (m.batten) {
+      m.batten.color.set(sd.tint)
+      m.batten.roughness = sd.rough
+    }
     const mt = METAL_FINISHES[f.metal] ?? METAL_FINISHES.charcoal
     for (const k of ['metal', 'panel', 'garage'] as const) {
       // painted panels (charcoal, graphite, bronze, sage, white) are a dielectric coat over steel: mostly diffuse, so
@@ -881,7 +912,7 @@ export class MaterialLibrary {
     m.door.color.set(dr.color)
     m.door.metalness = dr.wood ? 0 : 0.2
     m.door.roughness = dr.wood ? 0.73 : 0.45
-    swapTex(m.door, dr.wood ? 'white_oak_veneer' : null)
+    swapTex(m.door, dr.wood ?? null)
     this.applyInterior(f.interior)
     if (upgrades.flooring) {
       swapTex(m.floorWood, 'oak_floor')
