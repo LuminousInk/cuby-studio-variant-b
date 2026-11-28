@@ -8,6 +8,8 @@ import type { Upgrades } from '../model/configuration'
 import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
 import { HOMES, homeById } from '../model/homes'
 import { getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
+import { EMPTY_EXTERIOR } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForHome } from '../engine/sky'
 import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
@@ -69,6 +71,7 @@ export function App() {
   const opener = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
   const [state, setState] = useState<AppState>(initialState)
+  const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
   const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
@@ -180,7 +183,7 @@ export function App() {
       engine.events.onProgress = (p, label) => {
         if (current && p < 1) setProgress({ p, label })
       }
-      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades).then(() => {
+      engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades, null, state.exterior).then(() => {
         if (!current) return
         engine.setHour(state.hour)
         const q = new URLSearchParams(location.search)
@@ -263,7 +266,8 @@ export function App() {
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
-      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), viewId: null }))
+      exteriorHistory.current = { past: [], future: [] }
+      setState((s) => ({ ...s, exterior: undefined, homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, hour: hourForHome(h), viewId: null }))
     }
     closePanel()
   }
@@ -275,6 +279,27 @@ export function App() {
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
     engineRef.current?.setFinishes(finishes, upgrades)
     setState((s) => ({ ...s, finishes, upgrades }))
+  }
+
+  const applyExterior = useCallback((exterior: ExteriorDesign) => {
+    engineRef.current?.setExterior(exterior)
+    setState((s) => ({ ...s, exterior }))
+  }, [])
+
+  const changeExterior = useCallback((next: ExteriorDesign) => {
+    const { past, future } = exteriorHistory.current
+    past.push(state.exterior ?? EMPTY_EXTERIOR)
+    future.length = 0
+    applyExterior(next)
+  }, [state.exterior, applyExterior])
+
+  const stepExterior = (direction: 'undo' | 'redo') => {
+    const { past, future } = exteriorHistory.current
+    const [from, to] = direction === 'undo' ? [past, future] : [future, past]
+    const next = from.pop()
+    if (!next) return
+    to.push(state.exterior ?? EMPTY_EXTERIOR)
+    applyExterior(next)
   }
 
   const flyToView = (view: ViewSpec) => {
@@ -295,7 +320,9 @@ export function App() {
     try {
       const saved = decodeState(localStorage.getItem(storageKey) ?? '', homes)
       if (!saved || saved.homeId !== home.id) return false
+      exteriorHistory.current = { past: [], future: [] }
       engineRef.current?.setFinishes(saved.finishes, saved.upgrades)
+      engineRef.current?.setExterior(saved.exterior ?? EMPTY_EXTERIOR)
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
       if (view) flyToView(view)
@@ -388,7 +415,7 @@ export function App() {
     setBrochureBusy(true)
     try {
       const { exportBrochure } = await import('./brochure')
-      const msg = await exportBrochure(engine, home, state.finishes)
+      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR)
       flash(msg)
     } catch (e) {
       console.error('brochure failed', e)
@@ -547,9 +574,12 @@ export function App() {
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
               <AnimatePresence>
                 {panel === 'design' && (
-                  <DesignDrawer key={`design-${home.id}`} home={home} state={state} golden={golden} ready={ready} shareLink={shareLink.href}
+                  <DesignDrawer key={`design-${home.id}`} home={home} state={state} engine={ready ? engineRef.current : null} ready={ready} shareLink={shareLink.href}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
-                    onChange={setConfiguration} onHour={setHour} onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
+                    onChange={setConfiguration} onExterior={changeExterior}
+                    canUndo={exteriorHistory.current.past.length > 0} canRedo={exteriorHistory.current.future.length > 0}
+                    onUndo={() => stepExterior('undo')} onRedo={() => stepExterior('redo')}
+                    onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
                     onCompare={async () => {
                       const engine = engineRef.current
                       if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')

@@ -33,6 +33,7 @@ plan-import
 pack-assets
 exterior-styles
 farmhouse
+interior-walls
 varA-furniture
 la-rebuild-styles
 varA-lighting

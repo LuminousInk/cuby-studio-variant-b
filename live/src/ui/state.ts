@@ -1,3 +1,6 @@
+import { normalizeSpec } from '../builder/normalize'
+import { authoredZone, exteriorStyle, wallKey } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
 import { HOUR_MAX, HOUR_MIN, hourForHome } from '../engine/sky'
@@ -11,6 +14,7 @@ export interface AppState {
   homeId: string
   finishes: Finishes
   upgrades: Upgrades
+  exterior?: ExteriorDesign
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
   look: Look
@@ -38,11 +42,17 @@ export function encodeState(s: AppState): string {
   const sky = s.sky === DEFAULT_SKY ? '' : '~' + SKY_MODES.indexOf(s.sky)
   const look = s.look === 'Natural' && !sky ? '' : '~' + s.look.toLowerCase()
   const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${fields ? '!' + fields : ''}`
+  const exterior = s.exterior
+  const walls = Object.entries(exterior?.walls ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const design = exterior?.primary || exterior?.secondary || walls.length
+    ? '@' + [exterior?.primary ?? '', exterior?.secondary ?? '', ...walls.map(([key, value]) => `${encodeURIComponent(key)}=${value}`)].join(',')
+    : ''
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${fields ? '!' + fields : ''}${design}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [legacy, packages = ''] = code.replace(/^#/, '').split('!', 2)
+  const [configuration, design = ''] = code.replace(/^#/, '').split('@', 2)
+  const [legacy, packages = ''] = configuration.split('!', 2)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
@@ -65,7 +75,33 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   for (const [index, key] of UPGRADE_KEYS.entries()) {
     if (validUpgrade(home, key, fields[index])) Object.assign(upgrades, { [key]: fields[index] })
   }
-  return { homeId: home.id, finishes, upgrades, hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+  const exterior = decodeExterior(design, home)
+  return { homeId: home.id, finishes, upgrades, ...(exterior && { exterior }), hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
+}
+
+function decodeExterior(field: string, home: HomeSpec): ExteriorDesign | undefined {
+  if (!field) return undefined
+  const [primary, secondary, ...entries] = field.split(',')
+  const exterior: ExteriorDesign = {}
+  if (exteriorStyle(primary)) exterior.primary = primary
+  if (exteriorStyle(secondary)) exterior.secondary = secondary
+  if (entries.length) {
+    const keys = new Set(normalizeSpec(home).levels.flatMap((level) =>
+      level.walls.filter((wall) => wall.outside).map((wall) => wallKey(level.id, wall.id))))
+    const walls: Record<string, string> = {}
+    for (const entry of entries) {
+      const [encoded, value] = entry.split('=', 2)
+      if (!exteriorStyle(value) && !authoredZone(value)) continue
+      try {
+        const key = decodeURIComponent(encoded)
+        if (keys.has(key)) walls[key] = value
+      } catch {
+        // A damaged wall id does not invalidate the rest of the configuration.
+      }
+    }
+    if (Object.keys(walls).length) exterior.walls = walls
+  }
+  return Object.keys(exterior).length ? exterior : undefined
 }
 
 /** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */

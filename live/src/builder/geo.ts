@@ -1,16 +1,24 @@
 import * as THREE from 'three'
-import type { V2 } from '../model/spec'
+import type { CladdingZone, V2 } from '../model/spec'
 
 // ---------------------------------------------------------------------------------------------
 // GeoBuilder: accumulates triangles per material key and emits one merged mesh per material.
 // All UVs are in metres (world-scale), so materials use repeat = 1 / tileSize.
 // ---------------------------------------------------------------------------------------------
 
+export interface WallRange {
+  id: string
+  zone: CladdingZone
+  start: number
+  count: number
+}
+
 export class Bucket {
   pos: number[] = []
   nrm: number[] = []
   uv: number[] = []
   wallEdges?: Map<number, V2>
+  wallRanges?: WallRange[]
   idx: number[] = []
   get vcount(): number { return this.pos.length / 3 }
 }
@@ -204,6 +212,7 @@ export class GeoBuilder {
       mesh.castShadow = opts.castShadow ?? true
       mesh.receiveShadow = opts.receiveShadow ?? true
       mesh.userData.matKey = key
+      if (b.wallRanges) mesh.userData.wallRanges = b.wallRanges
       group.add(mesh)
     }
     return group

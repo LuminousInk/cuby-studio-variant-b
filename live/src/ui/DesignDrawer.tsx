@@ -1,13 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { baseEstimate, hasPreviewChanges, packageGroups, validUpgrade, type PackageGroup, type Upgrades } from '../model/configuration'
-import type { ComparisonStills } from '../engine/Engine'
+import { authoredStyle, EMPTY_EXTERIOR, EXTERIOR_SLOT_LABELS, exteriorStyle, exteriorZones } from '../model/exterior'
+import type { ExteriorDesign } from '../model/exterior'
+import type { ComparisonStills, Engine } from '../engine/Engine'
 import { LOOKS, type Look } from '../engine/looks'
 import { CubyMark, IconClose, IconPrev, IconShare } from './icons'
 import { PanelSurface, Selection } from './motion'
-import { SkyControl, TimeControl, type HourFn } from './parts'
+import { SkyControl } from './parts'
+import { ExteriorPalette } from './ExteriorPalette'
 import type { SkyMode } from '../engine/weather'
-import { FINISH_TITLES, finishLabel, finishSwatch, OPTIONS, type AppState } from './state'
+import { finishLabel, finishSwatch, type AppState } from './state'
 import './configurator.css'
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
@@ -16,12 +19,16 @@ const delta = (price: number) => price ? `+${usd.format(price)}` : 'Included'
 interface Props {
   home: HomeSpec
   state: AppState
-  golden: number
+  engine: Engine | null
   ready: boolean
   shareLink: string
   hasSaved: boolean
   onChange: (finishes: Finishes, upgrades: Upgrades) => void
-  onHour: HourFn
+  onExterior: (design: ExteriorDesign) => void
+  onUndo: () => void
+  onRedo: () => void
+  canUndo: boolean
+  canRedo: boolean
   onSky?: (sky: SkyMode) => void
   onLook: (look: Look) => void
   onSave: () => boolean
@@ -31,11 +38,12 @@ interface Props {
   onClose: () => void
 }
 
-export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, onChange, onHour, onSky, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
-  const { finishes, upgrades, look, hour } = state
+export function DesignDrawer({ home, state, engine, ready, shareLink, hasSaved, onChange, onExterior, onUndo, onRedo, canUndo, canRedo, onSky, onLook, onSave, onLoad, onShare, onCompare, onClose }: Props) {
+  const { finishes, upgrades, look, exterior = EMPTY_EXTERIOR } = state
   const lookSelectionId = useId()
-  const [screen, setScreen] = useState<'packages' | 'settings' | 'review'>('packages')
-  const [active, setActive] = useState<PackageGroup['key'] | null>('exterior')
+  const [screen, setScreen] = useState<'exterior' | 'packages' | 'settings' | 'review'>('exterior')
+  const previousScreen = useRef<Exclude<typeof screen, 'review'>>('exterior')
+  const [active, setActive] = useState<PackageGroup['key'] | null>('interior')
   const [codeOpen, setCodeOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [compare, setCompare] = useState<{ stills?: ComparisonStills; error?: boolean } | null>(null)
@@ -45,9 +53,10 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
   const groups = packageGroups(home, finishes, upgrades)
   const base = baseEstimate(home)
   const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
-  const canCompare = ready && hasPreviewChanges(home, finishes, upgrades)
+  const canCompare = ready && hasPreviewChanges(home, finishes, upgrades, exterior)
 
   function goTo(next: typeof screen) {
+    if (screen !== 'review') previousScreen.current = screen
     setScreen(next)
     setCodeOpen(false)
     setNotice('')
@@ -60,9 +69,7 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
   }
 
   function choose(group: PackageGroup, id: string) {
-    if (group.key === 'exterior') {
-      onChange({ ...finishes, ...group.options.find((option) => option.id === id)?.finishes }, upgrades)
-    } else if (group.key === 'interior') {
+    if (group.key === 'interior') {
       onChange({ ...finishes, interior: id }, upgrades)
     } else if (id === 'standard' || validUpgrade(home, group.key, id)) {
       const next = { ...upgrades }
@@ -96,20 +103,24 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
       </header>
 
       {screen === 'review' ? (
-        <button className="config-back" onClick={() => goTo('packages')}><IconPrev size={14} /> Back to packages</button>
+        <button className="config-back" onClick={() => goTo(previousScreen.current)}><IconPrev size={14} /> Back to design</button>
       ) : (
         <div className="config-toolbar">
           <div className="config-tabs" role="group" aria-label="Design controls">
+            <button aria-pressed={screen === 'exterior'} onClick={() => goTo('exterior')}>Exterior</button>
             <button aria-pressed={screen === 'packages'} onClick={() => goTo('packages')}>Packages</button>
-            <button aria-pressed={screen === 'settings'} onClick={() => goTo('settings')}>View &amp; finishes</button>
+            <button aria-pressed={screen === 'settings'} onClick={() => goTo('settings')}>View</button>
           </div>
-          <button className="config-compare-btn" disabled={!canCompare}
+          <div className="config-toolbar-actions"><button className="config-compare-btn" disabled={!canCompare}
             title={canCompare ? undefined : 'Choose a previewable option to compare'}
             onClick={startCompare}><span aria-hidden="true" className="config-compare-icon" />Compare</button>
+          {screen === 'exterior' && <button className="config-review-btn" onClick={() => goTo('review')}>Review</button>}</div>
         </div>
       )}
 
-      <div className="config-body" ref={body}>
+      <div className={screen === 'exterior' ? 'config-body exterior-body' : 'config-body'} ref={body}>
+        {screen === 'exterior' && <ExteriorPalette engine={engine} home={home} finishes={finishes} design={exterior}
+          onDesign={onExterior} onFinish={(next) => onChange(next, upgrades)} undo={onUndo} redo={onRedo} canUndo={canUndo} canRedo={canRedo} />}
         {screen === 'packages' && groups.map((group) => (
           <section className="config-group" key={group.key}>
             <h3>
@@ -127,8 +138,7 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
             </h3>
             <div id={`options-${group.key}`} className="config-options" hidden={active !== group.key}>
               {group.options.map((option) => {
-                const swatch = option.swatch ?? (group.key === 'interior' ? finishSwatch('interior', option.id) :
-                  group.key === 'exterior' ? finishSwatch('siding', home.finishes.siding) : null)
+                const swatch = option.swatch ?? (group.key === 'interior' ? finishSwatch('interior', option.id) : null)
                 return (
                   <button key={option.id} className="config-option" aria-pressed={group.selected.id === option.id}
                     onClick={() => choose(group, option.id)}>
@@ -145,11 +155,10 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
         ))}
 
         {screen === 'settings' && <>
-          <section className="group">
-            <h3 className="group-title">Light</h3>
-            <TimeControl hour={hour} golden={golden} onHour={onHour} />
-            {onSky && <SkyControl sky={state.sky} onSky={onSky} />}
-          </section>
+          {onSky && <section className="group">
+            <h3 className="group-title">Sky</h3>
+            <SkyControl sky={state.sky} onSky={onSky} />
+          </section>}
           <section className="group">
             <h3 className="group-title" id="design-look">Look</h3>
             <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
@@ -160,20 +169,6 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
               ))}
             </div>
           </section>
-          {home.finishOptions.filter((key) => key !== 'interior').map((key) => (
-            <section className="group" key={key}>
-              <h3 className="group-title">{FINISH_TITLES[key]} <em>{finishLabel(key, finishes[key])}</em></h3>
-              <div className="swatches">
-                {OPTIONS[key].map((value) => (
-                  <button key={value} title={finishLabel(key, value)} aria-label={finishLabel(key, value)}
-                    aria-pressed={finishes[key] === value} className={`sw ${finishes[key] === value ? 'on' : ''}`}
-                    onClick={() => onChange({ ...finishes, [key]: value }, upgrades)}>
-                    <i style={{ background: finishSwatch(key, value) }} />
-                  </button>
-                ))}
-              </div>
-            </section>
-          ))}
         </>}
 
         {screen === 'review' && <>
@@ -183,20 +178,25 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
               <div key={key}><dt>{name}<small>{selected.name}</small></dt><dd>{delta(selected.delta)}</dd></div>
             ))}
           </dl>
-          {groups[0].selected.id === 'custom' && (
-            <details className="config-custom">
-              <summary>Individual exterior finishes</summary>
-              <ul>{home.finishOptions.filter((key) => key !== 'interior').map((key) => (
-                <li key={key}>{FINISH_TITLES[key]} · {finishLabel(key, finishes[key])}</li>
-              ))}</ul>
-            </details>
-          )}
+          <details className="config-custom">
+            <summary>Exterior finishes</summary>
+            <ul>
+              {(['primary', 'secondary'] as const).map((slot, index) => {
+                const finish = exteriorStyle(exterior[slot] ?? authoredStyle(exteriorZones(home)[index], finishes))
+                return <li key={slot}>{EXTERIOR_SLOT_LABELS[slot]} · {finish ? `${finish.style.name} · ${finish.tone.name}` : 'Original'}</li>
+              })}
+              <li>Roof · {finishLabel('roof', finishes.roof)}</li>
+              <li>Trim / Frames · {finishLabel('trim', finishes.trim)} / {finishLabel('frames', finishes.frames)}</li>
+              <li>Accent · {finishLabel('door', finishes.door)}</li>
+              {!!Object.keys(exterior.walls ?? {}).length && <li>Painted walls · {Object.keys(exterior.walls ?? {}).length}</li>}
+            </ul>
+          </details>
           <p className="config-estimate-note">Planning estimate in USD. Land, permits, taxes and site-specific work are separate.</p>
           {hasSaved && <button className="config-load" onClick={() => setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')}>Restore saved configuration</button>}
         </>}
       </div>
 
-      <footer className="config-footer">
+      {screen !== 'exterior' && <footer className="config-footer">
         <div className="config-total" aria-live="polite">
           <span>Estimated total</span>
           <strong>{usd.format(total)}</strong>
@@ -211,7 +211,7 @@ export function DesignDrawer({ home, state, golden, ready, shareLink, hasSaved, 
           {codeOpen && <input ref={codeInput} className="config-code" aria-label="Configuration link" readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()} />}
           {notice && <p className="config-notice" role="status">{notice}</p>}
         </>}
-      </footer>
+      </footer>}
 
       {compare && <Comparison {...compare} onClose={() => setCompare(null)} />}
     </PanelSurface>
