@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { hasLaInteriors, laInteriorStyle } from '../model/homes/laRebuildStyles'
 import type { HomeSpec } from '../model/spec'
 import { assetUrl } from './materials'
 import {
@@ -14,11 +15,16 @@ export async function fetchLightmapManifest(spec: HomeSpec, signal: AbortSignal)
   try {
     const response = await fetch(assetUrl(`lightmaps/${spec.id}/manifest.json`), { signal })
     if (!response.ok) return null
-    const manifest: LightmapManifest = await response.json()
-    if (manifest.version !== LIGHTMAP_VERSION || manifest.shell !== lightmapShellKey(spec)) return null
-    const { environmentBlend } = manifest
+    const document: LightmapManifest & { styles?: Record<string, LightmapManifest> } = await response.json()
+    const style = hasLaInteriors(spec) ? laInteriorStyle(spec.finishes.interior).id : undefined
+    const manifest = style ? document.styles?.[style] : document
+    if (manifest?.version !== LIGHTMAP_VERSION || manifest.style !== style || !!manifest.uv !== !!style
+      || manifest.shell !== lightmapShellKey(spec)) return null
+    const { environmentBlend, irradianceScale } = manifest
     if (environmentBlend !== undefined
       && (!Number.isFinite(environmentBlend) || environmentBlend < 0 || environmentBlend > 1)) return null
+    if (irradianceScale !== undefined
+      && (!Number.isFinite(irradianceScale) || irradianceScale <= 0 || irradianceScale > 16)) return null
     return manifest
   } catch {
     return null
@@ -106,16 +112,19 @@ export async function fetchLightmapData(
     const levels = manifest.levels.map(({ id }) => id)
     if (new Set(levels).size !== levels.length || !levels.every(isAssetSegment)
       || !manifest.levels.every(({ width, height }) => [width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 2048))) return null
+    const { style, uv: slice } = manifest
+    if (style !== undefined && (!isAssetSegment(style) || !slice)) return null
+    const prefix = style ? `${style}-` : ''
     const results = await Promise.allSettled([
       fetchAsset(`${root}/uv.bin`, signal).then((response) => response.arrayBuffer()),
       ...manifest.levels.flatMap(({ id, width, height }) => {
         const level: Partial<Record<LightmapPreset, THREE.DataTexture>> = {}
         textures.set(id, level)
         return LIGHTMAP_PRESETS.map(async (preset) => {
-          const response = await fetchAsset(`${root}/${id}-${preset}.webp`, signal)
+          const response = await fetchAsset(`${root}/${prefix}${id}-${preset}.webp`, signal)
           if (signal.aborted) return
           const texture = await readAtlas(response, width, height, compact)
-          texture.name = `Cycles · ${id}/${preset}`
+          texture.name = `Cycles · ${style ? style + '/' : ''}${id}/${preset}`
           level[preset] = texture
         })
       }),
@@ -124,7 +133,10 @@ export async function fetchLightmapData(
     if (uv.status !== 'fulfilled' || results.some((result) => result.status === 'rejected') || signal.aborted) return null
     const { inflateSync } = await import('fflate')
     if (signal.aborted) return null
-    const bytes = inflateSync(new Uint8Array(uv.value), { out: new Uint8Array(manifest.geometryBytes) })
+    if (slice && (!Number.isSafeInteger(slice.offset) || !Number.isSafeInteger(slice.length)
+      || slice.offset < 0 || slice.length < 1 || slice.offset + slice.length > uv.value.byteLength)) return null
+    const compressed = slice ? new Uint8Array(uv.value, slice.offset, slice.length) : new Uint8Array(uv.value)
+    const bytes = inflateSync(compressed, { out: new Uint8Array(manifest.geometryBytes) })
     if (bytes.byteLength !== manifest.geometryBytes) return null
     const atlases = new Map<string, LevelAtlases>()
     for (const [id, { day, golden }] of textures) {
@@ -141,7 +153,7 @@ export async function fetchLightmapData(
   }
 }
 
-class LightmapData {
+export class LightmapData {
   constructor(
     private readonly manifest: LightmapManifest,
     private readonly bytes: Uint8Array,
@@ -201,13 +213,10 @@ class LightmapData {
         }
       }
       if (byId.size || cursor !== view.byteLength || staged.length === 0) return null
-      lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend)
+      lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend, this.manifest.irradianceScale)
       const bindings = staged.map((entry) => ({ ...entry, material: lightmaps!.variant(entry.mesh.material, entry.level) }))
       for (const { mesh, geometry, material } of bindings) {
-        const previous = mesh.geometry
-        mesh.geometry = geometry
-        lightmaps.bind(mesh, material)
-        previous.dispose()
+        lightmaps.bind(mesh, material, geometry)
       }
       applied = true
       return lightmaps
@@ -254,9 +263,12 @@ export class ShellLightmaps {
   private readonly environmentBlend: THREE.Uniform<number>
   private readonly materials: THREE.MeshStandardMaterial[] = []
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
-  private readonly bindings = new Map<LightmapMesh, THREE.MeshStandardMaterial>()
+  private readonly bindings = new Map<LightmapMesh, { material: THREE.MeshStandardMaterial; geometry: THREE.BufferGeometry }>()
 
-  constructor(private readonly textures: Map<string, LevelAtlases>, environmentBlend = 1) {
+  constructor(
+    private readonly textures: Map<string, LevelAtlases>, environmentBlend = 1,
+    private readonly irradianceScale = 2,
+  ) {
     this.environmentBlend = new THREE.Uniform(environmentBlend)
   }
 
@@ -288,9 +300,10 @@ export class ShellLightmaps {
     return material
   }
 
-  bind(mesh: LightmapMesh, variant: THREE.MeshStandardMaterial): void {
-    this.bindings.set(mesh, mesh.material)
+  bind(mesh: LightmapMesh, variant: THREE.MeshStandardMaterial, geometry: THREE.BufferGeometry): void {
+    this.bindings.set(mesh, { material: mesh.material, geometry: mesh.geometry })
     mesh.material = variant
+    mesh.geometry = geometry
   }
 
   variantsOf(sources: readonly THREE.MeshStandardMaterial[]): THREE.MeshStandardMaterial[] {
@@ -315,12 +328,16 @@ export class ShellLightmaps {
     this.weight.value = enabled ? daylight * morning * (1 - marine) * layoutBlend : 0
     // The atlas is in scene-linear irradiance units. This gain matches the
     // interior's exposure anchor to the live sun across both presets.
-    const intensity = 2 * this.environmentBlend.value * this.weight.value
+    const intensity = this.irradianceScale * this.environmentBlend.value * this.weight.value
     for (const material of this.materials) material.lightMapIntensity = intensity
   }
 
   dispose(): void {
-    for (const [mesh, source] of this.bindings) mesh.material = source
+    for (const [mesh, source] of this.bindings) {
+      mesh.geometry.dispose()
+      mesh.material = source.material
+      mesh.geometry = source.geometry
+    }
     this.bindings.clear()
     for (const material of this.materials) material.dispose()
     disposeAtlases(this.textures)

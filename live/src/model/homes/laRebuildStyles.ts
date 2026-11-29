@@ -27,21 +27,21 @@ export const LA_REBUILD_STYLES: Style[] = [
   {
     id: LA_DEFAULT_STYLE,
     palette: {
-      label: 'California Modern', wall: '#f1ece2', ceiling: '#f5f2eb', floor: 'light_oak_floor', floorAlbedo: { color: '#c9ad87', tile: 2.0, grain: 0.85, roughness: 0.72 },
-      cabinet: 'white_oak_veneer', cabinetTint: '#e8c59b', counter: 'travertine', counterTint: '#f9f1e3',
+      label: 'California Modern', wall: '#f1ece2', ceiling: '#f5f2eb', floor: 'light_oak_floor', floorAlbedo: { color: '#d3b68e', tile: 2.0, grain: 0.85, roughness: 0.72 },
+      cabinet: 'white_oak_veneer', cabinetTint: '#f8efe0', counter: 'travertine', counterTint: '#f9f1e3',
       tile: 'travertine', tileTint: '#ebd6bc', fabric: '#dfcfb9', fabricAccent: '#7d865c', metal: '#a8834f', rug: '#cfc3ab', linen: '#e6dccb',
     },
-    description: 'Honeyed oak, honed limestone tones and linen upholstery with olive accents.',
+    description: 'Honeyed oak, honed limestone tones and linen and bouclé with olive and terracotta accents.',
     materials: ['Warm chalk plaster', 'Natural white oak', 'Oak veneer', 'Honed limestone tones'],
-    details: 'Linen seating, an olive-bordered rug, ceramic pendants and oat drapery.',
+    details: 'Travertine, cane-backed oak chairs, sculptural plaster pendants and a potted olive tree.',
     walls: { rooms: { bath: 'venetian' }, accents: { 'w-back-living': 'limewash-chalk' } },
     furniture: {
-      sofa: { style: 'track', len: 2.38, seats: 2, arm: 'slope', model: 'sofa_linen', stageThrow: true }, lounge: { len: 0.72, depth: 0.76, model: 'modern_arm_chair_01', fabricFinish: 'olive' },
-      table: { shape: 'oval', material: 'stone', len: 1.08, wid: 0.58, staging: 2 }, dining: { len: 1.34, wid: 0.75, legs: 'trestle', model: 'dining_table_trestle' },
-      chair: { style: 'rail', fabric: 'main', procedural: true }, stool: { dia: 0.36 }, bed: { style: 'wood', headH: 1.02, model: 'bed_oak_linen' }, guest: { style: 'upholstered', channels: 3, headH: 0.91 },
-      vanity: {}, upper: 'shelves', pendant: { style: 'ceramic', dia: 0.38 }, lamp: { h: 0.50, model: 'table_lamp_ceramic' }, floorLamp: { h: 1.48, model: 'floor_lamp_tripod' },
-      rug: { pattern: 'border', border: 0.10 }, art: [65925, 64729, 64818, 65937, 16568], frame: 'oak', vase: { h: 0.19, branches: 3 },
-      ceiling: { style: 'drum', dia: 0.40 }, duvet: '#e8e0cf',
+      sofa: { style: 'track', len: 2.38, seats: 2, arm: 'slope', model: 'sofa_linen', stageThrow: true, throwTone: '#a7654f' }, lounge: { len: 0.72, depth: 0.76, style: 'cloud', procedural: true, upholstery: 'boucle' },
+      table: { shape: 'organic', material: 'stone', procedural: true, len: 1.08, wid: 0.58, staging: 2 }, dining: { len: 1.34, wid: 0.75, legs: 'trestle', model: 'dining_table_trestle' },
+      chair: { style: 'cane', fabric: 'main', procedural: true }, stool: { dia: 0.36 }, bed: { style: 'wood', headH: 1.02, model: 'bed_oak_linen' }, guest: { style: 'upholstered', channels: 3, headH: 0.91 },
+      vanity: {}, upper: 'shelves', pendant: { style: 'bell', finish: 'plaster', dia: 0.38 }, lamp: { h: 0.50, model: 'table_lamp_ceramic' }, floorLamp: { h: 1.48, model: 'floor_lamp_tripod' },
+      rug: { pattern: 'border', border: 0.10 }, art: ['gen:california-arcs', 'gen:california-bands', 64818, 'gen:california-sun', 'gen:california-blocks'], frame: 'oak', vase: { h: 0.24, branches: 3, tone: '#b66f53', procedural: true },
+      ceiling: { style: 'drum', dia: 0.40 }, duvet: '#e8e0cf', throwColor: '#9c5741',
     },
   },
   {
@@ -61,7 +61,7 @@ export const LA_REBUILD_STYLES: Style[] = [
       chair: { style: 'rail', seat: 'cord', procedural: true }, stool: { dia: 0.36, frame: 'wood', procedural: true },
       bed: { style: 'slatted', procedural: true, headH: 0.84, platform: 0.22 }, guest: { style: 'slatted', headH: 0.79, platform: 0.22 },
       vanity: { mirrorShape: 'round', sconce: 'paper' }, upper: 'cabinets', pendant: { style: 'paper', dia: 0.42 },
-      lamp: { style: 'paper', procedural: true }, floorLamp: { boundShade: true, h: 1.44 },
+      lamp: { style: 'paper', procedural: true }, floorLamp: { procedural: true, shade: 'paper', base: 'wood', stem: 'wood', h: 1.44 },
       rug: { pattern: 'jute' }, art: [56905, 81574, 4374, 10926, 56905], frame: 'oak', vase: { h: 0.22, branches: 2, procedural: true },
       ceiling: { style: 'paper', dia: 0.47 }, duvet: '#787367', throwColor: '#a3906b',
     },
@@ -86,7 +86,7 @@ export const LA_REBUILD_STYLES: Style[] = [
       bed: { style: 'wood', procedural: true, headH: 0.98, woodFinish: 'walnut' }, guest: { style: 'wood', headH: 0.85, woodFinish: 'walnut' },
       vanity: { mirrorShape: 'round', sconce: 'globe' }, upper: 'cabinets', pendant: { style: 'globe', dia: 0.30 },
       lamp: { style: 'mushroom', procedural: true }, floorLamp: { arc: true },
-      rug: { pattern: 'diamond' }, art: ['gen:arcs', 65920, 'gen:blocks', 'gen:bands', 'gen:blocks'], frame: 'black', vase: { h: 0.18, branches: 0, procedural: true },
+      rug: { pattern: 'diamond' }, art: ['gen:arcs', 65920, 'gen:blocks', 'gen:bands', 'gen:blocks'], frame: 'black', vase: { h: 0.25, branches: 3, tone: '#835c3b', procedural: true },
       ceiling: { style: 'globe', dia: 0.32 }, duvet: '#d6bd8a', throwColor: '#a26842',
     },
   },
@@ -129,7 +129,7 @@ export const LA_REBUILD_STYLES: Style[] = [
       stool: { dia: 0.39, frame: 'wood', procedural: true }, bed: { style: 'upholstered', procedural: true, channels: 1, headH: 1.05, crown: 'arch' },
       guest: { style: 'upholstered', channels: 1, headH: 0.85 }, vanity: { mirrorShape: 'round', sconce: 'alabaster' }, upper: 'cabinets',
       pendant: { style: 'dome', finish: 'plaster', dia: 0.44 }, lamp: { procedural: true, h: 0.47 }, floorLamp: { procedural: true, base: 'stone', stem: 'brass', h: 1.52 },
-      rug: { pattern: 'border', border: 0.035 }, art: ['gen:clay-arcs', 'gen:clay-sun', 'gen:clay-bands', 'gen:clay-blocks', 'gen:clay-bands'], frame: 'none', vase: { h: 0.23, branches: 1, procedural: true },
+      rug: { pattern: 'border', border: 0.035 }, art: ['gen:clay-arcs', 'gen:clay-sun', 'gen:clay-bands', 'gen:clay-blocks', 'gen:clay-bands'], frame: 'none', vase: { h: 0.33, branches: 4, procedural: true },
       ceiling: { style: 'dome', finish: 'plaster', dia: 0.44 }, duvet: '#d9c3ab', throwColor: '#ddd0bb',
     },
   },
@@ -147,11 +147,16 @@ const piece = (id: string, type: string, x: number, z: number, p?: Params, rot?:
 export function laInteriorInventory(id: string): Record<string, FurnitureItem[]> {
   const style = laInteriorStyle(id)
   const f = style.furniture
+  const california = style.id === LA_DEFAULT_STYLE
+  const coastal = style.id === 'coastal'
   id = style.id
   const art = (id: string, x: number, z: number, print: number | string, w: number, h: number) =>
     piece(id, 'art', x, z, { print, frame: f.frame, w, h }, 0, 1.65)
   const rug = (id: string, x: number, z: number, len: number, wid: number) =>
-    piece(id, 'rug', x, z, { ...f.rug, len, wid })
+    piece(id, 'rug', x, z, { ...f.rug, len, wid, ...(coastal && id !== 'living-rug' && {
+      pattern: id === 'primary-rug' ? 'stripe' : 'plain',
+      field: id === 'guest-rug' ? '#b9c6c6' : '#e9e2d4',
+    }) })
   const lamp = (id: string, x: number, z: number, y = 0.97) => piece(id, 'tableLamp', x, z, f.lamp, 0, y)
   const pendant = (id: string, x: number, z: number, dia: number, table?: string) =>
     piece(id, 'pendant', x, z, { ...f.pendant, dia, ...(table && { table }) }, 0, 'ceiling')
@@ -175,7 +180,7 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       piece('garage-bench', 'bench', 1.01, -2.62, { len: 1.08, d: 0.36, h: 0.78, utility: true }, 0),
     ],
     great: [
-      piece('kitchen-run', 'kitchenRun', 3.91, 0.67, { len: 3.74, sinkAt: -1.29, rangeAt: 0.09, uppers: f.upper, hood: 'plaster' }, 90),
+      piece('kitchen-run', 'kitchenRun', 3.91, 0.67, { len: 3.74, sinkAt: -1.29, rangeAt: 0.09, uppers: f.upper, hood: 'plaster', ...(coastal && { doors: 'shaker', backsplashH: 0.99 }) }, 90),
       piece('peninsula', 'island', 5.79, 0.86, { len: 4.05, depth: 0.66, seats: 3, ...(id === 'warm-minimal-organic' && { woodBase: true }) }, 90),
       ...[-0.33, 0.38, 1.09].map((z, i) => piece('stool-' + i, 'barStool', 6.34, z, f.stool, -90)),
       ...[-0.30, 0.86, 2.02].map((z, i) => pendant(`peninsula-pendant-${i + 1}`, 5.79, z, Number(f.pendant.dia))),
@@ -189,9 +194,12 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
         piece('dining-chair-' + i, 'diningChair', 7.16 + x, -1.93 + z, f.chair, rot)),
       pendant('dining-pendant', 7.16, -1.93, Math.max(id === 'warm-minimal-organic' ? 0.52 : 0.38, Number(f.pendant.dia)), 'dining-table'),
       rug('living-rug', 9.27, 0.15, 3.05, 2.44),
-      { ...art('living-art', 9.36, -2.865, f.art[0], 1.30, 0.73), y: 1.85 },
+      { ...art('living-art', 9.36, -2.865, f.art[0], california ? 1.52 : 1.30, california ? 0.88 : 0.73), y: 1.85 },
       { ...art('dining-art', 6.85, -2.865, f.art[4], 1.10, 0.70), y: 1.67 },
-      piece('living-plant', 'plantPot', 9.53, 2.55, { h: 1.47, seed: 173, procedural: true }),
+      piece('living-plant', 'plantPot', 9.53, 2.55, { h: 1.47, seed: 173, procedural: true,
+        ...((california || id === 'warm-minimal-organic') && { species: 'olive', leaves: 140, potTone: california ? '#ad7861' : '#b9a48c' }),
+        ...(coastal && { pot: 'basket' }),
+      }),
       piece('living-side-table', 'coffeeTable', 7.75, 1.55, { shape: 'round', len: 0.36, wid: 0.36, h: 0.49, procedural: true, undressed: true }),
       treatment('living-drape', 8.02, 2.86, roman ? 2.05 : 2.48, 2.43, 180, roman ? 0.43 : undefined),
       treatment('kitchen-shade', 4.56, 2.86, 1.04, 2.30, 180, 0.38),
@@ -202,7 +210,7 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       rug('hall-runner', 12.59, -0.25, 1.72, 0.66),
     ],
     bath: [
-      piece('shower', 'shower', 14.73, -1.57, { w: 1.19, d: 0.60 }, 0),
+      piece('shower', 'shower', 14.73, -1.57, { w: 1.19, d: 0.60, wallFlange: 0.027, riser: 0.19 }, 0),
       piece('toilet', 'toilet', 15.08, -0.53, {}, -90),
       piece('vanity', 'vanity', 15.22, 0.36, { ...f.vanity, len: 0.60, depth: 0.37, sinks: 1 }, -90),
       piece('bath-mat', 'rug', 14.53, -0.81, { kind: 'mat', len: 0.60, wid: 0.40 }),
@@ -256,13 +264,23 @@ const layouts = solvedLayouts as Partial<Record<string, Pose[]>>
 /** Full inventories share the shell and the outdoor pieces. Layouts are baked with relayoutRoom. */
 export function laStyledFurniture(id: string): FurnitureItem[] {
   const inventory = Object.values(laInteriorInventory(id)).flat()
-  const positions = new Map(layouts[laInteriorStyle(id).id]?.map((pose) => [pose.id, pose]))
+  const style = laInteriorStyle(id).id
+  const positions = new Map(layouts[style]?.map((pose) => [pose.id, pose]))
+  const outdoor = laOutdoorFurniture.map((item) => {
+    if (item.id === 'deck-chair' && style === 'warm-minimal-organic') {
+      return { ...item, p: { ...item.p, procedural: true, len: 0.74, depth: 0.78 } }
+    }
+    if (item.id === 'deck-lantern' && style === LA_DEFAULT_STYLE) {
+      return { ...item, type: 'plantPot', p: { h: 0.68, species: 'olive', leaves: 46, seed: 4, potTone: '#ad7861', procedural: true } }
+    }
+    return item
+  })
   return [...inventory.map((item) => {
     const pose = positions.get(item.id)
     if (!pose) return item
     const { len, wid, ...placement } = pose
     return { ...item, ...placement, ...(len !== undefined && { p: { ...item.p, len, wid: wid! } }) }
-  }), ...laOutdoorFurniture]
+  }), ...outdoor]
 }
 
 export function hasLaInteriors(home: HomeSpec): boolean {

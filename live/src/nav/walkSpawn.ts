@@ -1,12 +1,18 @@
 import { Vector3 } from 'three'
 import type { BuiltHome } from '../builder/buildHome'
 import { pointInPoly } from '../builder/geo'
+import type { ViewSpec } from '../model/spec'
 import type { TourObstacle } from './tourPath'
 
 const PAD = 0.6
 
 export function walkViewFov(fov: number, aspect: number): number {
   return aspect >= 1.25 ? fov : Math.min(78, fov * Math.pow(1.25 / aspect, 0.42))
+}
+
+export function fitWalkView(view: ViewSpec, aspect: number): ViewSpec {
+  if (aspect < 1 && view.portrait) return { ...view, ...view.portrait }
+  return { ...view, fov: walkViewFov(view.fov ?? 50, aspect) }
 }
 
 /** Find clear floor near an authored walk camera that starts too close to furniture. */

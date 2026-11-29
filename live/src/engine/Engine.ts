@@ -7,8 +7,7 @@ import { Cutaway } from './cutaway'
 import type { WallView } from './cutaway'
 import { MaterialBalls } from './materialBalls'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
-import { hasLaInteriors, laInteriorStyle, laStyleWallPaint, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
-import { diffFurniture } from '../editor/furnitureEdits'
+import { hasLaInteriors, laInteriorStyle, laStyleWallPaint, laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, FurnitureItem, HomeSpec, V2, ViewSpec } from '../model/spec'
 import type { ItemBounds } from '../model/lint'
@@ -17,9 +16,9 @@ import type { WallPaint } from '../model/wallFinish'
 import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
-import type { ShellLightmaps } from './lightmaps'
-import { lightmapReceivers, lightmapShellKey } from './lightmapFormat'
-import type { LightmapMesh } from './lightmapFormat'
+import type { LightmapData, ShellLightmaps } from './lightmaps'
+import { lightmapShellKey } from './lightmapFormat'
+import type { LightmapManifest, LightmapMesh } from './lightmapFormat'
 import { pickedWall, WallFinishes } from './wallFinishes'
 import { Post } from './post'
 import './shadowKernel'
@@ -151,6 +150,7 @@ export class Engine {
   private readonly floorBounce = new THREE.HemisphereLight('#ada8a1', '#fff1e2', 0)
   private readonly windowLights = new THREE.Group()
   private readonly windowLightTarget = new THREE.Vector3()
+  private readonly frustumCorner = new THREE.Vector3()
   private windowLightCount = 0
   private readonly timer = new THREE.Timer()
   private raf = 0
@@ -402,7 +402,8 @@ export class Engine {
     }
     const plan = this.nav.mode === 'plan'
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
-    const floorBounce = 0.27 * this.skyBrightness + 0.31 * this.practicals
+    const laInterior = interiorWalk && this.spec !== null && hasLaInteriors(this.spec)
+    const floorBounce = (laInterior ? 0.16 : 0.27) * this.skyBrightness + 0.31 * this.practicals
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
@@ -414,7 +415,7 @@ export class Engine {
         (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight
       }
     }
-    this.post.setInterior(interiorWalk)
+    this.post.setInterior(interiorWalk, laInterior)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
     const target = this.walkExposure(interiorWalk)
     const adaptation = target > this.exposureNow ? 2.2 : 4.5
@@ -425,19 +426,38 @@ export class Engine {
     this.jitter()
     // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
     const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
+    const hiddenExterior = culler && laInterior && this.bathFacesAwayFromDoor()
+      ? [this.terrain?.group, this.vegObj, this.lawnObj, this.gardenUpgrade].filter((root): root is THREE.Object3D => !!root?.visible)
+      : []
+    for (const root of hiddenExterior) root.visible = false
     try {
       if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
         this.furnitureOcclusion.update(this.spec.levels, this.camera.position)
-        if (this.quality.tier === 'low') culler.cull(this.camera, this.home?.root)
+        culler.cull(this.camera, this.home?.root)
         culler.cullFurniture(this.camera, this.furnitureRoot, this.furnitureOcclusion)
       } else if (this.quality.tier === 'low') culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
       this.post.render(this.comparing ? 0 : dt, plan)
     } finally {
       culler?.restore()
+      for (const root of hiddenExterior) root.visible = true
     }
     // the sub-pixel shear belongs to the render only: raycasts, labels and photo mode see the true projection
     if (this.stillFrames > 2) this.camera.updateProjectionMatrix()
     this.adaptResolution(dt)
+  }
+
+  private bathFacesAwayFromDoor(): boolean {
+    // A validated LA shell has a windowless bath with its doorway on the west side.
+    // The entire frustum must face into the room to leave out the exterior draws.
+    if (this.spec?.id !== 'la-rebuild' || !this.lightmaps || this.exposureRoom?.id !== 'bath') return false
+    const camera = this.camera
+    camera.updateMatrixWorld()
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        if (this.frustumCorner.set(x, y, 0).unproject(camera).x <= camera.position.x + 0.002) return false
+      }
+    }
+    return true
   }
 
   private stillFrames = 0
@@ -567,8 +587,7 @@ export class Engine {
     } : undefined
     const builtIn = !isCustomHome(spec.id)
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', signal)
-    const manifestRequest = !builtIn || new URLSearchParams(location.search).get('lightmaps') === 'off'
-      ? null : fetchLightmapManifest(spec, signal)
+    const manifestRequest = this.requestLightmapManifest(spec, signal)
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
@@ -576,8 +595,9 @@ export class Engine {
     const manifest = await manifestRequest
     if (!active() || (resume && !await resume())) return
     progress(0.15, 'Building the house')
-    const home = resume ? await runSlices(buildHomeSlices(spec, this.lib, this.ground, manifest !== null), resume)
-      : buildHome(spec, this.lib, this.ground, manifest !== null)
+    const lightmapReceivers = manifest !== null || (builtIn && hasLaInteriors(spec))
+    const home = resume ? await runSlices(buildHomeSlices(spec, this.lib, this.ground, lightmapReceivers), resume)
+      : buildHome(spec, this.lib, this.ground, lightmapReceivers)
     if (!home || !active()) return
     this.home = home
     this.setCutaway(home)
@@ -755,7 +775,43 @@ export class Engine {
     }
   }
 
-  private async prepareFurniture(spec: HomeSpec, textures: SceneTextures, manifest: Awaited<ReturnType<typeof fetchLightmapManifest>>,
+  private requestLightmapManifest(spec: HomeSpec, signal: AbortSignal | undefined) {
+    return !signal || isCustomHome(spec.id) || new URLSearchParams(location.search).get('lightmaps') === 'off'
+      ? null : fetchLightmapManifest(spec, signal)
+  }
+
+  private bindLightmaps(bake: LightmapData, spec: HomeSpec, home: BuiltHome, root: THREE.Group, placement: FurniturePlacement) {
+    this.wallFinishes.reset()
+    this.probes?.apply(null)
+    this.lightmaps = bake.apply([
+      ...home.lightmapMeshes,
+      ...root.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
+    ])
+    if (this.lightmaps) {
+      this.furnitureLighting = { key: lightmapShellKey(spec), root, placement }
+      this.lightmapLayoutMatches = true
+      this.lightmapBlend = 1
+    }
+    return this.applyWallPaint()
+  }
+
+  private async buildFurnishing(
+    spec: HomeSpec, home: BuiltHome, ground: GroundFn, placement: FurniturePlacement,
+    manifest: LightmapManifest | null, signal?: AbortSignal, stream?: NonNullable<Parameters<typeof placeFurniture>[4]>['stream'],
+  ) {
+    const [furnishing, lighting] = await Promise.allSettled([
+      placeFurniture(spec, this.lib, home, ground, { ...this.furnitureOptions(placement), lightmaps: !!manifest, stream }),
+      manifest && signal ? fetchLightmapData(spec.id, manifest, signal, this.quality.tier !== 'high') : null,
+    ])
+    const bake = lighting.status === 'fulfilled' ? lighting.value : null
+    if (furnishing.status === 'rejected') {
+      bake?.dispose()
+      throw furnishing.reason
+    }
+    return { root: furnishing.value, bake }
+  }
+
+  private async prepareFurniture(spec: HomeSpec, textures: SceneTextures, manifest: LightmapManifest | null,
     signal: AbortSignal, token: number, openingView?: ViewSpec): Promise<void> {
     const home = this.home
     const terrain = this.terrain
@@ -763,39 +819,25 @@ export class Engine {
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const active = () => token === this.loadToken && !signal.aborted && !this.contextLost
     const stream = openingView ? undefined : { active, pause: () => this.idle(active) }
-    const [furnishing, lighting] = await Promise.allSettled([
-      placeFurniture(spec, this.lib, home, terrain.ground, { ...this.furnitureOptions(contacts), lightmaps: manifest !== null && !hasLaInteriors(spec), stream }),
-      manifest ? fetchLightmapData(spec.id, manifest, signal, this.quality.tier !== 'high') : null,
-    ])
-    const bake = lighting.status === 'fulfilled' ? lighting.value : null
-    if (furnishing.status === 'rejected') {
-      bake?.dispose()
-      this.disposeContacts(contacts.mesh)
-      throw furnishing.reason
-    }
-    const furn = furnishing.value
-    if (active()) await textures.prepare(furn)
-    if (!active()) {
-      bake?.dispose()
-      this.disposeContacts(contacts.mesh)
-      this.disposeBatches(furn)
-      return
-    }
-    if (bake) {
-      this.wallFinishes.reset()
-      this.probes?.apply(null)
-      this.lightmaps = bake.apply(lightmapReceivers(spec, [
-        ...home.lightmapMeshes,
-        ...furn.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel),
-      ]))
-      if (this.lightmaps && !hasLaInteriors(spec)) {
-        this.furnitureLighting = { key: lightmapShellKey(spec), root: furn, placement: contacts }
+    let bake: LightmapData | null = null
+    let furn: THREE.Group | undefined
+    let prepared = false
+    try {
+      const result = await this.buildFurnishing(spec, home, terrain.ground, contacts, manifest, signal, stream)
+      furn = result.root
+      bake = result.bake
+      if (!active()) return
+      await textures.prepare(furn)
+      if (!active()) return
+      prepared = true
+    } finally {
+      if (!prepared) {
+        bake?.dispose()
+        this.disposeContacts(contacts.mesh)
+        if (furn) this.disposeBatches(furn)
       }
-      this.lightmapLayoutMatches = !hasLaInteriors(spec) ||
-        !diffFurniture(laStyledFurniture(spec.finishes.interior), spec.furniture).length
-      this.lightmapBlend = this.lightmapLayoutMatches ? 1 : 0
-      this.applyWallPaint()
     }
+    if (bake) this.bindLightmaps(bake, spec, home, furn, contacts)
     this.furnitureRoot = furn
     this.furniturePoses = contacts.poses
     this.world.add(furn)
@@ -888,7 +930,7 @@ export class Engine {
       configurableKitchen: true,
       onFloorFurniture: (items) => {
         const styled = this.spec && hasLaInteriors(this.spec)
-        result.mesh = furnitureContacts(items, this.quality.ao, styled ? 1.45 : 1)
+        result.mesh = furnitureContacts(items, this.quality.ao, styled ? 1.65 : 1)
       },
       onFurnitureBounds: (holder, bounds) => {
         holder.updateWorldMatrix(true, false)
@@ -960,7 +1002,7 @@ export class Engine {
     const old = this.home
     this.probes?.clear()
     this.clearLightmaps(false)
-    const next = buildHome(spec, this.lib, this.ground)
+    const next = buildHome(spec, this.lib, this.ground, spec.id === 'la-rebuild')
     this.spec = spec
     this.world.remove(old.root)
     this.exteriorWalls?.dispose()
@@ -1016,10 +1058,15 @@ export class Engine {
       const baked = this.furnitureLighting
       const matches = baked && baked.key === lightmapShellKey(next)
       const placement: FurniturePlacement = matches ? baked.placement : { mesh: null, tourObstacles: [] }
+      const signal = this.lightmapLoad?.signal
+      const manifest = !baked && hasLaInteriors(next) ? await this.requestLightmapManifest(next, signal) : null
+      if (!active()) return
+      let bake: LightmapData | null = null
       let root: THREE.Group | undefined
       let installed = false
       try {
-        root = matches ? baked.root : await placeFurniture(next, this.lib, home, terrain.ground, this.furnitureOptions(placement))
+        if (matches) root = baked.root
+        else ({ root, bake } = await this.buildFurnishing(next, home, terrain.ground, placement, manifest, signal))
         if (!matches && active()) await this.sceneTextures?.prepare(root)
         if (settle && active()) await settle
         if (!active()) return
@@ -1033,19 +1080,22 @@ export class Engine {
         }
         this.spec = next
         this.furniturePoses = placement.poses
-        this.lightmapLayoutMatches = hasLaInteriors(next)
-          ? !diffFurniture(laStyledFurniture(next.finishes.interior), next.furniture).length : !baked || !!matches
+        this.lightmapLayoutMatches = !baked || !!matches
+        const wallTextures = bake ? this.bindLightmaps(bake, next, home, root, placement) : undefined
+        this.updateLightmaps()
         installed = true
         this.tourObstacles = placement.tourObstacles
         this.nav.setSpawnFurniture(placement.tourObstacles)
         this.applyModeVisibility(this.nav.mode)
-        this.buildLightPool()
+        this.buildLightPool(hasLaInteriors(next))
         this.setNightLights(this.nightMix)
         this.refreshRoomLight()
         this.probes?.invalidate(home.rooms)
         this.shadowsDirty = true
+        await wallTextures
       } finally {
         if (!installed && !matches) {
+          bake?.dispose()
           this.disposeContacts(placement.mesh)
           if (root) this.disposeBatches(root)
         }
@@ -1336,10 +1386,10 @@ export class Engine {
   private walkExposure(interior: boolean): number {
     const low = this.quality.tier === 'low'
     const neutral = this.spec && hasLaInteriors(this.spec)
-    const gain = neutral ? (low ? 2.1 : 1.65) : (low ? 3.25 : 2.1)
+    const gain = neutral ? (low ? 1.78 : 1.58) : (low ? 3.25 : 2.1)
     const daylightGain = interior ? THREE.MathUtils.lerp(1, gain, this.skyBrightness) : 1
     const room = interior ? this.exposureRoom : undefined
-    const bias = room ? ROOM_EXPOSURE_EV[room.kind] ?? 0 : 0
+    const bias = room ? (neutral && room.kind === 'bath' ? -0.18 : ROOM_EXPOSURE_EV[room.kind] ?? 0) : 0
     let weight = 0
     if (room && bias !== 0) {
       const { x, z } = this.camera.position
@@ -1466,9 +1516,11 @@ export class Engine {
     if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)
   }
 
-  private clearLightPool(): void {
-    this.landscapeLights?.dispose()
-    this.landscapeLights = null
+  private clearLightPool(keepLandscape = false): void {
+    if (!keepLandscape) {
+      this.landscapeLights?.dispose()
+      this.landscapeLights = null
+    }
     this.interiorLights.clear()
     this.lightsOn = false
     this.roomLights = []
@@ -1478,8 +1530,8 @@ export class Engine {
   }
 
   /** A fixed light pool keeps shader variants stable while scrubbing through dusk. */
-  private buildLightPool(): void {
-    this.clearLightPool()
+  private buildLightPool(keepLandscape = false): void {
+    this.clearLightPool(keepLandscape)
     const { home, spec } = this
     if (!home || !spec) return
     const hero = spec.views[0]
@@ -1489,7 +1541,7 @@ export class Engine {
     this.moonDirection.copy(towardHero).applyAxisAngle(THREE.Object3D.DEFAULT_UP, moonAzimuth)
       .multiplyScalar(Math.cos(moonElevation)).setY(Math.sin(moonElevation))
     const tier = this.quality.tier
-    this.landscapeLights = new LandscapeLights(spec, this.ground, tier)
+    this.landscapeLights ??= new LandscapeLights(spec, this.ground, tier)
     this.interiorLights.add(this.landscapeLights)
     if (spec.furniture?.some((item) => item.type === 'hotTub')) {
       this.spaWater = hotTubWater(this.lib.m.porcelain)
@@ -1642,7 +1694,7 @@ export class Engine {
     }
     const token = this.loadToken
     const revision = ++this.interiorRevision
-    const pending = this.furnishing.then(async () => {
+    const pending = Promise.all([this.furnishing, this.interiorChange]).then(async () => {
       if (token !== this.loadToken || revision !== this.interiorRevision) return
       await this.configureLaInterior(this.canonicalFinishes(spec, finishes), upgrades, revision, animate, target)
     })
@@ -1662,12 +1714,16 @@ export class Engine {
     }
     const active = () => spec === this.spec && home === this.home && revision === this.interiorRevision &&
       !this.disposed && !this.contextLost
+    const signal = this.lightmapLoad?.signal
+    const manifest = await this.requestLightmapManifest(next, signal)
+    if (!active()) return
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
+    let bake: LightmapData | null = null
     let root: THREE.Group | undefined
     let installed = false
     let fade: Animation | undefined
     try {
-      root = await placeFurniture(next, this.lib, home, this.ground, this.furnitureOptions(contacts))
+      ({ root, bake } = await this.buildFurnishing(next, home, this.ground, contacts, manifest, signal))
       if (!active()) return
       await sceneTextures?.prepare(root)
       if (!active()) return
@@ -1680,14 +1736,15 @@ export class Engine {
       }
       if (!this.comparing) this.upgrades = upgrades
       const old = this.furnitureRoot
+      this.clearLightmaps(false)
       this.spec = next
       this.furnitureRoot = root
       this.furniturePoses = contacts.poses
-      this.lightmapLayoutMatches = !diffFurniture(laStyledFurniture(next.finishes.interior), next.furniture).length
       this.world.add(root)
       installed = true
       const materials = this.applyConfiguration(finishes, upgrades)
-      const wallTextures = this.applyWallPaint()
+      const wallTextures = bake ? this.bindLightmaps(bake, next, home, root, contacts) : this.applyWallPaint()
+      this.updateLightmaps()
       if (old) {
         old.removeFromParent()
         this.disposeBatches(old)
@@ -1696,7 +1753,7 @@ export class Engine {
       this.tourObstacles = contacts.tourObstacles
       this.nav.setSpawnFurniture(contacts.tourObstacles, animate && !this.capturing)
       this.applyModeVisibility(this.nav.mode)
-      this.buildLightPool()
+      this.buildLightPool(true)
       this.setNightLights(this.nightMix)
       this.refreshRoomLight()
       this.shadowsDirty = true
@@ -1715,6 +1772,7 @@ export class Engine {
         this.interiorFade = null
       }
       if (!installed) {
+        bake?.dispose()
         this.disposeContacts(contacts.mesh)
         if (root) this.disposeBatches(root)
       }

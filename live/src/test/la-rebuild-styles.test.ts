@@ -1,8 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import laBake from '../../public/assets/lightmaps/la-rebuild/manifest.json'
 import { newCollectionHome } from '../editor/drawingImport'
-import { lightmapShellKey } from '../engine/lightmapFormat'
 import { furnitureScan } from '../furniture/catalog'
 import { relayoutRoom } from '../layout/relayout'
 import { packageGroups } from '../model/configuration'
@@ -18,7 +16,18 @@ it.each(LA_REBUILD_STYLES)('$id has its full inventory and passes layout lint', 
   const L = lintContext({ ...laRebuild, furniture })
   expect(furniture).toHaveLength(Object.values(laInteriorInventory(id)).flat().length + laOutdoorFurniture.length)
   expect(L.lint().map(fmt)).toEqual([])
-  expect(lightmapShellKey({ ...laRebuild, furniture })).toBe(laBake.shell)
+})
+
+it('keeps the five authored finish and furniture recipes distinct', () => {
+  const cues = LA_REBUILD_STYLES.map(({ palette, furniture }) => [
+    palette.floorAlbedo!.color, palette.cabinetTint, palette.counter, palette.rug,
+    furniture.sofa.model ?? furniture.sofa.style, furniture.pendant.style, furniture.art[0],
+  ])
+  for (let i = 0; i < cues.length; i++) {
+    for (let j = i + 1; j < cues.length; j++) {
+      expect(cues[i].filter((cue, index) => cue !== cues[j][index]).length).toBeGreaterThanOrEqual(5)
+    }
+  }
 })
 
 it('traces the stepped rear bedroom, offset garage and six-post deck from the source plan', () => {
@@ -57,7 +66,7 @@ it('keeps the five interior styles when the plan is saved as a new home', () => 
 it('selects the intended Variant A scans for the style-specific sofas and accent chairs', () => {
   const scan = (style: string, item: string) => furnitureScan(laStyledFurniture(style).find(({ id }) => id === item)!)?.key
   expect(scan('california-modern', 'sofa')).toBe('sofa_linen')
-  expect(scan('california-modern', 'lounge')).toBe('modern_arm_chair_01')
+  expect(scan('california-modern', 'lounge')).toBeUndefined()
   expect(scan('japandi', 'lounge')).toBe('modern_arm_chair_01')
   expect(scan('coastal', 'sofa')).toBe('sofa_beige')
   expect(scan('coastal', 'lounge')).toBeUndefined()

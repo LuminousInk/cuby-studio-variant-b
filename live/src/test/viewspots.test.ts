@@ -24,6 +24,7 @@ it('rejects a LA Rebuild great-room view aimed through a nearby solid wall', asy
   great.pos = [10.85, floor + 1.55, -2.11]
   great.target = [12.3, floor + 1.08, -2.22]
   great.fov = 70
+  delete great.portrait
   const failures = await walkViewFailures(home)
   expect(failures.some((failure) => failure.startsWith('great on phone'))).toBe(true)
 }, 60000)

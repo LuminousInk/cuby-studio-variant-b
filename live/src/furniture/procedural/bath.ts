@@ -238,9 +238,14 @@ export function makeShower(p: Params, m: FurnMats): THREE.Group {
   parts.push(box(gx1 - left - 0.058, 0.012, 0.012, (left + gx1 - 0.058) / 2, 2.055, gz, m.brass))
 
   // wall-mounted rain head on the -Z wall at 2.1
-  parts.push(cyl(new THREE.Vector3(0, 2.1, back + 0.004), new THREE.Vector3(0, 2.1, back + 0.012), 0.03, 0.03, m.brass, 16))
-  parts.push(cyl(new THREE.Vector3(0, 2.1, back), new THREE.Vector3(0, 2.1, back + 0.29), 0.014, 0.012, m.brass, 12))
-  parts.push(cyl(new THREE.Vector3(0, 2.1, back + 0.27), new THREE.Vector3(0, 2.085, back + 0.33), 0.014, 0.014, m.brass, 10))
+  const flange = back + num(p, 'wallFlange', 0)
+  const flangeRadius = p.wallFlange ? 0.038 : 0.03
+  const riser = num(p, 'riser', 0)
+  const mountY = 2.1 + riser
+  parts.push(cyl(new THREE.Vector3(0, mountY, flange + 0.004), new THREE.Vector3(0, mountY, flange + 0.012), flangeRadius, flangeRadius, m.brass, 16))
+  parts.push(cyl(new THREE.Vector3(0, mountY, back), new THREE.Vector3(0, mountY, back + 0.29), 0.014, 0.012, m.brass, 12))
+  parts.push(cyl(new THREE.Vector3(0, mountY, back + 0.27), new THREE.Vector3(0, mountY - 0.015, back + 0.33), 0.014, 0.014, m.brass, 10))
+  if (riser) parts.push(cyl(new THREE.Vector3(0, mountY - 0.015, back + 0.33), new THREE.Vector3(0, 2.085, back + 0.33), 0.014, 0.014, m.brass, 10))
   parts.push(cyl(new THREE.Vector3(0, 2.09, back + 0.34), new THREE.Vector3(0, 2.065, back + 0.34), 0.125, 0.125, m.brass, 28))
 
   // Dark nozzle face inset into the brushed rain head.

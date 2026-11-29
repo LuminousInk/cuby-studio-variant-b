@@ -8,7 +8,7 @@ import type { Quality } from '../engine/quality'
 import { finishSlices } from '../engine/sceneWork'
 import { pointInPoly } from '../builder/geo'
 import type { TourObstacle, TourPose } from './tourPath'
-import { clearWalkSpawn, walkViewFov } from './walkSpawn'
+import { clearWalkSpawn, fitWalkView } from './walkSpawn'
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree
@@ -79,7 +79,7 @@ function exteriorBounds(home: BuiltHome, box: THREE.Box3): THREE.Box3 {
 export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Box3): ViewSpec {
   if (!aspect || aspect >= 1.25 || view.mode === 'plan') return view
   const k = 1.25 / aspect
-  if (view.mode === 'walk') return { ...view, fov: walkViewFov(view.fov ?? 50, aspect) }
+  if (view.mode === 'walk') return fitWalkView(view, aspect)
   const fov = Math.min(66, (view.fov ?? 50) * Math.pow(k, 0.42))
   const eye = new THREE.Vector3(...view.pos)
   const target = new THREE.Vector3(...view.target)

@@ -1,5 +1,5 @@
 import type { BufferGeometry, Mesh, MeshStandardMaterial } from 'three'
-import { hasLaInteriors } from '../model/homes/laRebuildStyles'
+import { hasLaInteriors, laInteriorStyle } from '../model/homes/laRebuildStyles'
 import type { HomeSpec } from '../model/spec'
 
 export const LIGHTMAP_VERSION = 3
@@ -19,26 +19,24 @@ export interface LightmapManifest {
   version: number
   shell: string
   geometryBytes: number
-  /** Fraction of live diffuse lighting replaced by a shell-only bake. */
+  /** Fraction of live diffuse lighting replaced by the bake. */
   environmentBlend?: number
+  irradianceScale?: number
+  /** For packed style sets sharing one UV file. Each slice is independently deflated. */
+  uv?: { offset: number; length: number }
+  style?: string
   levels: { id: string; width: number; height: number; meshes: LightmapEntry[] }[]
-}
-
-/** LA Rebuild floors follow the active timber finish and live room reflection. */
-export function lightmapReceivers(spec: HomeSpec, meshes: LightmapMesh[]): LightmapMesh[] {
-  return hasLaInteriors(spec) ? meshes.filter((mesh) => mesh.material.name !== 'floorWood') : meshes
 }
 
 export function lightmapShellKey(spec: HomeSpec): string {
   const { levels, roofs, roofDetails, platforms, plinth, site, furniture, openingLight } = spec
-  // Interior styles replace fitted furniture. One atlas can serve them all when it only receives and bounces from the shell.
-  const bakedFurniture = hasLaInteriors(spec) ? ['shell-with-live-wood'] : furniture
-  const json = JSON.stringify([levels, roofs, roofDetails, platforms, plinth, site, bakedFurniture, openingLight],
-    (_key, value: unknown) => {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return value
-      const object = value as Record<string, unknown>
-      return Object.fromEntries(Object.keys(object).sort().map((key) => [key, object[key]]))
-    })
+  const data: unknown[] = [levels, roofs, roofDetails, platforms, plinth, site, furniture, openingLight]
+  if (hasLaInteriors(spec)) data.push(laInteriorStyle(spec.finishes.interior).id, spec.lights)
+  const json = JSON.stringify(data, (_key, value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    const object = value as Record<string, unknown>
+    return Object.fromEntries(Object.keys(object).sort().map((key) => [key, object[key]]))
+  })
   let hash = 2166136261
   for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 16777619)
   return (hash >>> 0).toString(16)

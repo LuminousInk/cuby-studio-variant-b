@@ -160,10 +160,10 @@ export class RoomProbes {
     this.restore()
     if (this.neutralDaylight && this.neutralEnvironment) {
       // Avoid re-injecting unoccluded blue sky into horizontal indoor surfaces during capture.
-      this.neutralBackground.setScalar(THREE.MathUtils.lerp(0.025, 0.55, this.daylight))
+      this.neutralBackground.setScalar(THREE.MathUtils.lerp(0.025, 0.35, this.daylight))
       scene.background = this.neutralBackground
       scene.environment = this.neutralEnvironment.texture
-      scene.environmentIntensity = THREE.MathUtils.lerp(0.08, 0.55, this.daylight)
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.08, 0.40, this.daylight)
     }
     hide.forEach((o) => { o.visible = false })
     r.toneMapping = THREE.NoToneMapping
@@ -232,7 +232,7 @@ export class RoomProbes {
         : key === 'wallInt' || key.startsWith('Wall · ') ? 1.28
         : key === 'floorWood' ? THREE.MathUtils.lerp(1.12, 0.82, this.daylight) : 1
       e.m.envMapIntensity = e.m.envMap === this.neutralEnvironment?.texture
-        ? THREE.MathUtils.lerp(0.14, 0.65, this.daylight) * fill
+        ? THREE.MathUtils.lerp(0.14, 0.50, this.daylight) * fill
         : this.intensity * fill * (1 - (this.windowFill ? 0.30 * this.daylight : 0))
     }
   }
