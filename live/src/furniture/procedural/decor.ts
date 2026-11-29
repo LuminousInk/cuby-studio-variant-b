@@ -62,14 +62,42 @@ function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial 
   const california = motif.startsWith('california-')
   const organic = california || motif.startsWith('clay-')
   const colors = california ? ['#e9dcca', '#b76c4f', '#8b8c5a', '#d1aa83', '#4f5740']
-    : organic ? ['#e4d5bf', '#bc9a75', '#a1674f', '#6e5643', '#715a46']
+    : organic ? ['#e2d7c8', '#c5b5a2', '#af9781', '#c8b9a8', '#9e8671']
     : ['#e9d8af', '#d2993e', '#a95736', '#38625a', '#34312a']
   const w = 448, h = Math.round(w / aspect)
   const map = canvasTex(w, h, (ctx) => {
     ctx.fillStyle = colors[0]
     ctx.fillRect(0, 0, w, h)
-    if (california) {
-      const offset = motif.endsWith('bands') ? 0.12 : motif.endsWith('blocks') ? -0.10 : 0
+    if (motif === 'california-blocks') {
+      // The dining print echoes the terracotta vessel and olive foliage in the room.
+      ctx.fillStyle = '#dcb698'
+      ctx.fillRect(w * 0.13, h * 0.66, w * 0.74, h * 0.19)
+      ctx.fillStyle = colors[1]
+      ctx.beginPath()
+      ctx.moveTo(w * 0.46, h * 0.43)
+      ctx.lineTo(w * 0.57, h * 0.43)
+      ctx.bezierCurveTo(w * 0.54, h * 0.59, w * 0.72, h * 0.58, w * 0.61, h * 0.79)
+      ctx.lineTo(w * 0.41, h * 0.79)
+      ctx.bezierCurveTo(w * 0.29, h * 0.58, w * 0.49, h * 0.60, w * 0.46, h * 0.43)
+      ctx.fill()
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.moveTo(w * 0.51, h * 0.46)
+        ctx.quadraticCurveTo(w * (0.51 + side * 0.04), h * 0.32, w * (0.51 + side * 0.19), h * (0.15 + side * 0.03))
+        ctx.strokeStyle = colors[4]
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+        for (let i = 0; i < 8; i++) {
+          const t = 0.16 + i * 0.105
+          ctx.fillStyle = colors[i % 3 === 0 ? 4 : 2]
+          ctx.beginPath()
+          ctx.ellipse(w * (0.51 + side * (0.08 * t + 0.11 * t * t) + (i % 2 ? 0.012 : -0.012)),
+            h * (0.46 - (0.31 - side * 0.03) * t), w * 0.034, h * 0.021, side * (i % 2 ? -0.86 : 0.20), 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    } else if (california) {
+      const offset = motif.endsWith('bands') ? 0.12 : 0
       ctx.fillStyle = colors[1]
       ctx.beginPath()
       ctx.arc(w * (0.72 + offset), h * 0.33, h * 0.19, 0, Math.PI * 2)
@@ -84,6 +112,26 @@ function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial 
         ctx.lineTo(0, h)
         ctx.closePath()
         ctx.fill()
+      }
+      if (motif.endsWith('arcs') || motif.endsWith('sun')) {
+        // A California fan palm in the foreground of the canyon print.
+        const x = w * 0.255, y = h * 0.33
+        ctx.strokeStyle = '#34382b'
+        ctx.lineWidth = h * 0.026
+        ctx.beginPath()
+        ctx.moveTo(x + h * 0.06, h * 0.93)
+        ctx.quadraticCurveTo(x + h * 0.08, h * 0.65, x, y)
+        ctx.stroke()
+        ctx.fillStyle = '#34382b'
+        for (let i = 0; i < 7; i++) {
+          const a = -Math.PI + i * Math.PI / 6
+          const dx = Math.cos(a) * h * 0.20, dy = Math.sin(a) * h * 0.18
+          ctx.beginPath()
+          ctx.moveTo(x, y + h * 0.035)
+          ctx.quadraticCurveTo(x + dx * 0.48, y + dy * 0.9 - h * 0.04, x + dx, y + dy + h * 0.018)
+          ctx.quadraticCurveTo(x + dx * 0.62, y + dy * 0.38 + h * 0.036, x, y + h * 0.035)
+          ctx.fill()
+        }
       }
     } else if (motif.endsWith('blocks')) {
       for (let i = 1; i <= 4; i++) {

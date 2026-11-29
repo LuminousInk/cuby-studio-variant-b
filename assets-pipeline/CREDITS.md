@@ -177,3 +177,8 @@ They incorporate [Plaster 001](https://ambientcg.com/a/Plaster001),
 from ambientCG, and [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer)
 and [Natural Walnut Veneer](https://polyhaven.com/a/natural_walnut_veneer) from Poly Haven. Run
 `python assets-pipeline/wall_finishes.py` from the repository root to rebuild it.
+
+LA Rebuild uses original tileable normal and roughness maps for honed stone,
+polished stone, and bouclé. The oak relief follows the grain of the bundled
+`oak_floor.bin`. Run `python assets-pipeline/la_surface_detail.py` to rebuild
+the four CC0 1.0 packs.

@@ -222,7 +222,8 @@ export async function placeFurniture(
   const create = (it: FurnitureItem) => {
     const mats = it.type === 'kitchenRun' || it.type === 'fridge' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
     const tier = splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.bakeOnly ? 'low' : opts.tier
-    return makeObject(resolvePendant(it, spec), mats, tier)
+    const item = resolvePendant(it, spec)
+    return makeObject(hasLaInteriors(spec) ? { ...item, p: { ...item.p, easedEdges: true } } : item, mats, tier)
   }
   const stream = opts.stream
   const objects: ReturnType<typeof create>[] = []

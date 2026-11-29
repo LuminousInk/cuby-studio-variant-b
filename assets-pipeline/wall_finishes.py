@@ -1,6 +1,8 @@
 # Rebuild the wall finish PBR atlas with Pillow, NumPy and SciPy.
 # Original finish recipes and outputs are dedicated to the public domain under CC0 1.0.
+from io import BytesIO
 from pathlib import Path
+from struct import unpack_from
 
 import numpy as np
 from PIL import Image
@@ -26,7 +28,11 @@ def ramp(lo, hi, value):
 
 
 def scan(name, channel, transpose=False):
-    with Image.open(LIVE / "public/assets/tex" / name / f"{channel}.webp") as source:
+    pack = (LIVE / "public/assets/tex" / f"{name}.bin").read_bytes()
+    lengths = unpack_from("<III", pack)
+    index = ("color", "normal", "arm").index(channel)
+    offset = 12 + sum(lengths[:index])
+    with Image.open(BytesIO(pack[offset:offset + lengths[index]])) as source:
         im = source.convert("RGB").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
         if transpose:
             im = im.transpose(Image.Transpose.ROTATE_90)
@@ -78,15 +84,15 @@ plaster_grain = (plaster - plaster.mean()) * 0.28
 warp = noise(4)
 strokes = noise(5, 10, X + 0.12 * noise(3), Y + 0.15 * warp + 0.1 * np.sin(X * 2 * np.pi))
 cloud = noise(4) * 0.54 + strokes * 0.28 + noise(15) * 0.11
-add(0, color("f1f1f1", 0.835 + cloud * 0.31 + plaster_grain),
-    0.0011 * strokes + 0.00025 * fine, 0.91 + cloud * 0.08, scan_normal=plaster_normal * 0.7)
+add(0, color("f1f1f1", 0.835 + cloud * 0.072 + plaster_grain * 1.65 + fine * 0.016),
+    0.00067 * strokes + 0.00025 * fine, 0.88 + cloud * 0.08, scan_normal=plaster_normal * 0.7)
 sweep = noise(4, 13, X + 0.14 * warp, Y + 0.09 * np.sin(X * np.pi * 2) + 0.06 * noise(6))
 polish = ramp(-0.37, 0.45, sweep * 0.5 + cloud)
-add(1, color("dbd0ba", 0.88 + polish * 0.22 + plaster_grain * 0.32),
-    sweep * 0.0023 + fine * 0.00008, 0.51 - polish * 0.20, scan_normal=plaster_normal * 0.26)
+add(1, color("dbd0ba", 0.94 + polish * 0.075 + plaster_grain * 0.44),
+    sweep * 0.00092 + fine * 0.00013, 0.50 - polish * 0.18, scan_normal=plaster_normal * 0.32)
 smooth = noise(6, 9, X + 0.09 * warp, Y + 0.07 * noise(5))
-add(2, color("cfc2a6", 0.984 + smooth * 0.18 + cloud * 0.13 + plaster_grain * 0.34),
-    smooth * 0.002 + fine * 0.00008, 0.34 + smooth * 0.19, scan_normal=plaster_normal * 0.25)
+add(2, color("cfc2a6", 0.984 + smooth * 0.048 + cloud * 0.032 + plaster_grain * 0.46),
+    smooth * 0.00085 + fine * 0.00012, 0.37 + smooth * 0.14, scan_normal=plaster_normal * 0.30)
 cement = scan("concrete", "color").mean(axis=2)
 cement_grain = (cement - cement.mean()) * 0.25
 pits = ramp(0.46, 0.81, noise(105))

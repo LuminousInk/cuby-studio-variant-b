@@ -58,7 +58,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
     const atlas = await window.unwrapLightmap(meshes.map(({ name, geometry }) => ({
       id: name, positions: Array.from(geometry.attributes.position.array),
       normals: Array.from(geometry.attributes.normal.array), indices: Array.from(geometry.index.array),
-    })), density)
+    })), density ?? (style ? 22 : 10))
     console.log(`${key}/${id}: ${atlas.width}×${atlas.height}, ${meshes.length} receivers`)
     for (const row of atlas.meshes) charts.set(originals.get(row.id), row)
     levels.push({ id, width: atlas.width, height: atlas.height, meshes: atlas.meshes.map(({ id, remap, index }) => ({
@@ -97,6 +97,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
       const geometry = bakeGeometry(source, chart)
       const mesh = new THREE.Mesh(geometry, proxy)
       mesh.name = chart ? `LM_${source.userData.lightmapLevel}` : 'Occluder'
+      if (chart) mesh.userData.lightmapReceiver = source.name
       scene.add(mesh)
     })
   }

@@ -1,5 +1,6 @@
 import '../test/domStub'
 import { readdirSync, readFileSync } from 'node:fs'
+import { UnsignedInt5999Type } from 'three'
 import type { Mesh, MeshStandardMaterial, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildHome } from '../builder/buildHome'
@@ -52,7 +53,7 @@ describe('shipped daylight atlases', () => {
       const files = levels.flatMap(({ id }) => LIGHTMAP_PRESETS.map((preset) => `${style ? style + '-' : ''}${id}-${preset}.webp`))
       const size = files.reduce((total, name) => total + readFileSync(new URL(`${spec.id}/${name}`, path)).length,
         uv?.length ?? readFileSync(new URL(`${spec.id}/uv.bin`, path)).length)
-      expect(size).toBeLessThanOrEqual(style ? 680_000 : 1_500_000)
+      expect(size).toBeLessThanOrEqual(style ? 1_200_000 : 1_500_000)
       const ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
       const lib = new MaterialLibrary()
       lib.furn(true)
@@ -68,6 +69,11 @@ describe('shipped daylight atlases', () => {
       expect(bake).toBeTruthy()
       bake!.update(12, 55, 17.5, true)
       expect(receivers.every((mesh) => mesh.geometry.hasAttribute('uv2') && mesh.material.lightMapIntensity > 0)).toBe(true)
+      if (style) {
+        const atlas = receivers[0].material.lightMap!
+        expect(atlas.type).toBe(UnsignedInt5999Type)
+        expect([atlas.image.width, atlas.image.height]).toEqual([levels[0].width, levels[0].height])
+      }
       expect(home.lightmapMeshes.every((mesh) => mesh.geometry.boundsTree)).toBe(true)
       bake!.update(17.5, 14, 17.5, false)
       expect(receivers.every((mesh) => mesh.material.lightMapIntensity === 0)).toBe(true)
@@ -84,7 +90,7 @@ describe('shipped daylight atlases', () => {
     const files = readdirSync(directory)
     expect(files).toHaveLength(12)
     expect(files.filter((name) => name.endsWith('.webp'))).toHaveLength(10)
-    expect(files.reduce((sum, name) => sum + readFileSync(new URL(name, directory)).length, 0)).toBeLessThanOrEqual(3_400_000)
+    expect(files.reduce((sum, name) => sum + readFileSync(new URL(name, directory)).length, 0)).toBeLessThanOrEqual(6_000_000)
   })
 
   it('rejects edited LA furniture for every style and still accepts the authored layout', async () => {

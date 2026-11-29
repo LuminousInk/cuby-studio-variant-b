@@ -13,7 +13,7 @@ export type TexKey =
   | 'cedar' | 'oak_floor' | 'light_oak_floor' | 'walnut_veneer' | 'white_oak_veneer' | 'ash_veneer' | 'deck'
   | 'cedar_siding' | 'board_siding' | 'stucco_exterior' | 'stone_veneer' | 'board_concrete'
   | 'pebbles' | 'river_pebbles' | 'forest_ground' | 'mud_leaves' | 'stone_path' | 'concrete' | 'plaster'
-  | 'travertine' | 'travertine_warm' | 'marble' | 'glazed_tile' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather'
+  | 'travertine' | 'travertine_warm' | 'marble' | 'glazed_tile' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather' | 'boucle_detail'
   | 'desert_ground' | 'sandy_gravel' | 'gravel_light' | 'bark'
 
 /** real-world size (m) covered by one texture tile */
@@ -22,7 +22,7 @@ export const TEX_TILE: Record<TexKey, number> = {
   cedar_siding: 1.1, board_siding: 1.6, stucco_exterior: 1.8, stone_veneer: 2, board_concrete: 1.8,
   deck: 2.0, pebbles: 1.2, river_pebbles: 1.2, forest_ground: 2.0, mud_leaves: 2.0, stone_path: 2.5,
   concrete: 2.0, plaster: 2.0, travertine: 1.6, travertine_warm: 1.6, marble: 1.4, glazed_tile: 0.72, fabric_weave: 0.5, linen: 0.6,
-  jute: 0.8, grass: 2.5, leather: 0.6, desert_ground: 3, sandy_gravel: 1.5, gravel_light: 1.5, bark: 1.0,
+  jute: 0.8, grass: 2.5, leather: 0.6, boucle_detail: 0.15, desert_ground: 3, sandy_gravel: 1.5, gravel_light: 1.5, bark: 1.0,
 }
 
 export interface TexSet { map: THREE.Texture; normalMap: THREE.Texture | null; arm: THREE.Texture }
@@ -954,22 +954,42 @@ export class MaterialLibrary {
       const kitchen = upgrades.kitchen === 'natural' ? INTERIOR_PALETTES['light-oak'] : palette
       const dark = upgrades.kitchen === 'dark'
       const { cabinet, counter, tile } = this.kitchenMaterials
-      finishCabinet(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet)
+      finishCabinet(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet, !!palette.floorAlbedo)
       cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
-      swapTex(counter, dark ? 'concrete' : kitchen.counter)
       finishCounter(counter, dark ? 'concrete' : kitchen.counter, !!palette.floorAlbedo, 0.45)
       counter.color.set(dark ? '#57534e' : kitchen.counterTint)
       const style = LA_REBUILD_STYLES.some(({ id }) => id === f.interior)
-      swapTex(tile, style && !dark ? kitchen.tile : 'glazed_tile')
+      finishStone(tile, style && !dark ? kitchen.tile : 'glazed_tile', style && !dark, 0.38, 0.68)
       tile.color.set(dark ? '#68625b' : kitchen.tileTint)
     }
   }
 
-  private interiorFixtures?: Record<'rattan' | 'paper', THREE.MeshStandardMaterial>
+  private interiorFixtures?: Record<'rattan' | 'paper' | 'plaster' | 'cane', THREE.MeshStandardMaterial>
 
   private prepareInteriorFixtures(): void {
     if (this.interiorFixtures) return
     const rattan = pbr('jute', { color: '#c8a46f', envMapIntensity: 0.32, tile: 0.21, roughness: 0.94, normalScale: 0.92 })
+    const caneWeave = canvasTex(128, 128, (ctx) => {
+      ctx.fillStyle = '#000'
+      ctx.fillRect(0, 0, 128, 128)
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 6
+      // Repeat four pairs of strands and stitch the diagonal strands across the tile boundary.
+      for (let i = -128; i <= 256; i += 32) {
+        ctx.beginPath()
+        ctx.moveTo(i, 0); ctx.lineTo(i, 128)
+        ctx.moveTo(0, i); ctx.lineTo(128, i)
+        ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128)
+        ctx.moveTo(i + 128, 0); ctx.lineTo(i, 128)
+        ctx.stroke()
+      }
+    })
+    caneWeave.colorSpace = THREE.NoColorSpace
+    caneWeave.repeat.setScalar(1 / 0.038)
+    const cane = rattan.clone()
+    cane.color.set('#cbaa75')
+    cane.alphaMap = caneWeave
+    cane.alphaTest = 0.34
     const paper = canvasTex(256, 256, (ctx) => {
       ctx.fillStyle = '#f9efdb'
       ctx.fillRect(0, 0, 256, 256)
@@ -984,9 +1004,12 @@ export class MaterialLibrary {
     paper.repeat.setScalar(1 / 0.32)
     const shade = solid('#fff5e2', 0.93, 0, { map: paper, emissiveMap: paper,
       emissive: new THREE.Color('#ffddb0'), emissiveIntensity: 0.12, side: THREE.DoubleSide })
+    const plaster = pbr('plaster', { tile: 0.75, roughness: 0.96, normalScale: 0.42, aoIntensity: 0.14 })
     rattan.name = 'rattan'
+    cane.name = 'cane'
     shade.name = 'paper'
-    this.interiorFixtures = { rattan, paper: shade }
+    plaster.name = 'ceramic'
+    this.interiorFixtures = { rattan, paper: shade, plaster, cane }
   }
 
   setPaperLight(level: number): void {
@@ -1016,29 +1039,36 @@ export class MaterialLibrary {
       this.floorSource.value.copy(source)
       this.floorGrain.value = floor.grain
       m.floorWood.roughness = floor.roughness
-      m.floorWood.normalScale.setScalar(0.57)
+      m.floorWood.normalScale.setScalar(0.9)
+      if (p.floor === 'oak_floor') {
+        m.floorWood.normalMap = assetTexture('tex/oak_floor_detail/normal.webp', false, floor.tile)
+        m.floorWood.roughnessMap = assetTexture('tex/oak_floor_detail/arm.webp', false, floor.tile)
+      }
       // Preserve the same finish in renderers that use only the material's texture and multiplier.
       m.floorWood.color.copy(albedoMultiplier(floor.color, source))
       this.floorSource.value.multiply(m.floorWood.color)
     }
     m.wallInt.color.set(p.wall)
+    m.wallInt.normalScale.setScalar(style ? 0.44 : 0.25)
     m.ceiling.color.set(p.ceiling)
+    m.ceiling.normalScale.setScalar(style ? 0.24 : 0.15)
     m.baseboard.color.set(p.wall).multiplyScalar(0.98)
-    finishCabinet(m.cabinet, p.cabinet)
+    finishCabinet(m.cabinet, p.cabinet, style)
     m.cabinet.color.set(p.cabinetTint)
-    swapTex(m.counter, p.counter)
     m.counter.color.set(p.counterTint)
     finishCounter(m.counter, p.counter, style, 0.51)
-    swapTex(m.tile, p.tile)
+    finishStone(m.tile, p.tile, style, 1, 1)
     m.tile.color.set(p.tileTint)
-    swapTex(m.floorTile, style ? p.tile : 'travertine')
+    finishStone(m.floorTile, style ? p.tile : 'travertine', style, 0.55, 0.75)
     m.floorTile.color.set(style ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
     m.fabric.color.set(p.fabric)
+    m.fabric.normalScale.setScalar(style ? 0.85 : 0.55)
     const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial
     sofa.color.set(p.fabric)
     sofa.sheenColor.copy(sofa.color)
-    m.fabricAccent.color.set(p.fabricAccent)
+    sofa.normalScale.setScalar(style ? 0.74 : 0.48)
+    m.fabricAccent.color.set(key === 'warm-minimal-organic' ? '#b9a18a' : p.fabricAccent)
     m.brass.color.set(p.metal)
     const jute = key === 'japandi'
     if (jute) m.rug.color.copy(albedoMultiplier(p.rug, new THREE.Color(ALBEDO_AVERAGES.jute)))
@@ -1046,14 +1076,23 @@ export class MaterialLibrary {
     m.rug.map = jute ? texSet('jute', 0.7).map : this.wovenRug
     m.rug.normalScale.setScalar(key === 'warm-minimal-organic' ? 1.0 : 0.66)
     m.linen.color.set(p.linen ?? '#f6f3ee')
+    m.linen.normalScale.setScalar(style ? 0.74 : 0.32)
     m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0)
     m.ceramic.color.set(p.ceramic ?? '#e8e2d6')
     m.lampShade.color.set(p.lampShade ?? '#f1e9dc')
     swapTex(m.wood, p.wood?.tex ?? 'white_oak_veneer', 0, 0.85)
+    m.wood.normalScale.setScalar(style ? 0.72 : 0.45)
     if (p.wood?.albedo) m.wood.color.copy(albedoMultiplier(p.wood.albedo, new THREE.Color(ALBEDO_AVERAGES[p.wood.tex])))
     else m.wood.color.set(p.wood?.tint ?? '#ffffff')
     m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : '#ffffff')
+    m.woodDark.normalScale.setScalar(style ? 0.72 : 0.5)
     m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES.leather)) : new THREE.Color('#ae7854'))
+    const leather = texSet('leather', style ? 0.24 : 0.38)
+    m.leather.map = leather.map
+    m.leather.normalMap = leather.normalMap
+    m.leather.roughnessMap = m.leather.aoMap = leather.arm
+    m.leather.normalScale.setScalar(style ? 0.78 : 0.45)
+    m.leather.roughness = style ? 1 : 0.58
     swapTex(m.stair, p.cabinet)
     m.stair.color.set(p.cabinetTint)
   }
@@ -1068,20 +1107,26 @@ function albedoMultiplier(target: string, source: THREE.Color): THREE.Color {
   return color.setRGB(color.r / source.r, color.g / source.g, color.b / source.b)
 }
 
-const COUNTER_ROUGHNESS: Partial<Record<TexKey, number>> = {
-  concrete: 0.82, travertine: 0.64, travertine_warm: 0.64, marble: 0.39,
+/** Keep the scale of veins independent from the scale of pores and polishing marks. */
+function finishStone(mat: THREE.MeshStandardMaterial, key: TexKey, styled: boolean, normal: number, roughness: number): void {
+  swapTex(mat, key)
+  const original = texSet(key)
+  const honed = key === 'travertine' || key === 'travertine_warm'
+  const pack = styled && honed ? 'honed_stone_detail' : styled && key === 'marble' ? 'polished_stone_detail' : null
+  const tile = honed ? 0.54 : 0.78
+  mat.normalMap = pack ? assetTexture(`tex/${pack}/normal.webp`, false, tile) : original.normalMap
+  mat.roughnessMap = pack ? assetTexture(`tex/${pack}/arm.webp`, false, tile) : original.arm
+  mat.normalScale.setScalar(pack ? (honed ? 0.75 : 0.35) : normal)
+  mat.roughness = pack ? 1 : roughness
 }
 
 function finishCounter(mat: THREE.MeshStandardMaterial, key: TexKey, styled: boolean, fallback: number): void {
-  const roughness = styled ? COUNTER_ROUGHNESS[key] : undefined
-  const roughnessMap = mat.aoMap
-  if (mat.roughnessMap !== roughnessMap) mat.needsUpdate = true
-  mat.roughnessMap = roughnessMap
-  mat.roughness = roughness ?? fallback
+  const concrete = styled && key === 'concrete'
+  finishStone(mat, key, styled, concrete ? 0.72 : 0.55, concrete ? 0.94 : fallback)
 }
 
-function finishCabinet(mat: THREE.MeshStandardMaterial, key: TexKey | null): void {
-  swapTex(mat, key, key === 'walnut_veneer' ? Math.PI / 2 : 0)
+function finishCabinet(mat: THREE.MeshStandardMaterial, key: TexKey | null, styled = false): void {
+  swapTex(mat, key, key === 'walnut_veneer' || (styled && key === 'ash_veneer') ? Math.PI / 2 : 0, styled ? 0.86 : undefined)
   if (!key) {
     const grain = texSet('white_oak_veneer')
     mat.normalMap = grain.normalMap

@@ -1,6 +1,5 @@
 import * as THREE from 'three'
-import { canvasTex } from '../../engine/materials'
-import { mulberry } from '../../builder/geo'
+import { canvasTex, texSet } from '../../engine/materials'
 import {
   type FurnMats,
   type Params,
@@ -183,31 +182,20 @@ export function makeSofa(p: Params, m: FurnMats): THREE.Group {
   return buildSofa(p, m, { len: 2.4, depth: 0.98, seats: 3, backTop: 0.74 })
 }
 
-let boucleBump: THREE.Texture | undefined
 const boucleMaterials = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>()
 
 function boucle(fabric: THREE.Material): THREE.Material {
   if (!(fabric instanceof THREE.MeshStandardMaterial)) return fabric
   const existing = boucleMaterials.get(fabric)
   if (existing) return existing
-  boucleBump ??= canvasTex(128, 128, (ctx) => {
-    const random = mulberry(721)
-    ctx.fillStyle = '#333333'
-    ctx.fillRect(0, 0, 128, 128)
-    for (let i = 0; i < 1050; i++) {
-      const gray = 145 + Math.floor(random() * 110)
-      ctx.fillStyle = `rgb(${gray},${gray},${gray})`
-      ctx.fillRect(random() * 128, random() * 128, 1.5 + random() * 3, 1.5 + random() * 2)
-    }
-  })
-  boucleBump.colorSpace = THREE.NoColorSpace
-  boucleBump.repeat.set(11, 11)
+  const { map, normalMap, arm } = texSet('boucle_detail')
   const material = fabric.clone()
   material.color.set('#e7ddcc')
-  material.map = material.normalMap = material.roughnessMap = null
-  material.bumpMap = boucleBump
-  material.bumpScale = 0.0017
-  material.roughness = 0.94
+  material.map = map
+  material.normalMap = normalMap
+  material.roughnessMap = material.aoMap = arm
+  material.normalScale.setScalar(0.82)
+  material.roughness = 1
   boucleMaterials.set(fabric, material)
   return material
 }

@@ -49,34 +49,29 @@ export class WallFinishes {
     const y = Math.floor(surface / 2) * cell
     for (const [channel, texture] of textures.entries()) {
       const canvas = texture.image as HTMLCanvasElement
-      canvas.getContext('2d')!.drawImage(this.atlas, x + channel * cell, y, cell, cell, 0, 0, cell, cell)
+      canvas.getContext('2d')!.drawImage(this.atlas, x + channel * cell, y, cell, cell, 0, 0, canvas.width, canvas.height)
       texture.needsUpdate = true
     }
   }
 
-  private material(index: number, floorY: number, colorOnly: boolean): THREE.MeshStandardMaterial {
+  private material(index: number, floorY: number, textureSize: number): THREE.MeshStandardMaterial {
     const finish = wallFinish(index)
     const millwork = finish.surface === 'board'
-    const key = colorOnly ? `color:${index}` : millwork ? `${index}:${floorY}` : String(index)
+    const key = `${index}:${textureSize}:${millwork ? floorY : ''}`
     const cached = this.materials.get(key)
     if (cached) return cached
-    if (colorOnly) {
-      const material = new THREE.MeshStandardMaterial({ name: `Wall · ${finish.label}`, color: finish.color, roughness: 0.9 })
-      this.materials.set(key, material)
-      return material
-    }
     const surface = WALL_SURFACES.findIndex((value) => value === finish.surface)
-    const mapKey = millwork ? `${surface}:${floorY}` : String(surface)
+    const mapKey = `${surface}:${textureSize}:${millwork ? floorY : ''}`
     let textures = this.maps.get(mapKey)
     if (!textures) {
       const fallback = [finish.surface === 'limewash' ? '#d0d0d0' : finish.color, '#8080ff', '#ffbc00']
       textures = fallback.map((color, channel) => {
         const canvas = document.createElement('canvas')
         // Keep the dimensions fixed if WebGL uploads the fallback before the atlas arrives.
-        canvas.width = canvas.height = cell
+        canvas.width = canvas.height = textureSize
         const ctx = canvas.getContext('2d')!
         ctx.fillStyle = color
-        ctx.fillRect(0, 0, cell, cell)
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
         const texture = new THREE.CanvasTexture(canvas)
         texture.colorSpace = channel === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace
         texture.name = `${finish.surface} · ${['albedo', 'normal', 'ARM'][channel]}`
@@ -116,7 +111,7 @@ export class WallFinishes {
     this.swapped.clear()
   }
 
-  apply(home: BuiltHome, paint: WallPaint, lightmaps: ShellLightmaps | null, elevations: ReadonlyMap<string, number>, colorOnly = false): void {
+  apply(home: BuiltHome, paint: WallPaint, lightmaps: ShellLightmaps | null, elevations: ReadonlyMap<string, number>, compact = false): void {
     this.reset()
     if (!Object.keys(paint.rooms).length && !Object.keys(paint.faces).length) return
     const byFace = new Map([...home.wallFaces].map(([id, face]) => [id, resolveWallFinish(paint, face)]))
@@ -151,7 +146,7 @@ export class WallFinishes {
       const elevation = elevations.get(mesh.userData.planLevel) ?? 0
       let start = 0
       for (const [finish, vertices] of triangles) {
-        const source = finish === DEFAULT_WALL_FINISH ? material : this.material(finish, elevation, colorOnly)
+        const source = finish === DEFAULT_WALL_FINISH ? material : this.material(finish, elevation, compact ? cell / 2 : cell)
         const target = finish !== DEFAULT_WALL_FINISH && lightmaps && level && material.lightMap
           ? lightmaps.variant(source, level) : source
         target.clippingPlanes = material.clippingPlanes

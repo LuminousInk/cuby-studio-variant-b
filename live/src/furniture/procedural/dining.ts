@@ -17,14 +17,30 @@ import {
 } from '../kit'
 
 /** Square tapered leg built from a 4-sided cylinder (flats aligned to x/z), metre UVs. */
-function taperedSquareLeg(top: THREE.Vector3, bottom: THREE.Vector3, wTop: number, wBot: number, mat: THREE.Material): Part {
+function taperedSquareLeg(top: THREE.Vector3, bottom: THREE.Vector3, wTop: number, wBot: number, mat: THREE.Material, bevel = 0): Part {
   const dir = new THREE.Vector3().subVectors(top, bottom)
   const len = dir.length()
-  const g = new THREE.CylinderGeometry(wTop / Math.SQRT2, wBot / Math.SQRT2, len, 4, 1)
-  g.rotateY(Math.PI / 4)
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()))
-  g.translate((top.x + bottom.x) / 2, (top.y + bottom.y) / 2, (top.z + bottom.z) / 2)
-  return { geo: metreUV(g), mat }
+  const g = new THREE.CylinderGeometry(wTop / Math.SQRT2, wBot / Math.SQRT2, len, bevel ? 8 : 4, 1)
+  if (bevel) {
+    const pos = g.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i)
+      if (Math.hypot(x, z) < 1e-5) continue
+      const step = (Math.round(Math.atan2(x, z) / (Math.PI / 4)) + 8) % 8
+      const half = (pos.getY(i) > 0 ? wTop : wBot) / 2
+      const flat = half - bevel
+      // Begin on the +z face and advance clockwise around the vertical axis.
+      const [px, pz] = [[flat, half], [half, flat], [half, -flat], [flat, -half],
+        [-flat, -half], [-half, -flat], [-half, flat], [-flat, half]][step]
+      pos.setX(i, px)
+      pos.setZ(i, pz)
+    }
+  } else g.rotateY(Math.PI / 4)
+  const mesh = bevel ? g.toNonIndexed() : g
+  if (bevel) mesh.computeVertexNormals()
+  mesh.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()))
+  mesh.translate((top.x + bottom.x) / 2, (top.y + bottom.y) / 2, (top.z + bottom.z) / 2)
+  return { geo: metreUV(mesh), mat }
 }
 
 /**
@@ -106,17 +122,25 @@ export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
   // seat platform (rear posts pass through its back edge) + upholstered pad, front edge at z = +0.17
   parts.push(rbox(0.42, 0.026, 0.44, 0.007, 0, 0.421, -0.01, wood))
   parts.push(cushion(0.4, 0.038, 0.365, 0, 0.451, -0.012, seatMat, 0.3))
+  const style = str(p, 'style', 'rail')
   for (const sx of [-1, 1]) {
-    // tapered round front legs, slightly splayed; rear posts lean back and carry the back rails
-    parts.push(cyl(new THREE.Vector3(sx * 0.185, 0.43, 0.155), new THREE.Vector3(sx * 0.205, 0, 0.185), 0.022, 0.017, wood, 12))
-    parts.push(cyl(new THREE.Vector3(sx * 0.185, 0, -0.2), new THREE.Vector3(sx * 0.185, 0.78, -0.265), 0.024, 0.019, wood, 12))
+    const frontTop = new THREE.Vector3(sx * 0.185, 0.43, 0.155)
+    const frontFoot = new THREE.Vector3(sx * 0.205, 0, 0.185)
+    const backTop = new THREE.Vector3(sx * 0.185, 0.78, -0.265)
+    const backFoot = new THREE.Vector3(sx * 0.185, 0, -0.2)
+    if (p.easedEdges && (style === 'rail' || style === 'ladder')) {
+      parts.push(taperedSquareLeg(frontTop, frontFoot, 0.039, 0.031, wood, 0.002))
+      parts.push(taperedSquareLeg(backTop, backFoot, 0.034, 0.044, wood, 0.002))
+    } else {
+      parts.push(cyl(frontTop, frontFoot, 0.022, 0.017, wood, 12))
+      parts.push(cyl(backFoot, backTop, 0.024, 0.019, wood, 12))
+    }
   }
   // bent crest + mid rails (ends land exactly on the post centre-line at that height)
-  const style = str(p, 'style', 'rail')
   if (style === 'cane') {
     parts.push(...curvedRail(0.43, 0.735, -0.2613, 0.024, 0.052, 0.018, wood))
     parts.push(...curvedRail(0.43, 0.555, -0.237, 0.023, 0.044, 0.014, wood))
-    const panel = rbox(0.35, 0.166, 0.016, 0.007, 0, 0.645, -0.249, m.rattan ?? wood)
+    const panel = rbox(0.35, 0.166, 0.016, 0.007, 0, 0.645, -0.249, m.cane ?? m.rattan ?? wood)
     parts.push(panel)
   } else if (style === 'shell') {
     parts.push(...curvedRail(0.43, 0.68, -0.252, 0.032, 0.19, 0.026, wood))
@@ -232,7 +256,7 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
 
   if (style === 'bell') {
     const height = pendantShadeDepth(p)
-    const shell = tinted(m.ceramic, '#eee4d5')
+    const shell = tinted(m.plaster ?? m.ceramic, '#eee4d5')
     const profile: [number, number][] = [[R, 0], [R, height * 0.09], [R * 0.77, height * 0.27],
       [R * 0.62, height * 0.55], [R * 0.56, height * 0.85], [R * 0.40, height],
       [0.019, height], [0.019, height - 0.01], [R * 0.38, height - 0.01],
@@ -286,7 +310,7 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
     }
   }
   const shell = style === 'ceramic' ? tinted(m.ceramic, '#e8ddc9')
-    : p.finish === 'plaster' ? tinted(m.ceramic, '#e9dece') : m.brass
+    : p.finish === 'plaster' ? tinted(m.plaster ?? m.ceramic, '#e9dece') : m.brass
   parts.push(lathe(outer, 0, topY - H, 0, shell, 48))
   // white inner liner, profile reversed so it faces down into the bowl (>= 2 mm off the brass)
   const liner: [number, number][] = []

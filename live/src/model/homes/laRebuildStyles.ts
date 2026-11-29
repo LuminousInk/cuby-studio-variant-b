@@ -27,7 +27,7 @@ export const LA_REBUILD_STYLES: Style[] = [
   {
     id: LA_DEFAULT_STYLE,
     palette: {
-      label: 'California Modern', wall: '#f1ece2', ceiling: '#f5f2eb', floor: 'light_oak_floor', floorAlbedo: { color: '#d3b68e', tile: 2.0, grain: 0.85, roughness: 0.72 },
+      label: 'California Modern', wall: '#f7eee0', ceiling: '#f7f3e9', floor: 'light_oak_floor', floorAlbedo: { color: '#d8bb90', tile: 2.0, grain: 0.85, roughness: 0.72 },
       cabinet: 'white_oak_veneer', cabinetTint: '#f8efe0', counter: 'travertine', counterTint: '#f9f1e3',
       tile: 'travertine', tileTint: '#ebd6bc', fabric: '#dfcfb9', fabricAccent: '#7d865c', metal: '#a8834f', rug: '#cfc3ab', linen: '#e6dccb',
     },
@@ -38,8 +38,8 @@ export const LA_REBUILD_STYLES: Style[] = [
     furniture: {
       sofa: { style: 'track', len: 2.38, seats: 2, arm: 'slope', model: 'sofa_linen', stageThrow: true, throwTone: '#a7654f' }, lounge: { len: 0.72, depth: 0.76, style: 'cloud', procedural: true, upholstery: 'boucle' },
       table: { shape: 'organic', material: 'stone', procedural: true, len: 1.08, wid: 0.58, staging: 2 }, dining: { len: 1.34, wid: 0.75, legs: 'trestle', model: 'dining_table_trestle' },
-      chair: { style: 'cane', fabric: 'main', procedural: true }, stool: { dia: 0.36 }, bed: { style: 'wood', headH: 1.02, model: 'bed_oak_linen' }, guest: { style: 'upholstered', channels: 3, headH: 0.91 },
-      vanity: {}, upper: 'shelves', pendant: { style: 'bell', finish: 'plaster', dia: 0.38 }, lamp: { h: 0.50, model: 'table_lamp_ceramic' }, floorLamp: { h: 1.48, model: 'floor_lamp_tripod' },
+      chair: { style: 'cane', fabric: 'accent', procedural: true }, stool: { dia: 0.36 }, bed: { style: 'wood', headH: 1.02, model: 'bed_oak_linen' }, guest: { style: 'upholstered', channels: 3, headH: 0.91 },
+      vanity: {}, upper: 'shelves', pendant: { style: 'bell', finish: 'plaster', dia: 0.40 }, lamp: { h: 0.50, model: 'table_lamp_ceramic' }, floorLamp: { h: 1.48, model: 'floor_lamp_tripod' },
       rug: { pattern: 'border', border: 0.10 }, art: ['gen:california-arcs', 'gen:california-bands', 64818, 'gen:california-sun', 'gen:california-blocks'], frame: 'oak', vase: { h: 0.24, branches: 3, tone: '#b66f53', procedural: true },
       ceiling: { style: 'drum', dia: 0.40 }, duvet: '#e8e0cf', throwColor: '#9c5741',
     },
@@ -48,7 +48,7 @@ export const LA_REBUILD_STYLES: Style[] = [
     id: 'japandi',
     palette: {
       label: 'Japandi', wall: '#ddd4c4', ceiling: '#efe8dc', floor: 'light_oak_floor', floorAlbedo: { color: '#b0a08a', tile: 1.38, grain: 0.42, roughness: 0.86 },
-      cabinet: 'ash_veneer', cabinetTint: '#a6b0ba', counter: 'concrete', counterTint: '#827e73',
+      cabinet: 'ash_veneer', cabinetTint: '#7b7b75', counter: 'concrete', counterTint: '#706b61',
       tile: 'concrete', tileTint: '#bdb2a0', fabric: '#c9b89d', fabricAccent: '#5e5d47', metal: '#50493d', rug: '#cdbb98', linen: '#efe8dc', wood: { tex: 'ash_veneer', tint: '#c2bdb0' },
     },
     description: 'Low ash frames, ribbed paper lighting and quiet clay and charcoal finishes.',
@@ -94,7 +94,7 @@ export const LA_REBUILD_STYLES: Style[] = [
     id: 'coastal',
     palette: {
       label: 'Coastal', wall: '#f0f2ef', ceiling: '#faf8f0', floor: 'light_oak_floor', floorAlbedo: { color: '#d6cbb8', tile: 2.3, grain: 0.35, roughness: 0.78 },
-      cabinet: null, cabinetTint: '#a9b8b0', counter: 'marble', counterTint: '#ffffff',
+      cabinet: null, cabinetTint: '#88aaa5', counter: 'marble', counterTint: '#ffffff',
       tile: 'glazed_tile', tileTint: '#d0dadd', fabric: '#f2e7d3', fabricAccent: '#63838a', metal: '#a8997d', rug: '#ece7dc', wood: { tex: 'white_oak_veneer', tint: '#f6eee3', albedo: '#c9bba1' }, linen: '#f4f1ea',
     },
     description: 'Bleached oak, sea-glass cabinetry, woven details and harbor sketches.',

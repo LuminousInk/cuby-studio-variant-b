@@ -1,5 +1,6 @@
 // BAKE_PYTHON=/tmp/cuby-cycles/bin/python node tools/bake-lightmaps.cjs [home ...]
-// LA Rebuild: pass --density 8 to prioritize chart coverage in the five compact atlas sets.
+// LA Rebuild defaults to 22 texels/m and 512 samples with adaptive sampling.
+// Resume an interrupted bake with --from-cache --resume and the same cache and settings.
 const { chromium } = require('playwright')
 const { deflateRawSync } = require('node:zlib')
 const { mkdir, readFile, readdir, writeFile, rename, rm } = require('node:fs/promises')
@@ -15,21 +16,21 @@ const { values, positionals: homes } = parseArgs({
   allowPositionals: true,
   options: {
     cache: { type: 'string', default: '/tmp/cuby-lightmaps' },
-    density: { type: 'string', default: '10' },
+    density: { type: 'string' },
     threads: { type: 'string', default: '4' },
-    'samples-golden': { type: 'string', default: '128' },
-    'samples-day': { type: 'string', default: '64' },
+    'samples-golden': { type: 'string' },
+    'samples-day': { type: 'string' },
     'export-only': { type: 'boolean' },
     'from-cache': { type: 'boolean' },
+    resume: { type: 'boolean' },
     'publish-cache': { type: 'boolean' },
   },
 })
 const cache = resolve(values.cache)
 const python = process.env.BAKE_PYTHON ?? '/tmp/cuby-cycles/bin/python'
-const density = Number(values.density)
 const threads = Number(values.threads)
-const samples = [Number(values['samples-golden']), Number(values['samples-day'])]
-if (![density, threads, ...samples].every((v) => Number.isInteger(v) && v > 0)) throw new Error('Invalid bake settings')
+if (![values.density, threads, values['samples-golden'], values['samples-day']]
+  .every((v) => v === undefined || (Number.isInteger(Number(v)) && Number(v) > 0))) throw new Error('Invalid bake settings')
 if (!homes.every((name) => /^[\w-]+$/.test(name))) throw new Error('Invalid home ID')
 
 async function exportScenes() {
@@ -77,7 +78,8 @@ async function exportScenes() {
     }))
     await page.goto(`http://127.0.0.1:${port}/__lightmap_bake__`)
     await page.waitForFunction(() => typeof window.exportLightmaps === 'function', null, { timeout: 60_000 })
-    await page.evaluate(({ homes, density }) => window.exportLightmaps(homes, { density }), { homes, density })
+    await page.evaluate(({ homes, density }) => window.exportLightmaps(homes, { density }),
+      { homes, density: values.density === undefined ? undefined : Number(values.density) })
     return [...new Set(exported.map((key) => key.split('/')[0]))]
   } finally {
     await browser?.close()
@@ -139,11 +141,15 @@ async function writeLayout(home, manifest, rows, presets) {
 async function runCycles(key, publishOnly, budget) {
   const input = join(cache, key)
   const out = join(input, 'result')
+  const production = key.startsWith('la-rebuild/')
+  const samples = [values['samples-golden'] ?? (production ? '512' : '128'),
+    values['samples-day'] ?? (production ? '512' : '64')]
   await mkdir(out, { recursive: true })
   await new Promise((resolve, reject) => {
     const args = ['-u', join(__dirname, 'bake-lightmaps.py'), input, out, '--threads', String(threads),
       '--samples', ...samples.map(String), '--budget', String(budget)]
     if (publishOnly) args.push('--pack-only')
+    else if (values.resume) args.push('--resume')
     const child = spawn(python, args, {
       stdio: 'inherit', env: { ...process.env, BLENDER_USER_RESOURCES: join(cache, 'blender') },
     })
@@ -159,7 +165,7 @@ async function runCycles(key, publishOnly, budget) {
   return { manifest, atlases, uv: await readFile(join(input, 'uv.bin')) }
 }
 
-const LA_BAKE_BUDGET = 3_400_000 // Includes the existing half-megabyte shell allocation.
+const LA_BAKE_BUDGET = 6_000_000
 const LA_STYLE_BUDGET = LA_BAKE_BUDGET / 5
 
 async function readHomeBakes(home, publishOnly) {
