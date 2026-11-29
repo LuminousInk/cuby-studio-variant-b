@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { createInstanceBatch, isInstanceBatch } from './instances'
 import { floatGeometry } from './geometry'
+import type { LevelSpec } from '../model/spec'
 
 // ---------------------------------------------------------------------------------------------
 // Static-mesh batching.
@@ -96,29 +97,46 @@ export class StaticBatchCuller {
   private readonly trimmed: { geometry: THREE.BufferGeometry; start: number; count: number }[] = []
 
   cull(camera: THREE.Camera, ...roots: (THREE.Object3D | null | undefined)[]): void {
+    this.setFrustum(camera)
+    for (const root of roots) this.cullRoot(root)
+  }
+
+  cullFurniture(camera: THREE.Camera, root: THREE.Object3D | null, walls: WallOcclusion): void {
+    this.setFrustum(camera)
+    this.cullRoot(root, walls)
+  }
+
+  private setFrustum(camera: THREE.Camera): void {
     camera.updateMatrixWorld()
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.projection, camera.coordinateSystem)
-    for (const root of roots) root?.traverseVisible((object) => {
+  }
+
+  private cullRoot(root: THREE.Object3D | null | undefined, walls?: WallOcclusion): void {
+    const visible = (bounds: THREE.Box3, world: THREE.Matrix4) => {
+      const box = this.box.copy(bounds).applyMatrix4(world)
+      return this.frustum.intersectsBox(box) && !walls?.occludes(box)
+    }
+    root?.traverseVisible((object) => {
       if (!(object instanceof THREE.Mesh) || !object.frustumCulled ||
           (object as THREE.InstancedMesh).isInstancedMesh || (object as THREE.BatchedMesh).isBatchedMesh ||
           (object as THREE.SkinnedMesh).isSkinnedMesh || object.morphTargetInfluences) return
       if (!(object.material instanceof THREE.MeshStandardMaterial) || object.material.displacementMap) return
       const { geometry, matrixWorld } = object
       if (!geometry.boundingBox) geometry.computeBoundingBox()
-      if (!this.frustum.intersectsBox(this.box.copy(geometry.boundingBox!).applyMatrix4(matrixWorld))) {
+      if (!visible(geometry.boundingBox!, matrixWorld)) {
         this.hide(object)
         return
       }
       const parts = batchParts.get(object)
       if (!parts) return
-      const first = parts.findIndex(({ bounds }) => this.frustum.intersectsBox(this.box.copy(bounds).applyMatrix4(matrixWorld)))
+      const first = parts.findIndex(({ bounds }) => visible(bounds, matrixWorld))
       if (first < 0) {
         this.hide(object)
         return
       }
       let last = parts.length - 1
-      while (last > first && !this.frustum.intersectsBox(this.box.copy(parts[last].bounds).applyMatrix4(matrixWorld))) last--
+      while (last > first && !visible(parts[last].bounds, matrixWorld)) last--
       const { start, count } = geometry.drawRange
       const a = Math.max(start, parts[first].start)
       const b = Math.min(start + count, parts[last].end)
@@ -140,6 +158,66 @@ export class StaticBatchCuller {
     for (const { geometry, start, count } of this.trimmed) geometry.setDrawRange(start, count)
     this.hidden.length = 0
     this.trimmed.length = 0
+  }
+}
+
+/** Cull only a batch fully hidden by a single solid wall segment. All openings stay clear. */
+export class WallOcclusion {
+  private levels?: LevelSpec[]
+  private panels: THREE.Vector3[][] = []
+  private volumes: THREE.Plane[][] = []
+  private readonly eye = new THREE.Vector3(Infinity, Infinity, Infinity)
+  private readonly corner = new THREE.Vector3()
+
+  update(levels: LevelSpec[], eye: THREE.Vector3): void {
+    if (this.levels !== levels) {
+      this.levels = levels
+      this.panels = []
+      for (const level of levels) {
+        const floor = level.elevation
+        const ceiling = floor + Math.min(level.ceiling, ...level.rooms.map((room) => room.ceilingHeight ?? level.ceiling)) - 0.12
+        for (const wall of level.walls) {
+          const a = level.corners[wall.a], b = level.corners[wall.b]
+          if (!a || !b) continue
+          const dx = b[0] - a[0], dz = b[1] - a[1]
+          const length = Math.hypot(dx, dz)
+          if (length < 0.12) continue
+          const openings = [...wall.openings ?? []].sort((first, next) => first.at - next.at)
+          const point = (distance: number, y: number) => new THREE.Vector3(a[0] + dx * distance / length, y, a[1] + dz * distance / length)
+          let start = 0.055
+          for (const opening of openings) {
+            const end = opening.at - opening.width / 2 - 0.04
+            if (end > start + 0.08) this.panels.push([point(start, floor), point(end, floor), point(end, ceiling), point(start, ceiling)])
+            start = Math.max(start, opening.at + opening.width / 2 + 0.04)
+          }
+          const end = length - 0.055
+          if (end > start + 0.08) this.panels.push([point(start, floor), point(end, floor), point(end, ceiling), point(start, ceiling)])
+        }
+      }
+      this.eye.set(Infinity, Infinity, Infinity)
+    }
+    if (this.eye.equals(eye)) return
+    this.eye.copy(eye)
+    this.volumes = this.panels.flatMap((panel) => {
+      const blocker = new THREE.Plane().setFromCoplanarPoints(panel[0], panel[1], panel[2])
+      const side = blocker.distanceToPoint(eye)
+      if (Math.abs(side) < 0.20) return []
+      if (side > 0) blocker.negate()
+      const center = panel[0].clone().lerp(panel[2], 0.5)
+      const borders = panel.map((point, i) => {
+        const plane = new THREE.Plane().setFromCoplanarPoints(eye, point, panel[(i + 1) % 4])
+        return plane.distanceToPoint(center) < 0 ? plane.negate() : plane
+      })
+      return [[blocker, ...borders]]
+    })
+  }
+
+  occludes(box: THREE.Box3): boolean {
+    return this.volumes.some((planes) => planes.every((plane) => {
+      const n = plane.normal
+      this.corner.set(n.x < 0 ? box.max.x : box.min.x, n.y < 0 ? box.max.y : box.min.y, n.z < 0 ? box.max.z : box.min.z)
+      return plane.distanceToPoint(this.corner) > 0.002
+    }))
   }
 }
 
@@ -252,7 +330,8 @@ export function batchByCluster(
     const mat = mesh.material as THREE.Material
     const cast = mesh.castShadow, receive = mesh.receiveShadow
     const decoded = options.decodeAssets ? floatGeometry(g) : g
-    const prepared = prepare(decoded, rel.copy(rootInv).multiply(world), options.decodeAssets ?? false)
+    const needsExtraAttributes = mat instanceof THREE.MeshStandardMaterial && (mat.vertexColors || !!mat.map?.channel)
+    const prepared = prepare(decoded, rel.copy(rootInv).multiply(world), (!!options.decodeAssets && !mesh.userData.sharedFinish) || needsExtraAttributes)
     const layout = Object.keys(prepared.attributes).sort().map((k) => k + prepared.attributes[k].itemSize).join(',')
     const key = `${name}|${mat.id}|${cast}|${receive}|${layout}`
     let cluster = clusters.get(key)

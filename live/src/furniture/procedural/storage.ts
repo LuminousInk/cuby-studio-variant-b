@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { box, cushion, cyl, lathe, metreUV, mergeByMaterial, num, rbox, str, tinted, tube } from '../kit'
+import { bool, box, cushion, cyl, lathe, metreUV, mergeByMaterial, num, rbox, str, tinted, tube } from '../kit'
 import type { FurnMats, Params, Part } from '../kit'
 
 // ---------------------------------------------------------------------------------------------
@@ -135,6 +135,21 @@ export function makeBench(p: Params, m: FurnMats): THREE.Group {
   const d = num(p, 'd', 0.42)
   const h = num(p, 'h', 0.45)
   const parts: Part[] = []
+  if (p.utility) {
+    const top = 0.042
+    const height = h - top
+    const frame = storageSwatches(m.ceramic)
+    parts.push(rbox(w, top, d, 0.005, 0, h - top / 2, 0, m.wood))
+    parts.push(box(w - 0.12, 0.021, d - 0.07, 0, 0.22, 0, m.wood))
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(applyStorageColor(box(0.035, height, 0.035, x * (w / 2 - 0.065), height / 2,
+        z * (d / 2 - 0.042), frame), '#262a2b'))
+    }
+    for (const z of [-1, 1]) {
+      parts.push(applyStorageColor(box(w - 0.11, 0.036, 0.024, 0, 0.197, z * (d / 2 - 0.042), frame), '#262a2b'))
+    }
+    return mergeByMaterial(parts, 'utility bench')
+  }
   const cushionH = 0.09
   const frameTop = h - cushionH
   const legT = 0.038
@@ -243,6 +258,7 @@ export function makeWardrobe(p: Params, m: FurnMats): THREE.Group {
   const w = num(p, 'len', 2.4)
   const h = num(p, 'h', 2.4)
   const d = num(p, 'd', 0.62)
+  if (bool(p, 'open', false)) return makeOpenWardrobe(w, h, d, p, m)
   const parts: Part[] = []
   const headerH = 0.12
   const kickH = 0.08
@@ -276,6 +292,69 @@ export function makeWardrobe(p: Params, m: FurnMats): THREE.Group {
     parts.push(cyl(new THREE.Vector3(px, py1, zc - 0.007), new THREE.Vector3(px, py1, zc), 0.004, 0.004, m.brass, 8))
   }
   return mergeByMaterial(parts, 'wardrobe')
+}
+
+const coloredStorageMaterials = new WeakMap<THREE.Material, THREE.Material>()
+
+function storageSwatches(source: THREE.Material): THREE.Material {
+  const existing = coloredStorageMaterials.get(source)
+  if (existing) return existing
+  const material = tinted(source, '#ffffff').clone()
+  material.vertexColors = true
+  coloredStorageMaterials.set(source, material)
+  return material
+}
+
+function applyStorageColor(part: Part, color: string): Part {
+  const value = new THREE.Color(color)
+  const pixels = new Float32Array(part.geo.getAttribute('position').count * 3)
+  for (let i = 0; i < pixels.length; i += 3) value.toArray(pixels, i)
+  part.geo.setAttribute('color', new THREE.BufferAttribute(pixels, 3))
+  return part
+}
+
+/** Open built-in with a hanging bay and shelves, adapted from Variant A's closetParts. */
+function makeOpenWardrobe(w: number, h: number, d: number, p: Params, m: FurnMats): THREE.Group {
+  const t = 0.025
+  const bay = (w - 3 * t) / 2
+  const parts = [
+    box(w, h - 0.08, t, 0, (h + 0.08) / 2, -d / 2 + t / 2, m.cabinet),
+    box(w, 0.08, d - 0.08, 0, 0.04, -0.04, m.woodDark),
+  ]
+  for (const x of [-w / 2 + t / 2, 0, w / 2 - t / 2]) {
+    parts.push(box(t, h - 0.08, d, x, (h + 0.08) / 2, 0, m.cabinet))
+  }
+  const cx = (bay + t) / 2
+  for (const y of [0.11, 0.47, h - 0.4, h - t / 2]) {
+    parts.push(box(bay, t, d, -cx, y, 0, m.cabinet))
+  }
+  const cloth = storageSwatches(m.linen)
+  const colors = [str(p, 'garmentMain', '#d9cab1'), str(p, 'garmentLinen', '#f4eee4'), str(p, 'garmentAccent', '#8c8870')]
+  for (const [index, y] of [0.11, 0.46, 0.82, 1.18, 1.57, h - t / 2].entries()) {
+    parts.push(box(bay, t, d, cx, y, 0, m.cabinet))
+    if (index === 5) continue
+    for (let i = 0; i < 3; i++) {
+      parts.push(applyStorageColor(rbox(bay * 0.47 - i * 0.015, 0.052, d * 0.58, 0.012,
+        cx - 0.06 + i * 0.012, y + t / 2 + 0.026 + i * 0.052, 0.04, cloth), colors[(index + i) % colors.length]))
+    }
+  }
+  const rail = h - 0.50
+  parts.push(cyl(new THREE.Vector3(-cx - bay / 2, rail, 0.03),
+    new THREE.Vector3(-cx + bay / 2, rail, 0.03), 0.012, 0.012, m.brass, 12))
+  for (let i = 0; i < 6; i++) {
+    const hem = 0.48 + (i % 3) * 0.13
+    const shape = new THREE.Shape().moveTo(-0.16, -hem).lineTo(0.16, -hem)
+      .lineTo(0.16, -0.29).lineTo(0.205, -0.30).lineTo(0.20, -0.15)
+      .lineTo(0.064, -0.065).lineTo(-0.064, -0.065).lineTo(-0.20, -0.15)
+      .lineTo(-0.205, -0.30).lineTo(-0.16, -0.29).closePath()
+    const x = -cx + (i - 2.5) * bay * 0.14
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.026, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 })
+    geo.rotateY(Math.PI / 2 + (i % 3 - 1) * 0.09).scale(1, 1, d / 0.54).translate(x, rail - 0.015, 0.015)
+    parts.push(applyStorageColor({ geo: metreUV(geo), mat: cloth }, colors[i % colors.length]))
+    parts.push(cyl(new THREE.Vector3(x, rail - 0.006, 0.03), new THREE.Vector3(x, rail - 0.091, d * 0.27),
+      0.007, 0.007, m.woodDark, 6))
+  }
+  return mergeByMaterial(parts, 'open wardrobe')
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -312,6 +391,23 @@ export function makeShelving(p: Params, m: FurnMats): THREE.Group {
     const sy = 0.05 + ((h - t - 0.05 - shelfT) * i) / (nShelves - 1)
     shelfYs.push(sy)
     parts.push(box(innerW, shelfT, d - 0.01, 0, sy + shelfT / 2, -0.005, wood))
+  }
+
+  if (str(p, 'contents', '') === 'bins') {
+    const bins = storageSwatches(m.ceramic)
+    const colors = ['#434b4c', '#a39d86']
+    const width = Math.min(0.36, innerW / 3 - 0.045)
+    for (const [row, y] of shelfYs.slice(0, -1).entries()) {
+      for (let col = 0; col < 3; col++) {
+        const x = (col - 1) * innerW / 3
+        const base = y + shelfT
+        const color = colors[(row + col) % 2]
+        parts.push(applyStorageColor(rbox(width, 0.21, d - 0.065, 0.012, x, base + 0.105, 0, bins), color))
+        parts.push(applyStorageColor(box(width + 0.018, 0.025, d - 0.04, x, base + 0.214, 0, bins), color))
+        parts.push(applyStorageColor(box(width * 0.21, 0.024, 0.009, x, base + 0.166, d / 2 - 0.03, bins), '#2c2d2c'))
+      }
+    }
+    return mergeByMaterial(parts, 'garage storage')
   }
 
   // books on every shelf except the top one (keep the top clear for decor)

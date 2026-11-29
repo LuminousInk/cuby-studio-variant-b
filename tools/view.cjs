@@ -111,6 +111,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   await page.goto(viewer?.origin ?? src, { waitUntil: 'domcontentloaded' });
   const app = async () => framed ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
   async function takeScreenshot(frame, file) {
+    if (waitForSettled) await frame.evaluate(async () => {
+      const e = window.engine;
+      if (!e || e.nav.mode !== 'walk' || !e.probes?.currentPending) return;
+      const start = performance.now();
+      while (e.probes.currentPending && performance.now() - start < 3000) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    });
     // The canvas preserves its last frame. Stop submitting WebGL work while
     // Chromium reads the composited page so SwiftShader can drain its queue.
     const resume = await frame.evaluate(() => {

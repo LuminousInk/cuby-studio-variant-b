@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { canvasTex } from '../../engine/materials'
 import {
   type FurnMats,
   type Params,
@@ -103,7 +104,7 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const cloud = style === 'cloud'
   const upholstery = str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
 
-  const AW = cloud ? 0.25 : platform || midcentury ? 0.12 : 0.16 // arm width
+  const AW = cloud ? Math.min(0.25, len * 0.16) : platform || midcentury ? 0.12 : 0.16 // arm width
   const plinthH = midcentury ? 0.17 : platform ? 0.105 : modern ? 0.065 : 0.04 // recessed wood base
   const plinthIn = 0.045
   const bodyTop = platform ? 0.21 : 0.27 // top of the upholstered deck (under the seat cushions)
@@ -141,7 +142,7 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
 
   // arms: square 'track' or soft bull-nose 'slope'
   const armH = (platform ? 0.44 : midcentury ? 0.51 : modern ? 0.56 : 0.60) - plinthH
-  const armR = cloud ? 0.119 : armStyle === 'slope' ? 0.07 : 0.02
+  const armR = cloud ? Math.min(0.119, AW * 0.48) : armStyle === 'slope' ? 0.07 : 0.02
   for (const s of [-1, 1]) parts.push(rbox(AW, armH, deckD, armR, s * (len / 2 - AW / 2), plinthH + armH / 2, deckZ, platform ? m.wood : upholstery))
 
   // seat cushions (4 mm shadow gap to the arms, 8 mm between seats)
@@ -163,7 +164,8 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
 
   // throw pillows tucked into the corners
   const pillowXs = innerW > 0.75 ? [-(innerW / 2 - 0.28), innerW / 2 - 0.28] : [-innerW * 0.1]
-  const pillowW = pillowXs.length === 2 ? 0.44 : 0.4
+  const unscaledPillow = pillowXs.length === 2 ? 0.44 : 0.4
+  const pillowW = cloud ? Math.min(unscaledPillow, innerW - 0.06) : unscaledPillow
   for (let i = 0; i < pillowXs.length; i++) {
     const px = pillowXs[i]!
     const py = 0.6
@@ -180,6 +182,23 @@ export function makeSofa(p: Params, m: FurnMats): THREE.Group {
 }
 
 export function makeArmchair(p: Params, m: FurnMats): THREE.Group {
+  if (p.style === 'rattan') {
+    const w = num(p, 'len', 0.78), d = num(p, 'depth', 0.80)
+    const parts = [cushion(w * 0.79, 0.105, d * 0.71, 0, 0.41, 0.025, m.fabric, 0.27)]
+    const shell = new THREE.LatheGeometry([
+      new THREE.Vector2(0.39, 0), new THREE.Vector2(0.43, 0.34),
+      new THREE.Vector2(0.415, 0.36), new THREE.Vector2(0.38, 0.354),
+      new THREE.Vector2(0.36, 0.05), new THREE.Vector2(0.39, 0),
+    ], 30, Math.PI * 0.43, Math.PI * 1.14)
+    shell.scale(w / 0.86, 1, d / 0.86).translate(0, 0.34, 0)
+    parts.push({ geo: metreUV(shell), mat: (m.rattan ?? m.wood) })
+    parts.push(cushion(w * 0.70, 0.21, 0.095, 0, 0.565, -d * 0.32, m.fabric, 0.24))
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(cyl(new THREE.Vector3(x * w * 0.27, 0.38, z * d * 0.25),
+        new THREE.Vector3(x * w * 0.39, 0, z * d * 0.34), 0.024, 0.017, m.wood, 10))
+    }
+    return mergeByMaterial(parts, 'rattan armchair')
+  }
   return buildSofa(p, m, { len: 0.85, depth: 0.95, seats: 1, backTop: 0.72 })
 }
 
@@ -287,7 +306,7 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
   parts.push(
     lathe(
       [[0, 0], [0.13, 0], [0.155, 0.006], [0.16, 0.022], [0.15, 0.032], [0.07, 0.038], [0.03, 0.042], [0, 0.042]],
-      0, 0, 0, m.blackMetal, 48,
+      0, 0, 0, p.base === 'stone' ? m.counter : m.blackMetal, 48,
     ),
   )
 
@@ -297,7 +316,7 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
   const shadeX = arc ? 0.55 : 0
   const stemTop = arc ? 1.05 : shadeBot + 0.06
 
-  parts.push(cyl(new THREE.Vector3(0, 0.024, 0), new THREE.Vector3(0, stemTop, 0), 0.013, 0.011, m.blackMetal, 20))
+  parts.push(cyl(new THREE.Vector3(0, 0.024, 0), new THREE.Vector3(0, stemTop, 0), 0.013, 0.011, p.stem === 'brass' ? m.brass : m.blackMetal, 20))
 
   if (arc) {
     // arm sweeping over to the shade, then a short drop, socket and bulb
@@ -350,9 +369,9 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
     const shade = Array.from({ length: paper ? 37 : 15 }, (_, i, points = paper ? 36 : 14): [number, number] => {
       const u = i / points
       const radius = (paper ? 0.139 * Math.sin(Math.PI * (0.17 + 0.66 * u)) : 0.155 * Math.sqrt(1 - u * u))
-      return [Math.max(0.006, radius * (paper && i % 2 ? 0.96 : 1)), h * (0.43 + 0.57 * u)]
+      return [Math.max(0.006, radius * (paper && i % 2 ? 0.92 : 1)), h * (0.43 + 0.57 * u)]
     })
-    parts.push(lathe(shade, 0, 0, 0, m.lampShade, 32))
+    parts.push(lathe(shade, 0, 0, 0, paper ? (m.paper ?? m.lampShade) : m.lampShade, 32))
     return mergeByMaterial(parts, 'tableLamp')
   }
 
@@ -387,6 +406,9 @@ export const RUG_HEIGHT = 0.01
 export function makeRug(p: Params, m: FurnMats): THREE.Group {
   const len = num(p, 'len', 2.8)
   const wid = num(p, 'wid', 2.0)
+  const pattern = str(p, 'pattern', 'plain')
+  const field = str(p, 'field', '')
+  const material = p.kind === 'mat' ? m.linen : field ? tinted(m.rug, field) : m.rug
   const edgeRadius = 0.04
   const bevel = 0.003
   const shape = new THREE.Shape()
@@ -399,22 +421,40 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
     curveSegments: 6,
   })
   geo.rotateX(-Math.PI / 2).translate(0, bevel, 0)
+  if (pattern === 'diamond') {
+    const rug = new THREE.Mesh(metreUV(geo), diamondRug(material))
+    const positions = geo.getAttribute('position')
+    const uvs = new Float32Array(positions.count * 2)
+    for (let i = 0; i < positions.count; i++) {
+      uvs[i * 2] = positions.getX(i) / len + 0.5
+      uvs[i * 2 + 1] = positions.getZ(i) / wid + 0.5
+    }
+    geo.setAttribute('uv2', new THREE.BufferAttribute(uvs, 2))
+    rug.receiveShadow = true
+    const group = new THREE.Group()
+    group.name = 'diamond rug'
+    group.add(rug)
+    return group
+  }
+  if (p.kind === 'mat' || pattern === 'jute') return mergeByMaterial([{ geo: metreUV(geo), mat: material }], 'rug')
   // A flush stitched binding, lifted 0.4 mm to keep the two surfaces from fighting.
   const band = new THREE.Shape()
   roundedInto(band, len - 0.028, wid - 0.028, edgeRadius - 0.008)
   const hole = new THREE.Path()
-  roundedInto(hole, len - 0.072, wid - 0.072, edgeRadius - 0.02)
+  const border = num(p, 'border', 0.022)
+  roundedInto(hole, len - 0.028 - 2 * border, wid - 0.028 - 2 * border, edgeRadius - 0.02)
   band.holes.push(hole)
   const binding = new THREE.ShapeGeometry(band, 6)
-  binding.rotateX(-Math.PI / 2).translate(0, RUG_HEIGHT + 0.0004, 0)
-  const pattern = str(p, 'pattern', 'plain')
+  binding.rotateX(-Math.PI / 2).translate(0, RUG_HEIGHT + (Boolean(p.field ?? p.border ?? p.lineW) ? 0.0012 : 0.0004), 0)
   const line = str(p, 'line', '')
   const bindingMat = line ? tinted(m.fabricAccent, line) : pattern === 'border' ? m.fabricAccent : m.fabric
-  const parts: Part[] = [{ geo: metreUV(geo), mat: m.rug }, { geo: metreUV(binding), mat: bindingMat }]
+  const parts: Part[] = [{ geo: metreUV(geo), mat: material }, { geo: metreUV(binding), mat: bindingMat }]
   if (pattern === 'stripe' || pattern === 'grid') {
     const mark = line ? bindingMat : m.fabricAccent
-    for (const end of [-1, 1]) for (const offset of [0.14, 0.18, 0.24]) {
-      parts.push(box(len - 0.12, 0.0003, 0.009, 0, RUG_HEIGHT + 0.0005, end * (wid / 2 - offset), mark))
+    const width = num(p, 'lineW', 0.009)
+    const offsets = width > 0.025 ? [0.15, 0.15 + width * 1.5, 0.15 + width * 3] : [0.14, 0.18, 0.24]
+    for (const end of [-1, 1]) for (const offset of offsets) {
+      parts.push(box(len - 0.12, 0.0003, width, 0, RUG_HEIGHT + 0.0017, end * (wid / 2 - offset), mark))
     }
     if (pattern === 'grid') {
       for (const spacing of [-0.31, -0.16, 0.16, 0.31]) {
@@ -423,4 +463,36 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
     }
   }
   return mergeByMaterial(parts, 'rug')
+}
+
+const diamondMaterials = new WeakMap<THREE.Material, THREE.Material>()
+
+function diamondRug(source: THREE.Material): THREE.Material {
+  const cached = diamondMaterials.get(source)
+  if (cached || !(source instanceof THREE.MeshStandardMaterial)) return cached ?? source
+  const map = canvasTex(512, 320, (ctx) => {
+    ctx.fillStyle = '#d0ab76'
+    ctx.fillRect(0, 0, 512, 320)
+    for (const x of [104, 256, 408]) {
+      for (const [width, height, color] of [[138, 172, '#72402c'], [109, 136, '#cf9850'],
+        [82, 105, '#355c55'], [55, 68, '#e9d8a9'], [27, 36, '#955034']] as const) {
+        ctx.fillStyle = color
+        ctx.save()
+        ctx.translate(x, 160)
+        ctx.scale(width / Math.SQRT2, height / Math.SQRT2)
+        ctx.rotate(Math.PI / 4)
+        ctx.fillRect(-0.5, -0.5, 1, 1)
+        ctx.restore()
+      }
+    }
+    ctx.fillStyle = '#935838'
+    for (const y of [8, 294]) ctx.fillRect(9, y, 494, 18)
+  })
+  map.channel = 2
+  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
+  const material = source.clone()
+  material.map = map
+  material.color.set('#ffffff')
+  diamondMaterials.set(source, material)
+  return material
 }

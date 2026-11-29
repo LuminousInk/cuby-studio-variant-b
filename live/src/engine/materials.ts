@@ -291,7 +291,7 @@ export function solid(color: THREE.ColorRepresentation, roughness = 0.7, metalne
 // Procedural textures (generated once on a canvas): standing-seam metal grain, solar cells, etc.
 // ---------------------------------------------------------------------------------------------
 
-function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, srgb = true): THREE.CanvasTexture {
+export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, srgb = true): THREE.CanvasTexture {
   const c = document.createElement('canvas')
   c.width = w; c.height = h
   const g = c.getContext('2d')!
@@ -507,7 +507,8 @@ export const DOOR_FINISHES: Record<string, { label: string; color: string; wood?
 export interface InteriorPalette {
   label: string
   floor: TexKey
-  floorTint: string
+  floorTint?: string
+  floorAlbedo?: { color: string; tile: number; grain: number; roughness: number }
   wall: string
   ceiling: string
   cabinet: TexKey | null
@@ -520,6 +521,11 @@ export interface InteriorPalette {
   fabricAccent: string
   metal: string
   rug: string
+  leather?: string
+  wood?: { tex: TexKey; tint: string; albedo?: string }
+  linen?: string
+  ceramic?: string
+  lampShade?: string
 }
 export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
   'light-oak': {
@@ -633,6 +639,10 @@ export class MaterialLibrary {
   finishes: Finishes | null = null
   readonly physicalGlass: THREE.MeshPhysicalMaterial
   readonly windowRoomSide = new THREE.Uniform(false)
+  private readonly wovenRug = wovenRugColor()
+  private readonly floorGrain = new THREE.Uniform(1)
+  private readonly floorAlbedo = new THREE.Uniform(new THREE.Color(1, 1, 1))
+  private readonly floorSource = new THREE.Uniform(new THREE.Color(1, 1, 1))
   private readonly moonlightOnRoofEdges = new THREE.Uniform(1)
 
   setRoofMoonlight(moon: boolean): void {
@@ -722,6 +732,21 @@ export class MaterialLibrary {
     }) as THREE.MeshPhysicalMaterial
     oak.specularIntensity = 0.52
     oak.specularColor.set('#fff2e0')
+    oak.onBeforeCompile = (shader) => {
+      shader.uniforms.uFloorGrain = this.floorGrain
+      shader.uniforms.uFloorAlbedo = this.floorAlbedo
+      shader.uniforms.uFloorSource = this.floorSource
+      shader.fragmentShader = `
+        uniform float uFloorGrain;
+        uniform vec3 uFloorAlbedo, uFloorSource;
+        ${shader.fragmentShader}`.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        #ifdef USE_MAP
+          diffuseColor.rgb = max(vec3(0.0), uFloorAlbedo + uFloorGrain * (diffuseColor.rgb - uFloorSource));
+        #endif
+      `)
+    }
+    oak.customProgramCacheKey = () => 'floor-grain'
     m.floorWood = oak
     m.floorTile = pbr('travertine', { tile: 1.6, roughness: 0.75, normalScale: 0.55 })
     m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
@@ -749,7 +774,7 @@ export class MaterialLibrary {
     // Pair neutral woven albedo with the linen's finer physical surface maps.
     m.linen = pbr('linen', { colorTexture: 'fabric_weave', color: '#f6f3ee', tile: 0.35, roughness: 1, normalScale: 0.32, aoIntensity: 0.22 })
     m.rug = pbr('jute', { color: '#d8ccb6', tile: 1.5, normalScale: 0.66, aoIntensity: 0.55 })
-    m.rug.map = wovenRugColor()
+    m.rug.map = this.wovenRug
     const brushedRoughness = brushedMetalRoughness()
     m.brass = solid('#b08d57', 0.52, 1, { roughnessMap: brushedRoughness })
     m.chrome = solid('#d8dadc', 0.30, 1)
@@ -836,7 +861,7 @@ export class MaterialLibrary {
       fabric: m.fabric, sofaFabric: m.sofaFabric, fabricAccent: m.fabricAccent, linen: m.linen, mattress: m.mattress, leather: m.leather,
       wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: tiled ? this.backsplash! : m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
-      ceramic: m.ceramic, rug: m.rug, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
+      ceramic: m.ceramic, rug: m.rug, ...this.interiorFixtures, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
       ...(kitchen ? this.kitchenMaterials : null),
     }
   }
@@ -902,6 +927,7 @@ export class MaterialLibrary {
     this.applyInterior(f.interior)
     if (upgrades.flooring) {
       swapTex(m.floorWood, 'oak_floor')
+      this.resetFloorGrain()
       m.floorWood.color.set(upgrades.flooring === 'honey' ? '#dec098' : '#806454')
     }
     if (this.kitchenMaterials) {
@@ -909,9 +935,10 @@ export class MaterialLibrary {
       const kitchen = upgrades.kitchen === 'natural' ? INTERIOR_PALETTES['light-oak'] : palette
       const dark = upgrades.kitchen === 'dark'
       const { cabinet, counter, tile } = this.kitchenMaterials
-      swapTex(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet, dark || kitchen.cabinet === 'walnut_veneer' ? Math.PI / 2 : 0)
+      finishCabinet(cabinet, dark ? 'walnut_veneer' : kitchen.cabinet)
       cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
       swapTex(counter, dark ? 'concrete' : kitchen.counter)
+      finishCounter(counter, dark ? 'concrete' : kitchen.counter, !!palette.floorAlbedo, 0.45)
       counter.color.set(dark ? '#57534e' : kitchen.counterTint)
       const style = LA_REBUILD_STYLES.some(({ id }) => id === f.interior)
       swapTex(tile, style && !dark ? kitchen.tile : 'glazed_tile')
@@ -919,21 +946,70 @@ export class MaterialLibrary {
     }
   }
 
+  private interiorFixtures?: Record<'rattan' | 'paper', THREE.MeshStandardMaterial>
+
+  private prepareInteriorFixtures(): void {
+    if (this.interiorFixtures) return
+    const rattan = pbr('jute', { color: '#c8a46f', envMapIntensity: 0.32, tile: 0.21, roughness: 0.94, normalScale: 0.92 })
+    const paper = canvasTex(256, 256, (ctx) => {
+      ctx.fillStyle = '#f9efdb'
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.fillStyle = '#d7c8ae'
+      for (let y = 0; y < 256; y += 16) ctx.fillRect(0, y, 256, 2)
+      const random = rng(1934)
+      for (let i = 0; i < 650; i++) {
+        ctx.fillStyle = i % 2 ? '#ede1cd' : '#fff6e7'
+        ctx.fillRect(random() * 256, random() * 256, 1 + random() * 8, 0.5)
+      }
+    })
+    paper.repeat.setScalar(1 / 0.32)
+    const shade = solid('#fff5e2', 0.93, 0, { map: paper, emissiveMap: paper,
+      emissive: new THREE.Color('#ffddb0'), emissiveIntensity: 0.12, side: THREE.DoubleSide })
+    rattan.name = 'rattan'
+    shade.name = 'paper'
+    this.interiorFixtures = { rattan, paper: shade }
+  }
+
+  setPaperLight(level: number): void {
+    if (this.interiorFixtures) this.interiorFixtures.paper.emissiveIntensity = 0.12 + level * 0.52
+  }
+
+  private resetFloorGrain(): void {
+    this.floorGrain.value = 1
+    this.floorAlbedo.value.setRGB(1, 1, 1)
+    this.floorSource.value.copy(this.floorAlbedo.value)
+    this.m.floorWood.roughness = 0.57
+  }
+
   applyInterior(key: string): void {
     const p = interiorPalette(key)
     const m = this.m
-    swapTex(m.floorWood, p.floor)
-    m.floorWood.color.set(p.floorTint)
+    const floor = p.floorAlbedo
+    const style = LA_REBUILD_STYLES.some(({ id }) => id === key)
+    if (style) this.prepareInteriorFixtures()
+    swapTex(m.floorWood, p.floor, 0, floor?.tile)
+    this.resetFloorGrain()
+    m.floorWood.color.set(p.floorTint ?? '#ffffff')
+    if (floor) {
+      const source = new THREE.Color(ALBEDO_AVERAGES[p.floor] ?? '#9b8163')
+      this.floorAlbedo.value.set(floor.color)
+      this.floorSource.value.copy(source)
+      this.floorGrain.value = floor.grain
+      m.floorWood.roughness = floor.roughness
+      // Preserve the same finish in renderers that use only the material's texture and multiplier.
+      m.floorWood.color.copy(albedoMultiplier(floor.color, source))
+      this.floorSource.value.multiply(m.floorWood.color)
+    }
     m.wallInt.color.set(p.wall)
     m.ceiling.color.set(p.ceiling)
     m.baseboard.color.set(p.wall).multiplyScalar(0.98)
-    swapTex(m.cabinet, p.cabinet, p.cabinet === 'walnut_veneer' ? Math.PI / 2 : 0)
+    finishCabinet(m.cabinet, p.cabinet)
     m.cabinet.color.set(p.cabinetTint)
     swapTex(m.counter, p.counter)
     m.counter.color.set(p.counterTint)
+    finishCounter(m.counter, p.counter, style, 0.51)
     swapTex(m.tile, p.tile)
     m.tile.color.set(p.tileTint)
-    const style = LA_REBUILD_STYLES.some(({ id }) => id === key)
     swapTex(m.floorTile, style ? p.tile : 'travertine')
     m.floorTile.color.set(style ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
@@ -943,19 +1019,64 @@ export class MaterialLibrary {
     sofa.sheenColor.copy(sofa.color)
     m.fabricAccent.color.set(p.fabricAccent)
     m.brass.color.set(p.metal)
-    m.rug.color.set(p.rug)
+    const jute = key === 'japandi'
+    if (jute) m.rug.color.copy(albedoMultiplier(p.rug, new THREE.Color(ALBEDO_AVERAGES.jute)))
+    else m.rug.color.set(p.rug)
+    m.rug.map = jute ? texSet('jute', 0.7).map : this.wovenRug
+    m.rug.normalScale.setScalar(key === 'warm-minimal-organic' ? 1.0 : 0.66)
+    m.linen.color.set(p.linen ?? '#f6f3ee')
+    m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0)
+    m.ceramic.color.set(p.ceramic ?? '#e8e2d6')
+    m.lampShade.color.set(p.lampShade ?? '#f1e9dc')
+    swapTex(m.wood, p.wood?.tex ?? 'white_oak_veneer', 0, 0.85)
+    if (p.wood?.albedo) m.wood.color.copy(albedoMultiplier(p.wood.albedo, new THREE.Color(ALBEDO_AVERAGES[p.wood.tex])))
+    else m.wood.color.set(p.wood?.tint ?? '#ffffff')
+    m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : '#ffffff')
+    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES.leather)) : new THREE.Color('#ae7854'))
     swapTex(m.stair, p.cabinet)
     m.stair.color.set(p.cabinetTint)
   }
 }
 
-function swapTex(mat: THREE.MeshStandardMaterial, key: TexKey | null, rotation = 0): void {
-  if ((mat.userData.tex ?? null) === key && (mat.map?.rotation ?? 0) === rotation) return
-  const ts = key ? texSet(key, undefined, rotation) : null
+const ALBEDO_AVERAGES: Partial<Record<TexKey, string>> = {
+  light_oak_floor: '#9b8163', oak_floor: '#a27654', leather: '#633829', white_oak_veneer: '#907a63', jute: '#bcb194',
+}
+
+function albedoMultiplier(target: string, source: THREE.Color): THREE.Color {
+  const color = new THREE.Color(target)
+  return color.setRGB(color.r / source.r, color.g / source.g, color.b / source.b)
+}
+
+const COUNTER_ROUGHNESS: Partial<Record<TexKey, number>> = {
+  concrete: 0.82, travertine: 0.64, travertine_warm: 0.64, marble: 0.39,
+}
+
+function finishCounter(mat: THREE.MeshStandardMaterial, key: TexKey, styled: boolean, fallback: number): void {
+  const roughness = styled ? COUNTER_ROUGHNESS[key] : undefined
+  const roughnessMap = roughness === undefined ? mat.aoMap : null
+  if (mat.roughnessMap !== roughnessMap) mat.needsUpdate = true
+  mat.roughnessMap = roughnessMap
+  mat.roughness = roughness ?? fallback
+}
+
+function finishCabinet(mat: THREE.MeshStandardMaterial, key: TexKey | null): void {
+  swapTex(mat, key, key === 'walnut_veneer' ? Math.PI / 2 : 0)
+  if (!key) {
+    const grain = texSet('white_oak_veneer')
+    mat.normalMap = grain.normalMap
+    mat.roughnessMap = grain.arm
+  }
+  mat.normalScale.setScalar(key ? 1 : 0.14)
+  mat.roughness = key ? 1 : 0.82
+}
+
+function swapTex(mat: THREE.MeshStandardMaterial, key: TexKey | null, rotation = 0, tile?: number): void {
+  if (mat.userData.tex === key && mat.userData.rotation === rotation && mat.userData.tile === tile) return
+  const ts = key ? texSet(key, tile, rotation) : null
   mat.map = ts?.map ?? null
   mat.normalMap = ts?.normalMap ?? null
   mat.aoMap = ts?.arm ?? null
   mat.roughnessMap = ts?.arm ?? null
-  mat.userData.tex = key
+  Object.assign(mat.userData, { tex: key, rotation, tile })
   mat.needsUpdate = true
 }

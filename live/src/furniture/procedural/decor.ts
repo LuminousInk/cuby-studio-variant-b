@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { assetTexture } from '../../engine/materials'
+import { assetTexture, canvasTex } from '../../engine/materials'
 import artworks from '../artworks.json'
 import {
   type FurnMats,
@@ -53,6 +53,55 @@ function artMaterial(id: number): THREE.MeshStandardMaterial {
   return material
 }
 
+const abstracts = new Map<string, THREE.MeshStandardMaterial>()
+
+function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial {
+  const key = `${motif}:${aspect.toFixed(3)}`
+  const existing = abstracts.get(key)
+  if (existing) return existing
+  const organic = motif.startsWith('clay-')
+  const colors = organic ? ['#e4d5bf', '#bc9a75', '#a1674f', '#6e5643', '#715a46']
+    : ['#e9d8af', '#d2993e', '#a95736', '#38625a', '#34312a']
+  const w = 448, h = Math.round(w / aspect)
+  const map = canvasTex(w, h, (ctx) => {
+    ctx.fillStyle = colors[0]
+    ctx.fillRect(0, 0, w, h)
+    if (motif.endsWith('blocks')) {
+      for (let i = 1; i <= 4; i++) {
+        ctx.fillStyle = colors[i]
+        const inset = i * 0.086
+        ctx.fillRect(w * inset, h * (inset + i * 0.014), w * (1 - inset * 2), h * (1 - inset * 2))
+      }
+    } else if (motif.endsWith('bands')) {
+      for (let i = 1; i <= 4; i++) {
+        ctx.fillStyle = colors[i]
+        ctx.save()
+        ctx.translate(w * 0.5, h * (0.19 + 0.235 * i))
+        ctx.rotate((i - 2) * 0.12)
+        ctx.fillRect(-w, -0.08 * h, 2 * w, 0.22 * h)
+        ctx.restore()
+      }
+    } else {
+      for (let i = 1; i <= 4; i++) {
+        ctx.fillStyle = colors[i]
+        ctx.beginPath()
+        ctx.ellipse(w * (0.20 + 0.196 * i), h * (0.80 - i * 0.14), w * (0.36 - 0.046 * i),
+          h * (0.4 - 0.054 * i), organic ? -0.27 : i % 2 * 0.5, 0, motif.endsWith('sun') ? Math.PI * 2 : Math.PI * 1.55)
+        ctx.fill()
+      }
+    }
+    const random = prng(561)
+    for (let i = 0; i < 3800; i++) {
+      ctx.fillStyle = i % 2 ? '#ffffff18' : '#21180b12'
+      ctx.fillRect(random() * w, random() * h, 1 + random() * 3, 1)
+    }
+  })
+  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
+  const material = new THREE.MeshStandardMaterial({ name: `Art · ${motif}`, map, roughness: 0.95 })
+  abstracts.set(key, material)
+  return material
+}
+
 // ---------------------------------------------------------------------------------------------
 // 1) Framed artwork hung flat on the wall at -Z: back touches z = 0, bottom edge at y = 0,
 //    painted side faces +Z. The caller positions it at the desired height.
@@ -66,7 +115,7 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   const frameMat = frame === 'black' ? m.blackMetal : m.wood
   const fw = 0.018 // slim face
   const fd = 0.024
-  const backT = 0.008
+  const backT = hasFrame ? 0.008 : 0.036
   const parts: Part[] = []
 
   // Match the format of the print to the frame, then fit it inside the mat at native aspect ratio.
@@ -74,10 +123,11 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   const options = artworks.map((work) => ({ ...work, mismatch: Math.abs(Math.log((work.width / work.height) / aspect)) }))
   const best = Math.min(...options.map((work) => work.mismatch))
   const suitable = options.filter((work) => work.mismatch <= best + 0.24)
+  const motif = typeof p.print === 'string' && p.print.startsWith('gen:') ? p.print.slice(4) : null
   const work = artworks.find(({ id }) => id === p.print) ?? suitable[seed % suitable.length]
   const matBorder = hasFrame ? Math.min(maxW, maxH) * 0.065 : 0
   const border = hasFrame ? fw + matBorder : 0
-  const artAspect = work.width / work.height
+  const artAspect = motif ? aspect : work.width / work.height
   const artW = Math.min(maxW - 2 * border, (maxH - 2 * border) * artAspect)
   const artH = artW / artAspect
   const w = artW + 2 * border, h = artH + 2 * border
@@ -118,8 +168,8 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
 
   // the painted surface (UV 0..1 by design — this one texture is intentionally not metre-mapped)
   parts.push({
-    geo: new THREE.PlaneGeometry(artW, artH).translate(0, h / 2, 0.0105),
-    mat: artMaterial(work.id),
+    geo: new THREE.PlaneGeometry(artW, artH).translate(0, h / 2, hasFrame ? 0.0105 : backT + 0.0005),
+    mat: motif ? abstractArt(motif, aspect) : artMaterial(work.id),
   })
 
   return mergeByMaterial(parts, 'art')
@@ -149,6 +199,17 @@ export function makeDownlight(p: Params, m: FurnMats): THREE.Group {
 export function makeCurtain(p: Params, m: FurnMats): THREE.Group {
   const w = Math.max(0.4, num(p, 'w', 2.4))
   const h = Math.max(0.8, num(p, 'h', 2.6))
+  const color = str(p, 'color', '')
+  const fabric = color ? tinted(m.linen, color) : m.linen
+  if (p.kind === 'shade') {
+    const height = num(p, 'shadeH', 0.42)
+    const parts: Part[] = [box(w + 0.027, 0.034, 0.045, 0, h, 0, m.wood)]
+    parts.push(box(w, height, 0.012, 0, h - height / 2, 0.005, fabric))
+    for (let i = 1; i < 5; i++) {
+      parts.push(rbox(w, 0.028, 0.03, 0.011, 0, h - height * i / 4, 0.018, fabric))
+    }
+    return mergeByMaterial(parts, 'roman shade')
+  }
   const open = Math.min(0.95, Math.max(0, num(p, 'open', 0.3)))
   const seed = num(p, 'seed', 1)
   const parts: Part[] = []
@@ -173,7 +234,7 @@ export function makeCurtain(p: Params, m: FurnMats): THREE.Group {
 
   for (let pi = 0; pi < spans.length; pi++) {
     const [x0, pw] = spans[pi]!
-    const cols = Math.max(10, Math.min(110, Math.round(pw / 0.014)))
+    const cols = Math.max(10, Math.min(num(p, 'maxCols', 110), Math.round(pw / 0.014)))
     const rows = 16
     const verts: number[] = []
     const idx: number[] = []
@@ -208,7 +269,7 @@ export function makeCurtain(p: Params, m: FurnMats): THREE.Group {
       uv[i * 2 + 1] = pa.getY(i)
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-    parts.push({ geo: g, mat: m.linen })
+    parts.push({ geo: g, mat: fabric })
   }
 
   return mergeByMaterial(parts, 'curtain')

@@ -8,7 +8,7 @@ export interface ExteriorDesign {
 }
 
 export const EMPTY_EXTERIOR: ExteriorDesign = {}
-export const EXTERIOR_SLOT_LABELS = { primary: 'Primary style', secondary: 'Secondary style' } as const
+export const EXTERIOR_SLOT_LABELS = { primary: 'Primary cladding', secondary: 'Secondary cladding' } as const
 
 interface Tone {
   id: string

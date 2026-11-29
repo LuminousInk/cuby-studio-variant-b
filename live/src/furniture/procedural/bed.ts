@@ -12,6 +12,7 @@ import {
   num,
   rbox,
   str,
+  tinted,
 } from '../kit'
 
 interface SizeSpec {
@@ -179,6 +180,7 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const withThrow = bool(p, 'throw', true)
   const lowProfile = bool(p, 'lowProfile', false)
   const isTwin = sizeKey === 'twin'
+  const compactTwin = isTwin && bool(p, 'compactBedding', false)
   const timber = style === 'wood' || style === 'slatted'
   const matFrame = timber ? m.wood : m.fabric
 
@@ -227,6 +229,17 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
     parts.push(rbox(frameW, headHeight, headT, 0.012, 0, headBottom + headHeight / 2, headZ, m.wood))
     // shadow gap where the slab meets the frame
     parts.push(box(frameW - 0.02, 0.006, 0.004, 0, headBottom + 0.004, headZ + headT / 2 + 0.001, m.woodDark))
+  } else if (p.crown === 'arch') {
+    const side = frameW / 2
+    const round = Math.min(0.18, headHeight * 0.38)
+    const shape = new THREE.Shape()
+    shape.moveTo(-side, 0).lineTo(side, 0).lineTo(side, headHeight - round)
+    shape.quadraticCurveTo(side, headHeight, side - round, headHeight).lineTo(-side + round, headHeight)
+    shape.quadraticCurveTo(-side, headHeight, -side, headHeight - round).closePath()
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: headT - 0.016, bevelSegments: 2,
+      bevelThickness: 0.008, bevelSize: 0.008, curveSegments: 12 })
+    geo.translate(0, headBottom - 0.008, headZ - headT / 2 + 0.008)
+    parts.push({ geo: metreUV(geo), mat: m.fabric })
   } else {
     const backT = 0.045
     const cushionT = headT - backT
@@ -252,32 +265,34 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const duvetStartZ = -frameL / 2 + 0.35
   const duvetEndZ = frameL / 2 - 0.012
   const duvetTop = mattTop + 0.022
-  const skirtDepth = 0.22
-  const duvetW = mattressW + 0.02
+  const skirtDepth = num(p, 'duvetDrop', 0.22)
+  const duvetW = mattressW + num(p, 'duvetWidth', 0.02)
   const extraMeshes: THREE.Mesh[] = []
+  const duvetColor = str(p, 'duvet', '')
+  const duvetMat = duvetColor ? tinted(m.linen, duvetColor) : m.linen
 
-  const duvet = new THREE.Mesh(drapedShell(duvetW, duvetStartZ, duvetEndZ, duvetTop, skirtDepth, 0.028, 30, 48, 0.02), m.linen)
+  const duvet = new THREE.Mesh(drapedShell(duvetW, duvetStartZ, duvetEndZ, duvetTop, skirtDepth, 0.028, 30, 48, 0.02), duvetMat)
   duvet.name = 'duvet'
   extraMeshes.push(duvet)
 
-  const footFlap = new THREE.Mesh(drapeGeo(drapeLayer(duvetW - 0.02, duvetEndZ - 0.006, duvetEndZ + 0.02, duvetTop, skirtDepth, 0.02, 20, 8, false)), m.linen)
+  const footFlap = new THREE.Mesh(drapeGeo(drapeLayer(duvetW - 0.02, duvetEndZ - 0.006, duvetEndZ + 0.02, duvetTop, skirtDepth, 0.02, 20, 8, false)), duvetMat)
   extraMeshes.push(footFlap)
 
   // ---- pillows ----------------------------------------------------------------------------
   const headFrontZ = headZ + headT / 2
-  const shamSize = lowProfile ? 0.26 : 0.65
+  const shamSize = compactTwin ? Math.min(0.31, Math.max(0.24, headH - mattTop + 0.055)) : lowProfile ? 0.26 : 0.65
   const shamT = 0.14
   const shamCount = isTwin ? 1 : 2
   const shamY = mattTop + shamSize / 2 - 0.06
   const shamZ = headFrontZ + shamT / 2 - 0.02
   for (let i = 0; i < shamCount; i++) {
     const x = shamCount === 1 ? 0 : (i === 0 ? -1 : 1) * (mattressW / 4 - 0.01)
-    parts.push(cushion(lowProfile ? 0.55 : shamSize, shamSize, shamT, x, shamY, shamZ, m.linen, 0.14, 0))
+    parts.push(cushion(compactTwin ? 0.50 : lowProfile ? 0.55 : shamSize, shamSize, shamT, x, shamY, shamZ, m.linen, 0.14, 0))
   }
 
-  const pillowW = isTwin ? 0.62 : mattressW > 1.75 ? 0.72 : 0.66
+  const pillowW = compactTwin ? 0.50 : isTwin ? 0.62 : mattressW > 1.75 ? 0.72 : 0.66
   const pillowH = 0.17
-  const pillowD = 0.46
+  const pillowD = compactTwin ? 0.35 : 0.46
   const sleepCount = isTwin ? 1 : 2
   for (let i = 0; i < sleepCount; i++) {
     const x = sleepCount === 1 ? 0 : (i === 0 ? -1 : 1) * (mattressW / 4 - 0.005)
@@ -296,12 +311,13 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
 
   // ---- throw ------------------------------------------------------------------------------
   if (withThrow) {
-    const throwDepth = 0.55
+    const throwDepth = num(p, 'throwDepth', 0.55)
+    const throwColor = str(p, 'throwColor', '')
     const throwZ = duvetEndZ - throwDepth / 2 - 0.01
     const throwTop = duvetTop + 0.034
     const throwMesh = new THREE.Mesh(
       drapedShell(duvetW + 0.05, throwZ - throwDepth / 2, throwZ + throwDepth / 2, throwTop, 0.26, 0.026, 22, 20, 0.022, 0.026),
-      m.fabricAccent,
+      throwColor ? tinted(m.fabricAccent, throwColor) : m.fabricAccent,
     )
     throwMesh.name = 'throw'
     extraMeshes.push(throwMesh)
@@ -311,7 +327,7 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const group = mergeByMaterial(parts, 'bed')
   for (const mesh of extraMeshes) {
     mesh.castShadow = true
-    mesh.receiveShadow = true
+    mesh.receiveShadow = mesh.name !== 'throw' || !bool(p, 'softThrow', false)
     group.add(mesh)
   }
   return group

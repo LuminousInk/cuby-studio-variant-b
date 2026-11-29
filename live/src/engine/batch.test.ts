@@ -6,7 +6,7 @@ import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
 import { placeFurniture } from '../furniture/catalog'
 import { stats } from '../test/golden'
-import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel, StaticBatchCuller } from './batch'
+import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { isInstanceBatch } from './instances'
 
 describe('furniture batching', () => {
@@ -105,5 +105,18 @@ describe('furniture batching', () => {
     expect(mesh.geometry.drawRange).toEqual({ start: 12, count: 6 })
     culler.restore()
     expect(mesh.geometry.index!.count).toBe(18)
+  })
+
+  it('only culls bounds fully behind a solid wall segment and keeps the window opening clear', () => {
+    const walls = new WallOcclusion()
+    walls.update([{
+      id: 'main', name: 'Main', elevation: 0, ceiling: 2.7, rooms: [],
+      corners: { left: [-3, -2], right: [3, -2] },
+      walls: [{ id: 'wall', a: 'left', b: 'right', openings: [{ id: 'window', kind: 'window', at: 3, width: 1, sill: 0.8, head: 2.2 }] }],
+    }], new THREE.Vector3(0, 1.5, 0))
+    const bounds = (x: number, z: number) => new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, 1, z), new THREE.Vector3(0.2, 0.5, 0.2))
+    expect(walls.occludes(bounds(2, -3))).toBe(true)
+    expect(walls.occludes(bounds(0, -3))).toBe(false)
+    expect(walls.occludes(bounds(1, -1))).toBe(false)
   })
 })

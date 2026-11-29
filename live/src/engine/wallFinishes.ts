@@ -54,12 +54,17 @@ export class WallFinishes {
     }
   }
 
-  private material(index: number, floorY: number): THREE.MeshStandardMaterial {
+  private material(index: number, floorY: number, colorOnly: boolean): THREE.MeshStandardMaterial {
     const finish = wallFinish(index)
     const millwork = finish.surface === 'board'
-    const key = millwork ? `${index}:${floorY}` : String(index)
+    const key = colorOnly ? `color:${index}` : millwork ? `${index}:${floorY}` : String(index)
     const cached = this.materials.get(key)
     if (cached) return cached
+    if (colorOnly) {
+      const material = new THREE.MeshStandardMaterial({ name: `Wall · ${finish.label}`, color: finish.color, roughness: 0.9 })
+      this.materials.set(key, material)
+      return material
+    }
     const surface = WALL_SURFACES.findIndex((value) => value === finish.surface)
     const mapKey = millwork ? `${surface}:${floorY}` : String(surface)
     let textures = this.maps.get(mapKey)
@@ -111,7 +116,7 @@ export class WallFinishes {
     this.swapped.clear()
   }
 
-  apply(home: BuiltHome, paint: WallPaint, lightmaps: ShellLightmaps | null, elevations: ReadonlyMap<string, number>): void {
+  apply(home: BuiltHome, paint: WallPaint, lightmaps: ShellLightmaps | null, elevations: ReadonlyMap<string, number>, colorOnly = false): void {
     this.reset()
     if (!Object.keys(paint.rooms).length && !Object.keys(paint.faces).length) return
     const byFace = new Map([...home.wallFaces].map(([id, face]) => [id, resolveWallFinish(paint, face)]))
@@ -146,7 +151,7 @@ export class WallFinishes {
       const elevation = elevations.get(mesh.userData.planLevel) ?? 0
       let start = 0
       for (const [finish, vertices] of triangles) {
-        const source = finish === DEFAULT_WALL_FINISH ? material : this.material(finish, elevation)
+        const source = finish === DEFAULT_WALL_FINISH ? material : this.material(finish, elevation, colorOnly)
         const target = finish !== DEFAULT_WALL_FINISH && lightmaps && level && material.lightMap
           ? lightmaps.variant(source, level) : source
         target.clippingPlanes = material.clippingPlanes

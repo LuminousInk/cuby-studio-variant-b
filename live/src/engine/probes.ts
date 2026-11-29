@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RoomInfo } from '../builder/buildHome'
 
 /**
@@ -16,6 +17,9 @@ export class RoomProbes {
   private stale = new Set<string>()
   private mats: { m: THREE.MeshStandardMaterial; env: THREE.Texture | null; k: number }[] = []
   private applied: string | null = null
+  private neutralEnvironment: THREE.WebGLRenderTarget | null = null
+  private neutralDaylight = false
+  private readonly neutralBackground = new THREE.Color().setRGB(0.55, 0.55, 0.55)
   private appliedEnv: THREE.Texture | null = null
   private occupied: string | null = null
   private nextFace = 0
@@ -60,7 +64,8 @@ export class RoomProbes {
 
   /** Reproject reflections to the room's capture point using its envelope as a proxy. */
   projectRoomReflections(material: THREE.MeshStandardMaterial): void {
-    if (this.sliceCapture) return
+    const compile = material.onBeforeCompile.bind(material)
+    const key = material.customProgramCacheKey()
     const env = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
       'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
       `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
@@ -75,23 +80,45 @@ export class RoomProbes {
           }
         }`,
     )
-    material.onBeforeCompile = (shader) => {
+    material.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer)
       Object.assign(shader.uniforms, this.floorProjection)
       shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>', `
         uniform float floorProbeOn;
         uniform vec3 floorProbeMin, floorProbeMax, floorProbeCenter;
         ${env}`)
     }
-    material.customProgramCacheKey = () => 'room-reflection-projection'
+    material.customProgramCacheKey = () => key + ':room-reflection-projection'
   }
 
   static key(r: { level: string; name: string }): string { return `${r.level}:${r.name}` }
+
+  /** Match the neutral daylight fill while retaining room geometry in the reflection. */
+  useNeutralDaylight(enabled: boolean): void {
+    if (this.neutralDaylight === enabled) return
+    this.restore()
+    this.neutralDaylight = enabled
+    if (!enabled || this.neutralEnvironment) return
+    const studio = new RoomEnvironment()
+    try {
+      this.neutralEnvironment = this.pmrem.fromScene(studio, 0.12, 0.1, 100, { size: 64 })
+      this.neutralEnvironment.texture.userData.roomProbe = true
+    }
+    finally { studio.dispose() }
+  }
 
   /** materials that receive room light (interior surfaces + furniture); call after the home and furniture are built */
   setMaterials(list: THREE.Material[]): void {
     this.restore()
     this.mats = [...new Set(list)].filter((m): m is THREE.MeshStandardMaterial => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial)
-      .map((m) => ({ m, env: m.envMap, k: m.envMapIntensity }))
+      .map((m) => {
+        // Furnishing variants can be cloned while the previous room capture is still installed.
+        if (m.envMap?.userData.roomProbe) {
+          m.envMap = null
+          m.envMapIntensity = 0.32
+        }
+        return { m, env: m.envMap, k: m.envMapIntensity }
+      })
   }
 
   invalidate(rooms: RoomInfo[]): void {
@@ -108,7 +135,7 @@ export class RoomProbes {
 
   get pending(): boolean { return this.mats.length > 0 && this.stale.size > 0 }
   get currentPending(): boolean { return this.pending && this.current !== null && this.stale.has(this.current) }
-  get active(): boolean { return this.appliedEnv !== null }
+  get active(): boolean { return this.applied !== null && this.envs.get(this.applied)?.texture === this.appliedEnv }
 
   /** Advance capture using the scene environment. Returns true when a room's map is ready. */
   step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
@@ -129,7 +156,15 @@ export class RoomProbes {
       tone: r.toneMapping, auto: r.shadowMap.autoUpdate, needs: r.shadowMap.needsUpdate, xr: r.xr.enabled,
     }
     const applied = this.applied
+    const { background, environment, environmentIntensity } = scene
     this.restore()
+    if (this.neutralDaylight && this.neutralEnvironment) {
+      // Avoid re-injecting unoccluded blue sky into horizontal indoor surfaces during capture.
+      this.neutralBackground.setScalar(THREE.MathUtils.lerp(0.025, 0.55, this.daylight))
+      scene.background = this.neutralBackground
+      scene.environment = this.neutralEnvironment.texture
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.08, 0.55, this.daylight)
+    }
     hide.forEach((o) => { o.visible = false })
     r.toneMapping = THREE.NoToneMapping
     r.shadowMap.autoUpdate = false
@@ -149,12 +184,16 @@ export class RoomProbes {
           return false
         }
         const env = this.pmrem.fromCubemap(this.rt.texture)
+        env.texture.userData.roomProbe = true
         this.envs.get(key)?.dispose()
         this.envs.set(key, env)
         this.stale.delete(key)
         this.nextFace = 0
       }
     } finally {
+      scene.background = background
+      scene.environment = environment
+      scene.environmentIntensity = environmentIntensity
       r.setRenderTarget(prev.target, prev.face, prev.mip)
       r.toneMapping = prev.tone
       r.xr.enabled = prev.xr
@@ -168,15 +207,16 @@ export class RoomProbes {
 
   /** light interior materials with a room's capture (null = back to the scene environment) */
   apply(key: string | null): void {
-    const env = key ? this.envs.get(key)?.texture : undefined
+    const captured = key ? this.envs.get(key)?.texture : undefined
+    const env = captured ?? (key && this.neutralDaylight ? this.neutralEnvironment?.texture : undefined)
     if (!env) { this.restore(); return }
-    if (this.appliedEnv === env) return
+    if (this.appliedEnv === env && this.applied === key) return
     for (const e of this.mats) e.m.envMap = env
     this.applyIntensity()
     this.applied = key
     this.appliedEnv = env
     const room = this.rooms.get(key!)
-    if (room && !this.sliceCapture) {
+    if (room && captured) {
       const xs = room.poly.map(([x]) => x), zs = room.poly.map(([, z]) => z)
       this.floorProjection.floorProbeMin.value.set(Math.min(...xs), room.floorY - 0.02, Math.min(...zs))
       this.floorProjection.floorProbeMax.value.set(Math.max(...xs), room.floorY + 2.9, Math.max(...zs))
@@ -191,7 +231,9 @@ export class RoomProbes {
       const fill = key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.06, this.daylight)
         : key === 'wallInt' || key.startsWith('Wall · ') ? 1.28
         : key === 'floorWood' ? THREE.MathUtils.lerp(1.12, 0.82, this.daylight) : 1
-      e.m.envMapIntensity = this.intensity * fill * (1 - (this.windowFill ? 0.30 * this.daylight : 0))
+      e.m.envMapIntensity = e.m.envMap === this.neutralEnvironment?.texture
+        ? THREE.MathUtils.lerp(0.14, 0.65, this.daylight) * fill
+        : this.intensity * fill * (1 - (this.windowFill ? 0.30 * this.daylight : 0))
     }
   }
 
@@ -213,5 +255,5 @@ export class RoomProbes {
     this.mats = []
   }
 
-  dispose(): void { this.clear(); this.rt.dispose(); this.pmrem.dispose() }
+  dispose(): void { this.clear(); this.neutralEnvironment?.dispose(); this.rt.dispose(); this.pmrem.dispose() }
 }

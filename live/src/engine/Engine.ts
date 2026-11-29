@@ -7,7 +7,7 @@ import { Cutaway } from './cutaway'
 import type { WallView } from './cutaway'
 import { MaterialBalls } from './materialBalls'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
-import { hasLaInteriors, laInteriorStyle, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { hasLaInteriors, laInteriorStyle, laStyleWallPaint, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
 import { diffFurniture } from '../editor/furnitureEdits'
 import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, FurnitureItem, HomeSpec, V2, ViewSpec } from '../model/spec'
@@ -43,7 +43,7 @@ import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
-import { setBatchLevel, StaticBatchCuller } from './batch'
+import { setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
@@ -113,6 +113,7 @@ export class Engine {
   private windowProbePending = false
   private readonly distanceFog: THREE.FogExp2 | null
   private readonly staticBatchCuller: StaticBatchCuller | null
+  private readonly furnitureOcclusion = new WallOcclusion()
   readonly nav: Navigator
   spec: HomeSpec | null = null
   home: BuiltHome | null = null
@@ -198,7 +199,7 @@ export class Engine {
   constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null } = {}) {
     this.canvas = canvas
     this.quality = pickQuality(opts.quality)
-    this.staticBatchCuller = this.quality.tier === 'low' ? new StaticBatchCuller() : null
+    this.staticBatchCuller = this.quality.tier !== 'high' ? new StaticBatchCuller() : null
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: true })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -249,7 +250,8 @@ export class Engine {
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
-    this.probes?.projectRoomReflections(this.lib.m.floorWood)
+    if (this.quality.tier !== 'low') this.probes?.projectRoomReflections(this.lib.m.floorWood)
+    this.probes?.projectRoomReflections(this.lib.m.mirror)
     this.wallFinishes = new WallFinishes(Math.min(this.quality.aniso, deviceAniso),
       (material) => this.probes?.projectRoomReflections(material))
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
@@ -365,9 +367,15 @@ export class Engine {
       this.shadowsDirty = false
     }
     if (!this.comparing && !touring && !this.hourChangedAt && pending === 0) this.refreshWindowEnvironment()
-    if (!this.comparing && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
+    if ((!this.comparing || this.comparingRoom) && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
       const currentPending = probes.currentPending
       const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights].filter((o): o is THREE.Object3D => !!o)
+      if (this.spec && hasLaInteriors(this.spec)) {
+        for (const name of ['atmosphere', 'stars']) {
+          const sky = this.scene.getObjectByName(name)
+          if (sky) hidden.push(sky)
+        }
+      }
       if (probes.step(this.scene, hidden, 1, currentRoomOnly) && currentPending) this.post.accum?.reset()
     }
     const plan = this.nav.mode === 'plan'
@@ -396,7 +404,11 @@ export class Engine {
     // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
     const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
     try {
-      culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
+      if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
+        this.furnitureOcclusion.update(this.spec.levels, this.camera.position)
+        if (this.quality.tier === 'low') culler.cull(this.camera, this.home?.root)
+        culler.cullFurniture(this.camera, this.furnitureRoot, this.furnitureOcclusion)
+      } else if (this.quality.tier === 'low') culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
       this.post.render(this.comparing ? 0 : dt, plan)
     } finally {
       culler?.restore()
@@ -790,7 +802,10 @@ export class Engine {
       renderer: this.mobileRenderer,
       tier: this.quality.tier,
       configurableKitchen: true,
-      onFloorFurniture: (items) => { result.mesh = furnitureContacts(items, this.quality.ao) },
+      onFloorFurniture: (items) => {
+        const styled = this.spec && hasLaInteriors(this.spec)
+        result.mesh = furnitureContacts(items, this.quality.ao, styled ? 1.45 : 1)
+      },
       onFurnitureBounds: (holder, bounds) => {
         holder.updateWorldMatrix(true, false)
         result.tourObstacles.push({ bounds, inverse: holder.matrixWorld.clone().invert(), baseY: holder.position.y })
@@ -1025,7 +1040,10 @@ export class Engine {
       this.probes.clear()
       return
     }
+    const la = this.spec && hasLaInteriors(this.spec)
+    this.probes.useNeutralDaylight(!!la)
     const interior = INTERIOR_MATS.map((k) => this.lib.m[k])
+    if (la) interior.push(this.lib.m.mirror)
     const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? []), ...this.wallFinishes.activeMaterials()]
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
     this.probes.setMaterials(mats)
@@ -1231,7 +1249,10 @@ export class Engine {
   }
 
   private walkExposure(interior: boolean): number {
-    const daylightGain = interior ? THREE.MathUtils.lerp(1, this.quality.tier === 'low' ? 3.25 : 2.1, this.skyBrightness) : 1
+    const low = this.quality.tier === 'low'
+    const neutral = this.spec && hasLaInteriors(this.spec)
+    const gain = neutral ? (low ? 2.1 : 1.65) : (low ? 3.25 : 2.1)
+    const daylightGain = interior ? THREE.MathUtils.lerp(1, gain, this.skyBrightness) : 1
     const room = interior ? this.exposureRoom : undefined
     const bias = room ? ROOM_EXPOSURE_EV[room.kind] ?? 0 : 0
     let weight = 0
@@ -1458,6 +1479,7 @@ export class Engine {
     this.practicals = level
     m.glow.emissiveIntensity = 0.08 + level * 0.90
     m.lampShade.emissiveIntensity = level * 0.32
+    this.lib.setPaperLight(level)
     if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
     const on = level > 0.02
     // Exterior guidance lights become visible before the room fixtures reach full brightness.
@@ -1568,7 +1590,6 @@ export class Engine {
         if (!active()) return
       }
       if (!this.comparing) this.upgrades = upgrades
-      const materials = this.applyConfiguration(finishes, upgrades)
       const old = this.furnitureRoot
       this.spec = next
       this.furnitureRoot = root
@@ -1576,6 +1597,8 @@ export class Engine {
       this.lightmapLayoutMatches = !diffFurniture(laStyledFurniture(next.finishes.interior), next.furniture).length
       this.world.add(root)
       installed = true
+      const materials = this.applyConfiguration(finishes, upgrades)
+      const wallTextures = this.applyWallPaint()
       if (old) {
         old.removeFromParent()
         this.disposeBatches(old)
@@ -1587,10 +1610,9 @@ export class Engine {
       this.buildLightPool()
       this.setNightLights(this.nightMix)
       this.refreshRoomLight()
-      this.windowProbePending = true
       this.shadowsDirty = true
       this.probes?.invalidate(home.rooms)
-      await materials
+      await Promise.all([materials, wallTextures])
       if (this.interiorFade === fade && fade) {
         fade.cancel()
         const reveal = this.canvas.animate([{ opacity: 0.22 }, { opacity: 1 }], { duration: 250 })
@@ -1641,9 +1663,13 @@ export class Engine {
   private applyWallPaint(paint = this.wallPaint): Promise<void> | undefined {
     if (!this.home || !this.spec) return
     const elevations = new Map(this.spec.levels.map(({ id, elevation }) => [id, elevation]))
-    this.wallFinishes.apply(this.home, paint, this.lightmaps, elevations)
+    const styled = hasLaInteriors(this.spec)
+    const colorOnly = styled && this.quality.tier === 'low' && !Object.keys(paint.rooms).length && !Object.keys(paint.faces).length
+    const appearance = styled ? laStyleWallPaint(this.spec, this.lib.finishes?.interior ?? this.spec.finishes.interior,
+      this.home.wallFaces.values(), paint) : paint
+    this.wallFinishes.apply(this.home, appearance, this.lightmaps, elevations, colorOnly)
     this.cutaway?.invalidate()
-    if (this.wallFinishes.activeMaterials().length) return this.wallFinishes.preload()
+    if (!colorOnly && this.wallFinishes.activeMaterials().length) return this.wallFinishes.preload()
   }
 
   private applyConfiguration(finishes: Finishes, upgrades: Upgrades): Promise<void> | undefined {
@@ -1665,9 +1691,15 @@ export class Engine {
 
   setMode(m: NavMode): void { this.nav.setMode(m) }
 
-  startTour(): boolean {
+  startTour(interior = false): boolean {
     if (!this.spec || !this.home || this.capturing || this.contextLost || this.tour) return false
-    const plan = buildTour(this.spec, this.home, (view) => this.nav.fitView(view), this.ground, this.tourObstacles)
+    const title = laInteriorStyle(this.spec.finishes.interior).palette.label
+    const spec = interior ? { ...this.spec, tour: [
+      { view: 'great', title: 'Living Room', caption: title },
+      { view: 'kitchen', title: 'Kitchen', caption: title },
+      { view: 'master', title: 'Primary Suite', caption: title },
+    ] } : this.spec
+    const plan = buildTour(spec, this.home, (view) => this.nav.fitView(view), this.ground, this.tourObstacles)
     if (!plan) return false
     this.stopPhoto()
     this.tourOrigin = { camera: this.nav.snapshot(), hour: this.hour }
@@ -1683,9 +1715,9 @@ export class Engine {
       status: (status) => this.events.onTourChange?.(status),
       hourProgress: (progress) => {
         // Throttle shadow updates while the sun settles toward the site's authored golden hour.
-        this.setHour(THREE.MathUtils.lerp(startHour, golden, Math.round(progress * 12) / 12))
+        if (!interior) this.setHour(THREE.MathUtils.lerp(startHour, golden, Math.round(progress * 12) / 12))
       },
-      finish: () => this.stopTour(plan.hero),
+      finish: () => this.stopTour(interior ? undefined : plan.hero),
     })
     this.applyModeVisibility(this.nav.mode)
     this.tour.update(0)
@@ -1817,16 +1849,20 @@ export class Engine {
 
   private capturing = false
   private comparing = false
+  private comparingRoom = false
   private comparisonOrigin: Finishes | null = null
 
   /** Freeze the current camera, light level and animation while rendering both finish sets. */
-  async captureComparison(baseline: Finishes): Promise<ComparisonStills> {
+  async captureComparison(baseline: Finishes, compareStyle = false): Promise<ComparisonStills> {
     await this.waitForScene()
     const finishes = this.lib.finishes
     if (!finishes || !this.home || this.capturing || this.contextLost || this.tour || this.photo) {
       throw new Error('Comparison is unavailable')
     }
     const upgrades = this.upgrades
+    const initialSpec = this.spec
+    const room = compareStyle ? initialSpec?.views.find((view) => view.id === 'great') : undefined
+    const pose = room && this.nav.snapshot()
     const token = this.loadToken
     const marker = this.nav.marker.visible
     const aspect = this.camera.aspect
@@ -1842,12 +1878,21 @@ export class Engine {
         await new Promise((resolve) => setTimeout(resolve, 50))
         checkScene()
       }
+      if (this.comparingRoom) {
+        const probeDeadline = performance.now() + 3000
+        while (this.probes?.currentPending && performance.now() < probeDeadline) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          checkScene()
+        }
+        this.settleExposure()
+      }
       await new Promise((resolve) => requestAnimationFrame(resolve))
       checkScene()
       return this.screenshot()
     }
 
     this.capturing = this.comparing = true
+    this.comparingRoom = !!room
     this.applyModeVisibility(this.nav.mode)
     this.comparisonOrigin = finishes
     this.nav.marker.visible = false
@@ -1857,14 +1902,17 @@ export class Engine {
       checkScene()
       this.renderer.setPixelRatio(1)
       this.post.setSize(width, height)
+      if (room) this.nav.jumpTo(room, { immediate: true })
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
       if (this.spec && hasLaInteriors(this.spec)) {
-        await this.configureLaInterior(this.canonicalFinishes(this.spec, baseline), {}, ++this.interiorRevision, false)
+        await this.configureLaInterior(this.canonicalFinishes(this.spec, baseline), compareStyle ? upgrades : {}, ++this.interiorRevision, false)
       } else await this.applyConfiguration(baseline, {})
       checkScene()
-      if (this.wallFinishes.activeMaterials().length) this.displayWallPaint(emptyWallPaint())
-      await this.applyExterior(EMPTY_EXTERIOR)
+      if (!compareStyle) {
+        if (this.wallFinishes.activeMaterials().length) this.displayWallPaint(emptyWallPaint())
+        await this.applyExterior(EMPTY_EXTERIOR)
+      }
       checkScene()
       const before = await still()
       return { before, after, width, height }
@@ -1872,11 +1920,12 @@ export class Engine {
       try {
         if (token === this.loadToken && !this.disposed) {
           if (this.spec && hasLaInteriors(this.spec)) {
-            await this.configureLaInterior(finishes, upgrades, ++this.interiorRevision, false)
+            await this.configureLaInterior(finishes, upgrades, ++this.interiorRevision, false, initialSpec ?? undefined)
           } else this.applyConfiguration(finishes, upgrades)
         }
       } finally {
-        this.capturing = this.comparing = false
+        this.capturing = this.comparing = this.comparingRoom = false
+        if (pose && token === this.loadToken) this.nav.restore(pose)
         this.applyModeVisibility(this.nav.mode)
         this.comparisonOrigin = null
         if (token === this.loadToken && !this.disposed) {
@@ -1925,7 +1974,7 @@ export class Engine {
         await new Promise((r) => requestAnimationFrame(r))
         frames++
         const n = this.post.accum ? this.post.accum.n : frames
-        if (n >= target) break
+        if (n >= target && (view.mode !== 'walk' || !this.probes?.currentPending || performance.now() - start > 3000)) break
       }
       return this.canvas.toDataURL('image/jpeg', 0.94)
     } finally {
