@@ -30,7 +30,6 @@ import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
 import { roomCeilingAt } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
-import { foliageLight } from '../landscape/coastal'
 import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
@@ -191,7 +190,7 @@ export class Engine {
     const deviceAniso = this.renderer.capabilities.getMaxAnisotropy()
     setMaxAnisotropy(Math.min(this.quality.aniso, deviceAniso), deviceAniso)
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
-    this.lib = new MaterialLibrary(this.quality.tier !== 'high')
+    this.lib = new MaterialLibrary(true)
     this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
     this.scene.add(this.world, this.interiorLights, this.nightFill, this.exteriorBounce, this.floorBounce)
     if (this.quality.tier !== 'low') {
@@ -1194,8 +1193,6 @@ export class Engine {
     this.baseExposure = Math.max(0.001, num('exp', look.exposure) || look.exposure)
     this.daylight = THREE.MathUtils.smoothstep(elevation, -4, 10)
     if (this.terrain) this.terrain.daylight.value = this.daylight
-    foliageLight.uLeafSun.value.copy(this.atmosphere.sunDirection)
-    foliageLight.uLeafIrradiance.value.copy(irradiance).multiplyScalar(THREE.MathUtils.smoothstep(elevation, 0, 2))
     this.scene.environmentIntensity = num('env', 2.1) * THREE.MathUtils.lerp(0.075, 1, this.daylight)
     // The fair-weather reflection cube contains bright cloud highlights. Limit the
     // diffuse ground contribution at low sun angles to retain the lawn's shadow shape.
@@ -1211,8 +1208,8 @@ export class Engine {
       ? 0.20 * nightBounce
       : THREE.MathUtils.lerp(0.34, 0.07, cloudFill) * peak * Math.max(0, this.atmosphere.sunDirection.y)
     this.exteriorBounce.intensity = this.indoors && this.nav.mode === 'walk' ? 0 : this.bounceAtHour
-    this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
     this.skyBrightness = THREE.MathUtils.smoothstep(elevation, -3, 34)
+    this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
     this.updateContactShadows()
     this.updateLightmaps()
     // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
@@ -1340,7 +1337,9 @@ export class Engine {
     m.lampShade.emissiveIntensity = level * 0.32
     if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
     const on = level > 0.02
-    this.landscapeLights?.setLevel(level, on)
+    // Exterior guidance lights become visible before the room fixtures reach full brightness.
+    const landscapeLevel = THREE.MathUtils.smoothstep(k, 0.035, 0.82)
+    this.landscapeLights?.setLevel(landscapeLevel, landscapeLevel > 0.02)
     if (on !== this.lightsOn) {
       // adding / removing the whole pool happens once when crossing dusk (one recompile), never per slider step
       for (const { light } of this.roomLights) on ? this.interiorLights.add(light) : this.interiorLights.remove(light)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mulberry } from '../builder/geo'
 import { assetTexture, pbr } from '../engine/materials'
+import { addFoliageWind, addLeafCoverage, addLeafTransmission } from './coastal'
 
 // Procedural conifers built from whorls of photoscanned branch-spray cards (fir twig sprays from Poly Haven's
 // fir_tree_01, composited into a branch texture offline). A 12 m tree is ~700 triangles yet reads as a full,
@@ -91,6 +92,8 @@ export function coniferGeometry(seed: number, kind: ConiferKind, H = 12, detail 
   foliage.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
   foliage.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   foliage.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  const flex = Float32Array.from({ length: pos.length / 3 }, (_, i) => H * Math.max(0, pos[i * 3 + 1] / H) ** 2)
+  foliage.setAttribute('foliageFlex', new THREE.BufferAttribute(flex, 1))
   foliage.setIndex(idx)
   foliage.computeBoundingSphere()
   // trunk: tapered, metre-scaled UVs for the bark texture
@@ -105,17 +108,24 @@ export function coniferGeometry(seed: number, kind: ConiferKind, H = 12, detail 
 
 const matCache = new Map<string, { foliage: THREE.MeshStandardMaterial; bark: THREE.MeshStandardMaterial }>()
 
-export function coniferMaterials(kind: ConiferKind): { foliage: THREE.MeshStandardMaterial; bark: THREE.MeshStandardMaterial } {
-  const key = kind === 'fir' ? 'fir' : 'spruce'
+export function coniferMaterials(kind: ConiferKind, multisample = false): { foliage: THREE.MeshStandardMaterial; bark: THREE.MeshStandardMaterial } {
+  const key = `${kind}:${multisample}`
   let m = matCache.get(key)
   if (!m) {
-    const tex = assetTexture(`tex/foliage/${key}_branch.webp`)
+    const tex = assetTexture(`tex/foliage/${kind === 'fir' ? 'fir' : 'spruce'}_branch.webp`)
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping
     tex.anisotropy = 4
-    const foliage = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.48, side: THREE.DoubleSide, roughness: 0.88, metalness: 0, vertexColors: true, color: kind === 'pine' ? '#d8e6b8' : '#ffffff' })
+    const foliage = new THREE.MeshStandardMaterial({
+      map: tex, alphaTest: 0.48, alphaToCoverage: multisample, alphaHash: !multisample,
+      side: THREE.DoubleSide, roughness: 0.88, vertexColors: true, color: kind === 'pine' ? '#d8e6b8' : '#ffffff',
+    })
     // light both faces of a card like the front (canopy normals are authored, not geometric)
     foliage.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
+      addFoliageWind(sh, 0.009)
+      addLeafCoverage(sh)
+      addLeafTransmission(sh)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n normal *= faceDirection;')
     }
     foliage.customProgramCacheKey = () => 'conifer-foliage'
     const bark = pbr('bark', { color: '#8f8276', tile: 1.0, roughness: 1 })

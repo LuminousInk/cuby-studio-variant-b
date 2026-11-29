@@ -333,22 +333,58 @@ export const PROC_SPECIES: Record<string, ProcDef> = {
   rosemary: { make: (seed, h, detail) => shrub(seed, h, detail, 'rosemary'), height: 0.60, variants: 3 },
 }
 
-export const foliageLight = {
-  uLeafSun: new THREE.Uniform(new THREE.Vector3()),
-  uLeafIrradiance: new THREE.Uniform(new THREE.Color(0)),
+export function addLeafTransmission(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  const lighting = THREE.ShaderChunk.lights_fragment_begin.replace(
+    /(#if \( NUM_DIR_LIGHTS > 0 \).*?)(\bRE_Direct\( directLight)/s,
+    `$1
+      // Use the same shadowed irradiance as the direct BRDF. Wrap the terminator
+      // and let strongly backlit leaves transmit more red and green than blue.
+      float leafCosine = dot(geometryNormal, directLight.direction);
+      float wrapped = saturate((leafCosine + 0.44) / 1.44);
+      float forward = saturate(dot(-geometryViewDir, directLight.direction));
+      float transmission = (0.32 + 0.68 * abs(leafCosine)) * pow4(forward);
+      vec3 leafScatter = vec3(0.40, 0.43, 0.28) * max(0.0, wrapped - saturate(leafCosine))
+        + vec3(0.37, 0.30, 0.09) * transmission;
+      reflectedLight.directDiffuse += directLight.color * BRDF_Lambert(material.diffuseColor) * leafScatter;
+      $2`,
+  )
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lighting)
 }
 
-export function addLeafTransmission(shader: THREE.WebGLProgramParametersWithUniforms): void {
-  Object.assign(shader.uniforms, foliageLight)
-  shader.fragmentShader = `
-    uniform vec3 uLeafSun;
-    uniform vec3 uLeafIrradiance;
-  ` + shader.fragmentShader.replace('#include <lights_fragment_begin>', `
-    #include <lights_fragment_begin>
-    vec3 leafSunView = mat3(viewMatrix) * uLeafSun;
-    float forwardScatter = pow(saturate(dot(-geometryViewDir, leafSunView)), 6.0);
-    totalEmissiveRadiance += uLeafIrradiance * diffuseColor.rgb * (0.35 * forwardScatter);
-  `)
+/** Object-space dither over the coverage ramp on targets without MSAA. */
+export function addLeafCoverage(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <alphatest_fragment>', `
+      #ifdef USE_ALPHAHASH
+        float width = clamp(fwidth(diffuseColor.a) * 0.72, 0.025, 0.20);
+        diffuseColor.a = smoothstep(alphaTest - width, alphaTest + width, diffuseColor.a);
+      #else
+        #include <alphatest_fragment>
+      #endif`)
+}
+
+/** Flex is zero at the plant's base and stays unchanged when a bed is batched. */
+export function addFoliageWind(shader: THREE.WebGLProgramParametersWithUniforms, amplitude: number): void {
+  Object.assign(shader.uniforms, windUniforms)
+  shader.vertexShader = `
+    attribute float foliageFlex;
+    uniform float uTime;
+    uniform float uWind;
+    varying float vLeafTint;
+  ` + shader.vertexShader.replace('#include <begin_vertex>', `
+    #include <begin_vertex>
+    #if defined USE_INSTANCING || defined USE_INSTANCING_INDIRECT
+      vec2 origin = instanceMatrix[3].xz;
+    #else
+      vec2 origin = (modelMatrix * vec4(position, 1.0)).xz;
+    #endif
+    float phase = dot(origin, vec2(0.31, 0.19));
+    float wave = sin(uTime * 1.55 + phase);
+    transformed += vec3(0.78, 0.24, -0.62) * (wave * uWind * foliageFlex * ${amplitude.toFixed(3)});
+    vLeafTint = sin(dot(origin, vec2(0.91, -1.47))) * 0.5 + 0.5;`)
+  shader.fragmentShader = 'varying float vLeafTint;\n' + shader.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb *= mix(vec3(0.88, 0.95, 0.95), vec3(1.10, 1.04, 0.84), vLeafTint);`)
 }
 
 const materials = new Map<string, THREE.MeshStandardMaterial>()
@@ -367,20 +403,14 @@ export function procMaterial(texture: CoastalTexture | undefined, multisample: b
     map,
     alphaTest: foliage ? coastalAlphaCutoff(texture) : 0,
     alphaToCoverage: foliage && multisample,
+    alphaHash: foliage && !multisample,
     color: new THREE.Color().setScalar(foliage ? 0.68 : 1),
   })
   if (foliage) {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, windUniforms)
-      shader.vertexShader = 'attribute float foliageFlex;\nuniform float uTime;\nuniform float uWind;\n' + shader.vertexShader
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float phase = 0.0;
-          #ifdef USE_INSTANCING
-            phase = dot(instanceMatrix[3].xz, vec2(0.31, 0.19));
-          #endif
-          float wave = sin(uTime * 1.4 + phase) * 0.58 + sin(uTime * 2.9 + phase + position.x * 0.8) * 0.42;
-          transformed += vec3(0.088, 0.047, -0.066) * wave * uWind * foliageFlex;`)
+      addFoliageWind(shader, 0.105)
       addLeafTransmission(shader)
+      addLeafCoverage(shader)
       if (spray) {
         // Shade the branch spray from the outside of the bush on either side of its card.
         const normal = THREE.ShaderChunk.normal_fragment_begin.replace(

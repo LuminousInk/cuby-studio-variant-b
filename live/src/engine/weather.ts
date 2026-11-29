@@ -118,13 +118,13 @@ vec3 fairClouds(vec3 sky, vec3 eye, vec3 ray) {
   vec2 p = ray.xz / (1.0 + ray.y) * 1.28 + eye.xz * 0.000075 + weatherWind;
   vec4 weather = texture(weatherDensity, p);
   float field = weather.r + 0.095 * (weather.g - 0.5);
-  float density = smoothstep(0.55, 0.68, field);
-  float alpha = smoothstep(0.0, 0.58, density) * smoothstep(0.018, 0.13, ray.y) * weatherFair;
+  float density = smoothstep(0.565, 0.76, field);
+  float alpha = (1.0 - exp(-3.4 * density)) * smoothstep(0.018, 0.13, ray.y) * weatherFair;
   float towardSun = dot(weather.ba * 2.0 - 1.0, weatherSun.xz);
-  float relief = clamp(0.62 + 3.25 * towardSun + (weather.g - 0.5) * 0.26 - density * 0.38, 0.14, 1.0);
+  float relief = clamp(0.54 + 3.8 * towardSun + (weather.g - 0.5) * 0.31 - density * 0.44, 0.10, 1.0);
   float daylight = smoothstep(-0.09, 0.27, weatherSun.y);
-  vec3 indirect = mix(vec3(0.032, 0.044, 0.073), vec3(0.21, 0.25, 0.32), daylight);
-  vec3 cloud = indirect * (0.69 + 0.38 * relief) + weatherDirect * (0.15 + 0.44 * relief) * (0.54 + 0.46 * daylight);
+  vec3 indirect = mix(vec3(0.032, 0.044, 0.073), vec3(0.17, 0.215, 0.29), daylight);
+  vec3 cloud = indirect * (0.61 + 0.47 * relief) + weatherDirect * (0.08 + 0.35 * relief) * (0.54 + 0.46 * daylight);
   return mix(sky, cloud, alpha * (0.55 + 0.41 * smoothstep(0.05, 0.65, ray.y)));
 }
 

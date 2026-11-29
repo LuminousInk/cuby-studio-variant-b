@@ -62,7 +62,7 @@ export interface BuiltHome {
   rooms: RoomInfo[]
   bounds: THREE.Box3
   footprint: V2[][]
-  foundationContacts: { a: V2; b: V2 }[]
+  foundationContacts: { a: V2; b: V2; platform?: boolean }[]
   /** sconce light positions (world) for night lighting */
   sconces: { pos: THREE.Vector3; dir: THREE.Vector3 }[]
   glazedOpenings: { pos: THREE.Vector3; dir: THREE.Vector3; width: number }[]
@@ -260,6 +260,12 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   for (const p of spec.platforms ?? []) {
     const batch = batches.get(p.level ?? spec.levels[0].id) ?? batches.get(spec.levels[0].id)!
     buildPlatform(batch.base, p, groundAt)
+    for (const [i, a] of p.poly.entries()) {
+      const b = p.poly[(i + 1) % p.poly.length]
+      const y = groundAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+      const bottom = p.thickness === undefined ? -0.4 : p.top - p.thickness
+      if (y >= bottom - 0.14 && y < p.top + 0.1) foundationContacts.push({ a, b, platform: true })
+    }
     for (const ei of p.railings ?? []) {
       const a = p.poly[ei % p.poly.length], b = p.poly[(ei + 1) % p.poly.length]
       colliders.push({ a, b, r: 0.05, y0: p.top, y1: p.top + 1 })

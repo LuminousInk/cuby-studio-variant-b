@@ -454,14 +454,19 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
   // The seam width is anti-aliased in path metres and fades before it can shimmer at distance.
   if (p.kind === 'drive' || p.kind === 'concrete') {
     mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uPathHalfWidth = { value: half }
       sh.vertexShader = 'attribute vec2 jointUV;\nvarying vec2 vJoint;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vJoint = jointUV;')
-      sh.fragmentShader = 'varying vec2 vJoint;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform float uPathHalfWidth;\nvarying vec2 vJoint;\n' + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec2 d = abs(fract(vJoint / vec2(3.1, 3.8) + 0.5) - 0.5) * vec2(3.1, 3.8);
           vec2 aa = max(fwidth(vJoint), vec2(0.002));
           vec2 joint = (1.0 - smoothstep(vec2(0.006), vec2(0.016) + aa, d)) * clamp(0.018 / aa, 0.0, 1.0);
-          diffuseColor.rgb *= 1.0 - 0.46 * max(joint.x, joint.y);`)
+          float curbDistance = uPathHalfWidth - abs(vJoint.x);
+          float curbWear = (1.0 - smoothstep(0.034, 0.16, curbDistance))
+            * clamp(0.16 / aa.x, 0.0, 1.0)
+            * (0.64 + 0.36 * sin(vJoint.y * 2.38) * sin(vJoint.y * 4.91));
+          diffuseColor.rgb *= (1.0 - 0.46 * max(joint.x, joint.y)) * mix(vec3(1.0), vec3(0.85, 0.79, 0.71), curbWear);`)
     }
     mat.customProgramCacheKey = () => 'paved-path-joints'
   }

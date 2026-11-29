@@ -425,11 +425,12 @@ function weathered(m: THREE.MeshStandardMaterial, surface: 'wall' | 'roof' | 'ba
       ${wall ? `
         float baseContact = 1.0 - smoothstep(0.0, 0.34 + 0.12 * mottling, vWallEdge.x);
         float eaveContact = 1.0 - smoothstep(0.0, 0.21 + 0.06 * macro, vWallEdge.y);
-        float contactAO = 1.0 - (0.18 + macro * 0.055) * baseContact - 0.12 * eaveContact;
+        float eaveSeam = 1.0 - smoothstep(0.0, 0.075, vWallEdge.y);
+        float contactAO = 1.0 - (0.23 + macro * 0.055) * baseContact - 0.12 * eaveContact - 0.105 * eaveSeam;
         diffuseColor.rgb *= contactAO;
       ` : ''}`,
     ).replace('#include <roughnessmap_fragment>', wall ? '#include <roughnessmap_fragment>'
-      : '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.065 * macro + 0.026 * mottling, 0.10, 1.0);'
+      : '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + 0.09 * macro + 0.038 * mottling, 0.10, 1.0);'
         + (membrane ? '\nroughnessFactor = min(1.0, roughnessFactor + 0.11 * runoff);' : ''))
   }
   m.customProgramCacheKey = () => `exterior-${surface}`
@@ -675,7 +676,7 @@ export class MaterialLibrary {
     m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
     m.soffitWhite = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
     m.trim = solid('#141516', 0.5, 0.4)
-    m.frame = new THREE.MeshPhysicalMaterial({ color: '#121314', roughness: 0.36, metalness: 0.38, clearcoat: 0.24, clearcoatRoughness: 0.28 })
+    m.frame = new THREE.MeshPhysicalMaterial({ color: '#17191a', roughness: 0.29, metalness: 0.51, clearcoat: 0.32, clearcoatRoughness: 0.23 })
     const glass = new THREE.MeshPhysicalMaterial({
       color: '#f1f6f5', roughness: 0.044, metalness: 0, transmission: 0.96, thickness: 0.012, ior: 1.5,
       envMapIntensity: 1.65, side: THREE.DoubleSide, specularIntensity: 1, attenuationColor: new THREE.Color('#e4eeeb'), attenuationDistance: 0.45,
@@ -691,21 +692,6 @@ export class MaterialLibrary {
       glass.depthWrite = false
       glass.forceSinglePass = true
       glass.premultipliedAlpha = true
-      glass.onBeforeCompile = (shader) => {
-        shader.uniforms.uWindowRoomSide = this.windowRoomSide
-        shader.fragmentShader = 'uniform bool uWindowRoomSide;\n' + shader.fragmentShader
-          .replace('#include <opaque_fragment>', `
-            float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
-            // The BRDF already applies Fresnel to the reflection. Premultiplied blending
-            // attenuates the opaque backdrop by the complementary transmission.
-            bool siteSide = gl_FrontFacing && !uWindowRoomSide;
-            // The second pane contributes a weaker copy of the site-side reflection.
-            outgoingLight = reflectedLight.indirectSpecular * (siteSide ? 1.65 : 1.0);
-            diffuseColor.a = siteSide ? 0.075 + 0.92 * grazing : 0.025 + 0.45 * grazing;
-            #include <opaque_fragment>`)
-          .replace('#include <premultiplied_alpha_fragment>', '')
-      }
-      glass.customProgramCacheKey = () => 'thin-window'
     }
     m.glass = glass
     m.door = solid('#1a1b1c', 0.45, 0.2)
