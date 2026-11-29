@@ -25,6 +25,7 @@ import { framed } from './save'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
+import { Landing, hasLandingRenders } from './Landing'
 import { LoadingScene } from './LoadingScene'
 import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
 import { hasPhotoTour, viewFromPose } from './presentationData'
@@ -34,6 +35,7 @@ import './styles.css'
 
 const isTouch = matchMedia('(pointer: coarse)').matches
 const hideUi = new URLSearchParams(location.search).get('ui') === '0'
+const featuredHomes = HOMES.filter(({ id }) => hasLandingRenders(id))
 const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
 const feet = (value: string) => value.replace(/'(?=\d)/g, '′ ').replace(/'/g, '′').replace(/"/g, '″')
 
@@ -92,7 +94,12 @@ export function App() {
   const [wallSwatch, setWallSwatch] = useState(1)
   const [eyedropper, setEyedropper] = useState(false)
   const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
-  const [panel, setPanel] = useState<Panel>(() => (location.hash || new URLSearchParams(location.search).get('view') ? null : 'intro'))
+  const [panel, setPanel] = useState<Panel>(null)
+  const [landingHomeId, setLandingHomeId] = useState(() =>
+    !hideUi && !location.hash && !new URLSearchParams(location.search).get('view') && hasLandingRenders(state.homeId)
+      ? state.homeId : null,
+  )
+  const [landingEntering, setLandingEntering] = useState(false)
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
   const [plan, setPlan] = useState<{ levels: LevelSpec[]; levelId: string }>({ levels: [], levelId: '' })
@@ -115,12 +122,15 @@ export function App() {
   const index = homes.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
   const skyEnabled = ready && !!engineRef.current?.post.weather
-  const collectionOpen = !hideUi && (panel === 'homes' || panel === 'intro')
+  const collectionOpen = !hideUi && panel === 'homes'
   const presentationOpen = !hideUi && (panel === 'gallery' || panel === 'photo-tour')
-  const sceneCovered = collectionOpen || presentationOpen
+  const landingOpen = landingHomeId !== null
+  const sceneCovered = landingOpen || collectionOpen || presentationOpen
   const showingPoster = !sceneCovered && (!ready || handoffHome === home.id)
-  const paintActive = painting && !hideUi && !showingPoster && !panel && !timeOpen && !touring && mode !== 'plan'
-  const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !showingPoster && !panel && !timeOpen && !touring && !paintActive)
+  const viewerCovered = sceneCovered || showingPoster
+  const pauseRender = ready && (collectionOpen || presentationOpen || (landingOpen && !landingEntering))
+  const paintActive = painting && !hideUi && !viewerCovered && !panel && !timeOpen && !touring && mode !== 'plan'
+  const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !viewerCovered && !panel && !timeOpen && !touring && !paintActive)
   const selectedMode = requestedMode ?? mode
   const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
   const toolsOpen = panel === 'tools'
@@ -151,13 +161,13 @@ export function App() {
     strip.querySelector('.chip[aria-pressed="true"]')?.scrollIntoView({
       inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth',
     })
-  }, [home.id, selectedMode, state.viewId, showingPoster, reduced])
+  }, [home.id, selectedMode, state.viewId, viewerCovered, reduced])
 
   useLayoutEffect(() => {
-    canvasCovered.current = sceneCovered && ready
+    canvasCovered.current = pauseRender
     const engine = engineRef.current
-    if (engine) engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
-  }, [sceneCovered, ready])
+    if (engine) engine.renderPaused = pauseRender || engine.canvas.clientWidth === 0
+  }, [pauseRender])
 
   // ---- engine lifecycle
   useEffect(() => {
@@ -236,8 +246,9 @@ export function App() {
 
   // ---- keep the share code in the address bar
   useEffect(() => {
+    if (landingOpen) return
     history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
-  }, [shareCode])
+  }, [landingOpen, shareCode])
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
 
@@ -323,12 +334,12 @@ export function App() {
   }
 
   useLayoutEffect(() => {
-    if (panel || timeOpen || showingPoster || touring) return
+    if (panel || timeOpen || viewerCovered || touring) return
     const trigger = opener.current === moreButton.current && !moreButton.current?.offsetWidth
       ? desktopInfo.current : opener.current
     trigger?.focus({ preventScroll: true })
     opener.current = null
-  }, [panel, timeOpen, showingPoster, touring])
+  }, [panel, timeOpen, viewerCovered, touring])
 
   useLayoutEffect(() => {
     if (panel === 'info' && opener.current === moreButton.current) infoClose.current?.focus({ preventScroll: true })
@@ -340,7 +351,7 @@ export function App() {
     return () => clearTimeout(timer)
   }, [handoffHome])
 
-  const goHome = (id: string, fromCollection = false, viewId: string | null = null) => {
+  const goHome = useCallback((id: string, fromCollection = false, viewId: string | null = null) => {
     const h = homeById(id)
     if (fromCollection && !reduced) setHandoffHome(h.id)
     if (h.id !== home.id) {
@@ -357,6 +368,25 @@ export function App() {
         wallPaint: nextPaint, exterior: undefined, hour: hourForHome(h), viewId }))
     }
     closePanel()
+  }, [closePanel, home.id, reduced])
+
+  useEffect(() => {
+    if (!landingHomeId || landingHomeId === home.id) return
+    // Keep fast swipes responsive and build only the home the visitor settles on.
+    if (landingEntering) { goHome(landingHomeId); return }
+    const timer = setTimeout(() => goHome(landingHomeId), 650)
+    return () => clearTimeout(timer)
+  }, [goHome, home.id, landingEntering, landingHomeId])
+
+  useLayoutEffect(() => {
+    if (landingEntering && ready && home.id === landingHomeId) setLandingHomeId(null)
+  }, [home.id, landingEntering, landingHomeId, ready])
+
+  const stepLanding = (step: number) => {
+    setLandingHomeId((id) => {
+      const i = featuredHomes.findIndex((entry) => entry.id === id)
+      return featuredHomes[(i + step + featuredHomes.length) % featuredHomes.length].id
+    })
   }
 
   const explorePhoto = (homeId: string, view: ViewSpec, pose: PhotoPose) => {
@@ -579,7 +609,7 @@ export function App() {
           data-configuring={panel === 'design' ? '' : undefined}
           data-wall-paint={paintActive ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
-          <div className="viewer-ui" inert={sceneCovered || showingPoster || touring} onKeyDown={(event) => {
+          <div className="viewer-ui" inert={viewerCovered || touring} onKeyDown={(event) => {
             if (event.key === 'Escape' && (panel || timeOpen)) {
               event.preventDefault()
               closePanel()
@@ -734,8 +764,8 @@ export function App() {
                     }} />
                 )}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
-                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={(saved, isNew) => {
-                  if (!setOverride(saved)) return false
+                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={async (saved, isNew) => {
+                  if (!await setOverride(saved)) return false
                   if (isCustomHome(saved.id)) setCustomHomes(getCustomHomes())
                   if (isNew) { goHome(saved.id); flash('Saved to My homes') }
                   return true
@@ -811,11 +841,13 @@ export function App() {
           )}
 
           <AnimatePresence>
-            {collectionOpen && <Collection key="collection" homes={homes} current={home.id} intro={panel === 'intro'}
-              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready ? startTour : undefined}
+            {collectionOpen && <Collection key="collection" homes={homes} current={home.id}
+              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready && !brochureBusy ? startTour : undefined}
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
-            {brochureBusy && <div className="brochure-progress glass" role="status">{brochureStage}</div>}
+            {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
+            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering} progress={progress.label}
+              onStep={stepLanding} onExplore={() => { opener.current = brandRef.current; setLandingEntering(true) }} />}
           </AnimatePresence>
           {presentationOpen && <Suspense fallback={<div className="presentation-loading" role="status">Opening {panel === 'gallery' ? 'render gallery' : 'photo tour'}…</div>}>
             <Presentation initialTour={panel === 'photo-tour' ? home.id : undefined} onClose={closePresentation} onExplore={explorePhoto} />

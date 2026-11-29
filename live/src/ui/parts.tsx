@@ -59,8 +59,8 @@ export function SkyControl({ sky, onSky }: { sky: SkyMode; onSky: (sky: SkyMode)
   )
 }
 
-export function Collection({ homes, current, intro, onPick, onClose, onTour, onGallery }: {
-  homes: HomeSpec[]; current: string; intro: boolean; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
+export function Collection({ homes, current, onPick, onClose, onTour, onGallery }: {
+  homes: HomeSpec[]; current: string; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
   onGallery: (trigger: HTMLElement) => void
 }) {
   const [filter, setFilter] = useState('All')
@@ -101,10 +101,10 @@ export function Collection({ homes, current, intro, onPick, onClose, onTour, onG
         <div>
           <div className="col-brand"><CubyMark size={17} /> CUBY HOMES</div>
           <h2 id="collection-title" ref={title} tabIndex={-1}>
-            {intro ? 'Choose a home to explore' : showFilters ? 'Home collection' : collections[0]}
+            {showFilters ? 'Home collection' : collections[0]}
           </h2>
           <button className="tour-launch collection-gallery" aria-haspopup="dialog" onClick={(event) => onGallery(event.currentTarget)}>Render gallery</button>
-          {intro && onTour && <button className="tour-launch collection-tour" onClick={onTour}>
+          {onTour && <button className="tour-launch collection-tour" onClick={onTour}>
             <IconPlay size={16} /> Tour {homes.find((home) => home.id === current)?.name}
           </button>}
         </div>

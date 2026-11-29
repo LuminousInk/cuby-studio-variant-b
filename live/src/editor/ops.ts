@@ -1,4 +1,5 @@
 import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, RoofSpec, RoomSpec, V2, WallSpec } from '../model/spec'
+import { wallSplitTop } from '../builder/normalize'
 
 // Pure spec operations for the editor. Every op returns a NEW spec (deep copy) so undo is trivial.
 
@@ -57,8 +58,9 @@ export function splitWall(spec: HomeSpec, levelId: string, wallId: string, t: nu
     const id = existingCorner ?? uid('c')
     corner = id
     L.corners[id] ??= [a[0] + (b[0] - a[0]) * (cut / len), a[1] + (b[1] - a[1]) * (cut / len)]
-    const w1: WallSpec = { ...clone(w), id: uid('w'), b: id, openings: (w.openings ?? []).filter((o) => o.at < cut) }
-    const w2: WallSpec = { ...clone(w), id: uid('w'), a: id, openings: (w.openings ?? []).filter((o) => o.at >= cut).map((o) => ({ ...o, at: o.at - cut })) }
+    const top = wallSplitTop(w, cut / len)
+    const w1: WallSpec = { ...clone(w), ...top?.first, id: uid('w'), b: id, openings: (w.openings ?? []).filter((o) => o.at < cut) }
+    const w2: WallSpec = { ...clone(w), ...top?.second, id: uid('w'), a: id, openings: (w.openings ?? []).filter((o) => o.at >= cut).map((o) => ({ ...o, at: o.at - cut })) }
     L.walls.splice(i, 1, w1, w2)
     for (const r of L.rooms) {
       for (let k = 0; k < r.poly.length; k++) {

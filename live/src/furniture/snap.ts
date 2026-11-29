@@ -34,6 +34,7 @@ const rotOf = (dx: number, dz: number) => (Math.atan2(dx, dz) * 180) / Math.PI /
  * `back` is the item's local back extent (bounds.min.z, ≤ 0), `halfWidth` half its local x extent.
  */
 export function snapToWall(level: LevelSpec, it: FurnitureItem, back: number, halfWidth: number, orient = false): { x: number; z: number; rot: number } | null {
+  if (it.imported) return null
   const hung = WALL_HUNG.has(it.type)
   if (!hung && !BACK_TO_WALL.has(it.type) && it.p?.wallSnap !== true) return null
   const rot = it.rot ?? 0
@@ -105,7 +106,7 @@ export function snapAll(items: FurnitureItem[], levelOf: (it: FurnitureItem) => 
     moved.set(i, { dx: s.x - it.x, dz: s.z - it.z })
   })
   items.forEach((it, i) => {
-    if (!onTop(it)) return
+    if (it.imported || !onTop(it)) return
     const j = items.findIndex((q, k) => {
       if (k === i || !moved.has(k) || onTop(q) || (q.level ?? '') !== (it.level ?? '')) return false
       const b = boxOf(q)

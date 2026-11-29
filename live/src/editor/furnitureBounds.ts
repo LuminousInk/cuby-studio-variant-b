@@ -10,6 +10,11 @@ import { footprintOf } from './footprints'
 export function furnitureBounds(materials: FurnMats) {
   const items = new Map<string, { bounds: ItemBounds; surfaces: Set<string> }>()
   const measure = (it: FurnitureItem) => {
+    if (it.imported) {
+      const [w, h, d] = it.imported.size
+      const bounds: ItemBounds = { min: [-w / 2, 0, -d / 2], max: [w / 2, h, d / 2] }
+      return { bounds, surfaces: new Set<string>() }
+    }
     const p = Object.fromEntries(Object.entries(it.p ?? {}).filter(([name, value]) =>
       name !== 'wallSnap' && !(name.endsWith('Finish') && typeof value === 'string')))
     const key = JSON.stringify([it.type, p])

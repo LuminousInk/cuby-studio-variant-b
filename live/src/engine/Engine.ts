@@ -977,16 +977,26 @@ export class Engine {
   }
 
   private disposeBatches(root: THREE.Object3D): void {
+    const importedMaterials = new Set<THREE.Material>()
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
-      if (mesh.isMesh && mesh.userData.ownsBatchGeometry) {
-        mesh.geometry.dispose()
-        if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
+      if (mesh.isMesh) {
+        if (mesh.userData.ownsBatchGeometry) {
+          mesh.geometry.dispose()
+          if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
+        }
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          if (material.userData.ownsImportedTextures) importedMaterials.add(material)
+        }
       }
       if (!isInstanceBatch(o)) return
       if (!o.parent || !isInstanceBatch(o.parent)) o.dispose()
       o.geometry.dispose()
     })
+    for (const material of importedMaterials) {
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
+      material.dispose()
+    }
   }
 
   private clearLightmaps(cancelLoad = true): void {
