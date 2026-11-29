@@ -63,7 +63,7 @@ export const ITEM_FINISHES: Record<FinishKind, Record<string, { label: string; c
     linen: { label: 'Linen', color: INTERIOR_PALETTES['light-oak'].fabric },
     olive: { label: 'Olive', color: INTERIOR_PALETTES['light-oak'].fabricAccent },
     clay: { label: 'Clay', color: INTERIOR_PALETTES.walnut.fabricAccent },
-    slate: { label: 'Slate', color: INTERIOR_PALETTES.ash.fabricAccent },
+    slate: { label: 'Slate', color: '#58666c' },
   },
   wood: Object.fromEntries(Object.entries(INTERIOR_PALETTES).map(([key, palette]) =>
     [key, { label: key === 'light-oak' ? 'Light Oak' : key === 'walnut' ? 'Walnut' : key === 'ash' ? 'Ash' : palette.label, color: palette.cabinetTint }])),

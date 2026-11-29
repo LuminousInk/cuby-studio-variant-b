@@ -534,7 +534,7 @@ export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
   'ash': {
     label: 'Ash & Slate', floor: 'light_oak_floor', floorTint: '#bdb7ad', wall: '#e3e2de', ceiling: '#eeeeeb',
     cabinet: 'ash_veneer', cabinetTint: '#d9d6d0', counter: 'concrete', counterTint: '#6f7174', tile: 'concrete', tileTint: '#5f6164',
-    fabric: '#c9c7c2', fabricAccent: '#58666c', metal: '#2c2c2c', rug: '#9e9a93',
+    fabric: '#c9c7c2', fabricAccent: '#3f4a4f', metal: '#2c2c2c', rug: '#9e9a93',
   },
   'clay-oak': {
     label: 'Clay & Light Oak', floor: 'light_oak_floor', floorTint: '#f1deca', wall: '#e8d8c6', ceiling: '#f6eee5',
