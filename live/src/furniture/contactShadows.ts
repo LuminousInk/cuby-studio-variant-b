@@ -62,7 +62,7 @@ function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: nu
 }
 
 /** A single batch covers recessed bases, individual feet and the rug pile. */
-export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THREE.Mesh | null {
+export function furnitureContacts(items: FloorFurniture[], withAo: boolean, daylightStrength = 1): THREE.Mesh | null {
   const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = []
   const meshes = items.filter(({ rug }) => !rug)
   const rugs = items.filter(({ rug }) => rug)
@@ -158,7 +158,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
   geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1))
   geometry.setAttribute('capsule', new THREE.Float32BufferAttribute(capsules, 1))
   const material = new THREE.ShaderMaterial({
-    uniforms: { daylight: new THREE.Uniform(0) },
+    uniforms: { daylight: new THREE.Uniform(0), daylightStrength: new THREE.Uniform(daylightStrength) },
     vertexShader: `
       attribute float strength;
       attribute float capsule;
@@ -174,6 +174,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
     `,
     fragmentShader: `
       uniform float daylight;
+      uniform float daylightStrength;
       varying vec2 shadowUv;
       varying float shadowStrength;
       varying float shadowCapsule;
@@ -181,7 +182,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
         vec2 shape = abs(shadowUv);
         shape.x = max(0.0, shape.x - shadowCapsule) / (1.0 - shadowCapsule);
         float radius = length(shape);
-        float contact = shadowStrength * mix(1.0, 1.13, daylight);
+        float contact = min(0.9, shadowStrength * mix(1.0, 1.13 * daylightStrength, daylight));
         gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.2, 1.0, radius)));
       }
     `,

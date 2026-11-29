@@ -4,6 +4,7 @@ import {
   type Params,
   type Part,
   bool,
+  box,
   cushion,
   cyl,
   lathe,
@@ -56,11 +57,21 @@ export function makeDiningTable(p: Params, m: FurnMats): THREE.Group {
   const wood = str(p, 'wood', 'light') === 'dark' ? m.woodDark : m.wood
   const topT = 0.045
   const parts: Part[] = []
-  parts.push(rbox(len, topT, wid, 0.012, 0, h - topT / 2, 0, wood))
+  const top = p.top === 'stone' ? m.counter : wood
+  if (p.shape === 'round' || p.shape === 'oval') {
+    const r = len / 2
+    const disc = lathe([[0, 0], [r - 0.012, 0], [r, 0.012], [r, topT - 0.012], [r - 0.012, topT], [0, topT]],
+      0, h - topT, 0, top, 40)
+    disc.geo.scale(1, 1, wid / len)
+    parts.push(disc)
+  } else parts.push(rbox(len, topT, wid, 0.012, 0, h - topT / 2, 0, top))
   const legs = str(p, 'legs', 'four')
   if (legs === 'pedestal') {
-    parts.push(lathe([[0, 0], [0.235, 0], [0.24, 0.025], [0.18, 0.12], [0.132, h - topT], [0, h - topT + 0.006]],
-      0, 0, 0, wood, 40))
+    const stone = p.base === 'stone'
+    const profile: [number, number][] = stone
+      ? [[0, 0], [0.29, 0], [0.30, 0.02], [0.25, h - topT - 0.014], [0.24, h - topT], [0, h - topT]]
+      : [[0, 0], [0.235, 0], [0.24, 0.025], [0.18, 0.12], [0.132, h - topT], [0, h - topT + 0.006]]
+    parts.push(lathe(profile, 0, 0, 0, stone ? m.counter : wood, 40))
   } else if (legs === 'trestle') {
     const slabX = Math.max(0.32, len / 2 - 0.32)
     for (const sx of [-1, 1]) {
@@ -87,7 +98,10 @@ export function makeDiningTable(p: Params, m: FurnMats): THREE.Group {
  */
 export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
   const wood = str(p, 'wood', 'light') === 'dark' ? m.woodDark : m.wood
-  const seatMat = str(p, 'fabric', 'accent') === 'main' ? m.fabric : m.fabricAccent
+  const seatMat = p.seat === 'rush' ? (m.rattan ?? m.wood)
+    : p.seat === 'cord' ? m.rug
+      : str(p, 'fabric', 'accent') === 'main' ? m.fabric : m.fabricAccent
+  if (p.style === 'molded' || p.style === 'barrel') return makeShellChair(p, m, wood, seatMat)
   const parts: Part[] = []
   // seat platform (rear posts pass through its back edge) + upholstered pad, front edge at z = +0.17
   parts.push(rbox(0.42, 0.026, 0.44, 0.007, 0, 0.421, -0.01, wood))
@@ -107,6 +121,27 @@ export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
     if (style === 'ladder') {
       parts.push(...curvedRail(0.43, 0.52, -0.242, 0.02, 0.045, 0.015, wood))
     }
+  }
+  return mergeByMaterial(parts, 'diningChair')
+}
+
+function makeShellChair(p: Params, m: FurnMats, wood: THREE.Material, seatMat: THREE.Material): THREE.Group {
+  const barrel = p.style === 'barrel'
+  const shell = barrel ? seatMat : tinted(m.ceramic, str(p, 'shell', '#e9dfc7'))
+  const parts: Part[] = []
+  parts.push(cushion(0.42, barrel ? 0.075 : 0.043, 0.43, 0, 0.43, -0.035, shell, 0.3))
+  const back = new THREE.LatheGeometry([
+    new THREE.Vector2(0.235, 0), new THREE.Vector2(0.244, 0.035),
+    new THREE.Vector2(0.261, 0.28), new THREE.Vector2(0.257, 0.326),
+    new THREE.Vector2(0.228, 0.326), new THREE.Vector2(0.223, 0.28), new THREE.Vector2(0.203, 0),
+  ], 24, Math.PI * (barrel ? 0.49 : 0.62), Math.PI * (barrel ? 1.02 : 0.76))
+  back.translate(0, 0.425, -0.028)
+  parts.push({ geo: metreUV(back), mat: shell })
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    parts.push(cyl(new THREE.Vector3(x * 0.125, 0.42, z * 0.13 - 0.03),
+      new THREE.Vector3(x * 0.193, 0, z * 0.202 - 0.03), 0.022, 0.014, wood, 10))
+    if (!barrel) parts.push(cyl(new THREE.Vector3(x * 0.158, 0.18, z * 0.16 - 0.03),
+      new THREE.Vector3(-x * 0.128, 0.39, z * 0.13 - 0.03), 0.0038, 0.0038, m.blackMetal, 6))
   }
   return mergeByMaterial(parts, 'diningChair')
 }
@@ -159,7 +194,8 @@ export function pendantShadeDepth(p: Params): number {
   const style = str(p, 'style', 'dome')
   const radius = Math.max(0.12, num(p, 'dia', 0.4) / 2)
   if (style === 'globe') return 2 * radius
-  if (style === 'paper') return radius * 1.37
+  if (style === 'paper') return radius * 1.7
+  if (style === 'drum') return radius * 0.8
   if (style === 'woven') return radius * 1.14
   return radius * (style === 'cone' ? 0.95 : 0.62) + 0.012
 }
@@ -171,6 +207,14 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
   const parts: Part[] = []
   // brass canopy (top face 1 mm below the ceiling plane)
   parts.push(cyl(new THREE.Vector3(0, -0.001, 0), new THREE.Vector3(0, -0.02, 0), 0.05, 0.042, m.brass, 24))
+
+  if (style === 'drum') {
+    const h = pendantShadeDepth(p)
+    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY, 0), 0.004, 0.004, m.blackMetal, 8))
+    parts.push(lathe([[R, 0], [R, h], [R - 0.006, h], [R - 0.006, 0], [R, 0]], 0, topY - h, 0, m.lampShade, 32))
+    parts.push(lathe([[0, 0], [R - 0.009, 0]], 0, topY - h + 0.014, 0, m.lampShade, 32))
+    return mergeByMaterial(parts, 'pendant')
+  }
 
   if (style === 'globe') {
     parts.push(cyl(new THREE.Vector3(0, topY + 0.014, 0), new THREE.Vector3(0, topY - 0.035, 0), 0.026, 0.026, m.brass, 20))
@@ -184,16 +228,19 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
   if (style === 'paper' || style === 'woven') {
     const paper = style === 'paper'
     const height = pendantShadeDepth(p)
-    const steps = paper ? 36 : 16
+    const steps = paper ? 28 : 16
     const profile = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
       const u = i / steps
-      const radius = paper ? R * Math.sin(Math.PI * (0.14 + 0.72 * u)) * (i % 2 ? 0.97 : 1)
+      const radius = paper ? R * Math.sin(Math.PI * (0.14 + 0.72 * u)) * (i % 2 ? 0.93 : 1)
         : R * (0.36 + 0.64 * (1 - u ** 2))
       return [radius, height * u]
     })
-    if (paper) parts.push(lathe(profile, 0, topY - height, 0, m.lampShade, 36))
+    if (paper) {
+      parts.push(lathe(profile, 0, topY - height, 0, (m.paper ?? m.lampShade), 28))
+      parts.push(cyl(new THREE.Vector3(0, topY + 0.013, 0), new THREE.Vector3(0, topY - 0.011, 0), R * 0.25, R * 0.25, m.blackMetal, 14))
+    }
     else {
-      parts.push(lathe(profile, 0, topY - height, 0, m.wood, 36))
+      parts.push(lathe(profile, 0, topY - height, 0, (m.rattan ?? m.wood), 36))
       for (let i = 1; i < profile.length - 1; i += 2) {
         const [radius, y] = profile[i]
         parts.push(lathe([[radius, y - 0.003], [radius + 0.004, y], [radius, y + 0.003]], 0, topY - height, 0, m.woodDark, 28))
@@ -219,7 +266,9 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
       outer.push([R * Math.sqrt(Math.max(0, 1 - u * u)), H * u])
     }
   }
-  parts.push(lathe(outer, 0, topY - H, 0, m.brass, 48))
+  const shell = style === 'ceramic' ? tinted(m.ceramic, '#e8ddc9')
+    : p.finish === 'plaster' ? tinted(m.ceramic, '#e9dece') : m.brass
+  parts.push(lathe(outer, 0, topY - H, 0, shell, 48))
   // white inner liner, profile reversed so it faces down into the bowl (>= 2 mm off the brass)
   const liner: [number, number][] = []
   if (style === 'cone') {
@@ -251,23 +300,34 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
 export function makeBarStool(p: Params, m: FurnMats): THREE.Group {
   const seatH = num(p, 'seatH', 0.65)
   const R = Math.max(0.12, num(p, 'dia', 0.35)) / 2
-  const seatMat = str(p, 'seat', 'fabric') === 'leather' ? m.leather : m.fabric
+  const woven = p.style === 'rattan'
+  const timber = woven || p.frame === 'wood'
+  const frame = timber ? m.wood : m.blackMetal
+  const seatMat = woven ? (m.rattan ?? m.wood) : p.seat === 'leather' ? m.leather : timber ? m.wood : m.fabric
   const parts: Part[] = []
   // padded seat: flat bottom, rounded dome top
   parts.push(lathe([
     [0.008, 0], [R - 0.02, 0], [R, 0.012], [R - 0.004, 0.034], [R * 0.8, 0.05], [R * 0.45, 0.062], [0.0005, 0.062],
   ], 0, seatH - 0.062, 0, seatMat, 48))
   // metal pan the cushion sits in and the legs enter
-  parts.push(cyl(new THREE.Vector3(0, seatH - 0.075, 0), new THREE.Vector3(0, seatH - 0.058, 0), R - 0.01, R - 0.01, m.blackMetal, 28))
+  parts.push(cyl(new THREE.Vector3(0, seatH - 0.075, 0), new THREE.Vector3(0, seatH - 0.058, 0), R - 0.01, R - 0.01, frame, 28))
   // four splayed legs
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + i * (Math.PI / 2)
-    parts.push(cyl(new THREE.Vector3(Math.cos(a) * 0.1, seatH - 0.072, Math.sin(a) * 0.1), new THREE.Vector3(Math.cos(a) * 0.165, 0, Math.sin(a) * 0.165), 0.016, 0.0125, m.blackMetal, 12))
+    parts.push(cyl(new THREE.Vector3(Math.cos(a) * 0.1, seatH - 0.072, Math.sin(a) * 0.1), new THREE.Vector3(Math.cos(a) * 0.165, 0, Math.sin(a) * 0.165), 0.016, 0.0125, frame, 12))
   }
   // foot ring, centred on the leg axes at that height so the legs weld into it
   const ring = new THREE.TorusGeometry(0.148, 0.0085, 12, 56)
   ring.rotateX(Math.PI / 2)
   ring.translate(0, 0.15, 0)
-  parts.push({ geo: metreUV(ring), mat: m.blackMetal })
+  parts.push({ geo: metreUV(ring), mat: frame })
+  if (woven) {
+    const back = new THREE.LatheGeometry([
+      new THREE.Vector2(R - 0.011, 0), new THREE.Vector2(R + 0.015, 0.15),
+      new THREE.Vector2(R + 0.024, 0.15), new THREE.Vector2(R + 0.001, 0),
+    ], 20, Math.PI * 0.55, Math.PI * 0.9)
+    back.translate(0, seatH - 0.012, 0)
+    parts.push({ geo: metreUV(back), mat: (m.rattan ?? m.wood) }, box(R * 1.2, 0.022, R, 0, seatH + 0.008, 0, m.fabric))
+  }
   return mergeByMaterial(parts, 'barStool')
 }

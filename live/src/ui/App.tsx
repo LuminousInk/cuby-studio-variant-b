@@ -101,6 +101,7 @@ export function App() {
   const [wallView, setWallView] = useState<WallView>('up')
   const [buy, setBuy] = useState(false)
   const [stylePrompt, setStylePrompt] = useState<{ finishes: Finishes; upgrades: Upgrades } | null>(null)
+  const [loadingStyle, setLoadingStyle] = useState<string | null>(null)
   const wallPaint = useRef(state.wallPaint)
   const wallUndo = useRef<WallPaint[]>([])
   const [painting, setPainting] = useState(false)
@@ -487,10 +488,22 @@ export function App() {
     if (!history || !next) return
     syncEditorHistory(history)
     const engine = engineRef.current
-    const request = engine && hasLaInteriors(next) && next.finishes.interior !== engine.lib.finishes?.interior
-      ? engine.setFinishes({ ...state.finishes, interior: next.finishes.interior }, state.upgrades, false, next)
+    const styleChanged = engine && hasLaInteriors(next) && next.finishes.interior !== engine.lib.finishes?.interior
+    const request = styleChanged
+      ? loadInterior({ ...state.finishes, interior: next.finishes.interior }, state.upgrades, next)
       : engine?.rebuild(next)
     void request?.catch(() => flash('The furniture could not load'))
+  }
+
+  const loadInterior = async (finishes: Finishes, upgrades: Upgrades, next: HomeSpec) => {
+    const engine = engineRef.current
+    if (!engine) return
+    const id = finishes.interior
+    const living = next.views.find((view) => view.id === 'great')
+    if (engine.nav.mode !== 'walk' && living) flyToView(living)
+    setLoadingStyle(id)
+    try { await engine.setFinishes(finishes, upgrades, true, next) }
+    finally { setLoadingStyle((pending) => pending === id ? null : pending) }
   }
 
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades, keep?: boolean) => {
@@ -505,7 +518,7 @@ export function App() {
       const history = editHistory.current!
       history.push(next)
       syncEditorHistory(history)
-      void engine?.setFinishes(finishes, upgrades, false, next).catch(() => flash('The interior could not load'))
+      void loadInterior(finishes, upgrades, next).catch(() => flash('The interior could not load'))
     } else void engine?.setFinishes(finishes, upgrades).catch(() => flash('The interior could not load'))
     setState((s) => ({ ...s, finishes, upgrades }))
   }
@@ -645,9 +658,9 @@ export function App() {
     event.currentTarget.querySelectorAll('button')[next]?.focus()
   }
 
-  const startTour = () => {
+  const startTour = (interior = false) => {
     pendingHour.current = null
-    if (!engineRef.current?.startTour()) { flash('A tour is unavailable for this layout'); return }
+    if (!engineRef.current?.startTour(interior)) { flash('A tour is unavailable for this layout'); return }
     opener.current = tourLaunch.current
     setRequestedMode(null)
     closePanel()
@@ -882,7 +895,7 @@ export function App() {
                 <button className="design-btn" disabled={!ready || brochureBusy} aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
                   <IconDesign size={18} /><span>Design</span>
                 </button>
-                <button ref={tourLaunch} className="tour-launch" onClick={startTour} aria-label="Play guided tour"
+                <button ref={tourLaunch} className="tour-launch" onClick={() => startTour()} aria-label="Play guided tour"
                   disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}>
                   <IconPlay size={18} /><span>Tour</span>
                 </button>
@@ -903,13 +916,16 @@ export function App() {
                     roomName={room} onStartWallPainting={startWallPainting} canUndoWallPaint={wallUndo.current.length > 0}
                     onUndoWallPaint={undoWallPaint} onWallDefault={(key, finish) => updateWallPaint(paintRoom(wallPaint.current, key, finish))}
                     onChange={setConfiguration} onExterior={changeExterior}
+                    loadingStyle={loadingStyle} canUndoInterior={!!editHistory.current?.canUndo} canRedoInterior={!!editHistory.current?.canRedo}
+                    onUndoInterior={() => stepFurniture('undo')} onRedoInterior={() => stepFurniture('redo')} onStyleTour={() => startTour(true)}
                     canUndo={exteriorHistory.current.past.length > 0} canRedo={exteriorHistory.current.future.length > 0}
                     onUndo={() => stepExterior('undo')} onRedo={() => stepExterior('redo')}
                     onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
-                    onCompare={async () => {
+                    onCompare={async (style) => {
                       const engine = engineRef.current
                       if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')
-                      return engine.captureComparison(home.finishes)
+                      return style ? engine.captureComparison({ ...state.finishes, interior: style }, true)
+                        : engine.captureComparison(home.finishes)
                     }} />
                 )}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
@@ -1010,7 +1026,7 @@ export function App() {
 
           <AnimatePresence>
             {collectionOpen && <Collection key="collection" homes={homes} current={home.id}
-              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready && !brochureBusy ? startTour : undefined}
+              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready && !brochureBusy ? () => startTour() : undefined}
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}

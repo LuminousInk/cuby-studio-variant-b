@@ -32,6 +32,7 @@ const overlaps = (a: Footprint, b: Footprint) =>
 async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMats, load: LoadProp, coffeeStyle: number): Promise<void> {
   const { item, object, bounds, floor, level } = entry
   const p = item.p ?? {}
+  if (p.undressed) return
   const size = bounds.getSize(new THREE.Vector3())
   const occupied: Footprint[] = []
   const children: THREE.Object3D[] = []
@@ -173,9 +174,9 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
 }
 
 const throwMaterials = new WeakMap<THREE.Material, THREE.Material>()
-function dressSofa({ object, bounds }: StageEntry, m: FurnMats): void {
+function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
   // The imported upholstery already includes its own fitted cushions.
-  if (object.userData.asset) return
+  if (object.userData.asset && !item.p?.stageThrow) return
   const { min, max } = bounds, w = max.x - min.x, d = max.z - min.z
   // Fit a folded throw to the actual seat, then drape it over the rounded front edge.
   const centre = w * 0.17, width = Math.min(0.45, w * 0.23)

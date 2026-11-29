@@ -1,6 +1,6 @@
 {
  "sofa": [{"key": "sofa_linen", "studio": true}, {"key": "sofa_beige", "studio": true}],
- "armchair": [{"key": "SheenChair", "studio": true}],
+ "armchair": [{"key": "SheenChair", "studio": true}, {"key": "modern_arm_chair_01", "studio": true, "explicit": true}],
  "coffeeTable": [{"key": "coffee_table_round_01", "studio": true}],
  "diningChair": [{"key": "dining_chair_bentwood", "studio": true}],
  "diningTable": [{"key": "dining_table_trestle", "studio": true}],

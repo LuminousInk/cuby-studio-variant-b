@@ -82,5 +82,17 @@
     "author": "nickvarts",
     "license": "CC BY 4.0",
     "source": "https://sketchfab.com/3d-models/modern-lamp-3572234e084a455ba329944e5fb309ba"
+  },
+  "modern_arm_chair_01": {
+    "title": "Modern Arm Chair 01",
+    "author": "Vibrant Nordic",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/modern_arm_chair_01"
+  },
+  "lounge_chair": {
+    "title": "Mid Century Lounge Chair",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/mid_century_lounge_chair"
   }
 }

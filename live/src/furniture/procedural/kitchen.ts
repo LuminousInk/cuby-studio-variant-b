@@ -207,6 +207,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   parts.push(...sinkBowl(sink, counterY0, 0.195, m.stainless, m.chrome, m.blackMetal))
   parts.push(...faucet(sinkX, -sinkD / 2 - 0.055, counterTop, m, 0.27, 1))
 
+  const hoodMat = p.hood === 'plaster' ? tinted(m.ceramic, '#e3dbce') : m.cabinet
   const hoodX = baseLen < 1.65 ? compactHoodCenter(p, baseX0, baseX1, len)
     : clamp(rangeX, baseX0 + 0.45, baseX1 - 0.45)
   if (hasRange) {
@@ -247,8 +248,8 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
     const hoodW = 0.9
     const capDepth = Math.max(0.24, hoodD - 0.18)
     const capW = Math.min(0.46, hoodW - 0.1)
-    parts.push(rbox(hoodW, 0.05, hoodD, 0.0035, hoodX, 1.575, hz, m.cabinet))
-    parts.push(frustum(hoodW - 0.012, hoodD - 0.012, capW, capDepth, 1.594, 2.3, hoodX, hz, m.cabinet))
+    parts.push(rbox(hoodW, 0.05, hoodD, 0.0035, hoodX, 1.575, hz, hoodMat))
+    parts.push(frustum(hoodW - 0.012, hoodD - 0.012, capW, capDepth, 1.594, 2.3, hoodX, hz, hoodMat))
     parts.push(box(hoodW - 0.11, 0.007, hoodD - 0.085, hoodX, 1.547, hz, m.stainless))
     const filterW = (hoodW - 0.16) / 2
     for (const side of [-1, 1]) {
@@ -309,7 +310,7 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   if (hasFridge) parts.push(...fridgeParts(baseX1, len / 2, depth, m))
 
   const run = mergeByMaterial(parts, 'kitchen-run')
-  run.userData.chimney = chimney
+  run.userData.chimney = chimney && { ...chimney, material: hoodMat }
   return run
 }
 
@@ -393,7 +394,7 @@ export function makeIsland(p: Params, m: FurnMats): THREE.Group {
   const pitch = bodyW / nb
   for (let i = 0; i < nb; i++) {
     const x = bodyX0 + (i + 0.5) * pitch
-    parts.push(box(pitch * 0.65, counterY0 - toeH, 0.012, x, (counterY0 + toeH) / 2, zBody + 0.006, m.cabinet))
+    parts.push(box(pitch * 0.65, counterY0 - toeH, 0.012, x, (counterY0 + toeH) / 2, zBody + 0.006, p.woodBase ? m.wood : m.cabinet))
   }
 
   const sink = { x: 0, z: -0.085, width: Math.min(0.46, len * 0.22), depth: 0.34, radius: 0.042 }

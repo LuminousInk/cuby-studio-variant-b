@@ -28,10 +28,21 @@ const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps
 // Optional "during" runs a JS expression and "duringShot" captures the held drag before release.
 const actions = JSON.parse(opt('actions', '[]'));
 (async () => {
-  const { context, page, app, takeScreenshot, navigate, close, log, missing, downloads } =
+  const { context, page, app, takeScreenshot: screenshot, navigate, close, log, missing, downloads } =
     await openViewer({ dist: DIST, home, view, q, qs, width, height, phone, framed, network });
   const t0 = Date.now();
   await navigate();
+  async function takeScreenshot(frame, file) {
+    if (waitForSettled) await frame.evaluate(async () => {
+      const e = window.engine;
+      if (!e || e.nav.mode !== 'walk' || !e.probes?.currentPending) return;
+      const start = performance.now();
+      while (e.probes.currentPending && performance.now() - start < 3000) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    });
+    await screenshot(frame, file);
+  }
   // record loading stages as they appear
   const stages = [];
   let last = '', ready = false;

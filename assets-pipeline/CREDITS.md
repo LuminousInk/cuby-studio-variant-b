@@ -109,6 +109,8 @@ The Art Institute of Chicago supplies the images under CC0. Each API record has 
 
 | AIC ID | Work | Artist |
 |---|---|---|
+| [4374](https://www.artic.edu/artworks/4374) | Maisaka: The Ferry at Imagiri | Utagawa Hiroshige |
+| [10926](https://www.artic.edu/artworks/10926) | Mishima: Morning Mist | Utagawa Hiroshige |
 | [16568](https://www.artic.edu/artworks/16568) | Water Lilies | Claude Monet |
 | [64818](https://www.artic.edu/artworks/64818) | Stacks of Wheat (End of Summer) | Claude Monet |
 | [14620](https://www.artic.edu/artworks/14620) | Cliff Walk at Pourville | Claude Monet |

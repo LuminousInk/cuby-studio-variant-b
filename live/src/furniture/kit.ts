@@ -36,6 +36,8 @@ export interface FurnMats {
   mirror: THREE.Material
   ceramic: THREE.Material // pots, vases
   rug: THREE.Material
+  rattan?: THREE.Material
+  paper?: THREE.Material
   glow: THREE.Material // emissive warm light (bulbs, lamp diffusers)
   lampShade: THREE.Material // fabric shade (slightly emissive at night)
   leaf: THREE.Material // generic plant leaf
@@ -159,7 +161,7 @@ export function mergeByMaterial(parts: Part[], name = 'item'): THREE.Group {
   for (const p of parts) {
     let g = p.geo
     if (g.index) g = g.toNonIndexed()
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k)
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k)
     const l = byMat.get(p.mat) ?? []
     l.push(g)
     byMat.set(p.mat, l)

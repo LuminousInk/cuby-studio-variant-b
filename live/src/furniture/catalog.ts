@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { FloorFurniture } from './contactShadows'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import { INTERIOR_PALETTES, METAL_FINISHES, pbr } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
@@ -65,8 +66,11 @@ export const ITEM_FINISHES: Record<FinishKind, Record<string, { label: string; c
     clay: { label: 'Clay', color: INTERIOR_PALETTES.walnut.fabricAccent },
     slate: { label: 'Slate', color: '#58666c' },
   },
-  wood: Object.fromEntries(Object.entries(INTERIOR_PALETTES).map(([key, palette]) =>
-    [key, { label: key === 'light-oak' ? 'Light Oak' : key === 'walnut' ? 'Walnut' : key === 'ash' ? 'Ash' : palette.label, color: palette.cabinetTint }])),
+  wood: {
+    ...Object.fromEntries(Object.entries(INTERIOR_PALETTES).map(([key, palette]) =>
+      [key, { label: key === 'light-oak' ? 'Light Oak' : key === 'ash' ? 'Ash' : palette.label, color: palette.cabinetTint }])),
+    walnut: { label: 'Walnut', color: '#b68468' },
+  },
   metal: METAL_FINISHES,
 }
 const finishKeys = {
@@ -80,6 +84,7 @@ const finishKinds = Object.keys(finishKeys) as FinishKind[]
 const scannedFinishes: Record<string, Record<string, FinishKind>> = {
   sofa_linen: { '1003': 'fabric', '1004': 'fabric', '1005': 'fabric', '1006': 'fabric', '1002': 'fabric' },
   sofa_beige: { Material_2145965798: 'fabric', Clean_Chrome_Matte: 'metal' },
+  modern_arm_chair_01: { modern_arm_chair_01_pillow: 'fabric', modern_arm_chair_01_legs: 'wood' },
   SheenChair: { 'wood Brown': 'wood', 'fabric Mystere Mango Velvet': 'fabric', metal: 'metal' },
   coffee_table_round_01: { coffee_table_round_01: 'wood' },
   dining_chair_bentwood: { wood: 'wood' },
@@ -93,6 +98,23 @@ const scannedFinishes: Record<string, Record<string, FinishKind>> = {
   floor_lamp_tripod: { Lamp_Shade_Outside: 'fabric', Black_Metal: 'metal' },
   table_lamp_ceramic: { 'fabric.002': 'fabric', 'metal.002': 'metal' },
   f_outdoorChair: { outdoor_table_chair_set_01_chair: 'metal' },
+}
+
+// These authored scans use the palette's shared materials on mobile. Their geometry is
+// retained while the wood, upholstery and hardware can batch with the rest of the room.
+const mobileScanMaterials: Partial<Record<string, Record<string, keyof FurnMats>>> = {
+  sofa_linen: { '1001': 'stainless', '1002': 'fabric', '1003': 'fabric', '1004': 'fabric', '1005': 'fabric', '1006': 'fabric' },
+  modern_arm_chair_01: { modern_arm_chair_01_legs: 'wood' },
+  dining_table_trestle: {
+    'Oak_-_Hazel_-_Top_3K': 'wood', 'Oak_-_Hazel_-_End_grain_2K': 'wood',
+    'Metal_-_Midnight_black': 'blackMetal', 'Metal_-_Sunset_gold': 'brass',
+  },
+  floor_lamp_tripod: {
+    Lamp_Shade_Inside: 'lampShade', Lamp_Shade_Outside: 'lampShade',
+    White_Metal: 'blackMetal', Plastic: 'blackMetal', Light_grey_Plastic: 'blackMetal',
+    material: 'blackMetal', Black_Metal: 'blackMetal', Lightbulb: 'glow',
+  },
+  table_lamp_ceramic: { light: 'glow', 'fabric.002': 'lampShade', 'Pourslin.002': 'ceramic', 'metal.002': 'brass' },
 }
 
 export function itemFinishKinds(it: FurnitureItem, proceduralNames: ReadonlySet<string>): FinishKind[] {
@@ -126,7 +148,10 @@ function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, sc
   }
   if (scanned) {
     // Keep the scan's normal and occlusion detail with the new surface colour.
-    mat.map = null
+    if (kind === 'wood' && source.map) {
+      const tints: Record<string, string> = { 'light-oak': '#fff3e4', walnut: '#957254', ash: '#b4b8b8' }
+      mat.color.set(tints[key] ?? option.color)
+    } else mat.map = null
     mat.aoMap ??= source.roughnessMap
   }
   if (kind === 'metal') {
@@ -226,8 +251,12 @@ export async function placeFurniture(
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
+    const compactProps = opts.tier === 'low' && hasLaInteriors(spec)
     let bedsideLamp: ReturnType<typeof makeObject> | undefined
-    await dressRooms(staged, m, kitchen, (prop) => !stream || stream.active() ? loadStagingModel(prop, opts.tier) : Promise.resolve(null),
+    await dressRooms(staged, m, kitchen, (prop) => {
+      if ((stream && !stream.active()) || (compactProps && SIMPLE_STAGING_PROPS.has(prop))) return Promise.resolve(null)
+      return loadStagingModel(prop, opts.tier)
+    },
       async () => {
         bedsideLamp ??= makeObject({ id: 'staging:bedside-lamp', type: 'tableLamp', x: 0, z: 0 }, m, opts.tier)
         return (await bedsideLamp)?.clone(true) ?? null
@@ -308,7 +337,9 @@ export async function placeFurniture(
     for (const [level, group] of movable) {
       const rooms = home.rooms.filter((r) => r.level === level)
       const batched = batchByCluster(group, (p) =>
-        rooms.some((r) => pointInPoly(p.x, p.z, r.poly)) ? `in:${level}` : outdoorCell(p), batchOptions)
+        rooms.some((r) => pointInPoly(p.x, p.z, r.poly)) ? `in:${level}` : outdoorCell(p), {
+          ...batchOptions, keepPartBounds: opts.tier === 'medium' && hasLaInteriors(spec),
+        })
       for (const mesh of [...batched.children]) {
         mesh.userData.planLevel = level
         root.add(mesh)
@@ -343,15 +374,17 @@ export async function placeFurniture(
 interface AssetModel {
   key: string
   studio?: boolean
+  explicit?: boolean
   front?: '+z' | '-z' | '+x' | '-x'
 }
 const ASSET_MODELS = (Object.values(import.meta.glob('./assetModels.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, AssetModel[]>
 const assetsOn = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural')
-function furnitureScan(it: FurnitureItem): AssetModel | undefined {
+export function furnitureScan(it: FurnitureItem): AssetModel | undefined {
   const options = ASSET_MODELS[it.type]
   if (!assetsOn || !options?.length) return
   const p = it.p ?? {}
   if (p.procedural) return
+  if (typeof p.model === 'string') return options.find((option) => option.key === p.model)
   switch (it.type) {
     case 'sofa':
       if (p.material === 'leather' || p.woodFinish || ['track', 'platform', 'midcentury', 'cloud'].includes(String(p.style))) return
@@ -374,11 +407,15 @@ function furnitureScan(it: FurnitureItem): AssetModel | undefined {
     case 'barStool':
       if (p.metalFinish || p.fabricFinish || p.seat === 'leather') return
       break
+    case 'bench':
+      if (p.utility) return
+      break
     case 'floorLamp':
       if (p.arc || p.boundShade) return
       break
   }
-  return options[hashId(it.id) % options.length]
+  const defaults = options.filter(({ explicit }) => !explicit)
+  return defaults[hashId(it.id) % defaults.length]
 }
 /** Freestanding decor keeps its proportions when resized. */
 const FIT_BY_HEIGHT = new Set(['plantPot', 'vase', 'tableLamp', 'floorLamp', 'books'])
@@ -402,6 +439,7 @@ function sofaFinish(source: THREE.MeshStandardMaterial, fabric: THREE.MeshStanda
 function hashId(id: string): number { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return Math.abs(h) }
 
 const compactStagePlants = new WeakMap<THREE.Group, THREE.Group>()
+const SIMPLE_STAGING_PROPS = new Set(['book', 'vase', 'bowl', 'board'])
 async function loadStagingModel(prop: Parameters<LoadProp>[0], tier?: Quality['tier']): ReturnType<LoadProp> {
   const type = `staging${prop[0].toUpperCase()}${prop.slice(1)}`
   const asset = assetsOn ? ASSET_MODELS[type]?.[0] : undefined
@@ -516,13 +554,28 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
       ['pCube42143475_', mats.wood], ['polySurface285047_', mats.linen],
     ] : []
     const upholstery = mats.fabric
+    const shared = (tier === 'low' || tier === 'medium') && p.model === pick.key ? mobileScanMaterials[pick.key] : undefined
     model.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
       const bedPart = oakBedParts.find(([prefix]) => node.name.startsWith(prefix))
       if (bedPart) { node.material = bedPart[1]; return }
       const finish = (material: THREE.Material) => {
+        const slot = shared?.[material.name]
+        if (slot && mats[slot]) {
+          node.userData.sharedFinish = !Array.isArray(node.material)
+          return mats[slot]
+        }
         const kind = surfaces?.[material.name]
-        if (kind === 'fabric' && it.type === 'sofa' && material instanceof THREE.MeshStandardMaterial
+        if (kind === 'fabric' && pick.key === 'modern_arm_chair_01' && p.fabricFinish) {
+          const finish = itemMaterial(material, kind, p.fabricFinish, true)
+          if (finish instanceof THREE.MeshStandardMaterial && finish !== material) {
+            finish.roughness = 0.87
+            finish.metalness = 0
+            finish.metalnessMap = null
+          }
+          return finish
+        }
+        if (kind === 'fabric' && (it.type === 'sofa' || pick.key === 'modern_arm_chair_01') && material instanceof THREE.MeshStandardMaterial
           && upholstery instanceof THREE.MeshStandardMaterial) return sofaFinish(material, upholstery)
         return kind ? itemMaterial(material, kind, p[`${kind}Finish`], true) : material
       }
@@ -575,7 +628,7 @@ function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, hom
   holder.position.set(it.x, y, it.z)
   holder.rotation.y = THREE.MathUtils.degToRad(it.rot ?? 0)
   holder.add(obj)
-  const chimney = obj.userData.chimney as { x: number; z: number; width: number; depth: number; bottom: number } | undefined
+  const chimney = obj.userData.chimney as { x: number; z: number; width: number; depth: number; bottom: number; material?: THREE.Material } | undefined
   if (chimney) {
     holder.updateMatrix()
     const { x, z, width, depth, bottom } = chimney
@@ -586,7 +639,7 @@ function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, hom
         top = Math.max(top, ceilingAt(spec, level, p.x, p.z) - y + 0.015)
       }
     }
-    if (top > bottom + 0.02) obj.add(mergeByMaterial([box(width, top - bottom, depth, x, (bottom + top) / 2, z, cabinet)], 'hood-duct'))
+    if (top > bottom + 0.02) obj.add(mergeByMaterial([box(width, top - bottom, depth, x, (bottom + top) / 2, z, chimney.material ?? cabinet)], 'hood-duct'))
   }
   obj.traverse((o) => {
     const mesh = o as THREE.Mesh

@@ -88,7 +88,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   const subjects: Record<string, Record<string, string>> = {
     'woodland-modern': { great: 'fire', kitchen: 'krun' },
     aspen: { kitchen: 'krun' },
-    'la-rebuild': { kitchen: 'kitchen-run', master: 'primary-bed', bedroom: 'guest-bed' },
+    'la-rebuild': { kitchen: 'kitchen-run', master: 'primary-bed', bedroom: 'guest-bed', bath: 'shower', vanity: 'vanity', closet: 'closet-storage' },
     'desert-694': { living: 'sofa', kitchen: 'krun', bedroom: 'bed' },
     'desert-1118': { great: 'living-sofa', kitchen: 'k-run' },
   }
@@ -128,7 +128,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
       camera.updateMatrixWorld(true)
       const screen = new THREE.Vector2()
       // The narrow closet and bath detail shots frame built-ins at closer range than the room views.
-      const nearDistance = spec.id === 'la-rebuild' && ['closet', 'bath'].includes(view.id) ? 0.55 : 1
+      const nearDistance = spec.id === 'la-rebuild' && ['closet', 'bath', 'vanity'].includes(view.id) ? 0.55 : 1
       let nearHits = 0
       const columns = 12, rows = 16
       const bottom = format === 'phone' ? -0.56 : -1

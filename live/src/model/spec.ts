@@ -341,6 +341,8 @@ export interface HomeSpec {
   finishOptions: (keyof Finishes)[]
   finishes: Finishes
   site: SiteSpec
+  /** Style family retained by custom homes copied from this plan. */
+  interiorStyles?: 'la-rebuild'
   /** Opening light preset independent of the site's sun orientation. */
   openingLight?: { sky: SiteSpec['sky']; sunElevation: number }
   interiorLighting?: {

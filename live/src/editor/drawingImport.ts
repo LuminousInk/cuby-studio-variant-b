@@ -1,5 +1,6 @@
 import { pointInPoly, signedArea } from '../builder/geo'
 import type { HomeSpec, LevelSpec, V2 } from '../model/spec'
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import { CUSTOM_HOME_PREFIX } from '../model/homes/overrides'
 import { clone, nearestCorner, uid } from './ops'
 import { distance, feetInches, lerp, project, roomGeometry } from './planGeometry'
@@ -180,7 +181,11 @@ export function newCollectionHome(source: HomeSpec, name: string, traced: boolea
   next.id = CUSTOM_HOME_PREFIX + crypto.randomUUID()
   next.name = name
   next.collection = 'My homes'
-  if (!traced) return next
+  if (!traced) {
+    if (hasLaInteriors(source)) next.interiorStyles = 'la-rebuild'
+    return next
+  }
+  delete next.interiorStyles
   const level = next.levels[0]
   const points = Object.values(level.corners)
   const minX = Math.min(...points.map(([x]) => x)), maxX = Math.max(...points.map(([x]) => x))

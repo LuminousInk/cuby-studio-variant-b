@@ -329,7 +329,7 @@ legend: a=pri-rug(rug), b=ens-shower(shower), c=b2-bed(bed), d=b2-ns1(nightstand
 - living-rug rug at (-4.87, 2.55) rot -90 p {"len":3,"wid":2.4} → footprint (-3.67, 1.05) (-3.67, 4.05) (-6.08, 4.05) (-6.08, 1.05), height 0.01
 - living-sofa sofa at (-3.68, 2.55) rot -90 p {"style":"track","len":2.6,"seats":2,"legs":true} → footprint (-3.19, 1.25) (-3.19, 3.85) (-4.18, 3.85) (-4.18, 1.25), height 0.84
 - living-table coffeeTable at (-5.03, 1.90) rot -90 p {"style":"plinth","shape":"oval","material":"stone","len":1.1} → footprint (-4.68, 1.35) (-4.68, 2.45) (-5.37, 2.45) (-5.37, 1.35), height 0.36
-- living-art art at (-4.62, 4.03) rot 180 y 1.55 p {"w":1.53,"h":0.85,"seed":11} → footprint (-4.04, 4.03) (-5.20, 4.03) (-5.20, 4.01) (-4.04, 4.01), height 0.85
+- living-art art at (-4.62, 4.03) rot 180 y 1.55 p {"w":1.53,"h":0.85,"seed":11} → footprint (-4.01, 4.03) (-5.23, 4.03) (-5.23, 4.01) (-4.01, 4.01), height 0.85
 - living-chair armchair at (-5.36, 3.40) rot 157 p {"style":"track","arm":"slope","depth":0.8,"fabricFinish":"clay"} → footprint (-5.13, 3.96) (-5.92, 3.62) (-5.59, 2.87) (-4.81, 3.20), height 0.84
 - living-lamp floorLamp at (-3.74, 0.86) rot 0 p {"boundShade":true} → footprint (-3.93, 0.67) (-3.55, 0.67) (-3.55, 1.05) (-3.93, 1.05), height 1.60
 - living-plant1 plantPot at (-4.48, 3.67) rot 180 p {"h":1.14} → footprint (-4.26, 3.91) (-4.64, 3.91) (-4.64, 3.47) (-4.26, 3.47), height 0.99

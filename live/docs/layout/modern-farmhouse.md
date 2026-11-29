@@ -481,7 +481,7 @@ legend: a=bed4-rug(rug), b=kitchen-fridge(fridge), c=bed4-bed(bed), d=garage-she
 - great-coffee coffeeTable at (1.21, -2.27) rot 90 p {"style":"plinth","shape":"round","len":0.95,"wid":0.95} → footprint (0.74, -1.80) (0.74, -2.74) (1.68, -2.74) (1.68, -1.80), height 0.36
 - great-chair model:lounge_chair at (0.60, -3.94) rot 18 → footprint (0.06, -4.24) (0.87, -4.50) (1.14, -3.64) (0.33, -3.38), height 0.88
 - great-rug rug at (1.45, -2.45) rot 0 p {"len":2.8,"wid":2.7} → footprint (0.05, -3.80) (2.85, -3.80) (2.85, -1.10) (0.05, -1.10), height 0.01
-- great-art art at (3.24, -2.86) rot -90 y 1.57 p {"w":1.62,"h":0.76,"seed":22} → footprint (3.24, -3.35) (3.24, -2.37) (3.21, -2.37) (3.21, -3.35), height 0.76
+- great-art art at (3.24, -2.86) rot -90 y 1.57 p {"w":1.62,"h":0.76,"seed":22} → footprint (3.24, -3.37) (3.24, -2.34) (3.21, -2.34) (3.21, -3.37), height 0.76
 - great-lamp floorLamp at (2.83, -4.65) rot 0 → footprint (2.64, -4.84) (3.02, -4.84) (3.02, -4.46) (2.64, -4.46), height 1.60
 - great-plant plantPot at (-2.82, -1.18) rot 0 p {"h":1.62} → footprint (-3.09, -1.48) (-2.61, -1.48) (-2.61, -0.96) (-3.09, -0.96), height 1.38
 - great-fireplace fireplace at (-3.10, -2.95) rot 90 p {"len":1.45,"h":2.15} → footprint (-3.28, -2.22) (-3.28, -3.68) (-2.70, -3.68) (-2.70, -2.22), height 2.15
@@ -511,7 +511,7 @@ legend: a=bed4-rug(rug), b=kitchen-fridge(fridge), c=bed4-bed(bed), d=garage-she
 - primary-lamp1 tableLamp at (-10.61, -6.92) rot 0 y 0.97 → footprint (-10.71, -7.02) (-10.51, -7.02) (-10.51, -6.82) (-10.71, -6.82), height 0.55
 - primary-lamp2 tableLamp at (-10.61, -9.60) rot 0 y 0.97 → footprint (-10.71, -9.70) (-10.51, -9.70) (-10.51, -9.50) (-10.71, -9.50), height 0.55
 - primary-rug rug at (-9.06, -8.23) rot 90 p {"len":2.95,"wid":2.65} → footprint (-10.39, -6.75) (-10.39, -9.71) (-7.73, -9.71) (-7.73, -6.75), height 0.01
-- primary-art art at (-7.31, -5.77) rot 180 y 1.84 p {"w":1.62,"h":0.68,"seed":7} → footprint (-6.78, -5.77) (-7.84, -5.77) (-7.84, -5.79) (-6.78, -5.79), height 0.68
+- primary-art art at (-7.31, -5.77) rot 180 y 1.84 p {"w":1.62,"h":0.68,"seed":7} → footprint (-6.87, -5.77) (-7.75, -5.77) (-7.75, -5.79) (-6.87, -5.79), height 0.68
 - primary-dresser dresser at (-7.91, -9.57) rot 0 p {"len":1.23} → footprint (-8.53, -9.81) (-7.29, -9.81) (-7.29, -9.33) (-8.53, -9.33), height 0.78
 - primary-plant plantPot at (-6.78, -6.08) rot 0 p {"h":1.4} → footprint (-7.02, -6.36) (-6.60, -6.36) (-6.60, -5.86) (-7.02, -5.86), height 1.20
 - bed2-bed bed at (-8.57, -2.12) rot -90 p {"size":"queen"} → footprint (-6.95, -3.00) (-6.95, -1.24) (-9.65, -1.24) (-9.65, -3.00), height 1.16

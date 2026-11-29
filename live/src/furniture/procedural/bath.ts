@@ -104,6 +104,19 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
     const z = cabBack + 0.031
     for (const side of [-1, 1]) {
       const x = side * sconceX
+      if (typeof p.sconce === 'string' && p.sconce !== 'tube') {
+        const shade = p.sconce === 'woven' ? (m.rattan ?? m.wood) : p.sconce === 'paper' ? (m.paper ?? m.lampShade) : m.lampShade
+        const mount = p.sconce === 'paper' ? m.blackMetal : m.brass
+        const y = 1.63
+        parts.push(box(0.052, 0.082, 0.025, x, y, z - 0.024, mount))
+        parts.push(cyl(new THREE.Vector3(x, y - 0.035, z), new THREE.Vector3(x, y - 0.035, z + 0.046), 0.009, 0.009, mount, 10))
+        const profile: [number, number][] = p.sconce === 'globe'
+          ? [[0, 0], [0.025, 0.006], [0.044, 0.021], [0.051, 0.05], [0.044, 0.079], [0.025, 0.094], [0, 0.1]]
+          : [[0.03, 0], [0.038, 0.006], [0.039, 0.143], [0.034, 0.15], [0.029, 0.15], [0.029, 0]]
+        parts.push(lathe(profile, x, y - 0.048, z + 0.048,
+          p.sconce === 'alabaster' ? tinted(m.lampShade, '#f0ddbe') : shade, 22))
+        continue
+      }
       parts.push(box(0.023, 0.24, 0.023, x, 1.62, cabBack + 0.014, m.brass))
       parts.push(cyl(new THREE.Vector3(x, 1.5, z), new THREE.Vector3(x, 1.74, z), 0.014, 0.014, m.glow, 12))
       for (const y of [1.5, 1.74]) {

@@ -1,10 +1,13 @@
 import { writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import laBake from '../../public/assets/lightmaps/la-rebuild/manifest.json'
+import { newCollectionHome } from '../editor/drawingImport'
 import { lightmapShellKey } from '../engine/lightmapFormat'
+import { furnitureScan } from '../furniture/catalog'
 import { relayoutRoom } from '../layout/relayout'
+import { packageGroups } from '../model/configuration'
 import { laRebuild } from '../model/homes/laRebuild'
-import { LA_REBUILD_STYLES, laInteriorInventory, laOutdoorFurniture, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorInventory, laOutdoorFurniture, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
 import type { FurnitureItem } from '../model/spec'
 import { fmt, lintContext } from './lintHarness'
 
@@ -41,6 +44,24 @@ it('switches complete layouts and preserves edits made on the active style', () 
   expect(next.find(({ id }) => id === 'sofa')).toEqual(edited.furniture?.find(({ id }) => id === 'sofa'))
   expect(next.some(({ id }) => id === 'living-plant')).toBe(false)
   expect(next.find(({ id }) => id === 'peninsula-pendant-1')?.p?.style).toBe('woven')
+})
+
+it('keeps the five interior styles when the plan is saved as a new home', () => {
+  const copy = newCollectionHome(laRebuild, 'Client copy', false)
+  expect(copy.id).not.toEqual(laRebuild.id)
+  expect(hasLaInteriors(copy)).toBe(true)
+  expect(packageGroups(copy, copy.finishes, {}).find(({ key }) => key === 'interior')?.options).toHaveLength(5)
+  expect(laSpecWithInterior(copy, 'japandi').furniture).toEqual(laStyledFurniture('japandi'))
+})
+
+it('selects the intended Variant A scans for the style-specific sofas and accent chairs', () => {
+  const scan = (style: string, item: string) => furnitureScan(laStyledFurniture(style).find(({ id }) => id === item)!)?.key
+  expect(scan('california-modern', 'sofa')).toBe('sofa_linen')
+  expect(scan('california-modern', 'lounge')).toBe('modern_arm_chair_01')
+  expect(scan('japandi', 'lounge')).toBe('modern_arm_chair_01')
+  expect(scan('coastal', 'sofa')).toBe('sofa_beige')
+  expect(scan('coastal', 'lounge')).toBeUndefined()
+  expect(scan('warm-minimal-organic', 'lounge')).toBeUndefined()
 })
 
 /** SOLVE_LA_INTERIORS=1 npx vitest run src/test/la-rebuild-styles.test.ts -t 'solve and bake' */
