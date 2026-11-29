@@ -40,3 +40,6 @@ varA-lighting
 landing
 sweethome3d
 gallery-tour
+lighting-parity
+sims-buildbuy
+exterior-realism
