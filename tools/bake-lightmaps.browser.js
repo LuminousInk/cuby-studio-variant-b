@@ -78,7 +78,9 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
       let proxy = proxies.get(original)
       if (!proxy) {
         const color = original.color?.clone() ?? new THREE.Color(0.5, 0.5, 0.5)
-        if (original.map) color.multiplyScalar(0.65)
+        // A texture typically modulates the finish, but opaque room finishes still
+        // return substantial diffuse light even when their maps aren't exported.
+        if (original.map) color.multiplyScalar(0.8)
         if (source === terrain.mesh) color.setRGB(0.15, 0.18, 0.11)
         color.setRGB(...color.toArray().map((channel) => THREE.MathUtils.clamp(channel, 0.025, 0.9)))
         proxy = new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide })

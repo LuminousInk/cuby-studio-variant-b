@@ -192,7 +192,7 @@ def setup(source, levels, threads):
     nt.links.new(env.outputs['Color'], bg.inputs['Color'])
 
     light = bpy.data.lights.new('Bounce sun', 'SUN')
-    light.angle = math.radians(0.53)
+    light.angle = math.radians(1.5)
     sun = bpy.data.objects.new('Bounce sun', light)
     sc.collection.objects.link(sun)
     sun.rotation_mode = 'QUATERNION'
@@ -238,11 +238,13 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination):
         t1 = monotonic()
         print(f'  Sky transport completed in {t1-t0:.1f}s')
         cover = sky[..., 3] > 0.5
-        total = sky[..., :3].copy()
+        # Calibrate the sun-free atmosphere and solar bounce independently.
+        # The raster sun already provides the direct term in the house.
+        total = sky[..., :3] * 3.0
         if energy > 0:
             sun.data.energy = energy
             bg.inputs['Strength'].default_value = 0
-            total += bake_pass(atlas, {'INDIRECT'})[..., :3]
+            total += 4.0 * bake_pass(atlas, {'INDIRECT'})[..., :3]
         t2 = monotonic()
         if cover.mean() < 0.08 or not np.isfinite(total).all() or total.max() <= 0:
             raise RuntimeError(f'Invalid Cycles bake for {destination.name}')
@@ -318,7 +320,10 @@ def main():
     parser.add_argument('destination', type=Path)
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--pack-only', action='store_true')
+    parser.add_argument('--samples', type=int, nargs=2, metavar=('GOLDEN', 'DAY'), default=(128, 64))
     args = parser.parse_args()
+    if min(args.samples) < 1:
+        parser.error('sample counts must be positive')
     cv2.setNumThreads(args.threads)
     manifest = json.loads((args.source / 'manifest.json').read_text())
     presets = json.loads((args.source / 'presets.json').read_text())
@@ -326,7 +331,7 @@ def main():
     paths = []
     if not args.pack_only:
         sc, targets, env, bg, sun = setup(args.source, levels, args.threads)
-    for name, samples in [('golden', 128), ('day', 64)]:
+    for name, samples in zip(('golden', 'day'), args.samples, strict=True):
         if not args.pack_only:
             energy = set_sky(args.source / f'{name}.sky.f32', presets[name], env, sun)
         for level in levels:

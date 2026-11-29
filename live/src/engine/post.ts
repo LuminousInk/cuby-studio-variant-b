@@ -298,9 +298,6 @@ export class Post {
   private readonly bloom: BloomEffect | null
   private readonly looks = LOOKS.map(createLookLut)
   private readonly grade: LUT3DEffect
-  private readonly toneMapping: ToneMappingEffect
-  private readonly exteriorTone: ToneMappingMode
-  private readonly interiorTone: ToneMappingMode
   private readonly interiorGrade = new THREE.Uniform(0)
   private shafts: GodraysPass | null = null
   private elevation = -90
@@ -348,9 +345,9 @@ export class Post {
       mipmapBlur: true, radius: 0.45, levels: q.tier === 'high' ? 6 : 4,
     })
     const tm = query.get('tm')
-    this.exteriorTone = tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX
-    this.interiorTone = tm ? this.exteriorTone : ToneMappingMode.NEUTRAL
-    this.toneMapping = new ToneMappingEffect({ mode: this.exteriorTone })
+    const toneMapping = new ToneMappingEffect({
+      mode: tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX,
+    })
     this.exteriorMeter = q.tier === 'high'
     this.exposure = new ExposureEffect(q.tier !== 'low' && !query.has('exp'))
     this.grade = new LUT3DEffect(this.looks[0])
@@ -370,12 +367,10 @@ export class Post {
         vec3 rgb = inputColor.rgb;
         const vec3 rec709 = vec3(0.2126, 0.7152, 0.0722);
         float luminance = dot(rgb, rec709);
-        vec3 graded = rgb * smoothstep(0.015, 0.037, luminance);
-        graded *= mix(1.025, 1.16, smoothstep(0.42, 0.86, luminance));
-        graded = mix(vec3(dot(graded, rec709)), graded, 1.09);
+        vec3 graded = rgb * (1.0 + 0.32 * (1.0 - smoothstep(0.02, 0.20, luminance)));
         outputColor = vec4(mix(rgb, clamp(graded, 0.0, 1.0), strength), inputColor.a);
       }`, { uniforms: new Map([['strength', this.interiorGrade]]) })
-    effects.push(this.exposure, this.toneMapping, roomGrade, this.nightVision, this.grade)
+    effects.push(this.exposure, toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
     if (this.aerial) effects.unshift(this.aerial)
@@ -428,7 +423,6 @@ export class Post {
 
   setLight(elevation: number, practicals: number): void {
     this.elevation = elevation
-    this.nightVision.strength.value = 0.6 * (1 - THREE.MathUtils.smoothstep(elevation, -11, -6))
     this.shaftStrength = -1
     if (this.bloom) {
       this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(1.45, 0.88, practicals)
@@ -441,17 +435,18 @@ export class Post {
   }
 
   private updateMeter(): void {
+    this.nightVision.strength.value = (this.indoors ? 0.10 : 0.6) * (1 - THREE.MathUtils.smoothstep(this.elevation, -11, -6))
     this.exposure.interior = this.indoors
-    this.interiorGrade.value = this.indoors ? THREE.MathUtils.smoothstep(this.elevation, 3, 26) : 0
+    this.interiorGrade.value = this.indoors ? THREE.MathUtils.smoothstep(this.elevation, 3, 22) : 0
     this.exposure.metering = this.indoors
-      ? THREE.MathUtils.smoothstep(this.elevation, 3, 26)
+      ? 0.7 * THREE.MathUtils.smoothstep(this.elevation, 3, 26)
       : this.exteriorMeter ? THREE.MathUtils.smoothstep(this.elevation, -8, 7) : 0
   }
 
   private updateAoIntensity(): void {
     if (this.ao) {
       this.ao.configuration.intensity = this.indoors
-        ? THREE.MathUtils.lerp(3.0, 2.7, THREE.MathUtils.smoothstep(this.elevation, 3, 26)) : 2.2
+        ? 1.8 : 2.2
     }
   }
 
@@ -490,7 +485,6 @@ export class Post {
   setInterior(active: boolean): void {
     if (active === this.indoors) return
     this.indoors = active
-    this.toneMapping.mode = active ? this.interiorTone : this.exteriorTone
     this.exteriorAo.value = Number(!active)
     this.updateMeter()
     this.updateAoIntensity()

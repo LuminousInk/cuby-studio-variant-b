@@ -189,14 +189,14 @@ export async function placeFurniture(
   const wet = lib.furn(false, true)
   const kitchen = opts.configurableKitchen ? lib.furn(true) : wet
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
-  const all = spec.furniture ?? []
-  const items = opts.bakeOnly ? all.filter((it) => BAKED_FIXTURES.has(it.type)) : all
+  const items = spec.furniture ?? []
   const movable = new Map(spec.levels.map(({ id }) => [id, new THREE.Group()]))
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
   const create = (it: FurnitureItem) => {
     const mats = it.type === 'kitchenRun' || it.type === 'fridge' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
-    return makeObject(resolvePendant(it, spec), mats, splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.tier)
+    const tier = splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.bakeOnly ? 'low' : opts.tier
+    return makeObject(resolvePendant(it, spec), mats, tier)
   }
   const stream = opts.stream
   const objects: ReturnType<typeof create>[] = []

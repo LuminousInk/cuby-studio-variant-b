@@ -16,6 +16,9 @@ export async function fetchLightmapManifest(spec: HomeSpec, signal: AbortSignal)
     if (!response.ok) return null
     const manifest: LightmapManifest = await response.json()
     if (manifest.version !== LIGHTMAP_VERSION || manifest.shell !== lightmapShellKey(spec)) return null
+    const { environmentBlend } = manifest
+    if (environmentBlend !== undefined
+      && (!Number.isFinite(environmentBlend) || environmentBlend < 0 || environmentBlend > 1)) return null
     return manifest
   } catch {
     return null
@@ -223,6 +226,7 @@ class LightmapData {
 const bakedLighting = THREE.ShaderChunk.lights_fragment_maps.replace(
   'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );',
   `vec4 lightMapTexel = vec4(0.0);
+    irradiance *= 1.0 - bakedReplacement;
     if (bakedWeight > 0.0) {
       if (goldenBlend == 0.0) lightMapTexel = texture2D(lightMap, vLightMapUv);
       else if (goldenBlend == 1.0) lightMapTexel = texture2D(goldenLightMap, vLightMapUv);
@@ -230,7 +234,18 @@ const bakedLighting = THREE.ShaderChunk.lights_fragment_maps.replace(
     }`,
 ).replace(
   'iblIrradiance += getIBLIrradiance( geometryNormal );',
-  'iblIrradiance += getIBLIrradiance( geometryNormal ) * (1.0 - bakedEnvironmentBlend * bakedWeight);',
+  'iblIrradiance += getIBLIrradiance( geometryNormal ) * (1.0 - bakedReplacement);',
+)
+
+// The window area lights approximate skylight for movable furniture and unbaked
+// homes. Keep their reflections on mapped surfaces, whose sky diffuse is in the atlas.
+const bakedDirectLighting = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'RectAreaLight rectAreaLight;',
+  'RectAreaLight rectAreaLight;\nvec3 diffuseBeforeWindows = reflectedLight.directDiffuse;',
+).replace(
+  '\n#endif\n\n#if defined( RE_IndirectDiffuse )',
+  '\nreflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, diffuseBeforeWindows, bakedReplacement);'
+    + '\n#endif\n\n#if defined( RE_IndirectDiffuse )',
 )
 
 export class ShellLightmaps {
@@ -241,7 +256,7 @@ export class ShellLightmaps {
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
   private readonly bindings = new Map<LightmapMesh, THREE.MeshStandardMaterial>()
 
-  constructor(private readonly textures: Map<string, LevelAtlases>, environmentBlend = 0.68) {
+  constructor(private readonly textures: Map<string, LevelAtlases>, environmentBlend = 1) {
     this.environmentBlend = new THREE.Uniform(environmentBlend)
   }
 
@@ -263,7 +278,9 @@ export class ShellLightmaps {
       shader.uniforms.goldenBlend = this.golden
       shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
       shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
-        + shader.fragmentShader.replace('#include <lights_fragment_maps>', bakedLighting)
+        + shader.fragmentShader
+          .replace('#include <lights_fragment_begin>', 'float bakedReplacement = bakedEnvironmentBlend * bakedWeight;\n' + bakedDirectLighting)
+          .replace('#include <lights_fragment_maps>', bakedLighting)
     }
     material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap'
     variants.set(level, material)
@@ -296,9 +313,10 @@ export class ShellLightmaps {
     const daylight = THREE.MathUtils.smoothstep(elevation, 1, 14)
     const morning = THREE.MathUtils.smoothstep(hour, 7, 11)
     this.weight.value = enabled ? daylight * morning * (1 - marine) : 0
-    // The bake uses grey-box albedos, glass apertures and authored fixtures. Keep a
-    // little room-probe fill for movable furniture and calibrate the bounce against it.
-    for (const material of this.materials) material.lightMapIntensity = 1.8 * this.weight.value
+    // The atlas is in scene-linear irradiance units. This gain matches the
+    // interior's exposure anchor to the live sun across both presets.
+    const intensity = 2 * this.environmentBlend.value * this.weight.value
+    for (const material of this.materials) material.lightMapIntensity = intensity
   }
 
   dispose(): void {

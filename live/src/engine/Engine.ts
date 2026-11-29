@@ -120,7 +120,7 @@ export class Engine {
   private bounceAtHour = 0
   private readonly moonDirection = new THREE.Vector3(0.4, 0.6, 0.7).normalize()
   private moonActive = false
-  private readonly floorBounce = new THREE.HemisphereLight('#423d35', '#fff1e2', 0)
+  private readonly floorBounce = new THREE.HemisphereLight('#ada8a1', '#fff1e2', 0)
   private readonly windowLights = new THREE.Group()
   private readonly windowLightTarget = new THREE.Vector3()
   private windowLightCount = 0
@@ -346,8 +346,7 @@ export class Engine {
     }
     const plan = this.nav.mode === 'plan'
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
-    const baked = this.lightmaps?.strength ?? 0
-    const floorBounce = 0.28 * this.skyBrightness * (1 - 0.30 * baked) + 0.12 * this.practicals
+    const floorBounce = 0.27 * this.skyBrightness + 0.31 * this.practicals
     this.floorBounce.intensity = this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
@@ -355,7 +354,7 @@ export class Engine {
     this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
     if (this.windowLights.visible) {
       for (let i = 0; i < this.windowLightCount; i++) {
-        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight * (1 - 0.18 * baked)
+        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight
       }
     }
     this.post.setInterior(interiorWalk)
@@ -1027,7 +1026,7 @@ export class Engine {
     this.sun.shadow.normalBias = room ? 0.008 : 0.025
     this.sun.shadow.bias = room ? -0.00015 : -0.0002
     // The low-tier map has larger texels, so keep its kernel narrow at wall caps and jambs.
-    this.sun.shadow.radius = this.quality.tier === 'low' ? 1.0 : room ? 1.35 : this.quality.tier === 'high' ? 3.2 : 2.7
+    this.sun.shadow.radius = room ? 1.8 : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
     if (room) {
       // Crop the receiver region in light space. Preserve the depth of the roof,
       // nearby walls and landscaping that can cast shadows into that region.
@@ -1062,7 +1061,7 @@ export class Engine {
   setIndoors(v: boolean): void { this.indoors = v }
 
   private viewExposure(interior: boolean): number {
-    const gain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.68, this.practicals)
+    const gain = THREE.MathUtils.lerp(this.probes?.active ? 1.23 : 1.39, 0.86, this.practicals)
     return this.baseExposure * (interior ? gain : 1)
   }
 
@@ -1174,7 +1173,7 @@ export class Engine {
     this.updateContactShadows()
     this.updateLightmaps()
     // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
-    this.nightFill.intensity = 0.028 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
+    this.nightFill.intensity = 0.045 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
     this.probes?.setDaylight(THREE.MathUtils.smoothstep(elevation, -4, 18))
     this.post.setLight(elevation, look.lights)
     this.setNightLights(look.lights)
@@ -1225,7 +1224,7 @@ export class Engine {
       this.spaWater.emissiveIntensity = 0
     }
     const authored = (spec.lights ?? []).filter((light) => light.interior)
-    const lamps = (spec.furniture ?? []).filter((item) => item.type === 'pendant' || item.type === 'floorLamp')
+    const lamps = (spec.furniture ?? []).filter((item) => ['pendant', 'floorLamp', 'tableLamp'].includes(item.type))
       .map((item) => resolvePendant(item, spec))
     const firstLevel = spec.levels[0].id
     const laRebuild = hasLaInteriors(spec)
@@ -1239,9 +1238,13 @@ export class Engine {
         : r.floorY + level.ceiling
       const fixtures = lamps.filter((item) => (item.level ?? firstLevel) === r.level && pointInPoly(item.x, item.z, r.poly))
         .sort((a, b) => Number(b.type === 'floorLamp') - Number(a.type === 'floorLamp'))
-      const positions = fixtures.map(({ x, z, type, p }) => new THREE.Vector3(x, type === 'floorLamp'
-        ? r.floorY + (typeof p?.h === 'number' ? p.h : 1.6) - 0.16
-        : Math.max(r.floorY + 1.5, ceiling(x, z) - (typeof p?.drop === 'number' ? p.drop : 0.9) - 0.15), z))
+      const positions = fixtures.map(({ x, y, z, type, p }) => {
+        const height = typeof p?.h === 'number' ? p.h : type === 'floorLamp' ? 1.6 : 0.5
+        const sourceY = type === 'pendant'
+          ? Math.max(r.floorY + 1.5, ceiling(x, z) - (typeof p?.drop === 'number' ? p.drop : 0.9) - 0.15)
+          : (typeof y === 'number' ? y : r.floorY) + height * 0.85
+        return new THREE.Vector3(x, sourceY, z)
+      })
       for (const { pos: [x, y, z] } of authored) {
         if (y <= r.floorY || !pointInPoly(x, z, r.poly) || y > ceiling(x, z) + 0.35) continue
         positions.push(new THREE.Vector3(x, Math.min(y, ceiling(x, z)) - 0.25, z))
@@ -1541,7 +1544,7 @@ export class Engine {
 
   setEditingPlan(active: boolean): void {
     this.nav.editingPlan = active
-    this.floorBounce.color.set(active ? '#d9e6f2' : (this.spec?.interiorLighting?.daylightTint ?? '#423d35'))
+    this.floorBounce.color.set(active ? '#d9e6f2' : (this.spec?.interiorLighting?.daylightTint ?? '#ada8a1'))
     this.floorBounce.groundColor.set(active ? '#e6d6c5' : '#fff1e2')
   }
 

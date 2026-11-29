@@ -95,7 +95,7 @@ function makeSky(sun: boolean): SkyMaterial {
     '  outputColor.a = 1.0;',
     `  if (airglow > 0.0) {
     float horizon = 1.0 - abs(dot(normalize(vCameraPosition), rayDirection));
-    outputColor.rgb += vec3(0.003, 0.005, 0.009) * airglow * (0.45 + 0.55 * horizon * horizon);
+    outputColor.rgb += vec3(0.007, 0.012, 0.023) * airglow * (0.45 + 0.55 * horizon * horizon);
   }
   outputColor.a = 1.0;`,
   )
