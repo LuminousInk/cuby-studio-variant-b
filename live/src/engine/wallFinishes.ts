@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { assetUrl } from './materials'
 import { DEFAULT_WALL_FINISH, resolveWallFinish, wallFinish, WALL_SURFACES } from '../model/wallFinish'
-import type { PaintableFace, WallPaint } from '../model/wallFinish'
+import type { PaintableFace, WallFinish, WallPaint } from '../model/wallFinish'
 import type { BuiltHome } from '../builder/buildHome'
 import type { ShellLightmaps } from './lightmaps'
 
@@ -9,6 +9,64 @@ type WallMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial | TH
 type MapSet = [THREE.CanvasTexture, THREE.CanvasTexture, THREE.CanvasTexture]
 const cell = 512
 const millworkHeight = 2.8
+
+function paintTilePattern(finish: WallFinish, textures: MapSet): void {
+  const [albedo, normal, arm] = textures.map((texture) => (texture.image as HTMLCanvasElement).getContext('2d')!)
+  const size = albedo.canvas.width
+  let state = 19
+  const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  const color = new THREE.Color(finish.color)
+  if (finish.tilePattern === 'terrazzo') {
+    const colors = ['#e6d9c6', '#ccafa1', '#5e544f', '#8d8173', '#d6c6ab']
+    for (let i = 0; i < 540; i++) {
+      const x = size * random(), y = size * random()
+      const r = size * (0.002 + 0.026 * random() ** 3)
+      albedo.fillStyle = colors[Math.floor(random() * colors.length)]
+      for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+        if (x + dx < -r || x + dx > size + r || y + dy < -r || y + dy > size + r) continue
+        albedo.beginPath()
+        for (let j = 0; j < 6; j++) {
+          const angle = j * Math.PI / 3, radius = r * (0.67 + 0.31 * Math.sin(i * 19 + j * 37) ** 2)
+          albedo.lineTo(x + dx + Math.cos(angle) * radius, y + dy + Math.sin(angle) * radius)
+        }
+        albedo.fill()
+      }
+    }
+    return
+  }
+  const subway = finish.tilePattern === 'subway'
+  const cols = subway ? 3 : 8, rows = subway ? 8 : finish.tilePattern === 'stack-bond' ? 4 : 8
+  const w = size / cols, h = size / rows, grout = size * 0.0024
+  albedo.fillStyle = '#aea495'
+  albedo.fillRect(0, 0, size, size)
+  arm.fillStyle = '#ffde00'
+  arm.fillRect(0, 0, size, size)
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const variation = (random() - 0.5) * (finish.tilePattern === 'zellige' ? 0.24 : 0.13)
+    const tone = color.clone().multiplyScalar(1 + variation)
+    const x0 = (i - (subway && j % 2 ? 0.5 : 0)) * w
+    const y = j * h + grout
+    for (const offset of [0, size]) {
+      if (offset && x0 >= 0) continue
+      const x = x0 + offset + grout
+      const grad = albedo.createLinearGradient(x, y, x + w * 0.45, y + h)
+      grad.addColorStop(0, tone.clone().multiplyScalar(1.075).getStyle())
+      grad.addColorStop(0.55, tone.getStyle())
+      grad.addColorStop(1, tone.clone().multiplyScalar(0.96).getStyle())
+      albedo.fillStyle = grad
+      albedo.fillRect(x, y, w - 2 * grout, h - 2 * grout)
+      arm.fillStyle = '#ff8200'
+      arm.fillRect(x, y, w - 2 * grout, h - 2 * grout)
+      for (const [left, top, width, height, shade] of [
+        [x, y, grout, h - 2 * grout, '#5478f5'], [x + w - 3 * grout, y, grout, h - 2 * grout, '#ad80f5'],
+        [x, y, w - 2 * grout, grout, '#80a9f5'], [x, y + h - 3 * grout, w - 2 * grout, grout, '#8056f5'],
+      ] as const) {
+        normal.fillStyle = shade
+        normal.fillRect(left, top, width, height)
+      }
+    }
+  }
+}
 
 export function pickedWall(home: BuiltHome, hit: THREE.Intersection): PaintableFace | undefined {
   const face = hit.face
@@ -44,7 +102,7 @@ export class WallFinishes {
   ready(): Promise<void> | null { return this.loading }
 
   private fill(surface: number, textures: MapSet): void {
-    if (!this.atlas) return
+    if (!this.atlas || !Number.isInteger(surface) || surface < 0) return
     const x = (surface % 2) * 3 * cell
     const y = Math.floor(surface / 2) * cell
     for (const [channel, texture] of textures.entries()) {
@@ -61,7 +119,7 @@ export class WallFinishes {
     const cached = this.materials.get(key)
     if (cached) return cached
     const surface = WALL_SURFACES.findIndex((value) => value === finish.surface)
-    const mapKey = `${surface}:${textureSize}:${millwork ? floorY : ''}`
+    const mapKey = `${finish.tilePattern ? finish.id : surface}:${textureSize}:${millwork ? floorY : ''}`
     let textures = this.maps.get(mapKey)
     if (!textures) {
       const fallback = [finish.surface === 'limewash' ? '#d0d0d0' : finish.color, '#8080ff', '#ffbc00']
@@ -83,7 +141,8 @@ export class WallFinishes {
         return texture
       }) as MapSet
       this.maps.set(mapKey, textures)
-      this.fill(surface, textures)
+      if (finish.tilePattern) paintTilePattern(finish, textures)
+      else this.fill(surface, textures)
     }
     const [map, normalMap, arm] = textures
     const metal = finish.surface === 'copper' || finish.surface === 'brass' || finish.surface === 'mirror'

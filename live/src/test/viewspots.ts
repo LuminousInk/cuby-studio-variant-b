@@ -5,7 +5,7 @@ import { buildHome } from '../builder/buildHome'
 import { pointInPoly } from '../builder/geo'
 import { MaterialLibrary } from '../engine/materials'
 import { baseHeight, placeFurniture } from '../furniture/catalog'
-import { clearWalkSpawn, fitWalkView } from '../nav/walkSpawn'
+import { clearWalkSpawn, fitWalkView, setWalkLensShift } from '../nav/walkSpawn'
 import type { TourObstacle } from '../nav/tourPath'
 import { makeGround } from './fixtures/ground'
 import type { HomeSpec } from '../model/spec'
@@ -119,13 +119,15 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
     for (const [format, aspect] of [['phone', 390 / 664], ['desktop', 1280 / 760]] as const) {
       const view = fitWalkView(authored, aspect)
       const [x, y, z] = view.pos
-      const floor = y - 1.62
+      const height = view.eyeHeight ?? 1.62
+      const floor = y - height
       const room = home.rooms.find((r) => Math.abs(r.floorY - floor) < 0.4 && pointInPoly(x, z, r.poly))
       const feet = room?.floorY ?? floor
-      const eye = clearWalkSpawn(new THREE.Vector3(x, feet + 1.62, z), feet, home, obstacles)
+      const eye = clearWalkSpawn(new THREE.Vector3(x, feet + height, z), feet, home, obstacles)
       const camera = new THREE.PerspectiveCamera(view.fov ?? 50, aspect, 0.05, 100)
       camera.position.copy(eye)
       camera.lookAt(new THREE.Vector3(...view.target))
+      setWalkLensShift(camera, view.lensShift)
       camera.updateMatrixWorld(true)
       const screen = new THREE.Vector2()
       // The narrow closet and bath detail shots frame built-ins at closer range than the room views.

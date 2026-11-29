@@ -8,7 +8,7 @@ import type { Quality } from '../engine/quality'
 import { finishSlices } from '../engine/sceneWork'
 import { pointInPoly } from '../builder/geo'
 import type { TourObstacle, TourPose } from './tourPath'
-import { clearWalkSpawn, fitWalkView } from './walkSpawn'
+import { clearWalkSpawn, fitWalkView, setWalkLensShift, walkViewFov } from './walkSpawn'
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree
@@ -37,6 +37,9 @@ interface WalkFlight {
   toPitch: number
   fromFov: number
   toFov: number
+  fromShift: number
+  toShift: number
+  eyeHeight: number
   authored: boolean
 }
 
@@ -58,6 +61,8 @@ export interface NavSnapshot {
   orbitEndTarget: THREE.Vector3
   orbitFov: number
   feet: THREE.Vector3
+  walkEyeHeight: number
+  lensShift: number
   yaw: number
   pitch: number
   vYaw: number
@@ -315,7 +320,7 @@ export class Navigator {
     this.spawnFurniture = furniture
     if (!clearCurrent || !this.home || this.tourActive || this.mode !== 'walk') return
     const eye = this.camera.position
-    const floor = this.floorAt(eye.x, eye.z, eye.y - EYE + 0.3)
+    const floor = this.floorAt(eye.x, eye.z, eye.y - this.walkEyeHeight + 0.3)
     if (floor === null) return
     const clear = clearWalkSpawn(eye, floor, this.home, furniture)
     if (clear === eye) return
@@ -345,7 +350,8 @@ export class Navigator {
       orbitTarget: this.controls.getTarget(this.vA, false).clone(),
       orbitEndPosition: this.controls.getPosition(this.vA).clone(),
       orbitEndTarget: this.controls.getTarget(this.vA).clone(),
-      feet: this.feet.clone(), yaw: this.yaw, pitch: this.pitch, vYaw: this.vYaw, vPitch: this.vPitch,
+      feet: this.feet.clone(), walkEyeHeight: this.walkEyeHeight, lensShift: this.lensShift,
+      yaw: this.yaw, pitch: this.pitch, vYaw: this.vYaw, vPitch: this.vPitch,
       walkTarget: this.walkTarget, walkFlight: this.walkFlight,
     }
   }
@@ -355,6 +361,7 @@ export class Navigator {
     this.walkFlight = s.walkFlight
     this.walkTarget = s.walkTarget
     this.feet.copy(s.feet)
+    this.walkEyeHeight = s.walkEyeHeight
     this.yaw = s.yaw; this.pitch = s.pitch
     this.vYaw = s.vYaw; this.vPitch = s.vPitch
     this.orbitFov = s.orbitFov
@@ -371,6 +378,7 @@ export class Navigator {
     this.camera.zoom = s.zoom
     this.camera.fov = s.fov
     this.camera.updateProjectionMatrix()
+    this.setLensShift(s.lensShift)
     this.setModeRaw(s.mode)
     if (s.mode === 'walk') this.updateRoom(false)
   }
@@ -393,6 +401,8 @@ export class Navigator {
     this.keys.clear()
     this.joy = { x: 0, y: 0 }
     this.markerMat.opacity = 0
+    this.walkEyeHeight = EYE
+    this.setLensShift(0)
     this.camera.zoom = 1
     this.camera.updateProjectionMatrix()
   }
@@ -426,6 +436,8 @@ export class Navigator {
       this.startWalkFlight(v, duration, immediate, authored)
       return
     }
+    this.walkEyeHeight = EYE
+    this.setLensShift(0)
 
     if (!immediate) {
       // Start from the rendered pose, including any lift applied by the terrain clamp.
@@ -455,16 +467,17 @@ export class Navigator {
   private startWalkFlight(view: ViewSpec, duration: number, immediate: boolean, authored: boolean): void {
     this.controls.enabled = false
     let toPos = new THREE.Vector3(...view.pos)
-    const floor = this.floorAt(toPos.x, toPos.z, toPos.y - EYE + 0.3)
+    const eyeHeight = view.eyeHeight ?? EYE
+    const floor = this.floorAt(toPos.x, toPos.z, toPos.y - eyeHeight + 0.3)
     if (floor !== null) {
-      toPos.y = floor + EYE
+      toPos.y = floor + eyeHeight
       if (this.home) {
         const clear = clearWalkSpawn(toPos, floor, this.home, this.spawnFurniture)
         if (clear !== toPos) {
           const clearFloor = this.floorAt(clear.x, clear.z, floor + 0.25)
           if (clearFloor !== null && Math.abs(floor - clearFloor) < 0.25) {
             toPos = clear
-            toPos.y = clearFloor + EYE
+            toPos.y = clearFloor + eyeHeight
           }
         }
       }
@@ -478,7 +491,7 @@ export class Navigator {
     this.camera.fov = fromFov
     this.camera.updateProjectionMatrix()
     if (immediate) {
-      this.enterWalk(toPos, toYaw, toPitch, toFov, authored)
+      this.enterWalk(toPos, toYaw, toPitch, toFov, eyeHeight, view.lensShift ?? 0, authored)
       return
     }
 
@@ -487,16 +500,36 @@ export class Navigator {
     const yawDelta = Math.atan2(Math.sin(toYaw - from.y), Math.cos(toYaw - from.y))
     this.walkFlight = {
       elapsed: 0, duration, fromPos: this.camera.position.clone(), toPos,
-      fromYaw: from.y, fromPitch: from.x, toYaw: from.y + yawDelta, toPitch, fromFov, toFov, authored,
+      fromYaw: from.y, fromPitch: from.x, toYaw: from.y + yawDelta, toPitch, fromFov, toFov,
+      fromShift: this.lensShift, toShift: view.lensShift ?? 0, eyeHeight, authored,
     }
   }
 
-  private enterWalk(eye: THREE.Vector3, yaw: number, pitch: number, fov: number, authored: boolean): void {
-    this.feet.copy(eye).y -= EYE
+  private walkEyeHeight = EYE
+  private lensShift = 0
+
+  private setLensShift(shift: number): void {
+    if (shift === this.lensShift) return
+    this.lensShift = shift
+    setWalkLensShift(this.camera, shift)
+  }
+
+  private leaveWalkStation(): void {
+    if (!this.lensShift && this.walkEyeHeight === EYE) return
+    this.setLensShift(0)
+    this.walkEyeHeight = EYE
+    this.setFov(walkViewFov(62, this.camera.aspect))
+    this.onViewChange?.(null)
+  }
+
+  private enterWalk(eye: THREE.Vector3, yaw: number, pitch: number, fov: number, height: number, shift: number, authored: boolean): void {
+    this.walkEyeHeight = height
+    this.feet.copy(eye).y -= height
     this.yaw = yaw
     this.pitch = pitch
     this.vYaw = this.vPitch = 0
     this.setFov(fov)
+    this.setLensShift(shift)
     this.syncWalkCamera()
     this.setModeRaw('walk')
     this.updateRoom(false)
@@ -581,9 +614,10 @@ export class Navigator {
       this.camera.position.lerpVectors(a.fromPos, a.toPos, k)
       this.camera.rotation.set(pitch, yaw, 0, 'YXZ')
       this.setFov(fov)
+      this.setLensShift(THREE.MathUtils.lerp(a.fromShift, a.toShift, k))
       if (t === 1) {
         this.walkFlight = null
-        this.enterWalk(a.toPos, a.toYaw, a.toPitch, a.toFov, a.authored)
+        this.enterWalk(a.toPos, a.toYaw, a.toPitch, a.toFov, a.eyeHeight, a.toShift, a.authored)
       }
     } else if (this.mode === 'walk') {
       this.updateWalk(dt)
@@ -647,6 +681,7 @@ export class Navigator {
     if (k.has('ArrowLeft')) this.yaw += dt * 1.6
     if (k.has('ArrowRight')) this.yaw -= dt * 1.6
     fx += this.joy.x; fz += this.joy.y
+    if (fx || fz || k.has('ArrowLeft') || k.has('ArrowRight')) this.leaveWalkStation()
     const run = k.has('ShiftLeft') || k.has('ShiftRight') ? 2.2 : 1
     const speed = 1.7 * run
     const fwd = this.vFwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
@@ -753,7 +788,7 @@ export class Navigator {
   }
 
   private syncWalkCamera(): void {
-    this.camera.position.set(this.feet.x, this.feet.y + EYE, this.feet.z)
+    this.camera.position.set(this.feet.x, this.feet.y + this.walkEyeHeight, this.feet.z)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
   }
 
@@ -812,6 +847,7 @@ export class Navigator {
     }
     // The floating stick claims movement while keeping this pointer's tap tracking.
     if (this.mode !== 'walk' || e.defaultPrevented) return
+    if (dragged || this.ptrs.size === 2) this.leaveWalkStation()
     if (this.ptrs.size === 1) {
       // drag to look: grab-the-world feel; vertical drag looks up/down
       const k = (this.camera.fov * Math.PI / 180) / (this.el.clientHeight || 800)

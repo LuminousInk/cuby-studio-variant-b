@@ -352,8 +352,12 @@ def fit_atlas_budget(paths, budget, preserve_density=False):
     raise RuntimeError(f'Lightmap atlases exceed transfer budget: {total} bytes (limit {budget})')
 
 
-def shell_charts(source, level, width, height):
-    """Rasterize the plaster wall and ceiling charts in the exported glTF UVs."""
+SHELL_RECEIVERS = ('/walls:wallInt', '/ceilings:ceiling')
+FIXTURE_RECEIVERS = ('|cabinet', '|counter', '|tile', '|wood', '|woodDark')
+
+
+def receiver_charts(source, level, width, height, suffixes):
+    """Rasterize selected receiver charts in the exported glTF UVs."""
     glb = (source / 'scene.glb').read_bytes()
     size = unpack_from('<I', glb, 12)[0]
     document = json.loads(glb[20:20 + size])
@@ -366,7 +370,7 @@ def shell_charts(source, level, width, height):
         offset = view.get('byteOffset', 0) + entry.get('byteOffset', 0)
         return np.frombuffer(payload, dtype, entry['count'] * columns, offset).reshape(-1, columns)
 
-    shell = [mesh for mesh in level['meshes'] if mesh['id'].endswith(('/walls:wallInt', '/ceilings:ceiling'))]
+    shell = [mesh for mesh in level['meshes'] if mesh['id'].endswith(suffixes)]
     shell_ids = {mesh['id'] for mesh in shell}
     shell_sizes = {(mesh['vertices'], mesh['indices']) for mesh in shell}
     coverage = np.zeros((height, width), np.uint8)
@@ -387,25 +391,26 @@ def shell_charts(source, level, width, height):
     return coverage
 
 
-def filter_shell(path, source, level):
-    """Reduce residual diffuse noise inside large plaster charts after OIDN."""
+def filter_receivers(path, source, level, suffixes, sigma, min_extent, min_area, max_extent=None):
+    """Clean up diffuse noise within each chart after OIDN."""
     with Image.open(path) as encoded:
         pixels = np.array(encoded.convert('RGB'))
     rgb = unpack_rgbe(pixels)
     height, width, _ = rgb.shape
-    shell = shell_charts(source, level, width, height)
+    shell = receiver_charts(source, level, width, height, suffixes)
     count, labels, bounds, _ = cv2.connectedComponentsWithStats(shell)
     updated = np.zeros_like(shell, dtype=bool)
     for index in range(1, count):
         x, y, w, h, area = bounds[index]
-        if min(w, h) < 12 or area < 200:
+        extent = min(w, h)
+        if extent < min_extent or area < min_area or (max_extent is not None and extent > max_extent):
             continue
         section = np.s_[y:y + h, x:x + w]
         mask = labels[section] == index
         image = rgb[section]
         weights = mask.astype(np.float32)
-        den = cv2.GaussianBlur(weights, (0, 0), 3.4, borderType=cv2.BORDER_CONSTANT)
-        num = cv2.GaussianBlur(image * weights[..., None], (0, 0), 3.4, borderType=cv2.BORDER_CONSTANT)
+        den = cv2.GaussianBlur(weights, (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
+        num = cv2.GaussianBlur(image * weights[..., None], (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
         image[mask] = 0.09 * image[mask] + 0.91 * num[mask] / np.maximum(den[mask, None], 1e-6)
         updated[section] |= mask
     if updated.any():
@@ -490,8 +495,24 @@ def main():
     if production:
         for path in rendered if previous.get('shellFiltered') else paths:
             level_id = path.name.rsplit('-', 1)[0]
-            filter_shell(path, args.source, next(level for level in levels if level['id'] == level_id))
+            filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
+                             SHELL_RECEIVERS, 3.4, 12, 200)
         manifest['shellFiltered'] = True
+        # Deep jambs and small return walls can span only a few atlas texels.
+        # Smooth their indirect transport without touching the sun shadow.
+        if manifest['style'] == 'california-modern':
+            for path in rendered if previous.get('revealFilterVersion') == 1 else paths:
+                level_id = path.name.rsplit('-', 1)[0]
+                filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
+                                 SHELL_RECEIVERS, 7.0, 2, 20, max_extent=11)
+            manifest['revealFilterVersion'] = 1
+        # High-frequency cabinet flutes produce narrow UV islands. Filter their
+        # indirect transport independently so direct sun and wood grain stay sharp.
+        for path in rendered if previous.get('fixtureFilterVersion') == 1 else paths:
+            level_id = path.name.rsplit('-', 1)[0]
+            filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
+                             FIXTURE_RECEIVERS, 5.0, 2, 28)
+        manifest['fixtureFilterVersion'] = 1
     overhead = sum((args.source / name).stat().st_size for name in ('manifest.json', 'uv.bin'))
     fit_atlas_budget(paths, args.budget - overhead, preserve_density=production)
     write_result_manifest(manifest, args.destination)

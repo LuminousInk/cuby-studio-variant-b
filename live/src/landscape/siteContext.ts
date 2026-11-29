@@ -5,7 +5,8 @@ import { STREET_END, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { assetTexture, setTextureDependencies } from '../engine/materials'
 import type { GroundFn } from './terrain'
 
-export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean, daylight: THREE.Uniform<number>, parcel: readonly V2[][]) {
+export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean,
+  daylight: THREE.Uniform<number>, parcel: readonly V2[][], windowDetail?: THREE.Uniform<number>) {
   const group = new THREE.Group()
   group.name = 'hillside neighbourhood'
   const rnd = mulberry(Math.round(coast.phase * 7413))
@@ -13,10 +14,11 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   const stucco = new THREE.MeshStandardMaterial({ roughness: 0.94 })
   const plaster = assetTexture('tex/stucco_exterior/color.webp')
   setTextureDependencies(stucco, [plaster])
-  stucco.customProgramCacheKey = () => roadMesh ? 'neighbour-stucco' : 'neighbour-stucco-and-parapet'
+  stucco.customProgramCacheKey = () => `neighbour-stucco|${roadMesh}|${!!windowDetail}`
   stucco.onBeforeCompile = (shader) => {
     shader.uniforms.uNeighbourDay = daylight
     shader.uniforms.uNeighbourPlaster = { value: plaster }
+    shader.uniforms.uNeighbourWindowDetail = windowDetail ?? { value: 0 }
     shader.vertexShader = `
       attribute vec3 facade;
       varying vec3 vWall, vWallNormal, vFacade;
@@ -30,6 +32,7 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
           : position.x * length(instanceMatrix[0].xyz), position.y * length(instanceMatrix[1].xyz));`)
     shader.fragmentShader = `
       uniform float uNeighbourDay;
+      uniform float uNeighbourWindowDetail;
       uniform sampler2D uNeighbourPlaster;
       varying vec3 vWall, vWallNormal, vFacade;
       varying vec2 vWallMeters;
@@ -66,7 +69,8 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
         diffuseColor.rgb = mix(diffuseColor.rgb, glass, window);
         ${roadMesh ? '' : `
         float parapet = max(step(0.5, vWallNormal.y), smoothstep(0.440, 0.485, vWall.y));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.36, 0.34), parapet);`}`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.36, 0.34),
+          parapet * (1.0 - uNeighbourWindowDetail));`}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.11, window);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -184,8 +188,16 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   street.name = 'neighbourhood street'
   group.add(walls)
   if (roadMesh) group.add(roofs, street)
+  else if (windowDetail) {
+    roofs.visible = false
+    group.add(roofs)
+  }
 
-  return { group, dispose: () => {
+  return { group, setWindowDetail: (active: boolean) => {
+    if (!windowDetail || roadMesh) return
+    roofs.visible = active
+    windowDetail.value = Number(active)
+  }, dispose: () => {
     walls.dispose()
     roofs.dispose()
     box.dispose()

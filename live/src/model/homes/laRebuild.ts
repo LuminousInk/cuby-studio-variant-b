@@ -1,10 +1,24 @@
-import type { HomeSpec } from '../spec'
+import type { HomeSpec, ViewSpec } from '../spec'
 import { LA_DEFAULT_STYLE, laStyledFurniture } from './laRebuildStyles'
 
 // Traced from CUBY – House for LA Rebuild Program, sheet 1.
 // +x east, +z toward the street. Exterior dimensions are to the outside faces.
 // Roof heights, sill heights and materials are visualization assumptions.
 const E = 0.45 // finished floor elevation
+
+type Station = [x: number, z: number, aimX: number, aimZ: number, fov: number, shift: number]
+
+function interiorView(id: string, name: string, desktop: Station, phone: Station, eyeHeight = 1.32): ViewSpec {
+  const pose = ([x, z, aimX, aimZ, , lensShift]: Station) => ({
+    pos: [x, E + eyeHeight, z] as ViewSpec['pos'],
+    target: [aimX, E + eyeHeight, aimZ] as ViewSpec['target'],
+    lensShift,
+  })
+  return {
+    id, name, mode: 'walk', ...pose(desktop), eyeHeight, fov: desktop[4],
+    portrait: { ...pose(phone), horizontalFov: phone[4] },
+  }
+}
 
 export const laRebuild: HomeSpec = {
   id: 'la-rebuild',
@@ -27,7 +41,7 @@ export const laRebuild: HomeSpec = {
   site: {
     climate: 'palisades',
     sky: 'golden',
-    sunAzimuth: 55,
+    sunAzimuth: 310,
     sunElevation: 16,
     ground: 'gravel',
     boundary: [[-4.1, 13.5], [19.95, 13.5], [19.95, -10.5], [-4.1, -10.5]],
@@ -179,19 +193,24 @@ export const laRebuild: HomeSpec = {
     { id: 'front', name: 'Front', mode: 'orbit', pos: [5, 4, 23], target: [8, 2, 1], fov: 47, fitHouseInPortrait: true },
     { id: 'deckview', name: 'Garden & Deck', mode: 'orbit', pos: [2, 4, -13], target: [9.4, 1.65, -4.6], fov: 51 },
     { id: 'aerial', name: 'Site & Roof', mode: 'orbit', pos: [22, 28, 25], target: [7.5, 0.25, 0], fov: 44 },
-    { id: 'great', name: 'Living Room', mode: 'walk', pos: [10.80, E + 1.46, -2.17], target: [8.92, E + 1.01, 0.83], fov: 63,
-      portrait: { pos: [10.88, E + 1.55, -2.26], target: [8.68, E + 1.18, 0.79], fov: 78 } },
-    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [7.55, E + 1.55, 2.45], target: [4.20, E + 1.15, 0.10], fov: 65 },
-    { id: 'galley', name: 'Galley', mode: 'walk', pos: [4.85, E + 1.55, -2.62], target: [4.70, E + 1.05, 1.40], fov: 64 },
-    { id: 'dining', name: 'Dining', mode: 'walk', pos: [6.85, E + 1.55, 0.70], target: [7.55, E + 0.95, -2.20], fov: 62 },
+    interiorView('great', 'Living Room', [10.86, -2.32, 8.45, 1.03, 50, 0.10],
+      [10.87, -2.25, 8.97, 1.28, 62, 0.105]),
+    interiorView('kitchen', 'Kitchen', [8.86, -0.48, 4.66, 0.85, 50, 0.105],
+      [7.58, 2.43, 4.52, 0.30, 60, 0.10]),
+    interiorView('galley', 'Galley', [4.78, -2.58, 4.60, 1.35, 49, 0.11],
+      [4.91, -2.55, 4.65, 1.30, 65, 0.055]),
+    interiorView('dining', 'Dining', [6.27, 0.04, 7.32, -2.20, 52, 0.10],
+      [6.49, 0.24, 7.41, -2.07, 62, 0.115]),
     { id: 'hall', name: 'Hall', mode: 'walk', pos: [11.14, E + 1.55, 0.30], target: [12.26, E + 1.29, -0.81], fov: 57 },
-    { id: 'master', name: 'Primary Suite', mode: 'walk', pos: [13.22, E + 1.53, -2.11], target: [14.25, E + 0.90, -4.59], fov: 59 },
+    interiorView('master', 'Primary Suite', [13.16, -2.04, 14.14, -4.98, 50, 0.165],
+      [13.23, -2.03, 14.26, -4.98, 63, 0.105]),
     { id: 'closet', name: 'Primary Closet', mode: 'walk', pos: [13.20, E + 1.60, -2.09], target: [11.50, E + 1.22, -2.09], fov: 61 },
-    { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [11.85, E + 1.60, 1.40], target: [15.10, E + 0.85, 2.10], fov: 64,
-      portrait: { pos: [11.85, E + 1.60, 1.40], target: [14.75, E + 0.93, 2.00], fov: 76 } },
-    { id: 'bath', name: 'Bath', mode: 'walk', pos: [14.04, E + 1.60, 0.47], target: [15.24, E + 1.22, -0.41], fov: 66,
-      portrait: { pos: [14.02, E + 1.60, 0.47], target: [15.24, E + 1.18, -0.46], fov: 104 } },
-    { id: 'vanity', name: 'Vanity Detail', mode: 'walk', pos: [14.20, E + 1.56, -0.06], target: [15.23, E + 1.29, 0.31], fov: 52 },
+    interiorView('bedroom', 'Bedroom', [11.84, 1.32, 14.57, 2.24, 49, 0.085],
+      [11.88, 1.39, 14.47, 2.19, 61, 0.12]),
+    interiorView('bath', 'Bath', [14.11, 0.55, 15.24, -0.54, 54, -0.045],
+      [14.13, 0.62, 15.22, -0.43, 68, 0.025], 1.36),
+    interiorView('vanity', 'Vanity Detail', [14.15, 0.47, 15.27, 0.17, 49, -0.06],
+      [14.15, 0.47, 15.27, 0.19, 61, -0.025], 1.36),
     { id: 'garage', name: 'Garage', mode: 'walk', pos: [3.05, E + 1.60, 2.90], target: [0.70, E + 1.05, -2.20], fov: 57 },
     { id: 'deckwalk', name: 'Covered Deck', mode: 'walk', pos: [11.75, E + 1.57, -5.17], target: [8.55, E + 0.95, -5.20], fov: 62 },
   ],

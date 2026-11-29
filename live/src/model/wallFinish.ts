@@ -18,6 +18,7 @@ export interface WallFinish {
   tile: number
   /** normal strength multiplier handed to the shader */
   normal: number
+  tilePattern?: 'zellige' | 'terrazzo' | 'stack-bond' | 'subway'
 }
 
 /** Fixed order: share codes store these indices, so append only. */
@@ -39,6 +40,11 @@ export const WALL_FINISHES: WallFinish[] = [
   { id: 'aged-copper', label: 'Aged copper', surface: 'copper', color: '#6e9a86', swatch: 'linear-gradient(135deg,#7fae98,#557d6b 40%,#8fbfa8 70%,#5e8a76)', tile: 1.2, normal: 0.45 },
   { id: 'brushed-brass', label: 'Brushed brass foil', surface: 'brass', color: '#c9a86a', swatch: 'linear-gradient(135deg,#e0c48c,#b08e4f 40%,#e8d3a2 65%,#a9873f)', tile: 1.2, normal: 0.25 },
   { id: 'antique-mirror', label: 'Antique mirror', surface: 'mirror', color: '#b9c0bd', swatch: 'linear-gradient(135deg,#d5dbd8,#9aa39f 35%,#c8cfcb 55%,#8f9895)', tile: 1.6, normal: 0.18 },
+  { id: 'limewash-mushroom', label: 'Limewash · mushroom', surface: 'limewash', color: '#bcae9f', swatch: '#bcae9f', tile: 2, normal: 0.2 },
+  { id: 'ivory-zellige', label: 'Ivory zellige', surface: 'zellige', color: '#e4d5bf', swatch: '#e4d5bf', tile: 0.72, normal: 0.8, tilePattern: 'zellige' },
+  { id: 'warm-terrazzo', label: 'Warm terrazzo', surface: 'microcement', color: '#baa898', swatch: '#baa898', tile: 0.62, normal: 0.4, tilePattern: 'terrazzo' },
+  { id: 'sage-stack-bond', label: 'Sage stack-bond', surface: 'zellige', color: '#778e76', swatch: '#778e76', tile: 0.72, normal: 0.8, tilePattern: 'stack-bond' },
+  { id: 'sea-glass-subway', label: 'Sea-glass subway', surface: 'zellige', color: '#a0c2bb', swatch: '#a0c2bb', tile: 0.60, normal: 0.65, tilePattern: 'subway' },
 ]
 
 export const DEFAULT_WALL_FINISH = 0

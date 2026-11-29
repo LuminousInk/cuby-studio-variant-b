@@ -102,7 +102,7 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const platform = style === 'platform'
   const midcentury = style === 'midcentury'
   const cloud = style === 'cloud'
-  const upholstery = p.upholstery === 'boucle' ? boucle(m.fabric)
+  const upholstery = p.upholstery === 'boucle' ? boucleFabric(m.fabric)
     : str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
 
   const AW = cloud ? Math.min(0.25, len * 0.16) : platform || midcentury ? 0.12 : 0.16 // arm width
@@ -184,7 +184,7 @@ export function makeSofa(p: Params, m: FurnMats): THREE.Group {
 
 const boucleMaterials = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>()
 
-function boucle(fabric: THREE.Material): THREE.Material {
+export function boucleFabric(fabric: THREE.Material): THREE.Material {
   if (!(fabric instanceof THREE.MeshStandardMaterial)) return fabric
   const existing = boucleMaterials.get(fabric)
   if (existing) return existing
@@ -201,6 +201,25 @@ function boucle(fabric: THREE.Material): THREE.Material {
 }
 
 export function makeArmchair(p: Params, m: FurnMats): THREE.Group {
+  if (p.style === 'oak-lounge') {
+    const w = num(p, 'len', 0.72), d = num(p, 'depth', 0.76)
+    const wood = m.wood, fabric = boucleFabric(m.fabric)
+    const parts: Part[] = []
+    parts.push(cushion(w - 0.12, 0.125, d * 0.66, 0, 0.40, d * 0.06, fabric, 0.23))
+    const seam = new THREE.Path()
+    roundedInto(seam, w - 0.123, d * 0.657, 0.038)
+    parts.push(tube(seam.getPoints(3).map(({ x, y }) => new THREE.Vector3(x, 0.402, y + d * 0.06)), 0.0035, fabric, 32))
+    parts.push(tiltX(cushion(w - 0.136, 0.32, 0.105, 0, 0.60, -d * 0.28, fabric, 0.26), -0.23, 0, 0.48, -d * 0.25))
+    for (const x of [-1, 1]) {
+      const rail = x * (w / 2 - 0.05)
+      parts.push(rbox(0.071, 0.04, d * 0.78, 0.018, rail, 0.555, -d * 0.06, wood))
+      parts.push(rbox(0.045, 0.039, d * 0.70, 0.01, rail, 0.335, -d * 0.035, wood))
+      parts.push(cyl(new THREE.Vector3(rail, 0.55, d * 0.26), new THREE.Vector3(rail * 1.08, 0, d * 0.39), 0.026, 0.016, wood, 12))
+      parts.push(cyl(new THREE.Vector3(rail, 0.74, -d * 0.43), new THREE.Vector3(rail * 1.08, 0, -d * 0.36), 0.025, 0.017, wood, 12))
+    }
+    parts.push(rbox(w - 0.10, 0.044, 0.049, 0.012, 0, 0.333, d * 0.29, wood))
+    return mergeByMaterial(parts, 'oak lounge chair')
+  }
   if (p.style === 'rattan') {
     const w = num(p, 'len', 0.78), d = num(p, 'depth', 0.80)
     const parts = [cushion(w * 0.79, 0.105, d * 0.71, 0, 0.41, 0.025, m.fabric, 0.27)]
@@ -398,6 +417,20 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
   const hL = num(p, 'h', 0.55)
   const parts: Part[] = []
   const style = str(p, 'style', 'ceramic')
+  if (style === 'terracotta' || style === 'woven' || style === 'plaster') {
+    const woven = style === 'woven'
+    const shade = woven ? m.rattan ?? m.lampShade : m.lampShade
+    const body = style === 'terracotta' ? tinted(m.ceramic, '#ad6648') : style === 'plaster' ? m.plaster ?? m.ceramic : m.wood
+    const r = style === 'terracotta' ? 0.116 : style === 'plaster' ? 0.15 : 0.139
+    const base = style === 'terracotta'
+      ? [[0, 0], [0.077, 0], [0.094, 0.072], [0.079, 0.164], [0.03, 0.208], [0.029, 0.26]]
+      : [[0, 0], [0.079, 0], [0.089, 0.011], [0.065, 0.053], [0.046, 0.114], [0.04, 0.26]]
+    parts.push(lathe(base as [number, number][], 0, 0, 0, body, 28))
+    parts.push(lathe([[r - 0.006, 0.25], [r, 0.25], [r - 0.002, 0.259],
+      [woven ? r * 0.58 : r * 0.79, hL], [woven ? r * 0.54 : r * 0.75, hL], [r - 0.006, 0.25]],
+    0, 0, 0, shade, 32))
+    return mergeByMaterial(parts, 'tableLamp')
+  }
   if (style === 'paper' || style === 'mushroom') {
     const h = num(p, 'h', 0.46)
     const paper = style === 'paper'
