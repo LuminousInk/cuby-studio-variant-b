@@ -1897,6 +1897,7 @@ export class Engine {
   async captureView(view: ViewSpec, width: number, height: number, opts: { frames?: number; timeout?: number } = {}): Promise<string> {
     await this.waitForScene()
     if (this.capturing) throw new Error('A view capture is already in progress')
+    const load = this.loadToken
     this.stopTour()
     this.stopPhoto()
     const target = opts.frames ?? 16
@@ -1923,6 +1924,7 @@ export class Engine {
       let frames = 0
       while (performance.now() - start < timeout) {
         await new Promise((r) => requestAnimationFrame(r))
+        if (load !== this.loadToken) throw new DOMException('Home changed during capture', 'AbortError')
         frames++
         const n = this.post.accum ? this.post.accum.n : frames
         if (n >= target) break
@@ -1930,8 +1932,10 @@ export class Engine {
       return this.canvas.toDataURL('image/jpeg', 0.94)
     } finally {
       this.nav.marker.visible = prevMarker
-      this.nav.joy = joy
-      this.nav.restore(before)
+      if (load === this.loadToken) {
+        this.nav.joy = joy
+        this.nav.restore(before)
+      }
       this.capturing = false
       this.applyModeVisibility(this.nav.mode)
       this.resize()

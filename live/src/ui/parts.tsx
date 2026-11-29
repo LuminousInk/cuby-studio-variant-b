@@ -7,7 +7,7 @@ import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
 import { SKY_MODES, type SkyMode } from '../engine/weather'
 import { CubyMark, IconClose, IconNext, IconPlan, IconPlay } from './icons'
 import { homePoster, posterLayout } from './LoadingScene'
-import { fade, Selection, spring } from './motion'
+import { fade, focusAfterRender, Selection, spring } from './motion'
 
 /** hour setter shared by the floating time card and the Design drawer: live drags commit=false, releases commit=true */
 export type HourFn = (hour: number, commit: boolean) => void
@@ -72,7 +72,7 @@ export function Collection({ homes, current, onPick, onClose, onTour, onGallery 
   const showFilters = collections.length > 1
   const list = filter === 'All' ? homes : homes.filter((h) => h.collection === filter)
 
-  useLayoutEffect(() => { title.current?.focus({ preventScroll: true }) }, [])
+  useLayoutEffect(() => { focusAfterRender(title.current) }, [])
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
