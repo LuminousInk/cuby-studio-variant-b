@@ -43,3 +43,5 @@ gallery-tour
 lighting-parity
 sims-buildbuy
 exterior-realism
+la-rebuild-polish-1
+sky-clouds
