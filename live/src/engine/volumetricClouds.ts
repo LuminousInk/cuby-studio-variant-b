@@ -38,38 +38,38 @@ export class VolumetricClouds extends CloudsEffect {
   active = false
 
   constructor(camera: THREE.PerspectiveCamera, private readonly aerial: AerialPerspectiveEffect) {
-    super(camera, { resolutionScale: 0.75 })
-    // The atmospheric pass composites the premultiplied cloud buffer before tonemapping.
+    super(camera)
+    // A thin high-altitude layer adds depth to the shared sheet on desktop.
     this.blendMode.blendFunction = BlendFunction.DST
     this.qualityPreset = 'medium'
+    this.resolutionScale = 0.65
+    this.temporalUpscale = true
     this.haze = false
-    this.coverage = 0.33
+    this.coverage = 0.21
     this.localWeatherTexture = this.weatherMap
     this.stbnTexture = aerial.stbnTexture = this.jitter
-    this.localWeatherRepeat.setScalar(135)
+    this.localWeatherRepeat.set(95, 170)
     this.localWeatherOffset.set(0.18, 0.57)
-    this.localWeatherVelocity.set(-0.00013, 0.00009)
-    this.shapeVelocity.set(0.0005, -0.00012, 0.00022)
-    this.shapeDetailVelocity.set(0.0017, 0, 0.0011)
+    this.shapeRepeat.set(0.00016, 0.0008, 0.00038)
+    this.shapeDetailRepeat.setScalar(0.002)
     this.cloudLayers.reset().set([
-      { channel: 'r', altitude: 950, height: 540, densityScale: 0.12, shadow: true, coverageFilterWidth: 0.40 },
-      { channel: 'g', altitude: 1320, height: 880, densityScale: 0.15, shadow: true, coverageFilterWidth: 0.39 },
-      { channel: 'b', altitude: 2150 },
-      { channel: 'a', altitude: 2150 },
+      { channel: 'r', altitude: 5800 },
+      { channel: 'g', altitude: 5800 },
+      {
+        channel: 'b', altitude: 5800, height: 360, densityScale: 0.008,
+        shapeAmount: 0.40, shapeDetailAmount: 0.06, coverageFilterWidth: 0.66,
+      },
+      { channel: 'a', altitude: 6160 },
     ])
-    this.clouds.maxIterationCount = 260
-    this.clouds.maxRayDistance = 65000
-    this.clouds.minStepSize = 65
-    this.clouds.maxShadowFilterRadius = 3
+    this.clouds.maxIterationCount = 125
+    this.clouds.maxRayDistance = 42000
+    this.clouds.minStepSize = 45
     this.shadow.cascadeCount = 1
     // The preset mapSize is shared by the library, so assign a new vector for this instance.
-    this.shadow.mapSize = new THREE.Vector2(128, 128)
+    this.shadow.mapSize = new THREE.Vector2(64, 64)
     this.shadow.temporalPass = false
     this.shadow.temporalJitter = false
-    this.shadow.maxFar = 1800
-    this.shadow.maxIterationCount = 22
-    aerial.shadowSampleCount = 4
-    aerial.shadowRadius = 2.5
+    this.shadow.maxIterationCount = 8
     void this.load()
   }
 
@@ -95,17 +95,17 @@ export class VolumetricClouds extends CloudsEffect {
 
   override update(renderer: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, dt: number): void {
     if (!this.rendering) {
-      this.aerial.overlay = this.aerial.shadow = null
+      this.aerial.overlay = null
       return
     }
     super.update(renderer, input, dt)
     this.aerial.overlay = this.atmosphereOverlay
-    this.aerial.shadow = this.atmosphereShadow
   }
 
   override dispose(): void {
     this.controller.abort()
     this.weatherMap.dispose()
+    this.jitter.dispose()
     for (const texture of this.resources) texture.dispose()
     super.dispose()
   }

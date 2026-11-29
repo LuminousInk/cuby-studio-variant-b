@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { decodeAtmosphereLookup, hourForElevation, siteFrame, solarDirection, solarElevation } from './sky'
-import { marineStrength } from './weather'
+import { decodeAtmosphereLookup, hourForElevation, hourForSky, siteFrame, solarDirection, solarElevation } from './sky'
+import { marineStrength, SkyWeather } from './weather'
 
 describe('Pacific Palisades sun', () => {
   it('follows the real September solar arc in local daylight time', () => {
@@ -23,6 +23,30 @@ describe('Pacific Palisades sun', () => {
     expect(THREE.MathUtils.radToDeg(Math.atan2(direction.x, direction.z))).toBeCloseTo(azimuth, 2)
     expect(THREE.MathUtils.radToDeg(Math.asin(direction.y))).toBeCloseTo(elevation, 2)
   })
+
+  it('keeps the evening preset above the horizon and dusk at 20:00', () => {
+    expect(solarElevation(hourForSky('evening', 15))).toBeCloseTo(2, 2)
+    expect(hourForSky('dusk', 15)).toBe(20)
+  })
+})
+
+it('thins fair clouds at noon and fades them before the night sky', () => {
+  const weather = new SkyWeather()
+  const sun = new THREE.Vector3()
+  const irradiance = new THREE.Color()
+  const coverAt = (hour: number) => {
+    weather.setLight(hour, solarElevation(hour), sun, irradiance)
+    return weather.uniforms.weatherFair.value
+  }
+  try {
+    expect(coverAt(12)).toBeGreaterThan(0)
+    expect(coverAt(12)).toBeLessThan(coverAt(17.5))
+    expect(coverAt(22)).toBe(0)
+    weather.mode = 'Clear'
+    expect(coverAt(17.5)).toBe(0)
+  } finally {
+    weather.dispose()
+  }
 })
 
 describe('Pacific Palisades marine layer', () => {

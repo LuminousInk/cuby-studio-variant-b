@@ -38,31 +38,23 @@ class NightVisionEffect extends Effect {
 /** Keep the atmospheric lookup on the terrain beyond the house. */
 class TerrainAerialPerspective extends AerialPerspectiveEffect {
   readonly weatherVisible = new THREE.Uniform(1)
-  readonly weatherSheet = new THREE.Uniform(1)
 
   constructor(camera: THREE.PerspectiveCamera, weather: SkyWeather) {
     super(camera, { correctGeometricError: false, moon: false })
     const uniforms = this.uniforms as Map<string, THREE.Uniform>
     for (const [key, uniform] of Object.entries(weather.uniforms)) uniforms.set(key, uniform)
     uniforms.set('weatherVisible', this.weatherVisible)
-    uniforms.set('weatherSheet', this.weatherSheet)
     this.setFragmentShader(this.getFragmentShader().replace('void mainImage(', `
       ${weatherGLSL}
       uniform float weatherVisible;
-      uniform float weatherSheet;
       void mainImage(`,
     ).replace(
-      'if (overlay.a == 1.0) {',
-      'if (overlay.a == 1.0 && weatherMarine == 0.0) {',
-    ).replace(
-      '    #ifdef HAS_OVERLAY\n    outputColor.rgb',
-      `    if (weatherVisible > 0.0 && weatherSheet > 0.0 && weatherFair > 0.0) {
-        vec3 eye = inverseViewMatrix[3].xyz;
-        vec3 ray = weatherToWorld * rayDirection;
-        outputColor.rgb = fairClouds(outputColor.rgb, eye, ray);
-      }
-      #ifdef HAS_OVERLAY
-      outputColor.rgb`,
+      `vec4 overlay = texture(overlayBuffer, uv);
+  if (overlay.a == 1.0) {
+    outputColor = overlay;
+    return;
+  }`,
+      'vec4 overlay = texture(overlayBuffer, uv) * (0.38 * weatherFair);',
     ).replace(
       '    #endif // HAS_OVERLAY\n    return;',
       `    #endif // HAS_OVERLAY
@@ -78,15 +70,6 @@ class TerrainAerialPerspective extends AerialPerspectiveEffect {
           outputColor = inputColor;
           return;
         }`,
-    ).replace(
-      '  applyTransmittanceInscatter(positionECEF, shadowLength, radiance);',
-      `  #ifdef HAS_SHADOW
-      // The input is already shaded. Keep diffuse bounce when the clouds cut direct sun.
-      float shadowWeight = 0.38 * smoothstep(0.02, 0.24, weatherSun.y)
-        * smoothstep(30.0, 85.0, viewDistance) * (1.0 - smoothstep(0.75, 1.0, viewDistance / shadowFar));
-      radiance *= mix(1.0, sunTransmittance, shadowWeight);
-      #endif
-      applyTransmittanceInscatter(positionECEF, shadowLength, radiance);`,
     ).replace(
       'outputColor = vec4(radiance, inputColor.a);',
       'outputColor = vec4(mix(inputColor.rgb, radiance, smoothstep(30.0, 85.0, viewDistance)), inputColor.a);',
@@ -556,11 +539,9 @@ export class Post {
     this.exposure.exteriorWarmth = exterior
       ? THREE.MathUtils.smoothstep(this.elevation, 0, 9) * (1 - THREE.MathUtils.smoothstep(this.elevation, 17, 49)) : 0
     if (this.weather && this.aerial) {
-      this.weather.advance(dt)
       this.aerial.weatherVisible.value = Number(!plan)
       if (this.clouds) {
         this.clouds.active = !plan && this.weather.uniforms.weatherFair.value > 0
-        this.aerial.weatherSheet.value = Number(!this.clouds.rendering)
       }
     }
     this.updateExteriorAo()

@@ -54,7 +54,8 @@ export function hourForElevation(elevation: number): number {
 
 export function hourForSky(sky: TimeKey, goldenElevation: number): number {
   if (sky === 'day') return 12.5
-  if (sky === 'evening' || sky === 'dusk') return hourForElevation(2)
+  if (sky === 'evening') return hourForElevation(2)
+  if (sky === 'dusk') return 20
   if (sky === 'night') return hourForElevation(-12)
   return hourForElevation(goldenElevation)
 }
@@ -84,20 +85,43 @@ export function formatHour(hour: number): string {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-function makeSky(sun: boolean): SkyMaterial {
+function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
   const material = new SkyMaterial({
     sun, moon: false, sunAngularRadius: AtmosphereParameters.DEFAULT.sunAngularRadius,
     groundAlbedo: new THREE.Color(0.12, 0.111, 0.09),
   })
-  // Bruneton models scattered sunlight. Add a faint moonless background for airglow after twilight.
+  // Supplement the atmosphere lookup with coastal aerosol and the diffuse
+  // blue-hour glow that the direct single-sun model lacks after sunset.
   material.uniforms.airglow = new THREE.Uniform(0)
-  material.fragmentShader = 'uniform highp float airglow;\n' + material.fragmentShader.replace(
+  material.uniforms.twilight = new THREE.Uniform(0)
+  material.uniforms.coastalHaze = new THREE.Uniform(0)
+  if (weather) Object.assign(material.uniforms, weather.uniforms)
+  material.fragmentShader = material.fragmentShader.replace(
+    'void main() {',
+    `uniform float airglow;
+    uniform float twilight;
+    uniform float coastalHaze;
+    ${weather ? weatherGLSL : ''}
+    void main() {`,
+  ).replace(
     '  outputColor.a = 1.0;',
-    `  if (airglow > 0.0) {
-    float horizon = 1.0 - abs(dot(normalize(vCameraPosition), rayDirection));
-    outputColor.rgb += vec3(0.007, 0.012, 0.023) * airglow * (0.45 + 0.55 * horizon * horizon);
-  }
-  outputColor.a = 1.0;`,
+    `  float elevation = dot(normalize(vCameraPosition), rayDirection);
+    float horizon = 1.0 - smoothstep(0.0, 0.37, abs(elevation));
+    float haze = coastalHaze * (0.25 + 0.75 * horizon);
+    float luminance = dot(outputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    outputColor.rgb = mix(outputColor.rgb, luminance * vec3(1.03, 1.0, 0.97), haze);
+    outputColor.rgb += coastalHaze * (vec3(0.082, 0.126, 0.176) + horizon * vec3(0.17, 0.19, 0.21));
+    outputColor.rgb += vec3(0.0035, 0.006, 0.013) * airglow * (0.60 + 0.40 * horizon);
+    float towardSun = 0.65 + 0.35 * max(dot(rayDirection, sunDirection), 0.0);
+    outputColor.rgb += twilight * towardSun * mix(vec3(0.015, 0.036, 0.095), vec3(0.055, 0.087, 0.178), horizon);
+    ${weather ? `
+    vec3 localRay = weatherToWorld * rayDirection;
+    outputColor.rgb = fairClouds(outputColor.rgb, localRay);
+    ${!sun ? `if (weatherMarine > 0.0) {
+      outputColor.rgb = marineClouds(outputColor.rgb, vec3(0.0), localRay, 45000.0);
+    }` : ''}
+    ` : ''}
+    outputColor.a = 1.0;`,
   )
   return material
 }
@@ -160,15 +184,13 @@ export class Atmosphere {
   private readonly frame = new THREE.Matrix4()
   private readonly inverseFrame = new THREE.Matrix4()
   private readonly skyDirection = new THREE.Vector3()
-  private readonly sky = makeSky(true)
-  private readonly ambientSky = makeSky(false)
+  private readonly sky: SkyMaterial
+  private readonly ambientSky: SkyMaterial
   private readonly starMaterial = new StarsMaterial({ pointSize: 1.35, transparent: true, blending: THREE.AdditiveBlending })
   private readonly skyGeometry = new THREE.PlaneGeometry(2, 2)
-  private readonly skyMesh = new THREE.Mesh(this.skyGeometry, this.sky)
+  private readonly skyMesh: THREE.Mesh<THREE.PlaneGeometry, SkyMaterial>
   private readonly captureScene = new THREE.Scene()
-  private readonly captureFair = new THREE.Uniform(0)
   private readonly skyCube: THREE.WebGLCubeRenderTarget
-  private clearSkyCube: THREE.WebGLCubeRenderTarget | null = null
   private readonly cubeCamera: THREE.CubeCamera
   private readonly pmrem: THREE.PMREMGenerator
   private environment: ReturnType<THREE.PMREMGenerator['fromCubemap']> | null = null
@@ -187,6 +209,9 @@ export class Atmosphere {
     private readonly weather: SkyWeather | null = null,
     private readonly clouds: VolumetricClouds | null = null,
   ) {
+    this.sky = makeSky(true, weather)
+    this.ambientSky = makeSky(false, weather)
+    this.skyMesh = new THREE.Mesh(this.skyGeometry, this.sky)
     this.skyMesh.name = 'atmosphere'
     this.skyMesh.renderOrder = SKY_RENDER_ORDER
     this.skyMesh.frustumCulled = false
@@ -196,18 +221,6 @@ export class Atmosphere {
     const capture = new THREE.Mesh(this.skyGeometry, this.ambientSky)
     capture.frustumCulled = false
     this.captureScene.add(capture)
-    if (weather) {
-      // Capture fair clouds for lighting and reflections. The marine bank depends on the viewer's position.
-      Object.assign(this.ambientSky.uniforms, weather.uniforms)
-      this.ambientSky.uniforms.weatherFair = this.captureFair
-      this.ambientSky.fragmentShader = this.ambientSky.fragmentShader.replace(
-        'void main() {', `${weatherGLSL}\nvoid main() {`,
-      ).replace('  outputColor.a = 1.0;', `
-        vec3 weatherRay = weatherToWorld * rayDirection;
-        outputColor.rgb = fairClouds(outputColor.rgb, vec3(0.0), weatherRay);
-        outputColor.a = 1.0;`,
-      )
-    }
     this.skyCube = makeSkyCube(probeSize)
     this.cubeCamera = new THREE.CubeCamera(0.1, 100, this.skyCube)
     this.pmrem = new THREE.PMREMGenerator(renderer)
@@ -264,8 +277,14 @@ export class Atmosphere {
     for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial, this.clouds]) {
       material?.sunDirection.copy(this.skyDirection)
     }
-    const airglow = 1 - smoothstep(elevation, -8, -3)
-    this.sky.uniforms.airglow.value = this.ambientSky.uniforms.airglow.value = airglow
+    const airglow = 1 - smoothstep(elevation, -15, -8)
+    const twilight = smoothstep(elevation, -22, -11) * (1 - smoothstep(elevation, -7, 1))
+    const coastalHaze = 0.24 * smoothstep(elevation, -1, 17)
+    for (const material of [this.sky, this.ambientSky]) {
+      material.uniforms.airglow.value = airglow
+      material.uniforms.twilight.value = twilight
+      material.uniforms.coastalHaze.value = coastalHaze
+    }
     if (this.textures) {
       getSunLightColor(this.textures.transmittanceTexture, siteOrigin, this.skyDirection, this.sunIrradiance)
       // Scene-linear conversion used for both the directional light and the ocean BRDF.
@@ -273,7 +292,7 @@ export class Atmosphere {
       this.skyMesh.visible = true
     }
     if (this.stars) {
-      this.starMaterial.intensity = 1.65 * (1 - smoothstep(elevation, -15, -6))
+      this.starMaterial.intensity = 1.65 * (1 - smoothstep(elevation, -18, -10))
       this.stars.visible = this.starMaterial.intensity > 0
       if (this.stars.visible) {
         getECIToECEFRotationMatrix(date, this.stars.matrix).premultiply(this.inverseFrame)
@@ -285,32 +304,15 @@ export class Atmosphere {
   }
 
   /** Sun disk excluded from the probe since direct irradiance is evaluated by the directional light. */
-  captureEnvironment(intensity = 2.1, ocean = false): void {
+  captureEnvironment(intensity = 2.1): void {
     if (!this.textures || this.disposed) return
-    const cloudCover = this.weather?.uniforms.weatherFair.value ?? 0
-    this.captureFair.value = cloudCover
     this.cubeCamera.update(this.renderer, this.captureScene)
-    if (ocean && cloudCover > 0) {
-      // Retain the underlying sky color for the water's reflection and horizon fog.
-      this.clearSkyCube ??= makeSkyCube(this.skyCube.width)
-      this.cubeCamera.renderTarget = this.clearSkyCube
-      this.captureFair.value = 0
-      try {
-        this.cubeCamera.update(this.renderer, this.captureScene)
-      } finally {
-        this.captureFair.value = cloudCover
-        this.cubeCamera.renderTarget = this.skyCube
-      }
-    }
     this.environment = this.pmrem.fromCubemap(this.skyCube.texture, this.environment)
     this.scene.environment = this.environment.texture
     this.scene.environmentIntensity = intensity
   }
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }
-  get clearReflection(): THREE.CubeTexture {
-    return (this.captureFair.value > 0 ? this.clearSkyCube?.texture : null) ?? this.reflection
-  }
   get filteredReflection(): THREE.CubeTexture | null { return this.environment?.texture ?? null }
 
   /** Photo lighting uses the same scene-linear atmosphere, with a finite disk for direct sunlight. */
@@ -333,7 +335,6 @@ export class Atmosphere {
     this.ambientSky.dispose()
     this.pmrem.dispose()
     this.environment?.dispose()
-    this.clearSkyCube?.dispose()
     this.skyCube.dispose()
     if (this.textures) for (const texture of Object.values(this.textures)) texture?.dispose()
   }
