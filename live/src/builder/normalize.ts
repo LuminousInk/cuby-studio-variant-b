@@ -36,8 +36,9 @@ export function normalizeLevel(level: LevelSpec): LevelSpec {
           const off = Math.abs((c[0] - a[0]) * -uz + (c[1] - a[1]) * ux)
           if (s <= 0.05 || s >= len - 0.05 || off > thick(X) / 2 + 0.02) continue
           const ops = X.openings ?? []
-          const first: WallSpec = { ...X, id: `${X.id}~a`, b: cid, openings: ops.filter((o) => o.at < s).map((o) => ({ ...o })) }
-          const second: WallSpec = { ...X, id: `${X.id}~b`, a: cid, openings: ops.filter((o) => o.at >= s).map((o) => ({ ...o, at: o.at - s })) }
+          const top = wallSplitTop(X, s / len)
+          const first: WallSpec = { ...X, ...top?.first, id: `${X.id}~a`, b: cid, openings: ops.filter((o) => o.at < s).map((o) => ({ ...o })) }
+          const second: WallSpec = { ...X, ...top?.second, id: `${X.id}~b`, a: cid, openings: ops.filter((o) => o.at >= s).map((o) => ({ ...o, at: o.at - s })) }
           walls = walls.flatMap((w) => (w === X ? [first, second] : [w]))
           changed = true
           break outer
@@ -46,6 +47,7 @@ export function normalizeLevel(level: LevelSpec): LevelSpec {
     }
     if (!changed) break
   }
+  if (level.preserveWallThickness) return { ...level, walls }
   // 2) collinear walls through a corner share the thicker thickness (repeat so chains settle)
   for (let pass = 0; pass < 4; pass++) {
     let changed = false
@@ -63,6 +65,12 @@ export function normalizeLevel(level: LevelSpec): LevelSpec {
     if (!changed) break
   }
   return { ...level, walls }
+}
+
+export function wallSplitTop(wall: WallSpec, t: number) {
+  if (wall.top === undefined || wall.topEnd === undefined) return
+  const top = wall.top + (wall.topEnd - wall.top) * t
+  return { first: { topEnd: top }, second: { top } }
 }
 
 function dir(C: LevelSpec['corners'], w: WallSpec): [number, number] | null {

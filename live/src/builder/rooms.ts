@@ -112,7 +112,7 @@ export function roomCeilingAt(level: LevelSpec, room: RoomSpec, roofs: RoofSpec[
 export function buildFlatCeilingUnder(gb: GeoBuilder, level: LevelSpec, room: RoomSpec, above: LevelSpec): void {
   const poly = roomPoly(level, room)
   if (poly.length < 3) return
-  const y = Math.min(level.elevation + (room.ceilingHeight ?? level.ceiling), above.elevation - 0.25)
+  const y = Math.min(level.elevation + (room.ceilingHeight ?? level.ceiling), above.elevation - (above.floorThickness ?? 0.25))
   const P = signedArea(poly) > 0 ? poly : [...poly].reverse()
   const key = room.ceilingFinish === 'wood' ? 'stair' : 'ceiling'
   gb.polygon(key, P.map(([x, z]) => v3(x, y, z)), { origin: v3(0, y, 0), u: v3(1, 0, 0), v: v3(0, 0, 1) })

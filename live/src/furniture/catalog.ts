@@ -220,7 +220,7 @@ export async function placeFurniture(
   if (!opts.bakeOnly) {
     const staged: StageEntry[] = final.flatMap((item, i) => {
       const object = objs[i], box = bounds[i]
-      if (!object || !box || box.isEmpty()) return []
+      if (item.imported || !object || !box || box.isEmpty()) return []
       const level = levelOf(item).id
       const room = home.rooms.find((r) => r.level === level && pointInPoly(item.x, item.z, r.poly))
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
@@ -457,6 +457,33 @@ function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Obj
 }
 
 export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality['tier']): Promise<THREE.Object3D | null> {
+  if (it.imported) {
+    const { size, mesh, rotation, mirrored, color } = it.imported
+    let object: THREE.Object3D | null = null
+    if (mesh) {
+      const { loadImportedObj } = await import('./importedObj')
+      object = await loadImportedObj(mesh, rotation, mirrored).catch(() => null)
+    } else {
+      object = makeItem(it.type, it.p ?? {}, m, tier)
+    }
+    if (object) {
+      const bounds = new THREE.Box3().setFromObject(object)
+      if (!bounds.isEmpty()) {
+        const center = bounds.getCenter(new THREE.Vector3())
+        const extent = bounds.getSize(new THREE.Vector3())
+        object.position.sub(new THREE.Vector3(center.x, bounds.min.y, center.z))
+        const holder = new THREE.Group()
+        holder.scale.set(size[0] / (extent.x || 1), size[1] / (extent.y || 1), size[2] / (extent.z || 1))
+        return holder.add(object)
+      }
+    }
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color: color ?? '#c7baaa' }))
+    proxy.position.y = size[1] / 2
+    proxy.userData.ownsBatchGeometry = true
+    proxy.material.userData.ownsImportedTextures = true
+    proxy.castShadow = proxy.receiveShadow = true
+    return proxy
+  }
   const lod = tier === 'low' && SMALL_LOD.has(it.type) ? 15 : tier === 'low' || tier === 'medium' ? 50 : undefined
   if (it.type.startsWith('model:')) {
     try {

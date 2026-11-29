@@ -101,7 +101,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const batches = new Map(levels.map(({ id }) => [id, { walls: new GeoBuilder(), base: new GeoBuilder() }]))
   for (const [li, level] of levels.entries()) {
     const { walls: gbWalls, base: gbBase } = batches.get(level.id)!
-    const above = levels[li + 1]
+    const above = levels.find((candidate) => candidate.elevation > level.elevation)
     const receiver = lightmaps ? { level: level.id, walls: new GeoBuilder(), floors: new GeoBuilder(), ceilings: new GeoBuilder() } : null
     if (receiver) receivers.push(receiver)
     const frames = wallFrames(level, spec.roofs, above)
@@ -239,7 +239,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     }
     joinWallSides(wallSides, wallFaces)
     for (const room of level.rooms) {
-      buildFloor(receiver?.floors ?? gbBase, level, room)
+      if (room.floorVisible !== false) buildFloor(receiver?.floors ?? gbBase, level, room)
       if (room.ceiling !== 'open') {
         if (above) buildFlatCeilingUnder(receiver?.ceilings ?? gbCeil, level, room, above)
         else buildCeiling(receiver?.ceilings ?? gbCeil, level, room, spec.roofs)
@@ -247,8 +247,13 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       const poly = roomPoly(level, room)
       rooms.push({ id: room.id, name: room.name, kind: room.kind, level: level.id, poly, center: centroid(poly), area: Math.abs(signedArea(poly)), floorY: level.elevation })
       if (li === 0) footprint.push(poly)
-      // hidden slab under the floor so nothing shows through gaps
-      gbBase.prism('foundation', signedArea(poly) > 0 ? poly : [...poly].reverse(), level.elevation - 0.32, level.elevation - 0.005, { top: false, sides: false, bottom: true })
+      // Explicit slab thickness gives a mezzanine a visible edge. The built-in floors use a hidden underside.
+      if (room.floorVisible !== false) {
+        const slab = level.floorThickness !== undefined && level.elevation > levels[0].elevation
+        gbBase.prism('foundation', signedArea(poly) > 0 ? poly : [...poly].reverse(),
+          level.elevation - (level.floorThickness ?? 0.32), level.elevation - (slab ? 0 : 0.005),
+          { top: false, sides: slab, bottom: true })
+      }
     }
   }
   for (const r of spec.roofs) buildRoof(r, { gb: gbRoof, groundAt: supportAt, roofs: spec.roofs, detail: spec.roofDetails?.[r.id] })

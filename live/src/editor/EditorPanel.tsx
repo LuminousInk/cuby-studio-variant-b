@@ -59,7 +59,7 @@ function FinishSwatch({ color, texture }: { color: string; texture: string | nul
 }
 
 export function EditorPanel({ engine, home, showModel, onToggleView, onClose, onToast, onSaveHome }: {
-  engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => boolean
+  engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => Promise<boolean>
 }) {
   const [initial] = useState(() => engine.spec?.id === home.id ? engine.spec : home)
   const [initialHistory] = useState(() => new History(initial))
@@ -82,6 +82,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   const [fitVersion, setFitVersion] = useState(0)
   const [traceDraft, setTraceDraft] = useState(false)
   const [homeName, setHomeName] = useState('')
+  const [importingSweetHome, setImportingSweetHome] = useState(false)
   const originalHistory = useRef<History | null>(null)
   const upload = useRef(0)
   const calibrationFeet = useRef<HTMLInputElement>(null)
@@ -400,8 +401,8 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     if (!last || distance(last, p) >= 0.1) setDrawingPoints([...drawingPoints, p])
   }
 
-  const save = () => {
-    onToast(onSaveHome(spec, false) ? 'Saved on this device.' : 'The home could not be saved on this device.')
+  const save = async () => {
+    onToast(await onSaveHome(spec, false) ? 'Saved on this device.' : 'The home could not be saved on this device.')
   }
 
   const applyScale = () => {
@@ -416,14 +417,14 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     setFitVersion((n) => n + 1)
   }
 
-  const saveNew = () => {
+  const saveNew = async () => {
     if (traceDraft && !L.walls.length && !L.rooms.length) { onToast('Trace a wall or room before saving the home.'); return }
     const next = newCollectionHome(spec, homeName.trim() || (traceDraft ? 'My traced home' : `${spec.name} copy`), traceDraft)
-    if (!onSaveHome(next, true)) onToast('The home could not be saved on this device.')
+    if (!await onSaveHome(next, true)) onToast('The home could not be saved on this device.')
   }
 
-  const reset = () => {
-    clearOverride(home.id)
+  const reset = async () => {
+    if (!await clearOverride(home.id)) { onToast('The saved home could not be reset.'); return }
     const s = clone(home)
     history.current = new History(s)
     restore(s)
@@ -432,6 +433,31 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
   }
 
   const exportJson = async () => onToast(await saveFile(`${spec.id}-plan.json`, JSON.stringify(spec, null, 1)))
+
+  const openSweetHome = async (file: File) => {
+    setImportingSweetHome(true)
+    try {
+      if (file.size > 128 * 1024 * 1024) throw new Error('Choose a Sweet Home 3D file up to 128 MB.')
+      const { importSweetHome } = await import('./sweetHomeImport')
+      const imported = importSweetHome(new Uint8Array(await file.arrayBuffer()), file.name, spec)
+      if (!await onSaveHome(imported, true)) onToast('The imported home could not be saved on this device.')
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'The Sweet Home 3D file could not be opened.')
+    } finally {
+      setImportingSweetHome(false)
+    }
+  }
+
+  const saveSweetHome = async () => {
+    try {
+      const { exportSweetHome } = await import('./sweetHomeExport')
+      const archive = exportSweetHome(spec, bounds, engine.ground)
+      const name = spec.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').trim() || 'Cuby home'
+      onToast(await saveFile(name + '.sh3d', new Blob([archive as BlobPart], { type: 'application/zip' })))
+    } catch {
+      onToast('The Sweet Home 3D file could not be saved.')
+    }
+  }
 
   const exportGlb = async () => {
     onToast('Preparing the 3D model…')
@@ -533,7 +559,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
       return (
         <div className="ed-props">
           <div className="ed-piece-heading">
-            <div className="ed-title">{catalogName(f.type)}</div>
+            <div className="ed-title">{f.imported?.name ?? catalogName(f.type)}</div>
             <button onClick={() => { select(null); setTab('furniture'); changeTool('select') }}>Browse catalog</button>
           </div>
           <div className="ed-finishes" aria-label="Furniture finishes">
@@ -749,6 +775,15 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
             {!traceDraft && <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>}
             <button onClick={exportJson}>Save plan file (.json)</button>
             <label className="ed-import">Open a plan file…<input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f) }} /></label>
+            <button onClick={saveSweetHome}>Export Sweet Home 3D (.sh3d)</button>
+            <label className="ed-import">
+              {importingSweetHome ? 'Importing Sweet Home 3D…' : 'Import Sweet Home 3D…'}
+              <input type="file" aria-label="Import Sweet Home 3D" accept=".sh3d,.sh3x" disabled={importingSweetHome} onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void openSweetHome(file)
+              }} />
+            </label>
             {!traceDraft && !isCustomHome(home.id) && <button className="danger" onClick={reset}>Reset to the Cuby original</button>}
             {traceDraft ? <p className="ed-hint">Save the traced geometry to open it in 3D. Reference images stay in this editor session.</p> : <p className="ed-hint">Edits rebuild the 3D model live. The .glb opens in Blender, SketchUp, Rhino or any glTF viewer; the plan file re-opens here.</p>}
           </div>
