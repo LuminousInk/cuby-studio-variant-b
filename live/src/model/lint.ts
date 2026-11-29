@@ -139,6 +139,23 @@ export function blocksWindow(it: FurnitureItem, b: ItemBounds, top: number, Z: O
   return Z.kind === 'window' && !WINDOW_OK.has(it.type) && top > Z.o.sill + 0.05 && overlap(rect(it, b, 0.02), Z.full)
 }
 
+/** Floor area swept by a hinged leaf, matching the opening builder's hinge and swing directions. */
+export function doorSwing(zone: OpeningZone): P[] | null {
+  const { X, o, side } = zone
+  const swingSide = (X.w.outside === 'right' ? 1 : -1) * (o.swing === 'out' ? -1 : 1)
+  if (o.kind !== 'door' || side !== swingSide || o.width <= 0.12) return null
+  const hinge = o.hinge === 'end' ? -1 : 1
+  const along = o.at - hinge * (o.width / 2 - 0.06)
+  const depth = Math.min(0.05, X.t / 2) * side
+  const origin: P = [X.a[0] + X.u[0] * along + X.n[0] * depth, X.a[1] + X.u[1] * along + X.n[1] * depth]
+  const radius = o.width - 0.10
+  return [origin, ...Array.from({ length: 9 }, (_, i): P => {
+    const angle = i * Math.PI / 16
+    const dx = radius * Math.cos(angle) * hinge, dz = radius * Math.sin(angle) * side
+    return [origin[0] + X.u[0] * dx + X.n[0] * dz, origin[1] + X.u[1] * dx + X.n[1] * dz]
+  })]
+}
+
 // ---- the lint ------------------------------------------------------------------------------------------
 export function lintHome(spec: HomeSpec, ctx: LintContext): Violation[] {
   const out: Violation[] = []

@@ -723,3 +723,95 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
   .wall-tray-head button { min-height: 44px; }
   .wall-swatches button { flex-basis: 44px; height: 44px; }
 }
+
+/* 3D furniture workspace */
+.wall-view-bar {
+  position: absolute; top: calc(var(--safe-t) + 57px); left: 50%; translate: -50% 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  max-width: calc(100% - 16px); z-index: 5;
+}
+.wall-view-tabs, .wall-view-level, .buy-launch, .buy-tray, .buy-item, .buy-placement, .buy-style-confirm {
+  --glass: linear-gradient(145deg, #202a31d9, #131b22e6);
+  --glass-blur: blur(20px) saturate(95%);
+  --glass-border: #ecf7ff35;
+  --glass-shadow: inset 0 1px 0 #ffffff28, 0 10px 32px #080c1240;
+}
+.wall-view-tabs { display: flex; gap: 3px; padding: 3px; flex: none; border-radius: 999px; }
+.wall-view-tabs button, .wall-view-level, .buy-launch {
+  min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12px; white-space: nowrap;
+}
+.wall-view-tabs button[aria-pressed=true] { background: #f2f6f4; color: #182328; }
+.wall-view-level { align-self: stretch; color: var(--text); color-scheme: dark; font-family: inherit; }
+.buy-launch { background: #f2f6f4; color: #172328; font-weight: 650; }
+.app[data-buying] :is(.bottom, .card, .hint) { display: none; }
+.app[data-buying] .stage { cursor: crosshair; }
+.app[data-buying] .stage:active { cursor: grabbing; }
+
+.buy-tray {
+  position: absolute; z-index: 6; bottom: var(--safe-b); left: 50%; translate: -50% 0;
+  width: min(606px, calc(100% - 24px)); padding: 0 13px 12px; border-radius: 20px;
+}
+.buy-handle { display: flex; align-items: center; justify-content: center; height: 18px; width: 100%; touch-action: none; }
+.buy-handle i { width: 34px; height: 3px; border-radius: 20px; background: #e9f1f49c; }
+.buy-tray-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.buy-tray-head > div { display: flex; gap: 3px; }
+.buy-tray-head button, .buy-armed button, .buy-item button {
+  min-height: 34px; min-width: 34px; display: inline-grid; place-items: center; border-radius: 8px;
+  padding: 0 7px; border: 1px solid transparent; font-size: 12px;
+}
+.buy-tray-head button:hover:not(:disabled), .buy-armed button:hover, .buy-item button:hover:not(:disabled) { background: #e7f5ff21; }
+.buy-tray-head button:disabled, .buy-item button:disabled { opacity: 0.35; cursor: default; }
+.buy-tray-head .buy-tray-title { font-size: 16px; font-weight: 650; padding-inline: 0; margin-inline-end: auto; }
+.buy-tray-head .buy-grid { border-color: #ecf7ff31; white-space: nowrap; }
+.buy-tray-head .buy-grid[aria-pressed=true] { background: #a3f6ce20; border-color: #a3f6ce7a; color: #e0ffed; }
+.buy-tray-head .buy-done { background: #f1f6f3; color: #13212a; border-radius: 999px; padding: 0 13px; font-weight: 650; }
+.buy-tray-head .buy-done:hover { color: #fff; }
+.buy-tray[data-expanded=false] { padding-bottom: 4px; }
+.buy-tray[data-expanded=false] .buy-tray-head { margin-bottom: 3px; }
+.buy-tray .furniture-catalog { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.buy-tray .catalog-image { grid-template-columns: minmax(0, 1fr); }
+.buy-tray .catalog-image, .buy-tray .catalog-image canvas { height: 74px; }
+.buy-tray .catalog-instruction { padding-top: 2px; }
+.buy-tray:has(.buy-armed) .catalog-instruction { display: none; }
+.buy-armed { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding-inline-start: 2px; font-size: 12px; }
+.buy-armed button { border-color: #ffffff36; }
+
+.buy-item { position: absolute; left: 0; top: 0; z-index: 6; visibility: hidden; padding: 5px 8px 8px; border-radius: 14px; }
+.buy-item-head, .buy-item-actions, .buy-swatches { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
+.buy-item-head { padding-inline-start: 6px; font-size: 13px; }
+.buy-item-actions { justify-content: flex-start; }
+.buy-item-actions button { background: #eef6ff0d; }
+.buy-swatches { margin-top: 5px; justify-content: flex-start; }
+.buy-swatches span { margin-right: auto; padding: 0 5px; font-size: 11px; text-transform: capitalize; color: #d8e1e7; }
+.buy-swatches button { min-width: 29px; min-height: 31px; padding-inline: 4px; }
+.buy-swatches i { width: 17px; height: 17px; border: 1px solid #ffffff85; border-radius: 100%; }
+.buy-swatches button[aria-pressed=true] { border-color: #e9f8fb; }
+.buy-placement {
+  position: absolute; z-index: 6; left: 50%; translate: -50% 0; top: calc(var(--safe-t) + 109px);
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+  border-radius: 100px; padding: 8px 14px; white-space: nowrap; font-size: 13px;
+}
+.buy-placement i { width: 8px; height: 8px; border-radius: 50%; background: #7bffbf; }
+.buy-placement[data-valid=false] i { background: #ff8e83; }
+
+.buy-style-scrim { position: absolute; z-index: 15; inset: 0; display: grid; place-items: center; padding: 14px; background: #0c111b66; }
+.buy-style-confirm { width: min(100%, 380px); padding: 19px; }
+.buy-style-confirm h2 { margin: 0; font-size: 20px; }
+.buy-style-confirm p { margin: 9px 0 16px; color: #e8edf0; font-size: 14px; line-height: 1.45; }
+.buy-style-confirm > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.buy-style-confirm button { min-height: 44px; border: 1px solid #f4f8ff32; border-radius: 9px; padding: 0 10px; }
+.buy-style-confirm button:last-child { background: #f2f6f4; color: #182328; }
+
+@media (max-width: 680px) {
+  .wall-view-bar { top: calc(var(--safe-t) + 53px); width: max-content; flex-wrap: wrap; }
+  .wall-view-tabs button, .wall-view-level, .buy-launch { min-height: 44px; padding: 0 9px; font-size: 11px; }
+  .app[data-buying] .wall-view-level { min-height: 48px; }
+  .buy-tray { width: calc(100% - 12px); padding: 0 8px 9px; bottom: max(6px, var(--safe-b)); }
+  .buy-tray-head { gap: 4px; }
+  .buy-tray-head button, .buy-item-actions button, .buy-armed button { min-width: 40px; min-height: 44px; }
+  .buy-tray-head .buy-tray-title { font-size: 15px; }
+  .buy-handle { height: 22px; }
+  .buy-placement { top: calc(var(--safe-t) + 123px); font-size: 12px; }
+  .buy-tray .catalog-image, .buy-tray .catalog-image canvas { height: 64px; }
+  .buy-swatches button { min-width: 38px; min-height: 38px; }
+}

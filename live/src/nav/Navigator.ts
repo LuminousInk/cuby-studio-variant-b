@@ -181,6 +181,7 @@ export class Navigator {
   private lastPinch = 0
   private lastCX = 0
   private orbitDragged = false
+  private furnitureGestures = false
   private lastTap: { x: number; y: number; time: number } | null = null
   private room: RoomInfo | null = null
   private readonly raycaster = new THREE.Raycaster()
@@ -201,6 +202,28 @@ export class Navigator {
   private readonly floorHits: THREE.Intersection[] = []
   interceptTap?: (x: number, y: number) => boolean
   private readonly pickHits: THREE.Intersection[] = []
+
+  setFurnitureGestures(active: boolean): void {
+    this.furnitureGestures = active
+    if (this.mode === 'orbit') this.controls.touches.two = active ? ACTION.TOUCH_DOLLY_ROTATE : ACTION.TOUCH_DOLLY_TRUCK
+  }
+
+  holdFurnitureDrag(): void {
+    const controls = this.controls
+    const p = controls.getPosition(new THREE.Vector3(), false)
+    const t = controls.getTarget(new THREE.Vector3(), false)
+    controls.cancel()
+    void controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, false)
+    void controls.zoomTo(this.camera.zoom, false)
+  }
+
+  orbitFurnitureGesture(dx: number, dy: number, scale: number): void {
+    const controls = this.controls
+    const radians = 2 * Math.PI / Math.max(1, this.el.clientHeight)
+    void controls.rotate(-dx * radians * 0.9, -dy * radians * 0.7, true)
+    if (Math.abs(scale - 1) > 0.002) void controls.dollyTo(controls.distance / scale, true)
+    if (!this.orbitDragged) { this.orbitDragged = true; this.onViewChange?.(null) }
+  }
 
   constructor(camera: THREE.PerspectiveCamera, el: HTMLElement, ground: () => GroundFn, quality: Quality) {
     this.camera = camera
@@ -472,7 +495,8 @@ export class Navigator {
     c.mouseButtons.right = plan ? ACTION.SCREEN_PAN : ACTION.TRUCK
     c.touches.one = plan ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_ROTATE
     // v3.1.2 handles this action in its touch handler but omits it from the binding type.
-    c.touches.two = plan ? ACTION.TOUCH_DOLLY_SCREEN_PAN as typeof c.touches.two : ACTION.TOUCH_DOLLY_TRUCK
+    c.touches.two = plan ? ACTION.TOUCH_DOLLY_SCREEN_PAN as typeof c.touches.two
+      : this.furnitureGestures ? ACTION.TOUCH_DOLLY_ROTATE : ACTION.TOUCH_DOLLY_TRUCK
     c.touches.three = ACTION.NONE
     c.enabled = mode !== 'walk' && !this.walkFlight
   }
@@ -816,7 +840,7 @@ export class Navigator {
   private onKey = (e: KeyboardEvent): void => {
     if (e.type === 'keyup') { this.keys.delete(e.code); return }
     if (this.tourActive || e.defaultPrevented || this.el.closest('[inert]')) return
-    if ((e.target as HTMLElement)?.closest('input, select, textarea, [contenteditable]')) return
+    if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return
     this.keys.add(e.code)
   }
 

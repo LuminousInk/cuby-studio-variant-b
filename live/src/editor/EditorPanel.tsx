@@ -58,11 +58,13 @@ function FinishSwatch({ color, texture }: { color: string; texture: string | nul
   return <i ref={ref} style={{ backgroundColor: color }} />
 }
 
-export function EditorPanel({ engine, home, showModel, onToggleView, onClose, onToast, onSaveHome }: {
+export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, showModel, onToggleView, onClose, onToast, onSaveHome }: {
   engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => Promise<boolean>
+  sharedHistory?: History
+  onHistoryChange?: (history: History) => void
 }) {
-  const [initial] = useState(() => engine.spec?.id === home.id ? engine.spec : home)
-  const [initialHistory] = useState(() => new History(initial))
+  const [initialHistory] = useState(() => sharedHistory ?? new History(engine.spec?.id === home.id ? engine.spec : home))
+  const initial = initialHistory.current
   const history = useRef(initialHistory)
   const [spec, setSpec] = useState<HomeSpec>(initial)
   const [levelId, setLevelId] = useState(initial.levels[0].id)
@@ -112,9 +114,10 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     setProposal(null)
     setFurnishMessage('')
     history.current.push(next)
+    if (!originalHistory.current) onHistoryChange?.(history.current)
     setSpec(next)
     rebuild(next, true)
-  }, [rebuild])
+  }, [rebuild, onHistoryChange])
 
   const preview = useCallback((next: HomeSpec | null) => {
     if (!next && !enginePreview.current) return
@@ -138,8 +141,14 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     rebuild(s, true)
   }, [rebuild])
 
-  const undo = useCallback(() => { const s = history.current.undo(); if (s) restore(s) }, [restore])
-  const redo = useCallback(() => { const s = history.current.redo(); if (s) restore(s) }, [restore])
+  const step = useCallback((direction: 'undo' | 'redo') => {
+    const s = history.current[direction]()
+    if (!s) return
+    if (!originalHistory.current) onHistoryChange?.(history.current)
+    restore(s)
+  }, [restore, onHistoryChange])
+  const undo = useCallback(() => step('undo'), [step])
+  const redo = useCallback(() => step('redo'), [step])
 
   useEffect(() => {
     if (!present) return
@@ -427,6 +436,7 @@ export function EditorPanel({ engine, home, showModel, onToggleView, onClose, on
     if (!await clearOverride(home.id)) { onToast('The saved home could not be reset.'); return }
     const s = clone(home)
     history.current = new History(s)
+    onHistoryChange?.(history.current)
     restore(s)
     setSel(null)
     onToast('Back to the Cuby original')

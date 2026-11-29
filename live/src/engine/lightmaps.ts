@@ -308,11 +308,11 @@ export class ShellLightmaps {
     }
   }
 
-  update(hour: number, elevation: number, goldenHour: number, enabled: boolean, marine = 0): void {
+  update(hour: number, elevation: number, goldenHour: number, enabled: boolean, marine = 0, layoutBlend = 1): void {
     this.golden.value = THREE.MathUtils.smoothstep(hour, 13, Math.max(13.1, goldenHour))
     const daylight = THREE.MathUtils.smoothstep(elevation, 1, 14)
     const morning = THREE.MathUtils.smoothstep(hour, 7, 11)
-    this.weight.value = enabled ? daylight * morning * (1 - marine) : 0
+    this.weight.value = enabled ? daylight * morning * (1 - marine) * layoutBlend : 0
     // The atlas is in scene-linear irradiance units. This gain matches the
     // interior's exposure anchor to the live sun across both presets.
     const intensity = 2 * this.environmentBlend.value * this.weight.value

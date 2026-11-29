@@ -5,6 +5,8 @@ import type { ExteriorDesign } from '../model/exterior'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { UPGRADE_KEYS, validUpgrade, type Upgrades } from '../model/configuration'
 import { decodeWallPaint, emptyWallPaint, encodeWallPaint, type WallPaint } from '../model/wallFinish'
+import { decodeFurnitureEdits } from '../editor/furnitureEdits'
+import type { FurnitureEdits } from '../editor/furnitureEdits'
 import { HOUR_MAX, HOUR_MIN, hourForHome } from '../engine/sky'
 import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
@@ -18,6 +20,7 @@ export interface AppState {
   upgrades: Upgrades
   wallPaint: WallPaint
   exterior?: ExteriorDesign
+  furniture?: FurnitureEdits
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
   look: Look
@@ -52,11 +55,12 @@ export function encodeState(s: AppState): string {
   const design = exterior?.primary || exterior?.secondary || walls.length
     ? '@' + [exterior?.primary ?? '', exterior?.secondary ?? '', ...walls.map(([key, value]) => `${encodeURIComponent(key)}=${value}`)].join(',')
     : ''
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${design}`
+  const furniture = s.furniture?.length ? `${design ? '' : '@'}@f${encodeURIComponent(JSON.stringify(s.furniture))}` : ''
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${design}${furniture}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [configuration, design = ''] = code.replace(/^#/, '').split('@', 2)
+  const [configuration, design = '', furnitureField = ''] = code.replace(/^#/, '').split('@', 3)
   const [legacy, packages = '', paint = ''] = configuration.split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
@@ -84,7 +88,8 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   }
   const wallPaint = paint.startsWith('w') ? decodeWallPaint(paint.slice(1)) : emptyWallPaint()
   const exterior = decodeExterior(design, home)
-  return { homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }),
+  const furniture = decodeFurnitureEdits(furnitureField)
+  return { homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }), ...(furniture && { furniture }),
     hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
 }
 

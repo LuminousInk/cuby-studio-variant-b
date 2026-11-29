@@ -178,17 +178,16 @@ export function updateRoof(spec: HomeSpec, roofId: string, patch: Partial<RoofSp
 
 export function addFurniture(spec: HomeSpec, item: Omit<FurnitureItem, 'id'>): { spec: HomeSpec; id: string } {
   const id = uid('f')
-  return { spec: edit(spec, (s) => { s.furniture = [...(s.furniture ?? []), { ...item, id }] }), id }
+  return { spec: { ...spec, furniture: [...(spec.furniture ?? []), { ...item, id }] }, id }
 }
 
 export function updateFurniture(spec: HomeSpec, id: string, patch: Partial<FurnitureItem>): HomeSpec {
-  return edit(spec, (s) => {
-    s.furniture = (s.furniture ?? []).map((f) => (f.id === id ? { ...f, ...patch, p: patch.p ? { ...f.p, ...patch.p } : f.p } : f))
-  })
+  return { ...spec, furniture: (spec.furniture ?? []).map((f) =>
+    f.id === id ? { ...f, ...patch, p: patch.p ? { ...f.p, ...patch.p } : f.p } : f) }
 }
 
 export function deleteFurniture(spec: HomeSpec, id: string): HomeSpec {
-  return edit(spec, (s) => { s.furniture = (s.furniture ?? []).filter((f) => f.id !== id) })
+  return { ...spec, furniture: (spec.furniture ?? []).filter((f) => f.id !== id) }
 }
 
 // ---------------------------------------------------------------------------------------------
