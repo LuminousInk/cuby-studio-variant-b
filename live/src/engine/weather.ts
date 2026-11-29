@@ -11,7 +11,7 @@ export function marineStrength(hour: number): number {
   return 1 - THREE.MathUtils.smoothstep(hour, 7.5, 11)
 }
 
-/** Pack periodic cloud density, detail and two lighting gradients into one sample. */
+/** Pack the high cloud sheet and its lighting gradient into one mipmapped sample. */
 function cloudDensityTexture(): THREE.DataTexture {
   const size = 256
   const data = new Uint8Array(size * size * 4)
@@ -20,12 +20,13 @@ function cloudDensityTexture(): THREE.DataTexture {
     n = Math.imul(n ^ (n >>> 13), 1274126177)
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295
   }
-  function noise(x: number, y: number, cells: number, seed: number) {
-    const u = x * cells, v = y * cells
+  function noise(x: number, y: number, across: number, along: number, seed: number) {
+    const u = THREE.MathUtils.euclideanModulo(x, 1) * across
+    const v = THREE.MathUtils.euclideanModulo(y, 1) * along
     const i = Math.floor(u), j = Math.floor(v)
     const a = u - i, b = v - j
     const sx = a * a * (3 - 2 * a), sy = b * b * (3 - 2 * b)
-    const nextI = (i + 1) % cells, nextJ = (j + 1) % cells
+    const nextI = (i + 1) % across, nextJ = (j + 1) % along
     return THREE.MathUtils.lerp(
       THREE.MathUtils.lerp(random(i, j, seed), random(nextI, j, seed), sx),
       THREE.MathUtils.lerp(random(i, nextJ, seed), random(nextI, nextJ, seed), sx), sy,
@@ -34,15 +35,17 @@ function cloudDensityTexture(): THREE.DataTexture {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size, i = (y * size + x) * 4
-      data[i] = Math.round(255 * (
-        0.43 * noise(u, v, 5, 32) + 0.28 * noise(u, v, 11, 17) + 0.17 * noise(u, v, 23, 41) +
-        0.085 * noise(u, v, 57, 12) + 0.035 * noise(u, v, 89, 83)
-      ))
-      data[i + 1] = Math.round(255 * (0.60 * noise(u, v, 12, 91) + 0.27 * noise(u, v, 28, 13) + 0.13 * noise(u, v, 67, 47)))
+      // Wind shear stretches the ice filaments. A slower field gathers them into
+      // irregular banks with long open gaps and no high-frequency edge erosion.
+      const bend = v + 0.085 * (noise(u, v, 4, 6, 53) - 0.5)
+      const bank = noise(u, v, 4, 5, 32)
+      const filaments = 0.50 * noise(u, bend, 5, 18, 17) + 0.30 * noise(u, bend, 11, 40, 41)
+        + 0.20 * noise(u, bend, 23, 82, 12)
+      data[i] = Math.round(255 * (0.43 * bank + 0.57 * filaments))
     }
   }
   const density = (x: number, y: number) => data[4 * ((y + size) % size * size + (x + size) % size)]
-  const step = 6
+  const step = 4
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4
@@ -65,7 +68,6 @@ export class SkyWeather {
     weatherSun: new THREE.Uniform(new THREE.Vector3(0, 1, 0)),
     weatherDirect: new THREE.Uniform(new THREE.Color(0)),
     weatherToWorld: new THREE.Uniform(new THREE.Matrix3()),
-    weatherWind: new THREE.Uniform(new THREE.Vector2(0.18, 0.57)),
     weatherFair: new THREE.Uniform(0),
     weatherMarine: new THREE.Uniform(0),
     // xy point offshore, z is the leading edge and w is sea level.
@@ -85,17 +87,11 @@ export class SkyWeather {
   setLight(hour: number, elevation: number, sun: THREE.Vector3, direct: THREE.Color): void {
     this.uniforms.weatherSun.value.copy(sun)
     this.uniforms.weatherDirect.value.copy(direct)
-    const daylight = THREE.MathUtils.smoothstep(elevation, -5, 4)
-    this.uniforms.weatherFair.value = this.mode === 'Clear' ? 0 : daylight
+    const daylight = THREE.MathUtils.smoothstep(elevation, -11, 1)
+    const midday = THREE.MathUtils.smoothstep(elevation, 20, 49)
+    this.uniforms.weatherFair.value = this.mode === 'Clear' ? 0 : daylight * (1 - 0.46 * midday)
     this.uniforms.weatherMarine.value = this.mode === 'Marine layer' && this.coastal
       ? marineStrength(hour) * daylight : 0
-  }
-
-  advance(dt: number): void {
-    // Drift the cloud field slowly enough for still-camera accumulation.
-    const wind = this.uniforms.weatherWind.value
-    wind.x = (wind.x - dt * 0.00042) % 1
-    wind.y = (wind.y + dt * 0.00019) % 1
   }
 
   dispose(): void { this.uniforms.weatherDensity.value.dispose() }
@@ -106,26 +102,26 @@ uniform sampler2D weatherDensity;
 uniform vec3 weatherSun;
 uniform vec3 weatherDirect;
 uniform mat3 weatherToWorld;
-uniform vec2 weatherWind;
 uniform float weatherFair;
 uniform float weatherMarine;
 uniform vec4 weatherCoast;
 
-vec3 fairClouds(vec3 sky, vec3 eye, vec3 ray) {
-  if (weatherFair <= 0.0 || ray.y < 0.018) return sky;
+vec3 fairClouds(vec3 sky, vec3 ray) {
+  if (weatherFair <= 0.0 || ray.y <= 0.025) return sky;
 
-  // Stereographic projection keeps cloud outlines rounded at low viewing angles.
-  vec2 p = ray.xz / (1.0 + ray.y) * 1.28 + eye.xz * 0.000075 + weatherWind;
+  // Project onto a high, gently curved sheet. Towards the horizon the sheet
+  // compresses in elevation and disappears into the coastal aerosol.
+  mat2 shear = mat2(0.93, -0.37, 0.37, 0.93);
+  vec2 p = shear * ray.xz * (0.23 / (0.29 + ray.y)) + vec2(0.32, 0.43);
   vec4 weather = texture(weatherDensity, p);
-  float field = weather.r + 0.095 * (weather.g - 0.5);
-  float density = smoothstep(0.565, 0.76, field);
-  float alpha = (1.0 - exp(-3.4 * density)) * smoothstep(0.018, 0.13, ray.y) * weatherFair;
-  float towardSun = dot(weather.ba * 2.0 - 1.0, weatherSun.xz);
-  float relief = clamp(0.54 + 3.8 * towardSun + (weather.g - 0.5) * 0.31 - density * 0.44, 0.10, 1.0);
-  float daylight = smoothstep(-0.09, 0.27, weatherSun.y);
-  vec3 indirect = mix(vec3(0.032, 0.044, 0.073), vec3(0.17, 0.215, 0.29), daylight);
-  vec3 cloud = indirect * (0.61 + 0.47 * relief) + weatherDirect * (0.08 + 0.35 * relief) * (0.54 + 0.46 * daylight);
-  return mix(sky, cloud, alpha * (0.55 + 0.41 * smoothstep(0.05, 0.65, ray.y)));
+  float density = smoothstep(0.50, 0.81, weather.r);
+  float alpha = 0.82 * density * smoothstep(0.025, 0.22, ray.y) * weatherFair;
+  float light = clamp(0.63 + dot(weather.ba * 2.0 - 1.0, shear * weatherSun.xz), 0.35, 0.94);
+  float daylight = smoothstep(-0.12, 0.32, weatherSun.y);
+  float golden = (1.0 - smoothstep(0.16, 0.60, weatherSun.y)) * smoothstep(-0.10, 0.10, weatherSun.y);
+  vec3 ambient = mix(vec3(0.025, 0.036, 0.063), vec3(0.19, 0.23, 0.29), daylight);
+  vec3 sunlit = weatherDirect * mix(vec3(0.23), vec3(0.26, 0.19, 0.14), golden);
+  return mix(sky, ambient + sunlit * light, alpha);
 }
 
 vec3 marineClouds(vec3 behind, vec3 eye, vec3 ray, float sceneDistance) {

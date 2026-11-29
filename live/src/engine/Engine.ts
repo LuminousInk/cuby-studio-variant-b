@@ -1348,9 +1348,9 @@ export class Engine {
   private updateSkyEnvironment(refreshProbes = true): void {
     this.hourChangedAt = 0
     const ocean = this.terrain?.ocean
-    this.atmosphere.captureEnvironment(this.scene.environmentIntensity, !!ocean)
+    this.atmosphere.captureEnvironment(this.scene.environmentIntensity)
     const fair = this.post.weather?.uniforms.weatherFair.value
-    ocean?.setReflection(this.atmosphere.clearReflection, fair ? this.atmosphere.filteredReflection : null)
+    ocean?.setReflection(this.atmosphere.reflection, fair ? this.atmosphere.filteredReflection : null)
     // three uses the scene's intensity for an inherited environment. The panes have their own coating.
     this.windowEnvironment.setSky(this.scene.environment)
     if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)
