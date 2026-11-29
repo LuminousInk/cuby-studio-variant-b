@@ -39,7 +39,7 @@ import { placeFurniture, resolvePendant } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
-import { expandInstanceBatch, isInstanceBatch } from './instances'
+import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
 import { setBatchLevel, StaticBatchCuller } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
@@ -845,7 +845,7 @@ export class Engine {
   }
 
   /** binary glTF of the house + furniture (for CAD / other tools) */
-  async exportGLB(): Promise<Blob> {
+  async exportGLB({ includeSite = false } = {}): Promise<Blob> {
     await this.waitForScene()
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
     const root = new THREE.Group()
@@ -859,12 +859,45 @@ export class Engine {
       }
       root.add(furniture)
     }
+    if (includeSite) {
+      if (this.terrain) root.add(this.terrain.group.clone(true))
+      const transform = new THREE.Matrix4()
+      const position = new THREE.Vector3()
+      const copyPlanting = (source: THREE.Object3D): THREE.Object3D => {
+        if (isInstanceBatch(source)) {
+          const geometry = instanceGeometry(source.geometry)
+          geometry.deleteAttribute('instanceIndex')
+          const copy = new THREE.InstancedMesh(geometry, source.material, source.instancesCount)
+          let count = 0
+          for (let i = 0; i < source.instancesCount; i++) {
+            source.getMatrixAt(i, transform)
+            position.setFromMatrixPosition(transform)
+            if (position.distanceToSquared(this.camera.position) < 40 ** 2) copy.setMatrixAt(count++, transform)
+          }
+          copy.count = count
+          copy.visible = count > 0
+          copy.name = source.name
+          copy.matrix.copy(source.matrix)
+          copy.matrixAutoUpdate = false
+          return copy
+        }
+        const copy = source.clone(false)
+        for (const child of source.children) if (child.visible) copy.add(copyPlanting(child))
+        return copy
+      }
+      if (this.vegObj) root.add(copyPlanting(this.vegObj))
+    }
     root.traverse((o) => {
       if (o.userData.planLevel) o.visible = true
       const mesh = o as THREE.Mesh
       if (mesh.isMesh && mesh.material === this.lib.m.glass) mesh.material = this.lib.physicalGlass
+      if (includeSite && mesh.isMesh && !Array.isArray(mesh.material) && mesh.material instanceof THREE.ShaderMaterial) {
+        mesh.visible = false
+      }
     })
-    const out = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true })
+    const out = await new GLTFExporter().parseAsync(root, {
+      binary: true, onlyVisible: true, maxTextureSize: includeSite ? 768 : Infinity,
+    })
     return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
   }
 

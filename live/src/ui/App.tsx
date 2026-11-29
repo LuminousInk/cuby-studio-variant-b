@@ -17,7 +17,7 @@ import { hourForHome } from '../engine/sky'
 import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
 import type { Look } from '../engine/looks'
 import {
-  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconInfo, IconMoon, IconMore, IconNext, IconPause,
+  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconHomes, IconInfo, IconMoon, IconMore, IconNext, IconOrbit, IconPause,
   IconPlan, IconPlay, IconPrev, IconShare, IconSkip, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
@@ -28,6 +28,8 @@ import { GestureHints, useGestureHints } from './GestureHints'
 import { Landing, hasLandingRenders } from './Landing'
 import { LoadingScene } from './LoadingScene'
 import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
+import { hasPhotoTour, viewFromPose } from './presentationData'
+import type { PhotoPose } from './presentationData'
 import modelCredits from '../furniture/modelCredits.json'
 import './styles.css'
 
@@ -55,6 +57,15 @@ interface HomeTool {
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
 const EditorPanel = lazy(() => import('../editor/EditorPanel').then((m) => ({ default: m.EditorPanel })))
 const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })))
+const Presentation = lazy(() => import('./Presentation').then((m) => ({ default: m.Presentation })))
+
+function showPhotoPose(engine: Engine, view: ViewSpec, pose: PhotoPose) {
+  const authored = engine.spec?.views.find(({ id, mode }) => id === view.id && mode === 'walk') ?? view
+  engine.nav.jumpTo(authored, { immediate: true, fit: false })
+  const { x, y, z } = engine.camera.position
+  // Use the same cleared walk spawn as the baker, while keeping the tour's current look direction.
+  engine.nav.jumpTo(viewFromPose(authored, pose, [x, y, z]), { immediate: true, fit: false })
+}
 
 function initialState(): AppState {
   const fromHash = decodeState(location.hash, [...HOMES, ...getCustomHomes()])
@@ -73,6 +84,8 @@ export function App() {
   const desktopInfo = useRef<HTMLButtonElement>(null)
   const infoClose = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
+  const presentationReturn = useRef<Panel>(null)
+  const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
   const reduced = useReducedMotion()
   const [state, setState] = useState<AppState>(initialState)
   const wallPaint = useRef(state.wallPaint)
@@ -110,9 +123,12 @@ export function App() {
   const ready = progress.p >= 1
   const skyEnabled = ready && !!engineRef.current?.post.weather
   const collectionOpen = !hideUi && panel === 'homes'
+  const presentationOpen = !hideUi && (panel === 'gallery' || panel === 'photo-tour')
   const landingOpen = landingHomeId !== null
-  const showingPoster = !landingOpen && !collectionOpen && (!ready || handoffHome === home.id)
-  const viewerCovered = landingOpen || collectionOpen || showingPoster
+  const sceneCovered = landingOpen || collectionOpen || presentationOpen
+  const showingPoster = !sceneCovered && (!ready || handoffHome === home.id)
+  const viewerCovered = sceneCovered || showingPoster
+  const pauseRender = ready && (collectionOpen || presentationOpen || (landingOpen && !landingEntering))
   const paintActive = painting && !hideUi && !viewerCovered && !panel && !timeOpen && !touring && mode !== 'plan'
   const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !viewerCovered && !panel && !timeOpen && !touring && !paintActive)
   const selectedMode = requestedMode ?? mode
@@ -148,10 +164,10 @@ export function App() {
   }, [home.id, selectedMode, state.viewId, viewerCovered, reduced])
 
   useLayoutEffect(() => {
-    canvasCovered.current = (collectionOpen || (landingOpen && !landingEntering)) && ready
+    canvasCovered.current = pauseRender
     const engine = engineRef.current
-    if (engine) engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
-  }, [collectionOpen, landingOpen, landingEntering, ready])
+    if (engine) engine.renderPaused = pauseRender || engine.canvas.clientWidth === 0
+  }, [pauseRender])
 
   // ---- engine lifecycle
   useEffect(() => {
@@ -193,6 +209,11 @@ export function App() {
     }
     const finish = () => {
       if (!current) return
+      if (pendingPhoto.current?.homeId === engine.spec?.id && pendingPhoto.current?.homeId === state.homeId) {
+        const { view, pose } = pendingPhoto.current
+        showPhotoPose(engine, view, pose)
+        pendingPhoto.current = null
+      }
       document.body.dataset.ready = '1'
       setProgress({ p: 1, label: 'Ready' })
     }
@@ -291,6 +312,20 @@ export function App() {
     setPanel(next)
   }
 
+  const openPresentation = (next: 'gallery' | 'photo-tour', trigger: HTMLElement) => {
+    presentationReturn.current = collectionOpen ? panel : null
+    if (!collectionOpen) opener.current = trigger
+    setTimeOpen(false)
+    setPanel(next)
+  }
+
+  const closePresentation = () => {
+    const previous = presentationReturn.current
+    presentationReturn.current = null
+    if (previous) setPanel(previous)
+    else closePanel()
+  }
+
   const toggleTime = (trigger: HTMLElement) => {
     if (timeOpen) { closePanel(); return }
     opener.current = trigger
@@ -316,10 +351,11 @@ export function App() {
     return () => clearTimeout(timer)
   }, [handoffHome])
 
-  const goHome = useCallback((id: string, fromCollection = false) => {
+  const goHome = useCallback((id: string, fromCollection = false, viewId: string | null = null) => {
     const h = homeById(id)
     if (fromCollection && !reduced) setHandoffHome(h.id)
     if (h.id !== home.id) {
+      if (pendingPhoto.current?.homeId !== h.id) pendingPhoto.current = null
       document.body.dataset.ready = '0'
       setRequestedMode(null)
       setProgress({ p: 0, label: 'Preparing scene' })
@@ -329,7 +365,7 @@ export function App() {
       const nextPaint = wallPaint.current = emptyWallPaint()
       exteriorHistory.current = { past: [], future: [] }
       setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {},
-        wallPaint: nextPaint, exterior: undefined, hour: hourForHome(h), viewId: null }))
+        wallPaint: nextPaint, exterior: undefined, hour: hourForHome(h), viewId }))
     }
     closePanel()
   }, [closePanel, home.id, reduced])
@@ -351,6 +387,19 @@ export function App() {
       const i = featuredHomes.findIndex((entry) => entry.id === id)
       return featuredHomes[(i + step + featuredHomes.length) % featuredHomes.length].id
     })
+  }
+
+  const explorePhoto = (homeId: string, view: ViewSpec, pose: PhotoPose) => {
+    presentationReturn.current = null
+    if (homeId === home.id) {
+      const engine = engineRef.current
+      if (ready && engine?.spec?.id === homeId) showPhotoPose(engine, view, pose)
+      else pendingPhoto.current = { homeId, view, pose }
+      closePanel()
+    } else {
+      pendingPhoto.current = { homeId, view, pose }
+      goHome(homeId, false, view.id)
+    }
   }
   const step = (d: number, trigger: HTMLButtonElement) => {
     opener.current = trigger
@@ -524,6 +573,8 @@ export function App() {
 
   const toolActions: HomeTool[] = [
     { label: 'About this home', Icon: IconInfo, panel: 'info', run: (trigger) => togglePanel('info', trigger) },
+    { label: 'Render gallery', Icon: IconHomes, panel: 'gallery', run: (trigger) => openPresentation('gallery', trigger) },
+    ...(hasPhotoTour(home.id) ? [{ label: '360° photo tour', Icon: IconOrbit, panel: 'photo-tour' as const, run: (trigger: HTMLElement) => openPresentation('photo-tour', trigger) }] : []),
     { label: 'Ray-traced photo', Icon: IconCamera, panel: 'photo', className: 'photo-btn', disabled: !ready || brochureBusy, run: (trigger) => togglePanel('photo', trigger) },
     { label: 'Edit floor plan', Icon: IconEdit, panel: 'edit', className: 'edit-btn', run: (trigger) => { setEditorModel(false); togglePanel('edit', trigger) } },
     { label: 'Download the brochure', Icon: IconBrochure, className: 'brochure-btn', disabled: brochureBusy, busy: brochureBusy, run: brochure },
@@ -534,7 +585,8 @@ export function App() {
       onClick={(e) => run(e.currentTarget)} disabled={disabled} aria-busy={busy}
       aria-expanded={target ? panel === target : undefined}
       aria-controls={target === 'info' ? 'home-details' : undefined}
-      aria-haspopup={target === 'photo' || target === 'edit' ? 'dialog' : undefined} aria-label={label}>
+      title={target === 'gallery' || target === 'photo-tour' ? label : undefined}
+      aria-haspopup={target === 'photo' || target === 'edit' || target === 'gallery' || target === 'photo-tour' ? 'dialog' : undefined} aria-label={label}>
       <Icon />
     </button>
   )
@@ -619,6 +671,8 @@ export function App() {
                     <p>{home.description}</p>
                     <ul>{(home.facts.extra ?? []).map((e) => <li key={e}>{e}</li>)}</ul>
                     <button className="link" onClick={() => { goMode('plan'); closePanel() }}>See the floor plan →</button>
+                    {hasPhotoTour(home.id) && <button className="link" aria-haspopup="dialog"
+                      onClick={(event) => openPresentation('photo-tour', opener.current ?? event.currentTarget)}>360° photo tour</button>}
                     <button className="link" aria-haspopup="dialog" onClick={() => setPanel('credits')}>Credits</button>
                   </div>
                 </motion.section>
@@ -788,12 +842,16 @@ export function App() {
 
           <AnimatePresence>
             {collectionOpen && <Collection key="collection" homes={homes} current={home.id}
-              onPick={(id) => goHome(id, true)} onClose={closePanel} />}
+              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready && !brochureBusy ? startTour : undefined}
+              onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
             {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering} progress={progress.label}
               onStep={stepLanding} onExplore={() => { opener.current = brandRef.current; setLandingEntering(true) }} />}
           </AnimatePresence>
+          {presentationOpen && <Suspense fallback={<div className="presentation-loading" role="status">Opening {panel === 'gallery' ? 'render gallery' : 'photo tour'}…</div>}>
+            <Presentation initialTour={panel === 'photo-tour' ? home.id : undefined} onClose={closePresentation} onExplore={explorePhoto} />
+          </Suspense>}
           {!hideUi && toast && <div className="toast glass" role="status">{toast}</div>}
         </div>
       </LayoutGroup>
