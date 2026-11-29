@@ -20,6 +20,7 @@ export class Bucket {
   wallEdges?: Map<number, V2>
   wallFaces?: Map<number, number>
   wallRanges?: WallRange[]
+  wallVertices?: { from: number; to: number; id: number }[]
   idx: number[] = []
   get vcount(): number { return this.pos.length / 3 }
 }
@@ -38,6 +39,13 @@ export interface UVFrame {
 
 export class GeoBuilder {
   buckets = new Map<string, Bucket>()
+
+  markWall(id: number, starts: Map<string, number>): void {
+    for (const [key, bucket] of this.buckets) {
+      const from = starts.get(key) ?? 0
+      if (from < bucket.vcount) (bucket.wallVertices ??= []).push({ from, to: bucket.vcount, id })
+    }
+  }
 
   bucket(key: string): Bucket {
     let b = this.buckets.get(key)
@@ -213,6 +221,11 @@ export class GeoBuilder {
         const edges = new Float32Array(b.vcount * 2).fill(4)
         for (const [i, uv] of b.wallEdges) edges.set(uv, i * 2)
         g.setAttribute('uv1', new THREE.BufferAttribute(edges, 2))
+      }
+      if (b.wallVertices) {
+        const owners = new Float32Array(b.vcount)
+        for (const { from, to, id } of b.wallVertices) owners.fill(id, from, to)
+        g.setAttribute('wallOwner', new THREE.BufferAttribute(owners, 1))
       }
       g.setIndex(b.vcount > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1))
       g.computeBoundingSphere()

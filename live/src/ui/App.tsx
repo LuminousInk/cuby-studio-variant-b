@@ -5,11 +5,15 @@ import { Engine } from '../engine/Engine'
 import type { NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
-import type { Finishes, LevelSpec, ViewSpec } from '../model/spec'
+import type { Finishes, HomeSpec, LevelSpec, ViewSpec } from '../model/spec'
 import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, WALL_FINISHES } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
 import { HOMES, homeById } from '../model/homes'
 import { getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
+import { hasLaInteriors, laInteriorStyle, laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { History } from '../editor/ops'
+import { diffFurniture, switchFurnitureStyle, withFurnitureEdits } from '../editor/furnitureEdits'
+import type { WallView } from '../engine/cutaway'
 import { EMPTY_EXTERIOR } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
 import { decodeState, encodeState, type AppState, type Panel } from './state'
@@ -37,6 +41,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches
 const hideUi = new URLSearchParams(location.search).get('ui') === '0'
 const featuredHomes = HOMES.filter(({ id }) => hasLandingRenders(id))
 const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
+const wallViews = [['up', 'Walls up'], ['cutaway', 'Cutaway'], ['down', 'Walls down']] as const
 const feet = (value: string) => value.replace(/'(?=\d)/g, '′ ').replace(/'/g, '′').replace(/"/g, '″')
 
 function updateViewEdges(strip: HTMLDivElement) {
@@ -56,6 +61,7 @@ interface HomeTool {
 
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
 const EditorPanel = lazy(() => import('../editor/EditorPanel').then((m) => ({ default: m.EditorPanel })))
+const BuildBuy = lazy(() => import('./BuildBuy').then((m) => ({ default: m.BuildBuy })))
 const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })))
 const Presentation = lazy(() => import('./Presentation').then((m) => ({ default: m.Presentation })))
 
@@ -88,6 +94,11 @@ export function App() {
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
   const reduced = useReducedMotion()
   const [state, setState] = useState<AppState>(initialState)
+  const editHistory = useRef<History | null>(null)
+  const [designSpec, setDesignSpec] = useState<HomeSpec | null>(null)
+  const [wallView, setWallView] = useState<WallView>('up')
+  const [buy, setBuy] = useState(false)
+  const [stylePrompt, setStylePrompt] = useState<{ finishes: Finishes; upgrades: Upgrades } | null>(null)
   const wallPaint = useRef(state.wallPaint)
   const wallUndo = useRef<WallPaint[]>([])
   const [painting, setPainting] = useState(false)
@@ -133,6 +144,7 @@ export function App() {
   const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !viewerCovered && !panel && !timeOpen && !touring && !paintActive)
   const selectedMode = requestedMode ?? mode
   const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
+  const buildAvailable = ready && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
   const toolsOpen = panel === 'tools'
   const canvasCovered = useRef(false)
   const golden = hourForHome(home, 'golden')
@@ -223,7 +235,14 @@ export function App() {
         if (current && p < 1) setProgress({ p, label })
       }
       engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades,
-        null, state.exterior, wallPaint.current).then(() => {
+        null, state.exterior, wallPaint.current).then(async () => {
+        if (!current) return
+        if (engine.spec) {
+          const next = withFurnitureEdits(engine.spec, state.furniture)
+          editHistory.current = new History(next)
+          setDesignSpec(next)
+          if (next !== engine.spec) await engine.setFurniture(next)
+        }
         if (!current) return
         engine.setHour(state.hour)
         const q = new URLSearchParams(location.search)
@@ -308,6 +327,7 @@ export function App() {
   const togglePanel = (next: Panel, trigger: HTMLElement) => {
     if (panel === next) { closePanel(); return }
     opener.current = trigger
+    setBuy(false)
     setTimeOpen(false)
     setPanel(next)
   }
@@ -316,6 +336,7 @@ export function App() {
     presentationReturn.current = collectionOpen ? panel : null
     if (!collectionOpen) opener.current = trigger
     setTimeOpen(false)
+    setBuy(false)
     setPanel(next)
   }
 
@@ -329,6 +350,7 @@ export function App() {
   const toggleTime = (trigger: HTMLElement) => {
     if (timeOpen) { closePanel(); return }
     opener.current = trigger
+    setBuy(false)
     setPanel(null)
     setTimeOpen(true)
   }
@@ -361,11 +383,16 @@ export function App() {
       setProgress({ p: 0, label: 'Preparing scene' })
       setPainting(false)
       setEyedropper(false)
+      setWallView('up')
+      setBuy(false)
+      setStylePrompt(null)
+      editHistory.current = null
+      setDesignSpec(null)
       wallUndo.current = []
       const nextPaint = wallPaint.current = emptyWallPaint()
       exteriorHistory.current = { past: [], future: [] }
       setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {},
-        wallPaint: nextPaint, exterior: undefined, hour: hourForHome(h), viewId }))
+        wallPaint: nextPaint, exterior: undefined, furniture: undefined, hour: hourForHome(h), viewId }))
     }
     closePanel()
   }, [closePanel, home.id, reduced])
@@ -406,8 +433,54 @@ export function App() {
     goHome(homes[(index + d + homes.length) % homes.length].id)
   }
 
-  const setConfiguration = (finishes: Finishes, upgrades: Upgrades) => {
-    void engineRef.current?.setFinishes(finishes, upgrades).catch(() => flash('The interior could not load'))
+  const syncEditorHistory = useCallback((history: History) => {
+    editHistory.current = history
+    const next = history.current
+    setDesignSpec(next)
+    setState((s) => {
+      if (s.homeId !== next.id) return s
+      const interior = hasLaInteriors(next) ? next.finishes.interior : s.finishes.interior
+      const base = hasLaInteriors(next) ? laStyledFurniture(interior) : homeById(next.id).furniture
+      const furniture = diffFurniture(base, next.furniture)
+      return { ...s, finishes: s.finishes.interior === interior ? s.finishes : { ...s.finishes, interior },
+        furniture: furniture.length ? furniture : undefined }
+    })
+  }, [])
+
+  const applyFurniture = (next: HomeSpec, settled?: Promise<void>) => {
+    const history = editHistory.current
+    if (!history || history.current === next) return
+    history.push(next)
+    syncEditorHistory(history)
+    return engineRef.current?.setFurniture(next, settled).catch(() => flash('The furniture could not load'))
+  }
+
+  const stepFurniture = (direction: 'undo' | 'redo') => {
+    const history = editHistory.current
+    const next = history?.[direction]()
+    if (!history || !next) return
+    syncEditorHistory(history)
+    const engine = engineRef.current
+    const request = engine && hasLaInteriors(next) && next.finishes.interior !== engine.lib.finishes?.interior
+      ? engine.setFinishes({ ...state.finishes, interior: next.finishes.interior }, state.upgrades, false, next)
+      : engine?.rebuild(next)
+    void request?.catch(() => flash('The furniture could not load'))
+  }
+
+  const setConfiguration = (finishes: Finishes, upgrades: Upgrades, keep?: boolean) => {
+    const current = editHistory.current?.current
+    const engine = engineRef.current
+    if (current && hasLaInteriors(current) && current.finishes.interior !== laInteriorStyle(finishes.interior).id) {
+      if (keep === undefined && diffFurniture(laStyledFurniture(current.finishes.interior), current.furniture).length) {
+        setStylePrompt({ finishes, upgrades })
+        return
+      }
+      const next = switchFurnitureStyle(current, laInteriorStyle(finishes.interior).id, keep ?? true)
+      const history = editHistory.current!
+      history.push(next)
+      syncEditorHistory(history)
+      void engine?.setFinishes(finishes, upgrades, false, next).catch(() => flash('The interior could not load'))
+    } else void engine?.setFinishes(finishes, upgrades).catch(() => flash('The interior could not load'))
     setState((s) => ({ ...s, finishes, upgrades }))
   }
 
@@ -451,7 +524,16 @@ export function App() {
       const saved = decodeState(localStorage.getItem(storageKey) ?? '', homes)
       if (!saved || saved.homeId !== home.id) return false
       exteriorHistory.current = { past: [], future: [] }
-      void engineRef.current?.setFinishes(saved.finishes, saved.upgrades).catch(() => flash('The interior could not load'))
+      const engine = engineRef.current
+      const current = editHistory.current?.current ?? home
+      const base = hasLaInteriors(current)
+        ? switchFurnitureStyle(current, saved.finishes.interior, false) : { ...current, furniture: home.furniture }
+      const next = withFurnitureEdits(base, saved.furniture)
+      editHistory.current = new History(next)
+      setDesignSpec(next)
+      void (hasLaInteriors(next) ? engine?.setFinishes(saved.finishes, saved.upgrades, false, next)
+        : engine?.setFinishes(saved.finishes, saved.upgrades).then(() => engine.setFurniture(next)))
+        ?.catch(() => flash('The interior could not load'))
       wallUndo.current = []
       wallPaint.current = saved.wallPaint
       engineRef.current?.setWallPaint(saved.wallPaint)
@@ -491,6 +573,7 @@ export function App() {
   const goMode = (m: NavMode) => {
     if (m === selectedMode) return
     const engine = engineRef.current
+    setBuy(false)
     engine?.setMode(m)
     setRequestedMode(engine?.nav.mode === m ? null : m)
   }
@@ -501,6 +584,23 @@ export function App() {
     setPainting(true)
     closePanel()
     if (mode !== 'walk') goMode('walk')
+  }
+
+  const changeWallView = (next: WallView) => {
+    const engine = engineRef.current
+    engine?.setWallView(next)
+    if (next !== 'up' && wallView === 'up') engine?.focusFurnitureLevel(buy)
+    if (next === 'up') setBuy(false)
+    setWallView(next)
+  }
+
+  const startBuying = () => {
+    if (wallView === 'up') {
+      engineRef.current?.setWallView('cutaway')
+      setWallView('cutaway')
+    }
+    engineRef.current?.focusFurnitureLevel(true)
+    setBuy(true)
   }
 
   const finishWallPainting = () => {
@@ -606,11 +706,14 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
-          data-configuring={panel === 'design' ? '' : undefined}
+          data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
           data-wall-paint={paintActive ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
           <div className="viewer-ui" inert={viewerCovered || touring} onKeyDown={(event) => {
-            if (event.key === 'Escape' && (panel || timeOpen)) {
+            if (event.key === 'Escape' && stylePrompt) {
+              event.preventDefault()
+              setStylePrompt(null)
+            } else if (event.key === 'Escape' && (panel || timeOpen)) {
               event.preventDefault()
               closePanel()
             } else if (event.key === 'Escape' && paintActive) {
@@ -619,6 +722,26 @@ export function App() {
             }
           }}>
             <canvas ref={canvasRef} className="stage" inert={toolsOpen} />
+            {buildAvailable && <div className="wall-view-bar">
+              <div className="wall-view-tabs glass" role="group" aria-label="Wall view">
+                {wallViews.map(([value, label]) => <button key={value} onClick={() => changeWallView(value)}
+                  aria-pressed={wallView === value}>{label}</button>)}
+              </div>
+              {wallView !== 'up' && plan.levels.length > 1 && <select className="wall-view-level glass"
+                aria-label="Cutaway level" value={plan.levelId} onChange={(event) => {
+                  engineRef.current?.setPlanLevel(event.target.value)
+                  engineRef.current?.focusFurnitureLevel(buy)
+                }}>
+                {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>}
+              {!buy && <button className="buy-launch glass" onClick={startBuying}>Buy furniture</button>}
+            </div>}
+            {buildAvailable && buy && engineRef.current && designSpec && <Suspense fallback={null}>
+              <BuildBuy key={plan.levelId} engine={engineRef.current} spec={designSpec}
+                level={designSpec.levels.find(({ id }) => id === plan.levelId) ?? designSpec.levels[0]}
+                canUndo={!!editHistory.current?.canUndo} canRedo={!!editHistory.current?.canRedo}
+                onStep={stepFurniture} onCommit={applyFurniture} onClose={() => setBuy(false)} onToast={flash} />
+            </Suspense>}
 
             {/* ---------------- top bar ---------------- */}
             <header className="top" inert={toolsOpen}>
@@ -764,7 +887,9 @@ export function App() {
                     }} />
                 )}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
-                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home} showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={async (saved, isNew) => {
+                {panel === 'edit' && ready && engineRef.current && <EditorPanel key="edit" engine={engineRef.current} home={homes[index] ?? home}
+                  sharedHistory={editHistory.current ?? undefined} onHistoryChange={syncEditorHistory}
+                  showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={async (saved, isNew) => {
                   if (!await setOverride(saved)) return false
                   if (isCustomHome(saved.id)) setCustomHomes(getCustomHomes())
                   if (isNew) { goHome(saved.id); flash('Saved to My homes') }
@@ -815,6 +940,23 @@ export function App() {
                 )}
               </AnimatePresence>
             </Suspense>
+            {stylePrompt && <div className="buy-style-scrim">
+              <PanelSurface id="furniture-style-confirm" className="buy-style-confirm glass" label="Switch interior style" modal>
+                <h2>Switch interior style?</h2>
+                <p>You have custom furniture edits. Choose what to carry over to {laInteriorStyle(stylePrompt.finishes.interior).palette.label}.</p>
+                <div>
+                  <button data-panel-focus onClick={() => setStylePrompt(null)}>Cancel</button>
+                  <button onClick={() => {
+                    setConfiguration(stylePrompt.finishes, stylePrompt.upgrades, false)
+                    setStylePrompt(null)
+                  }}>Discard edits</button>
+                  <button onClick={() => {
+                    setConfiguration(stylePrompt.finishes, stylePrompt.upgrades, true)
+                    setStylePrompt(null)
+                  }}>Keep edits</button>
+                </div>
+              </PanelSurface>
+            </div>}
             {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
             {(toolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
