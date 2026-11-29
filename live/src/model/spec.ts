@@ -229,6 +229,8 @@ export interface ViewSpec {
   fov?: number
   /** Keep the whole exterior in frame on a portrait screen. */
   fitHouseInPortrait?: boolean
+  /** Optional composition for a walk view on a portrait screen. */
+  portrait?: { pos: V3; target: V3; fov: number }
 }
 
 export interface Mound {

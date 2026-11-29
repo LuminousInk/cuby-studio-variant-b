@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { canvasTex } from '../../engine/materials'
+import { mulberry } from '../../builder/geo'
 import {
   type FurnMats,
   type Params,
@@ -102,7 +103,8 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const platform = style === 'platform'
   const midcentury = style === 'midcentury'
   const cloud = style === 'cloud'
-  const upholstery = str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
+  const upholstery = p.upholstery === 'boucle' ? boucle(m.fabric)
+    : str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
 
   const AW = cloud ? Math.min(0.25, len * 0.16) : platform || midcentury ? 0.12 : 0.16 // arm width
   const plinthH = midcentury ? 0.17 : platform ? 0.105 : modern ? 0.065 : 0.04 // recessed wood base
@@ -181,6 +183,35 @@ export function makeSofa(p: Params, m: FurnMats): THREE.Group {
   return buildSofa(p, m, { len: 2.4, depth: 0.98, seats: 3, backTop: 0.74 })
 }
 
+let boucleBump: THREE.Texture | undefined
+const boucleMaterials = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>()
+
+function boucle(fabric: THREE.Material): THREE.Material {
+  if (!(fabric instanceof THREE.MeshStandardMaterial)) return fabric
+  const existing = boucleMaterials.get(fabric)
+  if (existing) return existing
+  boucleBump ??= canvasTex(128, 128, (ctx) => {
+    const random = mulberry(721)
+    ctx.fillStyle = '#333333'
+    ctx.fillRect(0, 0, 128, 128)
+    for (let i = 0; i < 1050; i++) {
+      const gray = 145 + Math.floor(random() * 110)
+      ctx.fillStyle = `rgb(${gray},${gray},${gray})`
+      ctx.fillRect(random() * 128, random() * 128, 1.5 + random() * 3, 1.5 + random() * 2)
+    }
+  })
+  boucleBump.colorSpace = THREE.NoColorSpace
+  boucleBump.repeat.set(11, 11)
+  const material = fabric.clone()
+  material.color.set('#e7ddcc')
+  material.map = material.normalMap = material.roughnessMap = null
+  material.bumpMap = boucleBump
+  material.bumpScale = 0.0017
+  material.roughness = 0.94
+  boucleMaterials.set(fabric, material)
+  return material
+}
+
 export function makeArmchair(p: Params, m: FurnMats): THREE.Group {
   if (p.style === 'rattan') {
     const w = num(p, 'len', 0.78), d = num(p, 'depth', 0.80)
@@ -235,6 +266,19 @@ export function makeCoffeeTable(p: Params, m: FurnMats): THREE.Group {
           new THREE.Vector3(x * 0.82, 0, z * 0.82), 0.025, 0.015, topMat, 14))
       }
     } else parts.push(disc(R - inset, plinthH, 0.01, 0, 0, 0, 1, sz, topMat, 48))
+    if (shape === 'organic') {
+      for (const { geo } of parts) {
+        const positions = geo.getAttribute('position')
+        for (let i = 0; i < positions.count; i++) {
+          const x = positions.getX(i), z = positions.getZ(i)
+          const angle = Math.atan2(z / sz, x)
+          const radius = 0.96 + 0.048 * Math.sin(3 * angle + 0.8) + 0.028 * Math.cos(2 * angle)
+          positions.setX(i, x * radius)
+          positions.setZ(i, z * radius)
+        }
+        geo.computeVertexNormals()
+      }
+    }
   }
 
   return mergeByMaterial(parts, 'coffeeTable')
@@ -306,17 +350,17 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
   parts.push(
     lathe(
       [[0, 0], [0.13, 0], [0.155, 0.006], [0.16, 0.022], [0.15, 0.032], [0.07, 0.038], [0.03, 0.042], [0, 0.042]],
-      0, 0, 0, p.base === 'stone' ? m.counter : m.blackMetal, 48,
+      0, 0, 0, p.base === 'stone' ? m.counter : p.base === 'wood' ? m.woodDark : m.blackMetal, 48,
     ),
   )
 
-  const shadeH = 0.3
+  const shadeH = p.shade === 'paper' ? 0.39 : 0.3
   const shadeTop = arc ? hL - 0.22 : hL
   const shadeBot = shadeTop - shadeH
   const shadeX = arc ? 0.55 : 0
   const stemTop = arc ? 1.05 : shadeBot + 0.06
 
-  parts.push(cyl(new THREE.Vector3(0, 0.024, 0), new THREE.Vector3(0, stemTop, 0), 0.013, 0.011, p.stem === 'brass' ? m.brass : m.blackMetal, 20))
+  parts.push(cyl(new THREE.Vector3(0, 0.024, 0), new THREE.Vector3(0, stemTop, 0), 0.013, 0.011, p.stem === 'brass' ? m.brass : p.stem === 'wood' ? m.woodDark : m.blackMetal, 20))
 
   if (arc) {
     // arm sweeping over to the shade, then a short drop, socket and bulb
@@ -343,7 +387,13 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
     parts.push(ball(0.032, 0, shadeBot + 0.105, 0, m.glow, 24))
   }
 
-  parts.push(shadeShell(0.19, shadeH, shadeX, shadeBot, 0, m.lampShade, 0.006, 56))
+  if (p.shade === 'paper') {
+    const profile = Array.from({ length: 25 }, (_, i): [number, number] => {
+      const u = i / 24
+      return [0.19 * Math.sin(Math.PI * (0.17 + 0.66 * u)) * (i % 2 ? 0.94 : 1), shadeH * u]
+    })
+    parts.push(lathe(profile, shadeX, shadeBot, 0, m.paper ?? m.lampShade, 32))
+  } else parts.push(shadeShell(0.19, shadeH, shadeX, shadeBot, 0, m.lampShade, 0.006, 56))
   if (bool(p, 'boundShade', false)) {
     const trim: [number, number][] = [[0.184, 0], [0.191, 0], [0.191, 0.006], [0.184, 0.006]]
     parts.push(lathe(trim, shadeX, shadeBot, 0, m.woodDark, 44))
@@ -429,7 +479,7 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
       uvs[i * 2] = positions.getX(i) / len + 0.5
       uvs[i * 2 + 1] = positions.getZ(i) / wid + 0.5
     }
-    geo.setAttribute('uv2', new THREE.BufferAttribute(uvs, 2))
+    geo.setAttribute('uv3', new THREE.BufferAttribute(uvs, 2))
     rug.receiveShadow = true
     const group = new THREE.Group()
     group.name = 'diamond rug'
@@ -488,7 +538,7 @@ function diamondRug(source: THREE.Material): THREE.Material {
     ctx.fillStyle = '#935838'
     for (const y of [8, 294]) ctx.fillRect(9, y, 494, 18)
   })
-  map.channel = 2
+  map.channel = 3
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
   const material = source.clone()
   material.map = map

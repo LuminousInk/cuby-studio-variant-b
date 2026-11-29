@@ -218,6 +218,7 @@ export async function placeFurniture(
   const movable = new Map(spec.levels.map(({ id }) => [id, new THREE.Group()]))
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
+  const bakedRugs = splitFixtures && hasLaInteriors(spec)
   const create = (it: FurnitureItem) => {
     const mats = it.type === 'kitchenRun' || it.type === 'fridge' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
     const tier = splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.bakeOnly ? 'low' : opts.tier
@@ -242,7 +243,7 @@ export async function placeFurniture(
   const floorFurniture: FloorFurniture[] = []
   const final = snapAll(items, (it) => normalizeLevel(levelOf(it)), (it) => boxes.get(it) ?? null)
   const fixtureChildCounts = splitFixtures ? objs.map((object) => object?.children.length ?? 0) : []
-  if (!opts.bakeOnly) {
+  if (!opts.bakeOnly || bakedRugs) {
     const staged: StageEntry[] = final.flatMap((item, i) => {
       const object = objs[i], box = bounds[i]
       if (item.imported || !object || !box || box.isEmpty()) return []
@@ -253,7 +254,7 @@ export async function placeFurniture(
     tuckStools(staged)
     const compactProps = opts.tier === 'low' && hasLaInteriors(spec)
     let bedsideLamp: ReturnType<typeof makeObject> | undefined
-    await dressRooms(staged, m, kitchen, (prop) => {
+    if (!opts.bakeOnly) await dressRooms(staged, m, kitchen, (prop) => {
       if ((stream && !stream.active()) || (compactProps && SIMPLE_STAGING_PROPS.has(prop))) return Promise.resolve(null)
       return loadStagingModel(prop, opts.tier)
     },
@@ -269,7 +270,9 @@ export async function placeFurniture(
     if (!object) return
     const holder = placeObject(it, object, spec, home, ground, kitchen.cabinet)
     const level = levelOf(it).id
-    if (splitFixtures && BAKED_FIXTURES.has(it.type)) {
+    const rug = bakedRugs && it.type === 'rug'
+    if (splitFixtures && (BAKED_FIXTURES.has(it.type) || rug)) {
+      if (rug) holder.traverse((node) => { if (node instanceof THREE.Mesh) node.userData.bakedRug = it.p?.field ?? 'base' })
       const props = object.children.slice(fixtureChildCounts[i])
       if (props.length) fixtureDressing.push({ holder, object, props, level })
       let group = fixed.get(level)
@@ -310,7 +313,7 @@ export async function placeFurniture(
       const hardware: THREE.Mesh[] = []
       group.traverse((object) => {
         const mesh = object as THREE.Mesh
-        if (mesh.isMesh && !Array.isArray(mesh.material) && !FIXTURE_RECEIVERS.has(mesh.material.name)) hardware.push(mesh)
+        if (mesh.isMesh && !Array.isArray(mesh.material) && mesh.userData.bakedRug === undefined && !FIXTURE_RECEIVERS.has(mesh.material.name)) hardware.push(mesh)
       })
       for (const mesh of hardware) movable.get(level)!.attach(mesh)
     }
@@ -349,15 +352,16 @@ export async function placeFurniture(
   for (const [level, group] of fixed) {
     // Configurable kitchen clones share names with the other fixtures but need their own receiver IDs.
     const fixtures = batchByCluster(group, (_, mesh) => {
+      if (mesh.userData.bakedRug !== undefined) return `${level}/rugs/${mesh.userData.bakedRug}`
       const material = mesh.material
       const inKitchen = opts.configurableKitchen &&
         (material === kitchen.cabinet || material === kitchen.counter || material === kitchen.tile)
       return inKitchen ? `${level}/fixtures/kitchen` : `${level}/fixtures`
-    })
+    }, { keepPartBounds: bakedRugs && !!opts.renderer })
     for (const object of [...fixtures.children]) {
       const mesh = object as THREE.Mesh
       const mat = mesh.material as THREE.Material
-      if (FIXTURE_RECEIVERS.has(mat.name)) mesh.userData.lightmapLevel = level
+      if (FIXTURE_RECEIVERS.has(mat.name) || mesh.name.startsWith(`${level}/rugs/`)) mesh.userData.lightmapLevel = level
       mesh.userData.planLevel = level
       root.add(mesh)
     }

@@ -113,7 +113,12 @@ export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
   }
   // bent crest + mid rails (ends land exactly on the post centre-line at that height)
   const style = str(p, 'style', 'rail')
-  if (style === 'shell') {
+  if (style === 'cane') {
+    parts.push(...curvedRail(0.43, 0.735, -0.2613, 0.024, 0.052, 0.018, wood))
+    parts.push(...curvedRail(0.43, 0.555, -0.237, 0.023, 0.044, 0.014, wood))
+    const panel = rbox(0.35, 0.166, 0.016, 0.007, 0, 0.645, -0.249, m.rattan ?? wood)
+    parts.push(panel)
+  } else if (style === 'shell') {
     parts.push(...curvedRail(0.43, 0.68, -0.252, 0.032, 0.19, 0.026, wood))
   } else {
     parts.push(...curvedRail(0.43, 0.735, -0.2613, 0.022, 0.085, 0.02, wood))
@@ -196,7 +201,7 @@ export function pendantShadeDepth(p: Params): number {
   if (style === 'globe') return 2 * radius
   if (style === 'paper') return radius * 1.7
   if (style === 'drum') return radius * 0.8
-  if (style === 'woven') return radius * 1.14
+  if (style === 'woven' || style === 'bell') return radius * 1.14
   return radius * (style === 'cone' ? 0.95 : 0.62) + 0.012
 }
 
@@ -222,6 +227,20 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
     const g = new THREE.SphereGeometry(R, 40, 24)
     g.translate(0, topY - R, 0)
     parts.push({ geo: metreUV(g), mat: m.lampShade })
+    return mergeByMaterial(parts, 'pendant')
+  }
+
+  if (style === 'bell') {
+    const height = pendantShadeDepth(p)
+    const shell = tinted(m.ceramic, '#eee4d5')
+    const profile: [number, number][] = [[R, 0], [R, height * 0.09], [R * 0.77, height * 0.27],
+      [R * 0.62, height * 0.55], [R * 0.56, height * 0.85], [R * 0.40, height],
+      [0.019, height], [0.019, height - 0.01], [R * 0.38, height - 0.01],
+      [R * 0.54, height * 0.76], [R * 0.62, height * 0.35], [R - 0.012, 0], [R, 0]]
+    parts.push(lathe(profile, 0, topY - height, 0, shell, 36))
+    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY, 0), 0.003, 0.003, m.brass, 8))
+    parts.push(cyl(new THREE.Vector3(0, topY - height + 0.026, 0),
+      new THREE.Vector3(0, topY - height + 0.035, 0), R * 0.5, R * 0.5, m.lampShade, 24))
     return mergeByMaterial(parts, 'pendant')
   }
 

@@ -1,4 +1,5 @@
 // BAKE_PYTHON=/tmp/cuby-cycles/bin/python node tools/bake-lightmaps.cjs [home ...]
+// LA Rebuild: pass --density 8 to prioritize chart coverage in the five compact atlas sets.
 const { chromium } = require('playwright')
 const { deflateRawSync } = require('node:zlib')
 const { mkdir, readFile, readdir, writeFile, rename, rm } = require('node:fs/promises')
@@ -77,7 +78,7 @@ async function exportScenes() {
     await page.goto(`http://127.0.0.1:${port}/__lightmap_bake__`)
     await page.waitForFunction(() => typeof window.exportLightmaps === 'function', null, { timeout: 60_000 })
     await page.evaluate(({ homes, density }) => window.exportLightmaps(homes, { density }), { homes, density })
-    return exported
+    return [...new Set(exported.map((key) => key.split('/')[0]))]
   } finally {
     await browser?.close()
     await server.close()
@@ -135,29 +136,63 @@ async function writeLayout(home, manifest, rows, presets) {
   ])
 }
 
-async function runCycles(home, publishOnly) {
-  const input = join(cache, home)
+async function runCycles(key, publishOnly, budget) {
+  const input = join(cache, key)
   const out = join(input, 'result')
   await mkdir(out, { recursive: true })
   await new Promise((resolve, reject) => {
     const args = ['-u', join(__dirname, 'bake-lightmaps.py'), input, out, '--threads', String(threads),
-      '--samples', ...samples.map(String)]
+      '--samples', ...samples.map(String), '--budget', String(budget)]
     if (publishOnly) args.push('--pack-only')
     const child = spawn(python, args, {
       stdio: 'inherit', env: { ...process.env, BLENDER_USER_RESOURCES: join(cache, 'blender') },
     })
     child.on('error', reject)
-    child.on('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`Cycles failed for ${home} (${signal ?? code})`)))
+    child.on('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`Cycles failed for ${key} (${signal ?? code})`)))
   })
   const manifest = JSON.parse(await readFile(join(out, 'manifest.json')))
   const presets = Object.keys(JSON.parse(await readFile(join(input, 'presets.json'))))
-  const atlases = manifest.levels.flatMap(({ id }) => presets.map((preset) => `${id}-${preset}.webp`))
-  const names = [...atlases, 'uv.bin', 'manifest.json']
-  const files = await Promise.all(names.map(async (name) => [
-    name, await readFile(join(name === 'uv.bin' ? input : out, name)),
-  ]))
+  const atlases = await Promise.all(manifest.levels.flatMap(({ id }) => presets.map(async (preset) => {
+    const name = `${id}-${preset}.webp`
+    return [name, await readFile(join(out, name))]
+  })))
+  return { manifest, atlases, uv: await readFile(join(input, 'uv.bin')) }
+}
+
+const LA_BAKE_BUDGET = 3_400_000 // Includes the existing half-megabyte shell allocation.
+const LA_STYLE_BUDGET = LA_BAKE_BUDGET / 5
+
+async function readHomeBakes(home, publishOnly) {
+  if (home !== 'la-rebuild') {
+    const { manifest, atlases, uv } = await runCycles(home, publishOnly, 1_500_000)
+    return [...atlases, ['uv.bin', uv], ['manifest.json', Buffer.from(JSON.stringify(manifest))]]
+  }
+  const styles = (await readdir(join(cache, home), { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() && entry.name !== 'result' && /^[\w-]+$/.test(entry.name))
+    .map((entry) => entry.name).sort()
+  if (styles.length !== 5) throw new Error('Expected five exported LA Rebuild styles')
+  const sets = {}
+  const atlases = []
+  const uv = []
+  let offset = 0
+  for (const style of styles) {
+    const bake = await runCycles(`${home}/${style}`, publishOnly, LA_STYLE_BUDGET)
+    if (bake.manifest.style !== style) throw new Error(`Unexpected LA Rebuild style in ${style} cache`)
+    sets[style] = { ...bake.manifest, uv: { offset, length: bake.uv.length } }
+    offset += bake.uv.length
+    uv.push(bake.uv)
+    for (const [name, bytes] of bake.atlases) atlases.push([`${style}-${name}`, bytes])
+  }
+  if (atlases.length !== 10) throw new Error('Expected two atlases per LA Rebuild style')
+  return [...atlases, ['uv.bin', Buffer.concat(uv)], ['manifest.json', Buffer.from(JSON.stringify({ styles: sets }))]]
+}
+
+async function publishHome(home, publishOnly) {
+  const files = await readHomeBakes(home, publishOnly)
+  const atlases = files.map(([name]) => name).filter((name) => name.endsWith('.webp'))
   const size = files.reduce((sum, [, data]) => sum + data.length, 0)
-  if (size > 1_500_000) throw new Error(`${home} exceeds the lightmap transfer budget (${size} bytes)`)
+  const budget = home === 'la-rebuild' ? LA_BAKE_BUDGET : 1_500_000
+  if (size > budget) throw new Error(`${home} exceeds the lightmap transfer budget (${size} bytes)`)
   const directory = join(publicDir, home)
   await mkdir(directory, { recursive: true })
   const suffix = `.${randomUUID()}.tmp`
@@ -176,7 +211,7 @@ async function main() {
   const publishOnly = values['publish-cache']
   const exported = values['from-cache'] || publishOnly ? homes : await exportScenes()
   if (!exported.length) throw new Error('Specify home IDs when reusing cached scenes or atlases')
-  if (!values['export-only']) for (const home of exported) await runCycles(home, publishOnly)
+  if (!values['export-only']) for (const home of exported) await publishHome(home, publishOnly)
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1 })

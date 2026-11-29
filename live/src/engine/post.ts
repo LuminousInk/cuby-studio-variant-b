@@ -299,6 +299,8 @@ export class Post {
   readonly reflections: InteriorReflections | null
   private readonly vignette: VignetteEffect | null
   private indoors = false
+  private laInterior = false
+  private practicals = 0
   private readonly exteriorMeter: boolean
   private readonly bloom: BloomEffect | null
   private readonly looks = LOOKS.map(createLookLut)
@@ -430,30 +432,34 @@ export class Post {
 
   setLight(elevation: number, practicals: number): void {
     this.elevation = elevation
+    this.practicals = practicals
     this.shaftStrength = -1
-    if (this.bloom) {
-      this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(1.45, 0.88, practicals)
-      this.bloom.intensity = THREE.MathUtils.lerp(0.16, 0.30, practicals)
-    }
+    this.updateBloom()
     // Preserve the night adaptation set by the sky instead of exposing moonless scenes as daylight.
     this.updateMeter()
     this.updateAoIntensity()
     this.accum?.reset()
   }
 
+  private updateBloom(): void {
+    if (!this.bloom) return
+    this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(this.laInterior ? 1.82 : 1.45, 0.88, this.practicals)
+    this.bloom.intensity = THREE.MathUtils.lerp(this.laInterior ? 0.065 : 0.16, 0.30, this.practicals)
+  }
+
   private updateMeter(): void {
     this.nightVision.strength.value = (this.indoors ? 0.10 : 0.6) * (1 - THREE.MathUtils.smoothstep(this.elevation, -11, -6))
     this.exposure.interior = this.indoors
-    this.interiorGrade.value = this.indoors ? THREE.MathUtils.smoothstep(this.elevation, 3, 22) : 0
+    this.interiorGrade.value = this.indoors && !this.laInterior ? THREE.MathUtils.smoothstep(this.elevation, 3, 22) : 0
     this.exposure.metering = this.indoors
-      ? 0.7 * THREE.MathUtils.smoothstep(this.elevation, 3, 26)
+      ? (this.laInterior ? 0.22 : 0.7) * THREE.MathUtils.smoothstep(this.elevation, 3, 26)
       : this.exteriorMeter ? THREE.MathUtils.smoothstep(this.elevation, -8, 7) : 0
   }
 
   private updateAoIntensity(): void {
     if (this.ao) {
       this.ao.configuration.intensity = this.indoors
-        ? 1.8 : 2.2
+        ? (this.laInterior ? 2.45 : 1.8) : 2.2
     }
   }
 
@@ -489,16 +495,18 @@ export class Post {
     })
   }
 
-  setInterior(active: boolean): void {
-    if (active === this.indoors) return
+  setInterior(active: boolean, laInterior = false): void {
+    if (active === this.indoors && laInterior === this.laInterior) return
     this.indoors = active
+    this.laInterior = laInterior
+    this.updateBloom()
     this.exteriorAo.value = Number(!active)
     this.updateMeter()
     this.updateAoIntensity()
     this.shaftStrength = -1
     if (this.reflections) this.reflections.enabled = active
     if (this.ao) {
-      this.ao.configuration.aoRadius = active ? 0.8 : 1.1
+      this.ao.configuration.aoRadius = active ? (laInterior ? 0.56 : 0.8) : 1.1
       this.ao.configuration.distanceFalloff = active ? 0.8 : 0.9
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }

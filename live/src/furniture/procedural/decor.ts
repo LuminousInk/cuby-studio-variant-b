@@ -59,14 +59,33 @@ function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial 
   const key = `${motif}:${aspect.toFixed(3)}`
   const existing = abstracts.get(key)
   if (existing) return existing
-  const organic = motif.startsWith('clay-')
-  const colors = organic ? ['#e4d5bf', '#bc9a75', '#a1674f', '#6e5643', '#715a46']
+  const california = motif.startsWith('california-')
+  const organic = california || motif.startsWith('clay-')
+  const colors = california ? ['#e9dcca', '#b76c4f', '#8b8c5a', '#d1aa83', '#4f5740']
+    : organic ? ['#e4d5bf', '#bc9a75', '#a1674f', '#6e5643', '#715a46']
     : ['#e9d8af', '#d2993e', '#a95736', '#38625a', '#34312a']
   const w = 448, h = Math.round(w / aspect)
   const map = canvasTex(w, h, (ctx) => {
     ctx.fillStyle = colors[0]
     ctx.fillRect(0, 0, w, h)
-    if (motif.endsWith('blocks')) {
+    if (california) {
+      const offset = motif.endsWith('bands') ? 0.12 : motif.endsWith('blocks') ? -0.10 : 0
+      ctx.fillStyle = colors[1]
+      ctx.beginPath()
+      ctx.arc(w * (0.72 + offset), h * 0.33, h * 0.19, 0, Math.PI * 2)
+      ctx.fill()
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = colors[[3, 2, 4][i]]
+        ctx.beginPath()
+        ctx.moveTo(0, h * (0.51 + i * 0.17))
+        ctx.bezierCurveTo(w * 0.28, h * (0.23 + offset + i * 0.18), w * 0.57, h * (0.85 - i * 0.48),
+          w, h * (0.51 + i * 0.21))
+        ctx.lineTo(w, h)
+        ctx.lineTo(0, h)
+        ctx.closePath()
+        ctx.fill()
+      }
+    } else if (motif.endsWith('blocks')) {
       for (let i = 1; i <= 4; i++) {
         ctx.fillStyle = colors[i]
         const inset = i * 0.086
@@ -348,7 +367,7 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
     [0.2, 0.7], [0.145, 0.86], [0.115, 0.95], [0.115, 1], [0.095, 1], [0.093, 0.94],
     [0.12, 0.82], [0.165, 0.62], [0.19, 0.4], [0.16, 0.16], [0.1, 0.09], [0, 0.085],
   ]
-  parts.push(lathe(prof.map(([r, y]) => [r * h, y * h] as [number, number]), 0, 0, 0, m.ceramic, 36))
+  parts.push(lathe(prof.map(([r, y]) => [r * h, y * h] as [number, number]), 0, 0, 0, p.tone ? tinted(m.ceramic, str(p, 'tone', '')) : m.ceramic, 36))
 
   const mouthY = 0.93 * h
   const mouthR = 0.09 * h
@@ -400,6 +419,7 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
 export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
   const h = Math.max(0.6, num(p, 'h', 1.6))
   const seed = num(p, 'seed', 1)
+  const olive = p.species === 'olive'
   const leafCount = Math.round(Math.min(140, Math.max(30, num(p, 'leaves', 100))))
   const rand = prng(seed)
   const parts: Part[] = []
@@ -412,7 +432,8 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
     [0, 0], [R * 0.8, 0], [R * 0.84, 0.012], [R * 0.96, potH - rimT], [R, potH],
     [R * 0.9, potH], [R * 0.88, potH - rimT], [R * 0.8, potH * 0.25], [0, potH * 0.2],
   ]
-  parts.push(lathe(potProf, 0, 0, 0, m.ceramic, 32))
+  const pot = p.pot === 'basket' ? (m.rattan ?? m.ceramic) : p.potTone ? tinted(m.ceramic, str(p, 'potTone', '')) : m.ceramic
+  parts.push(lathe(potProf, 0, 0, 0, pot, 32))
 
   // soil disc resting on the inner floor
   const soilR = R * 0.82
@@ -426,11 +447,11 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
   parts.push(tube([base, midP, top], 0.017, m.woodDark, 14))
 
   // stems fanning out of the trunk top
-  const stemCount = 3 + Math.floor(rand() * 2)
+  const stemCount = (olive ? 7 : 3) + Math.floor(rand() * 2)
   const stems: THREE.CatmullRomCurve3[] = []
   for (let i = 0; i < stemCount; i++) {
     const a = (i / stemCount) * Math.PI * 2 + rand() * 0.9
-    const reach = h * (0.11 + rand() * 0.09)
+    const reach = h * (0.11 + rand() * (olive ? 0.15 : 0.09))
     const stemTopY = h * (0.72 + rand() * 0.14)
 
     const s0 = top.clone().add(new THREE.Vector3(0, -0.03, 0))
@@ -447,6 +468,7 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
     stems.push(new THREE.CatmullRomCurve3(pts.map((v) => v.clone())))
   }
 
+  const foliage = olive ? tinted(m.leaf, '#9ba681') : m.leaf
   // leaves, biggest near the trunk, shrinking toward the tips
   for (let i = 0; i < leafCount; i++) {
     const stem = stems[Math.floor(rand() * stems.length)]!
@@ -462,8 +484,8 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
     ).normalize()
 
     const sizeK = 1.15 - 0.65 * t
-    const len = (0.14 + rand() * 0.06) * sizeK
-    const wid = len * (0.55 + rand() * 0.15)
+    const len = (olive ? 0.075 + rand() * 0.06 : 0.14 + rand() * 0.06) * sizeK
+    const wid = len * ((olive ? 0.15 : 0.55) + rand() * 0.15)
 
     parts.push(
       leafPart(
@@ -473,7 +495,7 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
         len,
         wid,
         len * (0.16 + rand() * 0.12),
-        m.leaf,
+        foliage,
       ),
     )
   }

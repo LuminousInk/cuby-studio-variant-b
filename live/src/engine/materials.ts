@@ -979,6 +979,7 @@ export class MaterialLibrary {
     this.floorAlbedo.value.setRGB(1, 1, 1)
     this.floorSource.value.copy(this.floorAlbedo.value)
     this.m.floorWood.roughness = 0.57
+    this.m.floorWood.normalScale.setScalar(0.35)
   }
 
   applyInterior(key: string): void {
@@ -996,6 +997,7 @@ export class MaterialLibrary {
       this.floorSource.value.copy(source)
       this.floorGrain.value = floor.grain
       m.floorWood.roughness = floor.roughness
+      m.floorWood.normalScale.setScalar(0.57)
       // Preserve the same finish in renderers that use only the material's texture and multiplier.
       m.floorWood.color.copy(albedoMultiplier(floor.color, source))
       this.floorSource.value.multiply(m.floorWood.color)
@@ -1053,7 +1055,7 @@ const COUNTER_ROUGHNESS: Partial<Record<TexKey, number>> = {
 
 function finishCounter(mat: THREE.MeshStandardMaterial, key: TexKey, styled: boolean, fallback: number): void {
   const roughness = styled ? COUNTER_ROUGHNESS[key] : undefined
-  const roughnessMap = roughness === undefined ? mat.aoMap : null
+  const roughnessMap = mat.aoMap
   if (mat.roughnessMap !== roughnessMap) mat.needsUpdate = true
   mat.roughnessMap = roughnessMap
   mat.roughness = roughness ?? fallback

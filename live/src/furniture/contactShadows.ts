@@ -66,6 +66,11 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
   const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = []
   const meshes = items.filter(({ rug }) => !rug)
   const rugs = items.filter(({ rug }) => rug)
+  // A broader penumbra is visible beyond the base of solid sofas and cabinets
+  // in rooms lit by a window, where the opaque footprint hides the contact center.
+  const daylightPenumbra = daylightStrength > 1
+  const footprintPadding = daylightPenumbra ? 0.23 : 0.14
+  const footprintStrength = daylightPenumbra ? 0.39 : 0.28
   const worldToRug = new THREE.Matrix4()
   const p = new THREE.Vector3()
 
@@ -126,7 +131,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
       continue
     }
 
-    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + 0.14, depth * 0.5 + 0.14, 0.28)
+    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + footprintPadding, depth * 0.5 + footprintPadding, footprintStrength)
     if (Math.min(width, depth) < 0.13) continue
     for (const cluster of contactClusters(holder, inverse, min.y + 0.025)) {
       const center = cluster.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(cluster.length)

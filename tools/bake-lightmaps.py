@@ -219,7 +219,7 @@ def set_sky(source, preset, env, sun):
     return energy
 
 
-def bake_level(sc, target, bg, sun, energy, level, samples, destination):
+def bake_level(sc, target, bg, sun, energy, level, samples, destination, neutral_daylight=False):
     select([target])
     sc.cycles.samples = samples
     atlas = bpy.data.images.new('Irradiance', level['width'], level['height'], float_buffer=True, alpha=True)
@@ -249,6 +249,11 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination):
         if cover.mean() < 0.08 or not np.isfinite(total).all() or total.max() <= 0:
             raise RuntimeError(f'Invalid Cycles bake for {destination.name}')
         total = denoise(np.maximum(total, 0), cover)
+        if neutral_daylight:
+            # Preserve the warm/cool relationship of the two presets while tempering
+            # the sky's saturation on matte floor and plaster.
+            luminance = total @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+            total = 0.72 * total + 0.28 * luminance[..., None]
         # glTF import flips UV V. Reverse that flip for the app's WebGL texture upload.
         rgbe_webp(np.ascontiguousarray(total[::-1] * math.pi), destination)
         print(f'BAKED {destination.name}: sky {t1-t0:.1f}s, sun {t2-t1:.1f}s, '
@@ -320,6 +325,7 @@ def main():
     parser.add_argument('destination', type=Path)
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--pack-only', action='store_true')
+    parser.add_argument('--budget', type=int, default=1_500_000)
     parser.add_argument('--samples', type=int, nargs=2, metavar=('GOLDEN', 'DAY'), default=(128, 64))
     args = parser.parse_args()
     if min(args.samples) < 1:
@@ -339,9 +345,9 @@ def main():
             destination = args.destination / f'{level_id}-{name}.webp'
             paths.append(destination)
             if not args.pack_only:
-                bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination)
+                bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination, neutral_daylight='style' in manifest)
     overhead = sum((args.source / name).stat().st_size for name in ('manifest.json', 'uv.bin'))
-    fit_atlas_budget(paths, 1_500_000 - overhead)
+    fit_atlas_budget(paths, args.budget - overhead)
     write_result_manifest(manifest, args.destination)
 
 

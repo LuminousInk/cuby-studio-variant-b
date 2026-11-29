@@ -5,7 +5,7 @@ import { buildHome } from '../builder/buildHome'
 import { pointInPoly } from '../builder/geo'
 import { MaterialLibrary } from '../engine/materials'
 import { baseHeight, placeFurniture } from '../furniture/catalog'
-import { clearWalkSpawn, walkViewFov } from '../nav/walkSpawn'
+import { clearWalkSpawn, fitWalkView } from '../nav/walkSpawn'
 import type { TourObstacle } from '../nav/tourPath'
 import { makeGround } from './fixtures/ground'
 import type { HomeSpec } from '../model/spec'
@@ -88,7 +88,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   const subjects: Record<string, Record<string, string>> = {
     'woodland-modern': { great: 'fire', kitchen: 'krun' },
     aspen: { kitchen: 'krun' },
-    'la-rebuild': { kitchen: 'kitchen-run', master: 'primary-bed', bedroom: 'guest-bed', bath: 'shower', vanity: 'vanity', closet: 'closet-storage' },
+    'la-rebuild': { kitchen: 'kitchen-run', master: 'primary-bed', bedroom: 'guest-bed', bath: 'shower', vanity: 'vanity', closet: 'closet-storage', garage: 'shelves' },
     'desert-694': { living: 'sofa', kitchen: 'krun', bedroom: 'bed' },
     'desert-1118': { great: 'living-sofa', kitchen: 'k-run' },
   }
@@ -115,14 +115,15 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   const greatWindows: Record<string, string> = { aspen: 'gr-slider', 'desert-1118': 'gw-front' }
   const localEye = new THREE.Vector3()
   const failures: string[] = []
-  for (const view of spec.views.filter((view) => view.mode === 'walk')) {
-    const [x, y, z] = view.pos
-    const floor = y - 1.62
-    const room = home.rooms.find((r) => Math.abs(r.floorY - floor) < 0.4 && pointInPoly(x, z, r.poly))
-    const feet = room?.floorY ?? floor
-    const eye = clearWalkSpawn(new THREE.Vector3(x, feet + 1.62, z), feet, home, obstacles)
+  for (const authored of spec.views.filter((view) => view.mode === 'walk')) {
     for (const [format, aspect] of [['phone', 390 / 664], ['desktop', 1280 / 760]] as const) {
-      const camera = new THREE.PerspectiveCamera(walkViewFov(view.fov ?? 50, aspect), aspect, 0.05, 100)
+      const view = fitWalkView(authored, aspect)
+      const [x, y, z] = view.pos
+      const floor = y - 1.62
+      const room = home.rooms.find((r) => Math.abs(r.floorY - floor) < 0.4 && pointInPoly(x, z, r.poly))
+      const feet = room?.floorY ?? floor
+      const eye = clearWalkSpawn(new THREE.Vector3(x, feet + 1.62, z), feet, home, obstacles)
+      const camera = new THREE.PerspectiveCamera(view.fov ?? 50, aspect, 0.05, 100)
       camera.position.copy(eye)
       camera.lookAt(new THREE.Vector3(...view.target))
       camera.updateMatrixWorld(true)
@@ -164,6 +165,13 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
         if (hits / lowerSamples > 0.30) failures.push(`${label}: ${seat.name} back covers ${hits}/${lowerSamples} lower-frame rays`)
       }
 
+      if (spec.id === 'la-rebuild' && view.id === 'bath') {
+        const vanity = furniture.getObjectByName('item:vanity')
+        if (vanity) {
+          const mid = new THREE.Box3().setFromObject(vanity).getCenter(new THREE.Vector3()).project(camera)
+          if (Math.abs(mid.x) >= 1 || Math.abs(mid.y) >= 1) failures.push(`${label}: vanity is outside the frustum`)
+        }
+      }
       const id = subjects[spec.id]?.[view.id]
       const subject = id && furniture.getObjectByName(`item:${id}`)
       const bounds = subject ? new THREE.Box3().setFromObject(subject) : null

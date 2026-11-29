@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { hasLaInteriors } from '../live/src/model/homes/laRebuildStyles'
+import { LA_REBUILD_STYLES, hasLaInteriors, laSpecWithInterior } from '../live/src/model/homes/laRebuildStyles'
 import { HOMES } from '../live/src/model/homes'
 import { buildHome } from '../live/src/builder/buildHome'
 import { placeFurniture } from '../live/src/furniture/catalog'
@@ -8,7 +8,7 @@ import { makeGround, buildTerrain } from '../live/src/landscape/terrain'
 import { MaterialLibrary } from '../live/src/engine/materials'
 import { Atmosphere, hourForHome } from '../live/src/engine/sky'
 import { readPhotoSky } from '../live/src/engine/photo'
-import { LIGHTMAP_VERSION, LIGHTMAP_PRESETS, lightmapFingerprint, lightmapReceivers, lightmapShellKey } from '../live/src/engine/lightmapFormat'
+import { LIGHTMAP_VERSION, LIGHTMAP_PRESETS, lightmapFingerprint, lightmapShellKey } from '../live/src/engine/lightmapFormat'
 
 window.exportLightmaps = async (ids, options) => {
   const homes = ids.length ? ids.map((id) => HOMES.find((home) => home.id === id)) : HOMES
@@ -27,20 +27,26 @@ window.exportLightmaps = async (ids, options) => {
   lib.furn(true)
   await sky.ready
   try {
-    for (const spec of homes) await bakeHome(renderer, sky, lib, spec, options)
+    for (const spec of homes) {
+      if (hasLaInteriors(spec)) {
+        for (const { id } of LA_REBUILD_STYLES) {
+          await bakeHome(renderer, sky, lib, laSpecWithInterior(spec, id), options, id)
+        }
+      } else await bakeHome(renderer, sky, lib, spec, options)
+    }
   } finally {
     sky.dispose()
     renderer.dispose()
   }
 }
 
-async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
+async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
+  const key = style ? `${spec.id}/${style}` : spec.id
   lib.applyFinishes(spec.finishes)
-  const shellOnly = hasLaInteriors(spec)
   const ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
   const home = buildHome(spec, lib, ground, true)
-  const fixtures = shellOnly ? new THREE.Group() : await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
-  const receivers = lightmapReceivers(spec, [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)])
+  const fixtures = await placeFurniture(spec, lib, home, ground, { lightmaps: true, bakeOnly: true, configurableKitchen: true })
+  const receivers = [...home.lightmapMeshes, ...fixtures.children.filter((mesh) => mesh.userData.lightmapLevel)]
   const terrain = buildTerrain(spec.site, ground, lib, [...home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)], true, home.foundationContacts)
   const charts = new Map()
   const levels = []
@@ -53,7 +59,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
       id: name, positions: Array.from(geometry.attributes.position.array),
       normals: Array.from(geometry.attributes.normal.array), indices: Array.from(geometry.index.array),
     })), density)
-    console.log(`${spec.id}/${id}: ${atlas.width}×${atlas.height}, ${meshes.length} receivers`)
+    console.log(`${key}/${id}: ${atlas.width}×${atlas.height}, ${meshes.length} receivers`)
     for (const row of atlas.meshes) charts.set(originals.get(row.id), row)
     levels.push({ id, width: atlas.width, height: atlas.height, meshes: atlas.meshes.map(({ id, remap, index }) => ({
       id, fingerprint: lightmapFingerprint(originals.get(id).geometry), vertices: remap.length, indices: index.length,
@@ -62,7 +68,8 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
   const rows = [...charts.values()]
   const manifest = {
     version: LIGHTMAP_VERSION, shell: lightmapShellKey(spec), levels,
-    ...(shellOnly && { environmentBlend: 0.33 }),
+    // LA's small window openings need a different indoor daylight anchor.
+    ...(style && { style, environmentBlend: 0.88, irradianceScale: 7.0 }),
     geometryBytes: rows.reduce((sum, row) => sum + row.remap.length * 8 + row.index.length * 4, 0),
   }
 
@@ -95,7 +102,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
   }
   try {
     const buffer = await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: false })
-    await window.writeBakeInput(spec.id, 'scene.glb', base64(buffer))
+    await window.writeBakeInput(key, 'scene.glb', base64(buffer))
     atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation)
     const presets = {}
     for (const preset of LIGHTMAP_PRESETS) {
@@ -110,7 +117,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
       for (let i = 0; i < width * height; i++) {
         for (let c = 0; c < 3; c++) rgb[i * 3 + c] = THREE.DataUtils.fromHalfFloat(data[i * 4 + c]) * intensity
       }
-      await window.writeBakeInput(spec.id, `${preset}.sky.f32`, base64(rgb.buffer))
+      await window.writeBakeInput(key, `${preset}.sky.f32`, base64(rgb.buffer))
       presets[preset] = {
         hour, elevation, sky: { width, height }, sun: {
           dir: atmosphere.sunDirection.toArray(), rgb: atmosphere.sunIrradiance.toArray(),
@@ -118,7 +125,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }) {
       }
       sky.dispose()
     }
-    await window.writeBakeLayout(spec.id, manifest, rows, presets)
+    await window.writeBakeLayout(key, manifest, rows, presets)
   } finally {
     scene.traverse((mesh) => mesh.geometry?.dispose())
     home.dispose()

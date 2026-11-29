@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { FurnitureItem } from '../model/spec'
 import type { FurnMats } from './kit'
-import { metreUV, num, tinted } from './kit'
+import { cushion, mergeByMaterial, metreUV, num, str, tinted } from './kit'
 import { localPoint, worldPoint } from './snap'
 import { stagingProp } from './stagingProps'
 import type { LoadProp, Prop, Size } from './stagingProps'
@@ -207,16 +207,28 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
   }
   cloth.computeVertexNormals()
   // Give the folded edge a visible underside without a separate draw call.
-  let throwMaterial = throwMaterials.get(m.fabricAccent)
+  const textile = tinted(m.fabricAccent, str(item.p ?? {}, 'throwTone', '#a89a82'))
+  let throwMaterial = throwMaterials.get(textile)
   if (!throwMaterial) {
-    throwMaterial = tinted(m.fabricAccent, '#a89a82').clone()
+    throwMaterial = textile.clone()
     throwMaterial.side = THREE.DoubleSide
-    throwMaterials.set(m.fabricAccent, throwMaterial)
+    throwMaterials.set(textile, throwMaterial)
   }
   const mesh = new THREE.Mesh(metreUV(cloth), throwMaterial)
   cloth.dispose()
   mesh.name = 'staging:throw'
   object.add(mesh)
+  if (object.userData.asset && item.p?.stageThrow) {
+    const size = Math.min(0.37, w * 0.17)
+    const z = min.z + 0.59 * d
+    const seatHeight = THREE.MathUtils.lerp(min.y, max.y, 0.47)
+    const pillows = [-1, 1].map((sign) => {
+      const x = sign * w * 0.285
+      const seat = Math.min(seatHeight, topAt(object, x, start, max.y + 0.02) ?? seatHeight)
+      return cushion(size, size, 0.14, x, seat + size * 0.42, z, m.fabricAccent, 0.3, -sign * 0.22)
+    })
+    object.add(mergeByMaterial(pillows, 'staging:accent-pillows'))
+  }
 }
 
 const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'nightstand', 'desk'])

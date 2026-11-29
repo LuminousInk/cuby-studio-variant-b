@@ -118,6 +118,15 @@ const JAR_PROFILE: [number, number][] = [
 // 1) straight kitchen run
 // ---------------------------------------------------------------------------------------------
 
+/** Project a narrow shaker frame in front of the cabinet's recessed center panel. */
+function shakerFrame(parts: Part[], w: number, h: number, x: number, y: number, z: number, mat: THREE.Material): void {
+  const rail = 0.043
+  for (const side of [-1, 1]) {
+    parts.push(box(w, rail, 0.009, x, y + side * (h - rail) / 2, z, mat))
+    parts.push(box(rail, h - rail * 2, 0.009, x + side * (w - rail) / 2, y, z, mat))
+  }
+}
+
 export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   const len = Math.max(1.2, num(p, 'len', 3.6))
   const depth = Math.max(0.5, num(p, 'depth', 0.64))
@@ -193,11 +202,16 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
         parts.push(box(width, fy1 - fy0, panelT, x, (fy0 + fy1) / 2, frontZ - panelT / 2, m.cabinet))
       } else if (Math.abs(x - sinkX) < (width + sinkW) / 2) {
         parts.push(rbox(width, fy1 - fy0, panelT, 0.0025, x, (fy0 + fy1) / 2, frontZ - panelT / 2, m.cabinet))
+        if (p.doors === 'shaker') shakerFrame(parts, width, fy1 - fy0, x, (fy0 + fy1) / 2, frontZ + 0.003, m.cabinet)
         parts.push(...barPull(x, fy1 - 0.048, frontZ, Math.min(0.24, width - 0.07), m.brass))
       } else {
         const line = fy1 - 0.24
         drawer(parts, width, line, fy1, x, frontZ, m.cabinet, m.brass, m.blackMetal)
         drawer(parts, width, fy0, line - gap, x, frontZ, m.cabinet, m.brass, m.blackMetal)
+        if (p.doors === 'shaker') {
+          shakerFrame(parts, width, fy1 - line, x, (fy1 + line) / 2, frontZ + 0.003, m.cabinet)
+          shakerFrame(parts, width, line - gap - fy0, x, (line - gap + fy0) / 2, frontZ + 0.003, m.cabinet)
+        }
       }
     }
   }
