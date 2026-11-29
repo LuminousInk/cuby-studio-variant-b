@@ -36,6 +36,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 
 .app { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
 .stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.stage[data-landing-cover] { visibility: hidden; }
 .stage:active { cursor: grabbing; }
 .mode-walk .stage { cursor: crosshair; }
 .viewer-ui { display: contents; }

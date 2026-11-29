@@ -5,6 +5,7 @@ import type { HomeSpec, ViewSpec } from '../model/spec'
 import type { BuiltHome, Collider, RoomInfo } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
 import type { Quality } from '../engine/quality'
+import { finishSlices } from '../engine/sceneWork'
 import { pointInPoly } from '../builder/geo'
 import type { TourObstacle, TourPose } from './tourPath'
 import { clearWalkSpawn, fitWalkView } from './walkSpawn'
@@ -256,18 +257,38 @@ export class Navigator {
     this.marker.renderOrder = 10
   }
 
-  setWorld(w: { home: BuiltHome; terrain: THREE.Mesh; spec: HomeSpec }): void {
-    this.home = w.home
+  clearWorld(): void {
+    this.marker.removeFromParent()
+    this.home = null
+    this.spec = null
     this.spawnFurniture = []
-    this.spec = w.spec
-    this.walkables = [...w.home.walkables, w.terrain]
+    this.walkables = []
+    this.pickables = []
+    this.floorHits.length = 0
+    this.pickHits.length = 0
+  }
+
+  setWorld(world: { home: BuiltHome; terrain: THREE.Mesh; spec: HomeSpec }): void {
+    finishSlices(this.setWorldSlices(world))
+  }
+
+  *setWorldSlices(w: { home: BuiltHome; terrain: THREE.Mesh; spec: HomeSpec }): Generator<void> {
     if (!w.terrain.geometry.boundsTree) w.terrain.geometry.computeBoundsTree()
-    this.pickables = [w.home.root, w.terrain]
+    const meshes: THREE.Mesh[] = []
     w.home.root.traverse((o) => {
       const mesh = o as THREE.Mesh
       // Lightmap remaps refer to the builder's original triangle order.
-      if (mesh.isMesh && !mesh.userData.wallRanges && mesh.geometry.getAttribute('position')?.count && !mesh.geometry.boundsTree) mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
+      if (mesh.isMesh && !mesh.userData.wallRanges && mesh.geometry.getAttribute('position')?.count && !mesh.geometry.boundsTree) meshes.push(mesh)
     })
+    for (const mesh of meshes) {
+      yield
+      mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
+    }
+    this.home = w.home
+    this.spec = w.spec
+    this.spawnFurniture = []
+    this.walkables = [...w.home.walkables, w.terrain]
+    this.pickables = [w.home.root, w.terrain]
     w.home.root.add(this.marker)
     exteriorBounds(w.home, this.exteriorBounds)
     const bounds = w.home.bounds
@@ -925,6 +946,8 @@ export class Navigator {
 
   dispose(): void {
     this.controls.dispose()
+    this.marker.geometry.dispose()
+    this.markerMat.dispose()
     this.el.removeEventListener('pointerdown', this.onDown)
     this.el.removeEventListener('pointermove', this.onMove)
     this.el.removeEventListener('pointerup', this.onUp)

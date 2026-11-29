@@ -30,6 +30,7 @@ import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { Landing, hasLandingRenders } from './Landing'
+import { LandingWork } from './landingWork'
 import { LoadingScene } from './LoadingScene'
 import { fade, focusAfterRender, handoffMs, PanelSurface, Selection, spring } from './motion'
 import { hasPhotoTour, viewFromPose } from './presentationData'
@@ -114,6 +115,11 @@ export function App() {
       ? state.homeId : null,
   )
   const [landingEntering, setLandingEntering] = useState(false)
+  const [landingSelection, setLandingSelection] = useState(landingHomeId)
+  const [showLandingProgress, setShowLandingProgress] = useState(false)
+  const [landingWork] = useState(() => new LandingWork(landingHomeId === null))
+  const [sceneStarted, setSceneStarted] = useState(false)
+  const releaseStreaming = useRef<(() => void) | null>(null)
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
   const [plan, setPlan] = useState<{ levels: LevelSpec[]; levelId: string }>({ levels: [], levelId: '' })
@@ -139,11 +145,10 @@ export function App() {
   const collectionOpen = !hideUi && panel === 'homes'
   const presentationOpen = !hideUi && (panel === 'gallery' || panel === 'photo-tour')
   const landingOpen = landingHomeId !== null
-  const sceneStarted = !landingOpen || landingEntering
   const sceneCovered = landingOpen || collectionOpen || presentationOpen
   const showingPoster = !sceneCovered && (!ready || handoffHome === home.id)
   const viewerCovered = sceneCovered || showingPoster
-  const pauseRender = ready && (collectionOpen || presentationOpen || (landingOpen && !landingEntering))
+  const pauseRender = landingOpen || landingEntering || (ready && (collectionOpen || presentationOpen))
   const paintActive = painting && !hideUi && !viewerCovered && !panel && !timeOpen && !touring && mode !== 'plan'
   const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !viewerCovered && !panel && !timeOpen && !touring && !paintActive)
   const selectedMode = requestedMode ?? mode
@@ -187,29 +192,45 @@ export function App() {
 
   // ---- engine lifecycle
   useEffect(() => {
-    if (!sceneStarted || !canvasRef.current) return
-    const q = new URLSearchParams(location.search)
-    const engine = new Engine(canvasRef.current, { quality: q.get('q') })
-    engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
-    engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
-    engine.nav.onGesture = markUsed
-    engine.events.onRoomChange = (r) => setRoom(r)
-    engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
-    engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
-    engine.events.onTourChange = (status, view) => {
-      setTour(status)
-      if (view) setState((s) => ({ ...s, viewId: view.id }))
-    }
-    engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
-    const resize = new ResizeObserver(() => {
+    const lifetime = new AbortController()
+    const start = async () => {
+      const scheduled = landingWork.background
+      if (scheduled && !await landingWork.next(lifetime.signal)) return
+      if (!canvasRef.current) return
+      const q = new URLSearchParams(location.search)
+      const engine = new Engine(canvasRef.current, {
+        quality: q.get('q'),
+        resume: scheduled ? () => landingWork.next(lifetime.signal) : undefined,
+      })
       engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
-      if (!engine.renderPaused) engine.resize()
-    })
-    resize.observe(engine.canvas)
-    engineRef.current = engine
-    ;(window as unknown as { engine: Engine }).engine = engine
-    return () => { resize.disconnect(); engine.dispose(); engineRef.current = null }
-  }, [markUsed, sceneStarted])
+      engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
+      engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
+      engine.nav.onGesture = markUsed
+      engine.events.onRoomChange = (r) => setRoom(r)
+      engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
+      engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
+      engine.events.onTourChange = (status, view) => {
+        setTour(status)
+        if (view) setState((s) => ({ ...s, viewId: view.id }))
+      }
+      engine.events.onContextLost = (lost) => { setToast(lost ? 'Graphics paused by the device — restoring…' : null) }
+      const resize = new ResizeObserver(() => {
+        engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
+        if (!engine.renderPaused) engine.resize()
+      })
+      resize.observe(engine.canvas)
+      engineRef.current = engine
+      ;(window as unknown as { engine: Engine }).engine = engine
+      lifetime.signal.addEventListener('abort', () => {
+        resize.disconnect()
+        engine.dispose()
+        engineRef.current = null
+      }, { once: true })
+      setSceneStarted(true)
+    }
+    void start()
+    return () => lifetime.abort()
+  }, [landingWork, markUsed])
 
   useEffect(() => { engineRef.current?.setLook(state.look) }, [sceneStarted, state.look])
   useEffect(() => { engineRef.current?.setSkyMode(state.sky) }, [sceneStarted, state.sky])
@@ -217,14 +238,21 @@ export function App() {
   // Hold the poster until the updated lighting and camera have reached the canvas.
   useEffect(() => {
     const engine = engineRef.current
-    if (!engine) return
-    let current = true
+    if (!sceneStarted || !engine) return
+    const load = new AbortController()
+    const current = () => !load.signal.aborted
     let frame = 0
+    const opening = landingOpen ? {
+      signal: load.signal,
+      resume: () => landingWork.next(load.signal),
+      preloading: () => landingWork.background,
+      revealed: new Promise<void>((resolve) => { releaseStreaming.current = resolve }),
+    } : undefined
     const afterPaint = (callback: () => void) => {
       frame = requestAnimationFrame(() => { frame = requestAnimationFrame(callback) })
     }
     const finish = () => {
-      if (!current) return
+      if (!current()) return
       if (pendingPhoto.current?.homeId === engine.spec?.id && pendingPhoto.current?.homeId === state.homeId) {
         const { view, pose } = pendingPhoto.current
         showPhotoPose(engine, view, pose)
@@ -232,24 +260,24 @@ export function App() {
       }
       setMode(engine.nav.mode)
       setRequestedMode(null)
-      document.body.dataset.ready = '1'
+      if (!opening) document.body.dataset.ready = '1'
       setProgress({ p: 1, label: 'Ready' })
     }
 
     afterPaint(() => {
       engine.events.onProgress = (p, label) => {
-        if (current && p < 1) setProgress({ p, label })
+        if (current() && p < 1) setProgress({ p, label })
       }
       engine.loadHome(homeById(state.homeId), state.finishes, state.viewId ?? undefined, state.upgrades,
-        null, state.exterior, wallPaint.current).then(async () => {
-        if (!current) return
+        null, state.exterior, wallPaint.current, opening).then(async () => {
+        if (!current()) return
         if (engine.spec) {
           const next = withFurnitureEdits(engine.spec, state.furniture)
           editHistory.current = new History(next)
           setDesignSpec(next)
           if (next !== engine.spec) await engine.setFurniture(next)
         }
-        if (!current) return
+        if (!current()) return
         engine.setHour(state.hour)
         const q = new URLSearchParams(location.search)
         const cam = q.get('cam')
@@ -257,16 +285,28 @@ export function App() {
           const v = cam.split(',').map(Number)
           engine.nav.jumpTo({ id: 'dbg', name: 'dbg', mode: (q.get('mode') as 'orbit' | 'walk') ?? 'orbit', pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], fov: v[6] || 50 })
         }
-        afterPaint(finish)
+        if (opening) {
+          setProgress({ p: 0.97, label: 'Preparing the first view' })
+          if (!await opening.resume()) return
+          engine.drawOpeningFrame()
+          finish()
+        } else afterPaint(finish)
       }).catch((e) => {
-        if (!current) return
+        if (!current()) return
         console.error('loading failed', e)
         setToast('Part of this scene could not load')
         setTimeout(() => setToast(null), 4000)
         finish()
       })
     })
-    return () => { current = false; cancelAnimationFrame(frame) }
+    return () => {
+      load.abort()
+      cancelAnimationFrame(frame)
+      if (opening) {
+        releaseStreaming.current?.()
+        releaseStreaming.current = null
+      }
+    }
   }, [sceneStarted, state.homeId, routeRevision]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- keep the share code in the address bar
@@ -419,6 +459,7 @@ export function App() {
       const next = decodeState(location.hash, [...HOMES, ...getCustomHomes()])
       if (!next) return
       pendingPhoto.current = null
+      landingWork.explore()
       setLandingHomeId(null)
       setLandingEntering(false)
       setHandoffHome(null)
@@ -426,17 +467,29 @@ export function App() {
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
-  }, [loadRoute])
+  }, [landingWork, loadRoute])
 
-  useEffect(() => {
-    if (landingEntering && landingHomeId && landingHomeId !== home.id) goHome(landingHomeId)
-  }, [goHome, home.id, landingEntering, landingHomeId])
+  const displayLanding = useCallback((id: string) => {
+    setLandingSelection(id)
+    landingWork.decoded()
+  }, [landingWork])
+  const holdLanding = useCallback((held: boolean) => landingWork.pointer(held), [landingWork])
 
   useLayoutEffect(() => {
-    if (landingEntering && ready && home.id === landingHomeId) setLandingHomeId(null)
-  }, [home.id, landingEntering, landingHomeId, ready])
+    if (landingOpen && landingSelection && landingSelection !== home.id) goHome(landingSelection)
+  }, [goHome, home.id, landingOpen, landingSelection])
+
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!landingEntering || !ready || !engine || home.id !== landingHomeId || home.id !== landingSelection) return
+    // A resize while the landing was open can invalidate the cached drawing.
+    engine.drawOpeningFrame()
+    document.body.dataset.ready = '1'
+    setLandingHomeId(null)
+  }, [home.id, landingEntering, landingHomeId, landingSelection, ready])
 
   const stepLanding = (step: number) => {
+    landingWork.activity()
     setLandingHomeId((id) => {
       const i = featuredHomes.findIndex((entry) => entry.id === id)
       return featuredHomes[(i + step + featuredHomes.length) % featuredHomes.length].id
@@ -760,7 +813,7 @@ export function App() {
               finishWallPainting()
             }
           }}>
-            <canvas ref={canvasRef} className="stage" inert={toolsOpen} />
+            <canvas ref={canvasRef} className="stage" inert={toolsOpen} data-landing-cover={landingOpen ? '' : undefined} />
             {buildAvailable && <div className="wall-view-bar">
               <div className="wall-view-tabs glass" role="group" aria-label="Wall view">
                 {wallViews.map(([value, label]) => <button key={value} onClick={() => changeWallView(value)}
@@ -1024,17 +1077,27 @@ export function App() {
             </section>
           )}
 
-          <AnimatePresence>
+          <AnimatePresence onExitComplete={() => {
+            if (!landingOpen && landingEntering) {
+              setLandingEntering(false)
+              setShowLandingProgress(false)
+              releaseStreaming.current?.()
+            }
+          }}>
             {collectionOpen && <Collection key="collection" homes={homes} current={home.id}
               onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready && !brochureBusy ? () => startTour() : undefined}
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
-            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering} progress={progress.label}
-              onStep={stepLanding} onExplore={(id) => {
+            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering}
+              progress={showLandingProgress ? (ready ? { p: 1, label: 'Opening the scene' } : progress) : null}
+              onDisplayed={displayLanding} onPointer={holdLanding} onStep={stepLanding} onExplore={(id) => {
                 opener.current = brandRef.current
+                setShowLandingProgress(!ready || state.homeId !== id)
                 setLandingHomeId(id)
+                setLandingSelection(id)
                 setLandingEntering(true)
+                landingWork.explore()
               }} />}
           </AnimatePresence>
           {presentationOpen && <Suspense fallback={<div className="presentation-loading" role="status">Opening {panel === 'gallery' ? 'render gallery' : 'photo tour'}…</div>}>

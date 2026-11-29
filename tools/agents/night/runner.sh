@@ -177,6 +177,9 @@ integrate() {
       log "$t: gate failed, repair attempt"; fix_attempt "$t"
     done
   ) 8> "$N/gate.lock"
+  # free disk: gate/agent build outputs pile up (~1 GB per task) and once filled the session's disk allowance
+  rm -rf "/tmp/cuby-dist/gate-$t" "/tmp/cuby-dist/$t" /tmp/cuby-dist/"$t"-* 2>/dev/null
+  [ "$(state "$t")" = merged ] && git -C "$MAIN" worktree remove --force "/home/user/wt/$t" >>"$N/runner.log" 2>&1
 }
 
 resume_waiting() {
