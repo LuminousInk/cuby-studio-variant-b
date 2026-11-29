@@ -25,7 +25,7 @@ const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps
 // --actions '[{"click":".sel"},{"eval":"js"},{"wait":ms},{"shot":"out.png"}]' run in the app frame after loading.
 // {"touch":[[[x,y]],[[x2,y2]],[]]} dispatches a touch gesture in viewport CSS pixels. Each frame can include multiple fingers.
 // {"pointer":[[x,y],[x2,y2]]} sends a mouse or phone touch gesture. A JS expression can compute points in the app frame.
-// Optional "during" runs a JS expression after moving the pointer and before releasing it.
+// Optional "during" runs a JS expression and "duringShot" captures the held drag before release.
 const actions = JSON.parse(opt('actions', '[]'));
 const CSP = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:";
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
@@ -137,7 +137,15 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   }
   const loadS = ((Date.now() - t0) / 1000).toFixed(1);
   const f = await app();
-  if (ready && waitForSettled) await f.evaluate(() => window.engine?.whenSettled?.());
+  if (ready && waitForSettled) await f.evaluate(async () => {
+    const engine = window.engine;
+    if (!engine) return;
+    // Streaming yields to frame submission. Give it idle time on SwiftShader before measuring.
+    const paused = engine.renderPaused;
+    engine.renderPaused = true;
+    try { await engine.whenSettled(); }
+    finally { engine.renderPaused = paused; }
+  });
   await page.waitForTimeout(settle);
   const stats = readyOnly ? null : await f.evaluate(async (ms) => {
     const e = window.engine; if (!e) return null;
@@ -230,6 +238,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
         for (const point of points.slice(1)) await page.mouse.move(...point);
       }
       if (a.during) results.push(await g.evaluate(a.during).catch((e) => 'error ' + String(e)));
+      if (a.duringShot) {
+        await g.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await takeScreenshot(g, a.duringShot);
+      }
       if (phone) {
         await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       } else {

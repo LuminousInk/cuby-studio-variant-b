@@ -4,7 +4,7 @@ import type { MaterialLibrary } from '../engine/materials'
 import { wallRoomKey } from '../model/wallFinish'
 import type { PaintableFace } from '../model/wallFinish'
 import { GeoBuilder, centroid, pointInPoly, signedArea, v3 } from './geo'
-import { buildWall, wallFrames } from './walls'
+import { buildWall, wallFrames, type WallFrame } from './walls'
 import { buildOpening, buildSconce } from './openings'
 import { buildRoof } from './roofs'
 import { buildPlatform, buildStair, buildStairRail } from './platforms'
@@ -60,6 +60,7 @@ export interface BuiltHome {
   lightmapMeshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]
   wallFaces: Map<number, PaintableFace>
   rooms: RoomInfo[]
+  wallFrames: Map<string, WallFrame[]>
   bounds: THREE.Box3
   footprint: V2[][]
   foundationContacts: { a: V2; b: V2; platform?: boolean }[]
@@ -78,6 +79,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   const gbRoof = new GeoBuilder(), gbCeil = new GeoBuilder()
   const colliders: Collider[] = []
   const rooms: RoomInfo[] = []
+  const cutawayFrames = new Map<string, WallFrame[]>()
   const wallFaces: BuiltHome['wallFaces'] = new Map()
   const footprint: V2[][] = []
   const foundationContacts: BuiltHome['foundationContacts'] = []
@@ -105,12 +107,15 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     const receiver = lightmaps ? { level: level.id, walls: new GeoBuilder(), floors: new GeoBuilder(), ceilings: new GeoBuilder() } : null
     if (receiver) receivers.push(receiver)
     const frames = wallFrames(level, spec.roofs, above)
+    cutawayFrames.set(level.id, frames)
     const wallSides: WallSide[] = []
     const paintRooms = level.rooms.map((room) => {
       const poly = roomPoly(level, room)
       return { key: wallRoomKey(level.id, room.id), poly, area: Math.abs(signedArea(poly)) }
     }).sort((a, b) => a.area - b.area)
-    for (const f of frames) {
+    for (const [wallIndex, f] of frames.entries()) {
+      const builders = receiver ? [gbWalls, receiver.walls] : [gbWalls]
+      const start = builders.map((builder) => new Map([...builder.buckets].map(([key, bucket]) => [key, bucket.vcount])))
       buildWall(f, { gb: gbWalls, interior: receiver?.walls, level, skirt, paintable: (side, needsRoom) => {
         // A wall graph already splits physical partitions at T-junctions. For open-plan
         // zones, use the room adjoining the greatest span of this side.
@@ -223,6 +228,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
           }
         }
       }
+      builders.forEach((builder, i) => builder.markWall(wallIndex + 1, start[i]))
     }
     for (const st of level.stairs ?? []) {
       if (!above) continue
@@ -317,7 +323,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, wallFaces, rooms, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, wallFaces, rooms, wallFrames: cutawayFrames, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {

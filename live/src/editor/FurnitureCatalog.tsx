@@ -135,7 +135,7 @@ interface Props {
   library: MaterialLibrary
   armed: string | null
   onArm: (entry: CatalogEntry) => void
-  onPoint: (entry: CatalogEntry, x: number, y: number, commit: boolean) => void
+  onPoint: (entry: CatalogEntry, x: number, y: number, commit: boolean, free?: boolean) => void
   onCancel: () => void
 }
 
@@ -158,7 +158,7 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
     if (!gesture.moved) return
     suppressClick.current = true
     if (canceled) onCancel()
-    else onPoint(entry, e.clientX, e.clientY, true)
+    else onPoint(entry, e.clientX, e.clientY, true, e.altKey)
   }
 
   return <section className="furniture-catalog" aria-label="Furniture catalog">
@@ -192,7 +192,7 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
           if (!gesture || gesture.pointer !== e.pointerId) return
           if (!gesture.moved && Math.hypot(gesture.x - e.clientX, gesture.y - e.clientY) < 7) return
           gesture.moved = true
-          onPoint(entry, e.clientX, e.clientY, false)
+          onPoint(entry, e.clientX, e.clientY, false, e.altKey)
         }}
         onPointerUp={(e) => finish(e, entry)}
         onPointerCancel={(e) => finish(e, entry, true)}
