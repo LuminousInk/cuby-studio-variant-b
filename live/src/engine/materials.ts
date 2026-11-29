@@ -159,7 +159,7 @@ export class SceneTextures {
   private readonly previews: Promise<TexturePreviews>
   private opening = true
 
-  constructor(home: string, signal: AbortSignal) {
+  constructor(home: string, private readonly signal: AbortSignal) {
     this.previews = /^[\w-]+$/.test(home)
       ? fetch(assetUrl(`previews/${home}.json`), { signal }).then((r) => r.ok ? r.json() : {}).catch(() => ({}))
       : Promise.resolve({})
@@ -186,11 +186,30 @@ export class SceneTextures {
     return Promise.all([...used].map((file) => this.request(file))).then(() => undefined)
   }
 
+  /** Upload opening maps independently so the first draw does not send them all at once. */
+  *upload(root: THREE.Object3D, renderer: THREE.WebGLRenderer): Generator<void> {
+    const maps = new Set<THREE.Texture>()
+    root.traverseVisible((node) => {
+      const mesh = node as THREE.Mesh
+      if (!mesh.isMesh) return
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
+          if (value?.isTexture && value.image && !value.isRenderTargetTexture) maps.add(value)
+        }
+      }
+    })
+    for (const map of maps) {
+      renderer.initTexture(map)
+      yield
+    }
+  }
+
   private request(file: TextureFile): Promise<void> {
     if (!this.opening) return file.load()
     let work = this.initial.get(file)
     if (!work) {
       work = this.previews.then(async (previews) => {
+        if (this.signal.aborted) return
         const preview = previews[file.path]
         if (typeof preview === 'string' && await file.preview(preview)) this.upgrades.add(file)
         else await file.load(typeof preview === 'object' ? preview.full : undefined)

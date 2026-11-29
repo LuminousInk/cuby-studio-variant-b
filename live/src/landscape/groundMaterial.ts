@@ -1,3 +1,4 @@
+import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
 import { assetTexture, setTextureDependencies } from '../engine/materials'
@@ -32,6 +33,10 @@ export interface GroundContact { a: V2; b: V2; platform?: boolean }
 
 /** Rasterize the landscaped yard, the foundation drainage strip and the path shoulders in world metres. */
 export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundContact[], views: readonly ViewSpec[] = []) {
+  return finishSlices(groundMaskSlices(site, footprint, walls, views))
+}
+
+export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: GroundContact[], views: readonly ViewSpec[]) {
   const res = 512
   const bounds = new THREE.Box2()
   const point = new THREE.Vector2()
@@ -51,53 +56,62 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
   const smooth = THREE.MathUtils.smoothstep
   const roughEdge = (x: number, z: number) => 0.91 * Math.sin(x * 0.61 + z * 0.33) * Math.cos(z * 0.52 - x * 0.23) +
     0.40 * Math.sin(x * 1.34 - z * 1.63)
-  const paint = (channel: number, a: V2, b: V2, inner: number, outer: number, cover = 1) => {
+  const paint = function* (channel: number, a: V2, b: V2, inner: number, outer: number, cover = 1) {
     const left = Math.max(0, Math.floor((Math.min(a[0], b[0]) - outer - origin.x) / dx))
     const top = Math.max(0, Math.floor((Math.min(a[1], b[1]) - outer - origin.y) / dz))
     const right = Math.min(res - 1, Math.ceil((Math.max(a[0], b[0]) + outer - origin.x) / dx))
     const bottom = Math.min(res - 1, Math.ceil((Math.max(a[1], b[1]) + outer - origin.y) / dz))
-    for (let j = top; j <= bottom; j++) for (let i = left; i <= right; i++) {
-      const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
-      const rough = roughEdge(x, z) * (channel === 0 ? 1 : channel === 2 ? 0.055 : 0)
-      const d = segmentDistance(x, z, a, b) + rough
-      const k = (j * res + i) * 4 + channel
-      data[k] = Math.max(data[k], Math.round((1 - smooth(d, inner, outer)) * cover * 255))
+    for (let j = top; j <= bottom; j++) {
+      if (j % 8 === 0) yield
+      for (let i = left; i <= right; i++) {
+        const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
+        const rough = roughEdge(x, z) * (channel === 0 ? 1 : channel === 2 ? 0.055 : 0)
+        const d = segmentDistance(x, z, a, b) + rough
+        const k = (j * res + i) * 4 + channel
+        data[k] = Math.max(data[k], Math.round((1 - smooth(d, inner, outer)) * cover * 255))
+      }
     }
   }
   const turf = site.turf ?? (site.boundary ? [site.boundary] : undefined)
   if (turf) {
-    for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
-      const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
-      let distance = Infinity
-      for (const poly of turf) {
-        let edge = Infinity
-        for (let k = 0; k < poly.length; k++) edge = Math.min(edge, segmentDistance(x, z, poly[k], poly[(k + 1) % poly.length]))
-        distance = Math.min(distance, pointInPoly(x, z, poly) ? -edge : edge)
+    for (let j = 0; j < res; j++) {
+      if (j % 4 === 0) yield
+      for (let i = 0; i < res; i++) {
+        const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
+        let distance = Infinity
+        for (const poly of turf) {
+          let edge = Infinity
+          for (let k = 0; k < poly.length; k++) edge = Math.min(edge, segmentDistance(x, z, poly[k], poly[(k + 1) % poly.length]))
+          distance = Math.min(distance, pointInPoly(x, z, poly) ? -edge : edge)
+        }
+        data[(j * res + i) * 4] = Math.round((1 - smooth(distance + roughEdge(x, z), -1.8, 6.4)) * 255)
       }
-      data[(j * res + i) * 4] = Math.round((1 - smooth(distance + roughEdge(x, z), -1.8, 6.4)) * 255)
     }
-    for (const [a, b] of foregrounds) paint(0, a, b, 4.7, 9.5, 0.94)
+    for (const [a, b] of foregrounds) yield* paint(0, a, b, 4.7, 9.5, 0.94)
   } else {
-    for (const poly of footprint) poly.forEach((p, i) => paint(0, p, poly[(i + 1) % poly.length], 10.4, 17.1))
-    if (!footprint.length) paint(0, [0, 0], [0, 0], 20, 27)
-    for (const [a, b] of foregrounds) paint(0, a, b, 4.8, 11)
+    for (const poly of footprint) for (const [i, p] of poly.entries()) yield* paint(0, p, poly[(i + 1) % poly.length], 10.4, 17.1)
+    if (!footprint.length) yield* paint(0, [0, 0], [0, 0], 20, 27)
+    for (const [a, b] of foregrounds) yield* paint(0, a, b, 4.8, 11)
   }
   if (site.boundary) {
-    for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
-      const k = (j * res + i) * 4
-      if (data[k] && !pointInPoly(origin.x + (i + 0.5) * dx, origin.y + (j + 0.5) * dz, site.boundary)) data[k] = 0
+    for (let j = 0; j < res; j++) {
+      if (j % 4 === 0) yield
+      for (let i = 0; i < res; i++) {
+        const k = (j * res + i) * 4
+        if (data[k] && !pointInPoly(origin.x + (i + 0.5) * dx, origin.y + (j + 0.5) * dz, site.boundary)) data[k] = 0
+      }
     }
   }
   for (const { a, b, platform } of walls) {
-    if (!platform) paint(1, a, b, 0.28, 0.62)
+    if (!platform) yield* paint(1, a, b, 0.28, 0.62)
     // A soft contact footprint shares the mask with drainage and path edges.
-    paint(3, a, b, 0.07, platform ? 0.78 : 1.0, platform ? 0.57 : 0.78)
+    yield* paint(3, a, b, 0.07, platform ? 0.78 : 1.0, platform ? 0.57 : 0.78)
   }
   for (const p of site.paths ?? []) {
     if (p.kind === 'stepping') continue
     const [left, right] = pathSides(p.pts, p.width * 0.5)
     const outline = [...left, ...right.reverse()]
-    outline.forEach((pt, i) => paint(2, pt, outline[(i + 1) % outline.length], 0.035, PATH_SHOULDER))
+    for (const [i, pt] of outline.entries()) yield* paint(2, pt, outline[(i + 1) % outline.length], 0.035, PATH_SHOULDER)
 
   }
   const map = new THREE.DataTexture(data, res, res)
@@ -379,7 +393,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
 }
 
 /** Photo mode consumes standard PBR attributes, including these low-frequency ground colors. */
-export function colorPhotoGround(g: THREE.BufferGeometry, kind: SiteSpec['ground'], mask: GroundMask): void {
+export function* colorPhotoGround(g: THREE.BufferGeometry, kind: SiteSpec['ground'], mask: GroundMask): Generator<void> {
   const p = g.getAttribute('position'), n = g.getAttribute('normal')
   const gravel = kind === 'gravel' || kind === 'desert'
   const base = new THREE.Color(gravel ? '#ada396' : '#606d30')
@@ -391,6 +405,7 @@ export function colorPhotoGround(g: THREE.BufferGeometry, kind: SiteSpec['ground
   const c = new THREE.Color(), ground = new THREE.Color()
   const colors = new Float32Array(p.count * 3)
   for (let i = 0; i < p.count; i++) {
+    if (i % 512 === 0) yield
     const x = p.getX(i), z = p.getZ(i)
     const slope = Math.hypot(n.getX(i), n.getZ(i)) / Math.max(n.getY(i), 0.1)
     const wet = mask.sample(x, z, 0)

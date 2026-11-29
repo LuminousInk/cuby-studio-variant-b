@@ -29,15 +29,15 @@ import type { Look } from './looks'
 import { isTouchDevice, pickQuality, type Quality } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForHome, hourForSky, lookFor, type TimeKey } from './sky'
 import type { SkyMode } from './weather'
-import { buildHome, type BuiltHome, type RoomInfo } from '../builder/buildHome'
+import { buildHome, buildHomeSlices, type BuiltHome, type RoomInfo } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
 import { roomCeilingAt } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
 import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
-import { buildTerrain, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
+import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
-import { buildLawn, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
+import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
 import { placeFurniture, resolvePendant } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
@@ -50,6 +50,15 @@ import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
 import type { PhotoCamera, PhotoRenderer } from './photo'
 import { photoProfile } from './photoSettings'
 import type { PhotoSettings, PhotoShot } from './photoSettings'
+import { runSlices } from './sceneWork'
+import type { SceneYield } from './sceneWork'
+
+interface OpeningWork {
+  signal: AbortSignal
+  resume: SceneYield
+  preloading: () => boolean
+  revealed: Promise<void>
+}
 
 export interface EngineEvents {
   onProgress?: (p: number, label: string) => void
@@ -171,6 +180,7 @@ export class Engine {
   private wallPaint = emptyWallPaint()
   private sceneTextures: SceneTextures | null = null
   private preparingScene = true
+  private openingFrameDrawn = false
   private streaming: Promise<void> = Promise.resolve()
   private furnishing: Promise<void> = Promise.resolve()
   private interiorChange: Promise<void> = Promise.resolve()
@@ -196,7 +206,7 @@ export class Engine {
   private skyBrightness = 0
   private planLevelId: string | null = null
 
-  constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null } = {}) {
+  constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null; resume?: SceneYield } = {}) {
     this.canvas = canvas
     this.quality = pickQuality(opts.quality)
     this.staticBatchCuller = this.quality.tier !== 'high' ? new StaticBatchCuller() : null
@@ -246,7 +256,7 @@ export class Engine {
       this.scene.add(far, far.target)
     }
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
-    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds)
+    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds, opts.resume)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
@@ -287,6 +297,7 @@ export class Engine {
   private onContextLost = (e: Event): void => {
     e.preventDefault()
     this.contextLost = true
+    this.openingFrameDrawn = false
     this.stopPhoto()
     this.stopTour()
     this.events.onContextLost?.(true)
@@ -307,6 +318,7 @@ export class Engine {
   // ------------------------------------------------------------------------------------------
   resize = (): void => {
     if (this.capturing || this.photo?.active) return
+    this.openingFrameDrawn = false
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight
     const scale = this.stillResolution ? 1 : this.dprScale
     const dpr = Math.min(window.devicePixelRatio || 1, this.stillResolution ? 2 : this.quality.maxDpr) * scale
@@ -317,12 +329,22 @@ export class Engine {
     this.camera.updateProjectionMatrix()
   }
 
+  /** Submit one frame while the landing still owns the screen. */
+  drawOpeningFrame(): void {
+    if (this.openingFrameDrawn || this.disposed || this.contextLost || this.preparingScene) return
+    this.renderFrame(0)
+    this.openingFrameDrawn = true
+  }
+
   private loop = (): void => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     this.timer.update()
-    const dt = Math.min(0.1, this.timer.getDelta())
     if (this.preparingScene || this.contextLost || (this.renderPaused && !this.capturing)) return
+    this.renderFrame(Math.min(0.1, this.timer.getDelta()))
+  }
+
+  private renderFrame(dt: number): void {
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!this.comparing && !(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
@@ -506,10 +528,12 @@ export class Engine {
 
   async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null,
     exterior: ExteriorDesign = EMPTY_EXTERIOR,
-    wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint()): Promise<void> {
+    wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint(), opening?: OpeningWork): Promise<void> {
+    if (opening && !await opening.resume()) return
     if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
+    this.openingFrameDrawn = false
     this.streaming = Promise.resolve()
     this.furnishing = Promise.resolve()
     this.interiorChange = Promise.resolve()
@@ -533,20 +557,30 @@ export class Engine {
     this.wallPaint = wallPaint
     this.setEditingPlan(this.nav.editingPlan)
     const lightmapLoad = this.lightmapLoad = new AbortController()
+    const signal = lightmapLoad.signal
+    opening?.signal.addEventListener('abort', () => lightmapLoad.abort(), { once: true, signal })
+    const active = () => token === this.loadToken && !signal.aborted && !this.disposed && !this.contextLost
+    const resume = opening ? async () => {
+      if (!active()) return 0
+      const budget = await opening.resume()
+      return active() ? budget : 0
+    } : undefined
     const builtIn = !isCustomHome(spec.id)
-    const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', lightmapLoad.signal)
+    const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', signal)
     const manifestRequest = !builtIn || new URLSearchParams(location.search).get('lightmaps') === 'off'
-      ? null : fetchLightmapManifest(spec, lightmapLoad.signal)
+      ? null : fetchLightmapManifest(spec, signal)
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
     this.ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
     const manifest = await manifestRequest
-    if (token !== this.loadToken || this.disposed) return
-    // house
+    if (!active() || (resume && !await resume())) return
     progress(0.15, 'Building the house')
-    this.home = buildHome(spec, this.lib, this.ground, manifest !== null)
-    this.setCutaway(this.home)
+    const home = resume ? await runSlices(buildHomeSlices(spec, this.lib, this.ground, manifest !== null), resume)
+      : buildHome(spec, this.lib, this.ground, manifest !== null)
+    if (!home || !active()) return
+    this.home = home
+    this.setCutaway(home)
     this.exteriorWalls = new ExteriorWalls(this.home, spec, this.lib)
     this.exteriorWalls.apply(this.exteriorDesign)
     this.world.add(this.home.root)
@@ -555,9 +589,17 @@ export class Engine {
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
-    this.terrain = buildTerrain(spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', this.home.foundationContacts, exteriorViews)
-    this.world.add(this.terrain.group)
-    this.nav.setWorld({ home: this.home, terrain: this.terrain.mesh, spec })
+    progress(0.32, 'Preparing the landscape')
+    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews] as const
+    const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
+    if (!terrain || !active()) return
+    this.terrain = terrain
+    this.world.add(terrain.group)
+    const world = { home, terrain: terrain.mesh, spec }
+    if (resume) {
+      await runSlices(this.nav.setWorldSlices(world), resume)
+      if (!active()) return
+    } else this.nav.setWorld(world)
     const wallTextures = this.applyWallPaint()
     // camera to the first view immediately so something is on screen
     const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
@@ -566,24 +608,39 @@ export class Engine {
       this.nav.restore(siteEdit.camera)
     } else this.nav.jumpTo(view, { immediate: true })
     this.syncPlanLevels()
-    progress(0.3, 'Lighting')
+    progress(0.52, 'Preparing textures')
     const initialTextures = textures.prepare(this.world)
     await Promise.all([this.atmosphere.ready, initialTextures, wallTextures]).catch((error) => {
       if (token === this.loadToken) this.preparingScene = false
       throw error
     })
-    if (token !== this.loadToken || this.disposed) return
+    if (!active() || (resume && !await resume())) return
+    if (resume) {
+      await runSlices(this.atmosphere.upload(), resume)
+      if (!await resume()) return
+    }
+    progress(0.68, 'Lighting the scene')
     this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
     if (siteEdit) this.setHour(siteEdit.hour)
-    else this.setTime(spec.openingLight?.sky ?? spec.site.sky, true)
+    else {
+      this.setTime(spec.openingLight?.sky ?? spec.site.sky, !resume)
+      if (resume) {
+        await runSlices(this.atmosphere.environmentSlices(this.scene.environmentIntensity), resume)
+        if (!active()) return
+        this.applySkyEnvironment(false)
+        this.exposureNow = this.baseExposure
+      }
+    }
     const centre: [number, number] = [(this.home.bounds.min.x + this.home.bounds.max.x) / 2, (this.home.bounds.min.z + this.home.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
       const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(exteriorViews) : []
       const radius = Math.max(30, ...foregrounds.map(([, b]) => Math.hypot(b[0] - centre[0], b[1] - centre[1]) + 9))
-      const lawn = buildLawn({
+      const lawnOptions = {
         ground: this.ground, lawnAt: this.terrain.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
         renderer: this.mobileRenderer, compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
-      })
+      }
+      const lawn = resume ? await runSlices(buildLawnSlices(lawnOptions), resume) : buildLawn(lawnOptions)
+      if (!lawn || !active()) return
       this.world.add(lawn)
       this.lawnObj = lawn
       this.lodEye.set(1e9, 0, 0)
@@ -591,28 +648,55 @@ export class Engine {
     this.refreshRoomLight()
     this.applyModeVisibility(this.nav.mode)
     if (view.mode === 'walk') {
-      progress(0.65, 'Furnishing')
-      this.furnishing = this.prepareFurniture(spec, textures, manifest, lightmapLoad.signal, token, view).catch((error) => {
+      progress(0.78, 'Furnishing')
+      this.furnishing = this.prepareFurniture(spec, textures, manifest, signal, token, view).catch((error) => {
         if (token === this.loadToken) console.warn('furnishing failed', error)
       })
       await this.furnishing
     }
-    if (token !== this.loadToken || this.disposed) return
+    if (!active()) return
+    if (resume) {
+      progress(0.88, 'Finishing the scene')
+      await runSlices(textures.upload(this.world, this.renderer), resume)
+      if (opening?.preloading()) await runSlices(this.compileOpeningMaterials(), async () => {
+        const budget = await resume()
+        return opening.preloading() ? budget : 0
+      })
+      if (!active()) return
+    }
     this.preparingScene = false
     this.shadowsDirty = true
     performance.mark('opening-textures', { detail: textures.openingFiles() })
     this.loadedAt = performance.now()
-    const active = () => token === this.loadToken && !lightmapLoad.signal.aborted && !this.disposed && !this.contextLost
-    const afterOpening = this.afterOpening(active)
+    const afterOpening = opening
+      ? opening.revealed.then(() => this.afterOpening(active))
+      : this.afterOpening(active)
     if (view.mode !== 'walk') {
       this.furnishing = afterOpening.then(async (ready) => {
-        if (ready) await this.prepareFurniture(spec, textures, manifest, lightmapLoad.signal, token)
+        if (ready) await this.prepareFurniture(spec, textures, manifest, signal, token)
       }).catch((error) => { if (active()) console.warn('furnishing failed', error) })
     }
-    this.streaming = this.streamHome(spec, textures, lightmapLoad.signal, active, afterOpening, this.furnishing).catch((error) => {
-      if (!lightmapLoad.signal.aborted) console.warn('scene streaming failed', error)
+    this.streaming = this.streamHome(spec, textures, signal, active, afterOpening, this.furnishing).catch((error) => {
+      if (!signal.aborted) console.warn('scene streaming failed', error)
     })
     progress(1, 'Ready')
+  }
+
+  private *compileOpeningMaterials(): Generator<void> {
+    const meshes: THREE.Object3D[] = []
+    this.scene.traverseVisible((object) => {
+      if ((object as THREE.Mesh).isMesh) meshes.push(object)
+    })
+    for (const mesh of meshes) {
+      const target = this.renderer.getRenderTarget()
+      this.renderer.setRenderTarget(this.post.composer.inputBuffer)
+      try {
+        this.renderer.compile(mesh, this.camera, this.scene)
+      } finally {
+        this.renderer.setRenderTarget(target)
+      }
+      yield
+    }
   }
 
   private async idle(active: () => boolean): Promise<boolean> {
@@ -1151,6 +1235,7 @@ export class Engine {
     this.exteriorWalls?.dispose()
     this.exteriorWalls = null
     this.stopTour()
+    this.nav.clearWorld()
     this.tourObstacles = []
     this.replaceContacts(null)
     this.post.reflections?.setReceivers([], [])
@@ -1367,9 +1452,13 @@ export class Engine {
   }
 
   private updateSkyEnvironment(refreshProbes = true): void {
+    this.atmosphere.captureEnvironment(this.scene.environmentIntensity)
+    this.applySkyEnvironment(refreshProbes)
+  }
+
+  private applySkyEnvironment(refreshProbes: boolean): void {
     this.hourChangedAt = 0
     const ocean = this.terrain?.ocean
-    this.atmosphere.captureEnvironment(this.scene.environmentIntensity)
     const fair = this.post.weather?.uniforms.weatherFair.value
     ocean?.setReflection(this.atmosphere.reflection, fair ? this.atmosphere.filteredReflection : null)
     // three uses the scene's intensity for an inherited environment. The panes have their own coating.

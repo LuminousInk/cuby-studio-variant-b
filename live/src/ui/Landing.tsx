@@ -19,20 +19,32 @@ const landingRenders: Record<string, { line: string; focus: [number, number] }> 
 export const hasLandingRenders = (id: string) => Object.hasOwn(landingRenders, id)
 const renderSource = (id: string) => `./assets/landing/${id}.webp`
 
-export function Landing({ home, entering, progress, onStep, onExplore }: {
+export function Landing({ home, entering, progress, onDisplayed, onPointer, onStep, onExplore }: {
   home: HomeSpec
   entering: boolean
-  progress: string
+  progress: { p: number; label: string } | null
+  onDisplayed: (id: string) => void
+  onPointer: (held: boolean) => void
   onStep: (step: number) => void
   onExplore: (id: string) => void
 }) {
   const { id: requestedId, name: requestedName } = home
   const [displayed, setDisplayed] = useState({ id: requestedId, name: requestedName })
+  const initialImage = useRef<HTMLImageElement>(null)
   const start = useRef<{ id: number; x: number; y: number } | null>(null)
   const present = useIsPresent()
   const reduced = useReducedMotion()
 
   const { id, name } = displayed
+  useEffect(() => {
+    const image = initialImage.current
+    if (!image) return
+    let current = true
+    const show = () => { if (current) onDisplayed(id) }
+    void image.decode().then(show, show)
+    return () => { current = false }
+  }, [id, onDisplayed])
+
   useEffect(() => {
     if (requestedId === id) return
     const image = new Image()
@@ -47,6 +59,7 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
     const origin = start.current
     if (!origin || origin.id !== event.pointerId) return
     start.current = null
+    onPointer(false)
     if (entering) return
     const x = event.clientX - origin.x
     const y = event.clientY - origin.y
@@ -54,6 +67,13 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
     else if (Math.hypot(x, y) <= 12) onExplore(id)
   }
 
+  function cancelGesture(event: PointerEvent<HTMLButtonElement>) {
+    if (start.current?.id !== event.pointerId) return
+    start.current = null
+    onPointer(false)
+  }
+
+  const percent = Math.min(99, Math.round((progress?.p ?? 0) * 100))
   const { line, focus } = landingRenders[id]
   return (
     <motion.main className="landing" aria-label="Cuby homes" inert={!present} initial={false}
@@ -65,7 +85,7 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
             {focus.map((position, i) => (
               <div key={i} className={`landing-shot${i ? ' landing-shot-alt' : ''}`} style={{ '--focus': `${position}%` } as CSSProperties}>
                 <div className="landing-drift">
-                  <img src={renderSource(id)} alt="" draggable={false} fetchPriority={i ? undefined : 'high'} />
+                  <img ref={i === 0 ? initialImage : undefined} src={renderSource(id)} alt="" draggable={false} fetchPriority={i ? undefined : 'high'} />
                 </div>
               </div>
             ))}
@@ -79,19 +99,29 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
           <h1>{name}</h1>
           <p>{line}</p>
         </div>
-        <span className="landing-cta" aria-hidden="true">{entering ? 'Opening…' : 'Explore'} <IconNext size={19} /></span>
+        {progress ? (
+          <div className="landing-progress glass">
+            <div className="loading-meta">
+              <span className="loading-label" role="status">{progress.label}</span>
+              <span aria-hidden="true">{percent}%</span>
+            </div>
+            <div className="loading-bar" role="progressbar" aria-label={`Loading ${name}`} aria-valuenow={percent}>
+              <i style={{ transform: `scaleX(${percent / 100})` }} />
+            </div>
+          </div>
+        ) : <span className="landing-cta" aria-hidden="true">Explore <IconNext size={19} /></span>}
       </div>
       <span className="landing-sr" id="landing-navigation">Swipe or use the left and right arrow keys to browse homes.</span>
-      {entering && <span className="landing-sr loading-label" role="status">{progress}</span>}
       <button className="landing-action" type="button" aria-label={`Explore ${name}`} aria-describedby="landing-navigation"
         aria-disabled={entering} onClick={(event) => {
           // Keyboard and assistive activation also use the native button.
           if (!entering && event.detail === 0) onExplore(id)
         }} onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return
+          if (entering || !event.isPrimary || event.button !== 0) return
+          onPointer(true)
           start.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
           event.currentTarget.setPointerCapture(event.pointerId)
-        }} onPointerUp={finishGesture} onPointerCancel={() => { start.current = null }} onKeyDown={(event) => {
+        }} onPointerUp={finishGesture} onPointerCancel={cancelGesture} onLostPointerCapture={cancelGesture} onKeyDown={(event) => {
           if (entering || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
           event.preventDefault()
           onStep(event.key === 'ArrowRight' ? 1 : -1)

@@ -1,3 +1,4 @@
+import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
 import { createInstanceBatch } from '../engine/instances'
 import { mulberry } from '../builder/geo'
@@ -103,6 +104,10 @@ function bladeMaterial(mobile: boolean, dense = false): THREE.MeshStandardMateri
 interface Chunk { m: number[]; c: number[] }
 
 export function buildLawn(o: LawnOpts): Lawn {
+  return finishSlices(buildLawnSlices(o))
+}
+
+export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
   const rnd = mulberry(77)
   const axis = new THREE.Vector3(0, 1, 0)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3()
@@ -111,6 +116,7 @@ export function buildLawn(o: LawnOpts): Lawn {
   let n = 0, guard = 0
   const foregrounds = o.foregrounds ?? []
   while (n < o.count && guard++ < o.count * 8) {
+    if (guard % 256 === 0) yield
     const angle = rnd() * Math.PI * 2, radius = Math.sqrt(rnd())
     let x = o.centre[0] + Math.cos(angle) * radius * o.radius
     let z = o.centre[1] + Math.sin(angle) * radius * o.radius * 0.9 + (rnd() < 0.35 ? 6 : 0)
@@ -147,80 +153,103 @@ export function buildLawn(o: LawnOpts): Lawn {
   const geo = bladeClump(o.compact ? 4 : o.renderer ? 6 : 9, o.compact)
   const mat = bladeMaterial(!!o.renderer)
 
-  for (const chunk of chunks.values()) {
-    const count = chunk.c.length / 3
-    const batch = o.renderer ? createInstanceBatch(geo, mat, count, o.renderer) : null
-    const im = batch ?? new THREE.InstancedMesh(geo, mat, count)
-    for (let i = 0; i < count; i++) {
-      m4.fromArray(chunk.m, i * 16)
-      im.setMatrixAt(i, m4)
-      col.setRGB(chunk.c[i * 3], chunk.c[i * 3 + 1], chunk.c[i * 3 + 2])
-      im.setColorAt(i, col)
-    }
-    if (batch) {
-      const eye = new THREE.Vector3(), position = new THREE.Vector3()
-      batch.onFrustumEnter = (i, camera) => {
-        eye.setFromMatrixPosition(camera.matrixWorld)
-        position.fromArray(chunk.m, i * 16 + 12)
-        return position.distanceToSquared(eye) < 23 ** 2
+  let complete = false
+  try {
+    for (const chunk of chunks.values()) {
+      const count = chunk.c.length / 3
+      const batch = o.renderer ? createInstanceBatch(geo, mat, count, o.renderer) : null
+      const im = batch ?? new THREE.InstancedMesh(geo, mat, count)
+      const gl = o.renderer?.getContext()
+      if (batch && gl) {
+        // Three only tracks geometry once it has rendered. This buffer already exists
+        // if the carousel cancels the opening scene before its first draw.
+        batch.geometry.addEventListener('dispose', () => gl.deleteBuffer(batch.instanceIndex.buffer))
       }
-      batch.computeBVH({ margin: 0.05 })
-    } else if (im instanceof THREE.InstancedMesh) {
-      im.instanceMatrix.needsUpdate = true
-      if (im.instanceColor) im.instanceColor.needsUpdate = true
-      im.userData.full = count
-    }
-    im.castShadow = false
-    im.receiveShadow = true
-    im.frustumCulled = true
-    // sphere around this chunk's own instances, otherwise culling would use the whole lawn's extent
-    im.computeBoundingSphere()
-    im.name = 'lawnBlades'
-    group.add(im)
-  }
-  if (!o.compact && o.detailView) {
-    const detail = new THREE.InstancedMesh(bladeClump(6, true), bladeMaterial(false, true), 8200)
-    detail.name = 'near lawn blades'
-    detail.userData.ownsBatchGeometry = true
-    detail.addEventListener('dispose', () => detail.material.dispose())
-    detail.receiveShadow = true
-    detail.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    group.add(detail)
-    let station = ''
-    group.setDetailView = (view) => {
-      const enabled = view?.mode === 'orbit' && view.id !== 'aerial'
-      detail.visible = enabled
-      if (!enabled || !view) return
-      const [x, , z] = view.pos
-      const key = `${view.id}:${x}:${z}`
-      if (station === key) return
-      station = key
-      const direction = Math.atan2(view.target[2] - z, view.target[0] - x)
-      const random = mulberry(9941)
-      let n = 0
-      for (let i = 0; i < 12300 && n < 8200; i++) {
-        // Close blades are concentrated in the photographed half of the lawn.
-        const a = direction + (random() - 0.5) * Math.PI * 1.36
-        const r = 12 * Math.sqrt(random())
-        const px = x + r * Math.cos(a), pz = z + r * Math.sin(a)
-        const cover = Number(o.lawnAt(px, pz))
-        if (cover < 0.55 || random() > cover) continue
-        q.setFromAxisAngle(axis, random() * Math.PI * 2)
-        const width = 0.75 + random() * 0.54
-        s.set(width, 0.6 + random() * 0.8, width)
-        t.set(px, o.ground(px, pz) - 0.018, pz)
-        detail.setMatrixAt(n, m4.compose(t, q, s))
-        const value = 0.79 + random() * 0.30
-        detail.setColorAt(n++, col.setRGB(value * (0.88 + random() * 0.19), value, value * (0.84 + random() * 0.22)))
+      group.add(im)
+      for (let i = 0; i < count; i++) {
+        if (i % 256 === 0) yield
+        m4.fromArray(chunk.m, i * 16)
+        im.setMatrixAt(i, m4)
+        col.setRGB(chunk.c[i * 3], chunk.c[i * 3 + 1], chunk.c[i * 3 + 2])
+        im.setColorAt(i, col)
       }
-      detail.count = n
-      detail.instanceMatrix.needsUpdate = true
-      if (detail.instanceColor) detail.instanceColor.needsUpdate = true
-      detail.computeBoundingSphere()
+      if (batch) {
+        const eye = new THREE.Vector3(), position = new THREE.Vector3()
+        batch.onFrustumEnter = (i, camera) => {
+          eye.setFromMatrixPosition(camera.matrixWorld)
+          position.fromArray(chunk.m, i * 16 + 12)
+          return position.distanceToSquared(eye) < 23 ** 2
+        }
+        batch.computeBVH({ margin: 0.05 })
+      } else if (im instanceof THREE.InstancedMesh) {
+        im.instanceMatrix.needsUpdate = true
+        if (im.instanceColor) im.instanceColor.needsUpdate = true
+        im.userData.full = count
+      }
+      im.castShadow = false
+      im.receiveShadow = true
+      im.frustumCulled = true
+      // sphere around this chunk's own instances, otherwise culling would use the whole lawn's extent
+      im.computeBoundingSphere()
+      im.name = 'lawnBlades'
     }
-    group.setDetailView(o.detailView)
+    if (!o.compact && o.detailView) {
+      const detail = new THREE.InstancedMesh(bladeClump(6, true), bladeMaterial(false, true), 8200)
+      detail.name = 'near lawn blades'
+      detail.userData.ownsBatchGeometry = true
+      detail.addEventListener('dispose', () => detail.material.dispose())
+      detail.receiveShadow = true
+      detail.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      group.add(detail)
+      let station = ''
+      function* setDetailView(view: ViewSpec | undefined) {
+        const enabled = view?.mode === 'orbit' && view.id !== 'aerial'
+        detail.visible = enabled
+        if (!enabled || !view) return
+        const [x, , z] = view.pos
+        const key = `${view.id}:${x}:${z}`
+        if (station === key) return
+        station = key
+        const direction = Math.atan2(view.target[2] - z, view.target[0] - x)
+        const random = mulberry(9941)
+        let n = 0
+        for (let i = 0; i < 12300 && n < 8200; i++) {
+          if (i % 256 === 0) yield
+          // Close blades are concentrated in the photographed half of the lawn.
+          const a = direction + (random() - 0.5) * Math.PI * 1.36
+          const r = 12 * Math.sqrt(random())
+          const px = x + r * Math.cos(a), pz = z + r * Math.sin(a)
+          const cover = Number(o.lawnAt(px, pz))
+          if (cover < 0.55 || random() > cover) continue
+          q.setFromAxisAngle(axis, random() * Math.PI * 2)
+          const width = 0.75 + random() * 0.54
+          s.set(width, 0.6 + random() * 0.8, width)
+          t.set(px, o.ground(px, pz) - 0.018, pz)
+          detail.setMatrixAt(n, m4.compose(t, q, s))
+          const value = 0.79 + random() * 0.30
+          detail.setColorAt(n++, col.setRGB(value * (0.88 + random() * 0.19), value, value * (0.84 + random() * 0.22)))
+        }
+        detail.count = n
+        detail.instanceMatrix.needsUpdate = true
+        if (detail.instanceColor) detail.instanceColor.needsUpdate = true
+        detail.computeBoundingSphere()
+      }
+      group.setDetailView = (view) => finishSlices(setDetailView(view))
+      yield* setDetailView(o.detailView)
+    }
+    complete = true
+    return group
+  } finally {
+    if (!complete) {
+      for (const child of group.children) {
+        const mesh = child as THREE.InstancedMesh | ReturnType<typeof createInstanceBatch>
+        mesh.dispose()
+        mesh.geometry.dispose()
+      }
+      geo.dispose()
+      mat.dispose()
+    }
   }
-  return group
 }
 
 /** Thin and cull desktop grass in 3D so the aerial views rely on the texture. */
