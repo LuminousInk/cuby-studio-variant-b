@@ -16,6 +16,8 @@ const { values, positionals: homes } = parseArgs({
     cache: { type: 'string', default: '/tmp/cuby-lightmaps' },
     density: { type: 'string', default: '10' },
     threads: { type: 'string', default: '4' },
+    'samples-golden': { type: 'string', default: '128' },
+    'samples-day': { type: 'string', default: '64' },
     'export-only': { type: 'boolean' },
     'from-cache': { type: 'boolean' },
     'publish-cache': { type: 'boolean' },
@@ -25,7 +27,8 @@ const cache = resolve(values.cache)
 const python = process.env.BAKE_PYTHON ?? '/tmp/cuby-cycles/bin/python'
 const density = Number(values.density)
 const threads = Number(values.threads)
-if (![density, threads].every((v) => Number.isInteger(v) && v > 0)) throw new Error('Invalid density or thread count')
+const samples = [Number(values['samples-golden']), Number(values['samples-day'])]
+if (![density, threads, ...samples].every((v) => Number.isInteger(v) && v > 0)) throw new Error('Invalid bake settings')
 if (!homes.every((name) => /^[\w-]+$/.test(name))) throw new Error('Invalid home ID')
 
 async function exportScenes() {
@@ -137,7 +140,8 @@ async function runCycles(home, publishOnly) {
   const out = join(input, 'result')
   await mkdir(out, { recursive: true })
   await new Promise((resolve, reject) => {
-    const args = ['-u', join(__dirname, 'bake-lightmaps.py'), input, out, '--threads', String(threads)]
+    const args = ['-u', join(__dirname, 'bake-lightmaps.py'), input, out, '--threads', String(threads),
+      '--samples', ...samples.map(String)]
     if (publishOnly) args.push('--pack-only')
     const child = spawn(python, args, {
       stdio: 'inherit', env: { ...process.env, BLENDER_USER_RESOURCES: join(cache, 'blender') },

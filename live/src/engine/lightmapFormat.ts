@@ -2,7 +2,7 @@ import type { BufferGeometry, Mesh, MeshStandardMaterial } from 'three'
 import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import type { HomeSpec } from '../model/spec'
 
-export const LIGHTMAP_VERSION = 2
+export const LIGHTMAP_VERSION = 3
 export const LIGHTMAP_PRESETS = ['day', 'golden'] as const
 export type LightmapPreset = typeof LIGHTMAP_PRESETS[number]
 
@@ -19,7 +19,7 @@ export interface LightmapManifest {
   version: number
   shell: string
   geometryBytes: number
-  /** Fraction of live diffuse IBL replaced at full bake strength. */
+  /** Fraction of live diffuse lighting replaced by a shell-only bake. */
   environmentBlend?: number
   levels: { id: string; width: number; height: number; meshes: LightmapEntry[] }[]
 }

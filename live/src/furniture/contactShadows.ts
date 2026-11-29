@@ -126,7 +126,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
       continue
     }
 
-    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + 0.16, depth * 0.5 + 0.16, 0.44)
+    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + 0.14, depth * 0.5 + 0.14, 0.28)
     if (Math.min(width, depth) < 0.13) continue
     for (const cluster of contactClusters(holder, inverse, min.y + 0.025)) {
       const center = cluster.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(cluster.length)
@@ -181,8 +181,8 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean): THR
         vec2 shape = abs(shadowUv);
         shape.x = max(0.0, shape.x - shadowCapsule) / (1.0 - shadowCapsule);
         float radius = length(shape);
-        float contact = shadowStrength * mix(1.0, 1.45, daylight);
-        gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.45, 1.0, radius)));
+        float contact = shadowStrength * mix(1.0, 1.13, daylight);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.2, 1.0, radius)));
       }
     `,
     // Blend after opaque geometry without triggering n8ao's extra transparency passes.
