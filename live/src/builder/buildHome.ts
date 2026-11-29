@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { HomeSpec, V2 } from '../model/spec'
+import { finishSlices } from '../engine/sceneWork'
 import type { MaterialLibrary } from '../engine/materials'
 import { wallRoomKey } from '../model/wallFinish'
 import type { PaintableFace } from '../model/wallFinish'
@@ -72,6 +73,10 @@ export interface BuiltHome {
 }
 
 export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number, lightmaps = false): BuiltHome {
+  return finishSlices(buildHomeSlices(authored, lib, groundAt, lightmaps))
+}
+
+export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x: number, z: number) => number, lightmaps = false): Generator<void, BuiltHome> {
   const spec = normalizeSpec(authored)
   const mats = lib.m as unknown as Record<string, THREE.Material>
   if (spec.levels.some((level) => level.walls.some((wall) => wall.cladding === 'batten'))) lib.prepareBatten()
@@ -114,6 +119,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       return { key: wallRoomKey(level.id, room.id), poly, area: Math.abs(signedArea(poly)) }
     }).sort((a, b) => a.area - b.area)
     for (const [wallIndex, f] of frames.entries()) {
+      yield
       const builders = receiver ? [gbWalls, receiver.walls] : [gbWalls]
       const start = builders.map((builder) => new Map([...builder.buckets].map(([key, bucket]) => [key, bucket.vcount])))
       buildWall(f, { gb: gbWalls, interior: receiver?.walls, level, skirt, paintable: (side, needsRoom) => {
@@ -245,6 +251,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     }
     joinWallSides(wallSides, wallFaces)
     for (const room of level.rooms) {
+      yield
       if (room.floorVisible !== false) buildFloor(receiver?.floors ?? gbBase, level, room)
       if (room.ceiling !== 'open') {
         if (above) buildFlatCeilingUnder(receiver?.ceilings ?? gbCeil, level, room, above)
@@ -262,8 +269,12 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       }
     }
   }
-  for (const r of spec.roofs) buildRoof(r, { gb: gbRoof, groundAt: supportAt, roofs: spec.roofs, detail: spec.roofDetails?.[r.id] })
+  for (const r of spec.roofs) {
+    yield
+    buildRoof(r, { gb: gbRoof, groundAt: supportAt, roofs: spec.roofs, detail: spec.roofDetails?.[r.id] })
+  }
   for (const p of spec.platforms ?? []) {
+    yield
     const batch = batches.get(p.level ?? spec.levels[0].id) ?? batches.get(spec.levels[0].id)!
     buildPlatform(batch.base, p, groundAt)
     for (const [i, a] of p.poly.entries()) {
@@ -287,6 +298,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
     for (const parent of [walls, base]) {
       const kind = parent === walls ? 'walls' : 'base'
       const name = levels.length > 1 ? `${level}/${kind}` : kind
+      yield
       const group = batch[kind].build(mats, { name })
       for (const mesh of [...group.children]) {
         mesh.userData.planLevel = level
@@ -301,6 +313,7 @@ export function buildHome(authored: HomeSpec, lib: MaterialLibrary, groundAt: (x
       ['floors', receiver.floors, base],
       ['ceilings', receiver.ceilings, ceilings],
     ] as const) {
+      yield
       const group = builder.build(mats, { name: `${receiver.level}/${kind}` })
       for (const child of [...group.children]) {
         const mesh = child as BuiltHome['lightmapMeshes'][number]

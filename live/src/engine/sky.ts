@@ -1,3 +1,5 @@
+import { finishSlices, runSlices } from './sceneWork'
+import type { SceneYield } from './sceneWork'
 import * as THREE from 'three'
 import {
   AtmosphereParameters, getECIToECEFRotationMatrix, getSunDirectionECEF, getSunLightColor,
@@ -132,7 +134,7 @@ function makeSkyCube(size: number): THREE.WebGLCubeRenderTarget {
   })
 }
 
-async function loadLookup(): Promise<PrecomputedTextures> {
+async function loadLookup(resume?: SceneYield): Promise<PrecomputedTextures | undefined> {
   const response = await fetch(assetUrl('atmosphere/lookup.bin'))
   if (!response.ok) throw new Error(`Atmosphere lookup: ${response.status}`)
   let bytes: Uint8Array
@@ -142,11 +144,15 @@ async function loadLookup(): Promise<PrecomputedTextures> {
     const { gunzipSync } = await import('fflate')
     bytes = gunzipSync(new Uint8Array(await response.arrayBuffer()))
   }
-  return decodeAtmosphereLookup(bytes)
+  return resume ? runSlices(atmosphereLookupSlices(bytes), resume) : decodeAtmosphereLookup(bytes)
 }
 
 /** Reverse the lossless predictor in assets-pipeline/pack-atmosphere.mjs. */
 export function decodeAtmosphereLookup(bytes: Uint8Array): PrecomputedTextures {
+  return finishSlices(atmosphereLookupSlices(bytes))
+}
+
+function* atmosphereLookupSlices(bytes: Uint8Array): Generator<void, PrecomputedTextures> {
   const iw = IRRADIANCE_TEXTURE_WIDTH, ih = IRRADIANCE_TEXTURE_HEIGHT
   const tw = TRANSMITTANCE_TEXTURE_WIDTH, th = TRANSMITTANCE_TEXTURE_HEIGHT
   const width = SCATTERING_TEXTURE_WIDTH, height = SCATTERING_TEXTURE_HEIGHT, depth = SCATTERING_TEXTURE_DEPTH
@@ -157,10 +163,14 @@ export function decodeAtmosphereLookup(bytes: Uint8Array): PrecomputedTextures {
   const words = new Uint16Array(texels * 4)
   for (let c = 0; c < 4; c++) {
     const lo = offset + c * texels, hi = lo + 4 * texels
-    for (let i = 0; i < texels; i++) words[i * 4 + c] = bytes[lo + i] | (bytes[hi + i] << 8)
+    for (let i = 0; i < texels; i++) {
+      if (i % 16384 === 0) yield
+      words[i * 4 + c] = bytes[lo + i] | (bytes[hi + i] << 8)
+    }
   }
   for (const [stride, size] of [[width * height, depth], [width, height], [1, width]]) {
     for (let i = stride; i < texels; i++) {
+      if (i % 16384 === 0) yield
       if (Math.floor(i / stride) % size === 0) continue
       for (let c = 0; c < 4; c++) words[4 * i + c] += words[4 * (i - stride) + c]
     }
@@ -208,6 +218,7 @@ export class Atmosphere {
     probeSize: number,
     private readonly weather: SkyWeather | null = null,
     private readonly clouds: VolumetricClouds | null = null,
+    resume?: SceneYield,
   ) {
     this.sky = makeSky(true, weather)
     this.ambientSky = makeSky(false, weather)
@@ -225,11 +236,14 @@ export class Atmosphere {
     this.cubeCamera = new THREE.CubeCamera(0.1, 100, this.skyCube)
     this.pmrem = new THREE.PMREMGenerator(renderer)
     this.starMaterial.depthWrite = false
-    this.ready = this.load()
+    this.ready = this.load(resume)
+    // The shared request can finish before the first home starts awaiting it.
+    void this.ready.catch(() => {})
   }
 
-  private async load(): Promise<void> {
-    const textures = await loadLookup()
+  private async load(resume?: SceneYield): Promise<void> {
+    const textures = await loadLookup(resume)
+    if (!textures) return
     if (this.disposed) {
       for (const texture of Object.values(textures)) texture?.dispose()
       return
@@ -305,11 +319,23 @@ export class Atmosphere {
 
   /** Sun disk excluded from the probe since direct irradiance is evaluated by the directional light. */
   captureEnvironment(intensity = 2.1): void {
+    finishSlices(this.environmentSlices(intensity))
+  }
+
+  *environmentSlices(intensity: number): Generator<void> {
     if (!this.textures || this.disposed) return
     this.cubeCamera.update(this.renderer, this.captureScene)
+    yield
     this.environment = this.pmrem.fromCubemap(this.skyCube.texture, this.environment)
     this.scene.environment = this.environment.texture
     this.scene.environmentIntensity = intensity
+  }
+
+  *upload(): Generator<void> {
+    for (const texture of Object.values(this.textures ?? {})) {
+      if (texture) this.renderer.initTexture(texture)
+      yield
+    }
   }
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }
