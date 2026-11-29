@@ -10,6 +10,7 @@ import io
 import json
 import math
 from pathlib import Path
+from struct import unpack_from
 from time import monotonic
 
 import bpy
@@ -37,6 +38,13 @@ def rgbe_webp(rgb: np.ndarray, path: Path) -> None:
     Image.fromarray(pack_rgbe(rgb), 'RGB').save(path, 'WEBP', lossless=True, quality=100, method=4)
 
 
+def unpack_rgbe(pixels: np.ndarray) -> np.ndarray:
+    height = pixels.shape[0] // 2
+    exponent = pixels[height:, :, 0].astype(np.int16)
+    multiplier = np.where(exponent > 0, np.exp2(exponent.astype(np.float32) - 136), 0)
+    return pixels[:height].astype(np.float32) * multiplier[..., None]
+
+
 def grow(rgb: np.ndarray, cover: np.ndarray, steps: int) -> np.ndarray:
     """Extend every chart into the empty gutter around it (so filtering never reads black)."""
     out = np.where(cover[..., None], rgb, 0).astype(np.float32)
@@ -50,20 +58,36 @@ def grow(rgb: np.ndarray, cover: np.ndarray, steps: int) -> np.ndarray:
     return out
 
 
-def denoise(rgb: np.ndarray, cover: np.ndarray, pad_steps: int = 4) -> np.ndarray:
+def extend_chart_edges(rgb: np.ndarray, cover: np.ndarray, steps: int) -> np.ndarray:
+    """Copy the nearest covered texel into the gutter, including at chart corners."""
+    distance, labels = cv2.distanceTransformWithLabels(
+        (~cover).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL
+    )
+    palette = np.zeros((int(labels.max()) + 1, 3), np.float32)
+    palette[labels[cover]] = rgb[cover]
+    return np.where((distance <= steps)[..., None], palette[labels], 0)
+
+
+def denoise(rgb: np.ndarray, cover: np.ndarray, guides=None, pad_steps: int = 4) -> np.ndarray:
     """Fill gutters, denoise the atlas (OIDN, else a coverage-normalised blur), keep chart texels, refill gutters."""
-    filled = grow(rgb, cover, pad_steps)
-    out = oidn_lightmap(filled)
+    extend = extend_chart_edges if guides is not None else grow
+    filled = extend(rgb, cover, pad_steps)
+    out = oidn_lightmap(filled, guides)
     if out is None:
+        if guides is not None:
+            raise RuntimeError('A production lightmap requires guided OIDN denoising')
         m = cover.astype(np.float32)
         num = cv2.GaussianBlur(rgb * m[..., None], (9, 9), 1.5)
         den = cv2.GaussianBlur(m, (9, 9), 1.5)
         out = num / np.maximum(den, 1e-6)[..., None]
-    return grow(np.maximum(out, 0), cover, pad_steps)
+    return extend(np.maximum(out, 0), cover, pad_steps)
 
 
-def bake_pass(atlas, pass_filter: set[str]) -> np.ndarray:
-    status = bpy.ops.object.bake(type='DIFFUSE', pass_filter=pass_filter, use_clear=True, margin=0)
+def bake_pass(atlas, pass_filter: set[str] | None = None) -> np.ndarray:
+    options = {'type': 'DIFFUSE', 'pass_filter': pass_filter} if pass_filter is not None else {
+        'type': 'NORMAL', 'normal_space': 'OBJECT'
+    }
+    status = bpy.ops.object.bake(**options, use_clear=True, margin=0)
     if 'FINISHED' not in status:
         raise RuntimeError(f'Cycles bake failed: {status}')
     px = np.empty(atlas.size[0] * atlas.size[1] * 4, np.float32)
@@ -71,7 +95,7 @@ def bake_pass(atlas, pass_filter: set[str]) -> np.ndarray:
     return px.reshape(atlas.size[1], atlas.size[0], 4)
 
 
-def oidn_lightmap(rgb: np.ndarray) -> np.ndarray | None:
+def oidn_lightmap(rgb: np.ndarray, guides=None) -> np.ndarray | None:
     # bpy wheels ship the CPU implementation alongside Cycles.
     bundled = Path(bpy.__file__).parent / 'lib' / 'libOpenImageDenoise.so.2'
     try:
@@ -109,7 +133,7 @@ def oidn_lightmap(rgb: np.ndarray) -> np.ndarray | None:
         output = np.empty_like(source)
         height, width, _ = source.shape
         # Some Blender wheels include the HDR RT weights but omit the RTLightmap weights.
-        for kind in (b'RTLightmap', b'RT'):
+        for kind in ((b'RT',) if guides is not None else (b'RTLightmap', b'RT')):
             filt = api.oidnNewFilter(device, kind)
             if not filt:
                 api.oidnGetDeviceError(device, c.byref(message))
@@ -117,12 +141,16 @@ def oidn_lightmap(rgb: np.ndarray) -> np.ndarray | None:
             try:
                 if kind == b'RT':
                     api.oidnSetFilterBool(filt, b'hdr', True)
-                for name, array in [(b'color', source), (b'output', output)]:
+                images = [(b'color', source), (b'output', output)]
+                if guides is not None:
+                    images.extend(zip((b'albedo', b'normal'), guides, strict=True))
+                    api.oidnSetFilterBool(filt, b'cleanAux', True)
+                for name, array in images:
                     api.oidnSetSharedFilterImage(filt, name, array.ctypes.data, 3, width, height, 0, 0, 0)
                 api.oidnCommitFilter(filt)
                 api.oidnExecuteFilter(filt)
                 if not api.oidnGetDeviceError(device, c.byref(message)):
-                    print(f'OIDN {kind.decode()} denoised')
+                    print(f'OIDN {kind.decode()} denoised' + (' with albedo and object-space normals' if guides is not None else ''))
                     return output
             finally:
                 api.oidnReleaseFilter(filt)
@@ -219,7 +247,7 @@ def set_sky(source, preset, env, sun):
     return energy
 
 
-def bake_level(sc, target, bg, sun, energy, level, samples, destination, neutral_daylight=False):
+def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_cache=None, resume=False):
     select([target])
     sc.cycles.samples = samples
     atlas = bpy.data.images.new('Irradiance', level['width'], level['height'], float_buffer=True, alpha=True)
@@ -231,10 +259,28 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, neutral
         nodes.append((material, node))
     t0 = monotonic()
     try:
-        print(f'{destination.name}: {level["width"]}×{level["height"]}, {samples} spp')
+        if guide_cache is not None and level['id'] not in guide_cache:
+            albedo = bake_pass(atlas, {'COLOR'})
+            cover = albedo[..., 3] > 0.5
+            normal = bake_pass(atlas)[..., :3] * 2 - 1
+            guide_cache[level['id']] = (
+                extend_chart_edges(albedo[..., :3], cover, 4),
+                extend_chart_edges(normal, cover, 4),
+            )
+        threshold = f', adaptive noise {sc.cycles.adaptive_threshold:g}' if guide_cache is not None else ''
+        print(f'{destination.name}: {level["width"]}×{level["height"]}, {samples} spp{threshold}')
         sun.data.energy = 0
         bg.inputs['Strength'].default_value = 1
-        sky = bake_pass(atlas, {'DIRECT', 'INDIRECT'})
+        checkpoint = destination.with_suffix('.sky.npy')
+        if resume and checkpoint.is_file():
+            sky = np.load(checkpoint, allow_pickle=False)
+            print(f'  Resuming with {checkpoint.name}')
+        else:
+            sky = bake_pass(atlas, {'DIRECT', 'INDIRECT'})
+            if resume:
+                pending = checkpoint.with_suffix('.tmp.npy')
+                np.save(pending, sky, allow_pickle=False)
+                pending.replace(checkpoint)
         t1 = monotonic()
         print(f'  Sky transport completed in {t1-t0:.1f}s')
         cover = sky[..., 3] > 0.5
@@ -248,14 +294,20 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, neutral
         t2 = monotonic()
         if cover.mean() < 0.08 or not np.isfinite(total).all() or total.max() <= 0:
             raise RuntimeError(f'Invalid Cycles bake for {destination.name}')
-        total = denoise(np.maximum(total, 0), cover)
-        if neutral_daylight:
+        total = denoise(np.maximum(total, 0), cover, guide_cache.get(level['id']) if guide_cache is not None else None)
+        if guide_cache is not None:
             # Preserve the warm/cool relationship of the two presets while tempering
             # the sky's saturation on matte floor and plaster.
             luminance = total @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
             total = 0.72 * total + 0.28 * luminance[..., None]
         # glTF import flips UV V. Reverse that flip for the app's WebGL texture upload.
-        rgbe_webp(np.ascontiguousarray(total[::-1] * math.pi), destination)
+        pending = destination.with_suffix('.tmp.webp')
+        try:
+            rgbe_webp(np.ascontiguousarray(total[::-1] * math.pi), pending)
+            pending.replace(destination)
+            checkpoint.unlink(missing_ok=True)
+        finally:
+            pending.unlink(missing_ok=True)
         print(f'BAKED {destination.name}: sky {t1-t0:.1f}s, sun {t2-t1:.1f}s, '
               f'coverage {cover.mean():.2f}, mean {total[cover].mean():.3f}, peak {total.max():.3f}')
     finally:
@@ -264,26 +316,21 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, neutral
         bpy.data.images.remove(atlas)
 
 
-def fit_atlas_budget(paths, budget):
+def fit_atlas_budget(paths, budget, preserve_density=False):
     total = sum(path.stat().st_size for path in paths)
     if total <= budget:
         return
     original = [np.array(Image.open(path).convert('RGB')) for path in paths]
-    linear = []
-    for pixels in original:
-        height = pixels.shape[0] // 2
-        exponent = pixels[height:, :, 0].astype(np.int16)
-        multiplier = np.where(exponent > 0, np.exp2(exponent.astype(np.float32) - 136), 0)
-        linear.append(pixels[:height].astype(np.float32) * multiplier[..., None])
+    linear = [unpack_rgbe(pixels) for pixels in original]
 
     # Preserve colour precision on large homes by reducing atlas dimensions if
     # necessary. The normalized UVs and layout signature stay the same.
-    for scale in (1.0, 0.82, 0.7, 0.6, 0.5):
+    for scale in ((1.0, 0.92) if preserve_density else (1.0, 0.82, 0.7, 0.6, 0.5)):
         atlases = original if scale == 1.0 else [
             pack_rgbe(cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
             for rgb in linear
         ]
-        for bits in (8, 7, 6, 5):
+        for bits in ((8, 7, 6, 5, 4) if preserve_density else (8, 7, 6, 5)):
             if scale == 1.0 and bits == 8:
                 continue
             encoded = []
@@ -305,6 +352,72 @@ def fit_atlas_budget(paths, budget):
     raise RuntimeError(f'Lightmap atlases exceed transfer budget: {total} bytes (limit {budget})')
 
 
+def shell_charts(source, level, width, height):
+    """Rasterize the plaster wall and ceiling charts in the exported glTF UVs."""
+    glb = (source / 'scene.glb').read_bytes()
+    size = unpack_from('<I', glb, 12)[0]
+    document = json.loads(glb[20:20 + size])
+    payload = memoryview(glb)[28 + size:]
+
+    def read_accessor(index, columns):
+        entry = document['accessors'][index]
+        view = document['bufferViews'][entry['bufferView']]
+        dtype = {5123: '<u2', 5125: '<u4', 5126: '<f4'}[entry['componentType']]
+        offset = view.get('byteOffset', 0) + entry.get('byteOffset', 0)
+        return np.frombuffer(payload, dtype, entry['count'] * columns, offset).reshape(-1, columns)
+
+    shell = [mesh for mesh in level['meshes'] if mesh['id'].endswith(('/walls:wallInt', '/ceilings:ceiling'))]
+    shell_ids = {mesh['id'] for mesh in shell}
+    shell_sizes = {(mesh['vertices'], mesh['indices']) for mesh in shell}
+    coverage = np.zeros((height, width), np.uint8)
+    for node in document['nodes']:
+        if node.get('name') != f"LM_{level['id']}":
+            continue
+        primitive = document['meshes'][node['mesh']]['primitives'][0]
+        uv = read_accessor(primitive['attributes']['TEXCOORD_0'], 2)
+        indices = read_accessor(primitive['indices'], 1).reshape(-1, 3)
+        receiver = node.get('extras', {}).get('lightmapReceiver')
+        is_shell = receiver in shell_ids if receiver else (len(uv), indices.size) in shell_sizes
+        if not is_shell:
+            continue
+        coords = np.round((uv * (width, height) - 0.5) * 32).astype(np.int32)
+        for triangle in coords[indices]:
+            if abs(cv2.contourArea(triangle)) > 0:
+                cv2.fillConvexPoly(coverage, triangle, 1, shift=5)
+    return coverage
+
+
+def filter_shell(path, source, level):
+    """Reduce residual diffuse noise inside large plaster charts after OIDN."""
+    with Image.open(path) as encoded:
+        pixels = np.array(encoded.convert('RGB'))
+    rgb = unpack_rgbe(pixels)
+    height, width, _ = rgb.shape
+    shell = shell_charts(source, level, width, height)
+    count, labels, bounds, _ = cv2.connectedComponentsWithStats(shell)
+    updated = np.zeros_like(shell, dtype=bool)
+    for index in range(1, count):
+        x, y, w, h, area = bounds[index]
+        if min(w, h) < 12 or area < 200:
+            continue
+        section = np.s_[y:y + h, x:x + w]
+        mask = labels[section] == index
+        image = rgb[section]
+        weights = mask.astype(np.float32)
+        den = cv2.GaussianBlur(weights, (0, 0), 3.4, borderType=cv2.BORDER_CONSTANT)
+        num = cv2.GaussianBlur(image * weights[..., None], (0, 0), 3.4, borderType=cv2.BORDER_CONSTANT)
+        image[mask] = 0.09 * image[mask] + 0.91 * num[mask] / np.maximum(den[mask, None], 1e-6)
+        updated[section] |= mask
+    if updated.any():
+        # Extend the filtered borders over the same four-texel gutters.
+        extended = extend_chart_edges(rgb, updated, 4)
+        replace = (extended.max(axis=-1) > 0) | updated
+        packed = pack_rgbe(extended)
+        mask = np.concatenate((replace, replace))
+        pixels[mask] = packed[mask]
+        Image.fromarray(pixels, 'RGB').save(path, 'WEBP', lossless=True, quality=100, method=4)
+
+
 def write_result_manifest(manifest, destination):
     for level in manifest['levels']:
         widths_and_heights = set()
@@ -316,7 +429,9 @@ def write_result_manifest(manifest, destination):
         if len(widths_and_heights) != 1:
             raise RuntimeError(f"Preset atlas sizes differ for {level['id']}")
         level['width'], level['height'] = widths_and_heights.pop()
-    (destination / 'manifest.json').write_text(json.dumps(manifest, separators=(',', ':')))
+    pending = destination / 'manifest.tmp.json'
+    pending.write_text(json.dumps(manifest, separators=(',', ':')))
+    pending.replace(destination / 'manifest.json')
 
 
 def main():
@@ -325,29 +440,60 @@ def main():
     parser.add_argument('destination', type=Path)
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--pack-only', action='store_true')
+    parser.add_argument('--resume', action='store_true', help='reuse completed atlases from this bake and cache')
     parser.add_argument('--budget', type=int, default=1_500_000)
     parser.add_argument('--samples', type=int, nargs=2, metavar=('GOLDEN', 'DAY'), default=(128, 64))
     args = parser.parse_args()
     if min(args.samples) < 1:
         parser.error('sample counts must be positive')
+    if not args.pack_only:
+        args.destination.mkdir(parents=True, exist_ok=True)
     cv2.setNumThreads(args.threads)
     manifest = json.loads((args.source / 'manifest.json').read_text())
     presets = json.loads((args.source / 'presets.json').read_text())
     levels = manifest['levels']
+    production = 'style' in manifest
+    guide_cache = {} if production else None
     paths = []
-    if not args.pack_only:
-        sc, targets, env, bg, sun = setup(args.source, levels, args.threads)
+    rendered = []
+    scene = None
+    output_manifest = args.destination / 'manifest.json'
+    previous = json.loads(output_manifest.read_text()) if output_manifest.exists() else {}
     for name, samples in zip(('golden', 'day'), args.samples, strict=True):
-        if not args.pack_only:
-            energy = set_sky(args.source / f'{name}.sky.f32', presets[name], env, sun)
+        energy = None
         for level in levels:
             level_id = level['id']
             destination = args.destination / f'{level_id}-{name}.webp'
             paths.append(destination)
-            if not args.pack_only:
-                bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination, neutral_daylight='style' in manifest)
+            if args.pack_only:
+                continue
+            if args.resume and destination.is_file():
+                try:
+                    with Image.open(destination) as atlas:
+                        atlas.load()
+                        if atlas.size == (level['width'], level['height'] * 2):
+                            print(f'Resuming with {destination.name}')
+                            continue
+                except OSError:
+                    pass
+            if scene is None:
+                scene = setup(args.source, levels, args.threads)
+                sc, targets, env, bg, sun = scene
+                if production:
+                    sc.cycles.use_adaptive_sampling = True
+                    sc.cycles.adaptive_threshold = 0.009
+                    sc.cycles.adaptive_min_samples = 24
+            if energy is None:
+                energy = set_sky(args.source / f'{name}.sky.f32', presets[name], env, sun)
+            bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination, guide_cache, args.resume)
+            rendered.append(destination)
+    if production:
+        for path in rendered if previous.get('shellFiltered') else paths:
+            level_id = path.name.rsplit('-', 1)[0]
+            filter_shell(path, args.source, next(level for level in levels if level['id'] == level_id))
+        manifest['shellFiltered'] = True
     overhead = sum((args.source / name).stat().st_size for name in ('manifest.json', 'uv.bin'))
-    fit_atlas_budget(paths, args.budget - overhead)
+    fit_atlas_budget(paths, args.budget - overhead, preserve_density=production)
     write_result_manifest(manifest, args.destination)
 
 

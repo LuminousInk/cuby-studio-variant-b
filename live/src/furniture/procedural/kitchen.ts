@@ -199,7 +199,9 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
       const width = pitch - gap
       const x = x0 + (i + 0.5) * pitch
       if (width < 0.17) {
-        parts.push(box(width, fy1 - fy0, panelT, x, (fy0 + fy1) / 2, frontZ - panelT / 2, m.cabinet))
+        parts.push(p.easedEdges
+          ? rbox(width, fy1 - fy0, panelT, 0.0025, x, (fy0 + fy1) / 2, frontZ - panelT / 2, m.cabinet)
+          : box(width, fy1 - fy0, panelT, x, (fy0 + fy1) / 2, frontZ - panelT / 2, m.cabinet))
       } else if (Math.abs(x - sinkX) < (width + sinkW) / 2) {
         parts.push(rbox(width, fy1 - fy0, panelT, 0.0025, x, (fy0 + fy1) / 2, frontZ - panelT / 2, m.cabinet))
         if (p.doors === 'shaker') shakerFrame(parts, width, fy1 - fy0, x, (fy0 + fy1) / 2, frontZ + 0.003, m.cabinet)
@@ -217,11 +219,11 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   }
 
   const sink = { x: sinkX, z: 0, width: sinkW, depth: sinkD, radius: 0.04 }
-  parts.push(stoneTop({ x: runCx, z: 0, width: baseLen, depth, radius: 0.007 }, counterTop, counterT, [sink], m.counter))
+  parts.push(stoneTop({ x: runCx, z: 0, width: baseLen, depth, radius: 0.007 }, counterTop, counterT, [sink], m.counter, p.easedEdges ? 0.0045 : undefined))
   parts.push(...sinkBowl(sink, counterY0, 0.195, m.stainless, m.chrome, m.blackMetal))
   parts.push(...faucet(sinkX, -sinkD / 2 - 0.055, counterTop, m, 0.27, 1))
 
-  const hoodMat = p.hood === 'plaster' ? tinted(m.ceramic, '#e3dbce') : m.cabinet
+  const hoodMat = p.hood === 'plaster' ? tinted(m.plaster ?? m.ceramic, '#e3dbce') : m.cabinet
   const hoodX = baseLen < 1.65 ? compactHoodCenter(p, baseX0, baseX1, len)
     : clamp(rangeX, baseX0 + 0.45, baseX1 - 0.45)
   if (hasRange) {
@@ -412,7 +414,7 @@ export function makeIsland(p: Params, m: FurnMats): THREE.Group {
   }
 
   const sink = { x: 0, z: -0.085, width: Math.min(0.46, len * 0.22), depth: 0.34, radius: 0.042 }
-  parts.push(stoneTop({ x: 0, z: 0, width: len, depth, radius: 0.007 }, H, counterT, hasSink ? [sink] : [], m.counter))
+  parts.push(stoneTop({ x: 0, z: 0, width: len, depth, radius: 0.007 }, H, counterT, hasSink ? [sink] : [], m.counter, p.easedEdges ? 0.0045 : undefined))
   if (hasSink) {
     parts.push(...sinkBowl(sink, counterY0, 0.18, m.stainless, m.chrome, m.blackMetal))
     parts.push(...faucet(0, sink.z + sink.depth / 2 + 0.06, H, m, 0.23, -1))

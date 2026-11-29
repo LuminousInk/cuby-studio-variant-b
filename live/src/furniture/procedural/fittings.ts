@@ -50,9 +50,8 @@ function surface(vertices: number[], mat: THREE.Material): Part {
 }
 
 /** One eased slab with continuous UVs and actual undermount cutouts. */
-export function stoneTop(area: Opening, top: number, thickness: number, holes: Opening[], mat: THREE.Material): Part {
+export function stoneTop(area: Opening, top: number, thickness: number, holes: Opening[], mat: THREE.Material, easing = 0.0025): Part {
   const vertices: number[] = []
-  const easing = 0.0025
   const edge = outline(area), flat = outline(area, easing)
   const openings = holes.map(hole => outline(hole))
   const mouths = holes.map(hole => outline(hole, -easing))

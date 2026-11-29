@@ -42,7 +42,7 @@ interface LevelAtlases {
   golden: THREE.DataTexture
 }
 
-async function readAtlas(response: Response, width: number, height: number, compact: boolean): Promise<THREE.DataTexture> {
+async function readAtlas(response: Response, width: number, height: number, compact: boolean, packed: boolean): Promise<THREE.DataTexture> {
   const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
   try {
     if (bitmap.width !== width || bitmap.height !== height * 2) throw new Error('Invalid RGBE atlas dimensions')
@@ -54,13 +54,30 @@ async function readAtlas(response: Response, width: number, height: number, comp
     context.drawImage(bitmap, 0, 0)
     const pixels = context.getImageData(0, 0, width, height * 2).data
     canvas.width = canvas.height = 0
+    const exponentOffset = width * height * 4
+    if (packed) {
+      // RGB9_E5 is linearly filterable in WebGL2 and uses half the storage of RGBA16F.
+      // Preserve the atlas density on LA phones without adding a sampler or a variant on disk.
+      const data = new Uint32Array(width * height)
+      const exponents = Uint8Array.from({ length: 256 }, (_, e) => THREE.MathUtils.clamp(e - 113, 0, 31))
+      const scales = Float32Array.from(exponents, (e, source) => 2 ** (source - 112 - e))
+      for (let i = 0, p = 0; i < data.length; i++, p += 4) {
+        const e = pixels[p + exponentOffset]
+        if (!e) continue
+        const scale = scales[e]
+        const r = Math.min(511, Math.round(pixels[p] * scale))
+        const g = Math.min(511, Math.round(pixels[p + 1] * scale))
+        const b = Math.min(511, Math.round(pixels[p + 2] * scale))
+        data[i] = (exponents[e] << 27) | (b << 18) | (g << 9) | r
+      }
+      return makeAtlas(data, width, height, THREE.RGBFormat, THREE.UnsignedInt5999Type)
+    }
 
     // The lower half of the WebP stores the exponent. Decode before filtering it as linear HDR.
     const outWidth = compact ? Math.ceil(width / 2) : width
     const outHeight = compact ? Math.ceil(height / 2) : height
     const data = new Uint16Array(outWidth * outHeight * 4)
     const toHalf = THREE.DataUtils.toHalfFloat
-    const exponentOffset = width * height * 4
     const exponentScale = Float32Array.from({ length: 256 }, (_, i) => i === 0 ? 0 : 2 ** (i - 136))
     for (let y = 0; y < outHeight; y++) {
       for (let x = 0; x < outWidth; x++) {
@@ -85,14 +102,18 @@ async function readAtlas(response: Response, width: number, height: number, comp
         data[i + 3] = 0x3c00 // half-float 1
       }
     }
-    const texture = new THREE.DataTexture(data, outWidth, outHeight, THREE.RGBAFormat, THREE.HalfFloatType)
-    texture.channel = 2
-    texture.minFilter = texture.magFilter = THREE.LinearFilter
-    texture.needsUpdate = true
-    return texture
+    return makeAtlas(data, outWidth, outHeight, THREE.RGBAFormat, THREE.HalfFloatType)
   } finally {
     bitmap.close()
   }
+}
+
+function makeAtlas(data: Uint16Array | Uint32Array, width: number, height: number, format: THREE.PixelFormat, type: THREE.TextureDataType): THREE.DataTexture {
+  const texture = new THREE.DataTexture(data, width, height, format, type)
+  texture.channel = 2
+  texture.minFilter = texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
 }
 
 function disposeAtlases(atlases: ReadonlyMap<string, Partial<LevelAtlases>>): void {
@@ -123,7 +144,7 @@ export async function fetchLightmapData(
         return LIGHTMAP_PRESETS.map(async (preset) => {
           const response = await fetchAsset(`${root}/${prefix}${id}-${preset}.webp`, signal)
           if (signal.aborted) return
-          const texture = await readAtlas(response, width, height, compact)
+          const texture = await readAtlas(response, width, height, compact, style !== undefined)
           texture.name = `Cycles · ${style ? style + '/' : ''}${id}/${preset}`
           level[preset] = texture
         })
@@ -259,6 +280,7 @@ const bakedDirectLighting = THREE.ShaderChunk.lights_fragment_begin.replace(
 
 export class ShellLightmaps {
   private readonly weight = new THREE.Uniform(0)
+  private readonly occlusionMask = new THREE.Uniform(0)
   private readonly golden = new THREE.Uniform(0)
   private readonly environmentBlend: THREE.Uniform<number>
   private readonly materials: THREE.MeshStandardMaterial[] = []
@@ -273,6 +295,7 @@ export class ShellLightmaps {
   }
 
   get strength(): number { return this.weight.value }
+  setOcclusionMask(enabled: boolean): void { this.occlusionMask.value = Number(enabled) }
 
   variant(source: THREE.MeshStandardMaterial, level: string): THREE.MeshStandardMaterial {
     let variants = this.variants.get(source)
@@ -287,12 +310,15 @@ export class ShellLightmaps {
       source.onBeforeCompile.call(material, shader, renderer)
       shader.uniforms.bakedWeight = this.weight
       shader.uniforms.bakedEnvironmentBlend = this.environmentBlend
+      shader.uniforms.bakedOcclusionMask = this.occlusionMask
       shader.uniforms.goldenBlend = this.golden
       shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
-      shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
+      shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, bakedOcclusionMask, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
         + shader.fragmentShader
           .replace('#include <lights_fragment_begin>', 'float bakedReplacement = bakedEnvironmentBlend * bakedWeight;\n' + bakedDirectLighting)
           .replace('#include <lights_fragment_maps>', bakedLighting)
+          .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+            gl_FragColor.a *= 1.0 - 0.5 * bakedOcclusionMask * bakedReplacement;`)
     }
     material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap'
     variants.set(level, material)

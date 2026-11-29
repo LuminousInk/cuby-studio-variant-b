@@ -294,6 +294,7 @@ export class Post {
   composer: EffectComposer
   ao: N8AOPostPass | null = null
   private readonly exteriorAo = new THREE.Uniform(1)
+  private readonly lightmapAoMask = new THREE.Uniform(0)
   private readonly aoCompositers = new WeakSet<THREE.ShaderMaterial>()
   private readonly nightVision = new NightVisionEffect()
   readonly reflections: InteriorReflections | null
@@ -529,15 +530,28 @@ export class Post {
       if (!material || this.aoCompositers.has(material)) continue
       this.aoCompositers.add(material)
       material.uniforms.uExteriorAo = this.exteriorAo
-      material.fragmentShader = 'uniform float uExteriorAo;\n' + material.fragmentShader.replace(
+      material.uniforms.uLightmapAoMask = this.lightmapAoMask
+      material.fragmentShader = 'uniform float uExteriorAo, uLightmapAoMask;\n' + material.fragmentShader.replace(
         'finalAo = mix(finalAo, 1.0, fogFactor);',
         `if (uExteriorAo > 0.0 && !isBackgroundDepth(depth)) {
           fogFactor = max(fogFactor, smoothstep(34.0, 48.0, -getWorldPos(depth, vUv).z));
         }
         finalAo = mix(finalAo, 1.0, fogFactor);`,
+      ).replace(
+        'vec3 aoApplied =',
+        `if (uLightmapAoMask > 0.0 && !isBackgroundDepth(depth)) {
+          // The HDR scene alpha carries the lightmap blend for opaque receivers.
+          finalAo = mix(finalAo, 1.0, clamp((1.0 - sceneTexel.a) * 1.7, 0.0, 0.85));
+          sceneTexel.a = 1.0;
+        }
+        vec3 aoApplied =`,
       )
       material.needsUpdate = true
     }
+  }
+
+  setLightmapAoMask(active: boolean): void {
+    this.lightmapAoMask.value = Number(active)
   }
 
   render(dt: number, plan = false): void {

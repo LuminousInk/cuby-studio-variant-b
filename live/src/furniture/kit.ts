@@ -37,7 +37,9 @@ export interface FurnMats {
   ceramic: THREE.Material // pots, vases
   rug: THREE.Material
   rattan?: THREE.Material
+  cane?: THREE.Material
   paper?: THREE.Material
+  plaster?: THREE.Material
   glow: THREE.Material // emissive warm light (bulbs, lamp diffusers)
   lampShade: THREE.Material // fabric shade (slightly emissive at night)
   leaf: THREE.Material // generic plant leaf

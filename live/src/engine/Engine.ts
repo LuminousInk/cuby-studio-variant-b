@@ -223,12 +223,11 @@ export class Engine {
     this.lib = new MaterialLibrary(true)
     this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
     this.scene.add(this.world, this.interiorLights, this.nightFill, this.exteriorBounce, this.floorBounce)
-    if (this.quality.tier !== 'low') {
-      RectAreaLightUniformsLib.init()
-      for (let i = 0; i < 3; i++) this.windowLights.add(new THREE.RectAreaLight('#fff9f1', 0))
-      this.windowLights.visible = false
-      this.scene.add(this.windowLights)
-    }
+    RectAreaLightUniformsLib.init()
+    const maxWindowLights = this.quality.tier === 'low' ? 1 : 3
+    for (let i = 0; i < maxWindowLights; i++) this.windowLights.add(new THREE.RectAreaLight('#fff9f1', 0))
+    this.windowLights.visible = false
+    this.scene.add(this.windowLights)
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
@@ -430,6 +429,9 @@ export class Engine {
       ? [this.terrain?.group, this.vegObj, this.lawnObj, this.gardenUpgrade].filter((root): root is THREE.Object3D => !!root?.visible)
       : []
     for (const root of hiddenExterior) root.visible = false
+    const maskBakedAo = laInterior && !!this.lightmaps?.strength && !!this.post.ao
+    this.lightmaps?.setOcclusionMask(maskBakedAo)
+    this.post.setLightmapAoMask(maskBakedAo)
     try {
       if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
         this.furnitureOcclusion.update(this.spec.levels, this.camera.position)
@@ -438,6 +440,8 @@ export class Engine {
       } else if (this.quality.tier === 'low') culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
       this.post.render(this.comparing ? 0 : dt, plan)
     } finally {
+      this.lightmaps?.setOcclusionMask(false)
+      this.post.setLightmapAoMask(false)
       culler?.restore()
       for (const root of hiddenExterior) root.visible = true
     }
@@ -1224,7 +1228,8 @@ export class Engine {
         taskLight.intensity = room.kind === 'garage' ? 6 : room.kind === 'bath' ? 2.4 : 2.7
       }
     }
-    const openings = room && this.windowLights.children.length ? this.home?.daylightOpenings
+    const windowsEnabled = this.quality.tier !== 'low' || (spec !== null && hasLaInteriors(spec))
+    const openings = room && windowsEnabled ? this.home?.daylightOpenings
       .filter(({ level, pos }) => level === room.level && pointInPoly(pos.x, pos.z, room.poly))
       .sort((a, b) => b.width * b.height - a.width * a.height) : undefined
     this.windowLightCount = Math.min(openings?.length ?? 0, this.windowLights.children.length)
@@ -1386,7 +1391,7 @@ export class Engine {
   private walkExposure(interior: boolean): number {
     const low = this.quality.tier === 'low'
     const neutral = this.spec && hasLaInteriors(this.spec)
-    const gain = neutral ? (low ? 1.78 : 1.58) : (low ? 3.25 : 2.1)
+    const gain = neutral ? (low ? 1.65 : 1.58) : (low ? 3.25 : 2.1)
     const daylightGain = interior ? THREE.MathUtils.lerp(1, gain, this.skyBrightness) : 1
     const room = interior ? this.exposureRoom : undefined
     const bias = room ? (neutral && room.kind === 'bath' ? -0.18 : ROOM_EXPOSURE_EV[room.kind] ?? 0) : 0
@@ -1811,12 +1816,11 @@ export class Engine {
     if (!this.home || !this.spec) return
     const elevations = new Map(this.spec.levels.map(({ id, elevation }) => [id, elevation]))
     const styled = hasLaInteriors(this.spec)
-    const colorOnly = styled && this.quality.tier === 'low' && !Object.keys(paint.rooms).length && !Object.keys(paint.faces).length
     const appearance = styled ? laStyleWallPaint(this.spec, this.lib.finishes?.interior ?? this.spec.finishes.interior,
       this.home.wallFaces.values(), paint) : paint
-    this.wallFinishes.apply(this.home, appearance, this.lightmaps, elevations, colorOnly)
+    this.wallFinishes.apply(this.home, appearance, this.lightmaps, elevations, styled && this.quality.tier === 'low')
     this.cutaway?.invalidate()
-    if (!colorOnly && this.wallFinishes.activeMaterials().length) return this.wallFinishes.preload()
+    if (this.wallFinishes.activeMaterials().length) return this.wallFinishes.preload()
   }
 
   private applyConfiguration(finishes: Finishes, upgrades: Upgrades): Promise<void> | undefined {
