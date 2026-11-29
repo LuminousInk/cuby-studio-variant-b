@@ -3,7 +3,7 @@ import { Billboard, Tree, TreePreset } from '@dgreenheck/ez-tree'
 import { mulberry } from '../builder/geo'
 import { windUniforms } from './lawn'
 import { LEAF_ALPHA } from './treeTextures'
-import { addLeafTransmission } from './coastal'
+import { addLeafCoverage, addLeafTransmission } from './coastal'
 import type { ClearsPlanting } from './plantingClearance'
 
 type BranchOptions = Tree['options']['branch']
@@ -163,7 +163,7 @@ function animateTree(material: THREE.MeshStandardMaterial, leaf = false) {
     Object.assign(shader.uniforms, windUniforms)
     shader.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
+        #if defined USE_INSTANCING || defined USE_INSTANCING_INDIRECT
           vec3 root = instanceMatrix[3].xyz;
         #else
           vec3 root = vec3(0.0);
@@ -172,7 +172,10 @@ function animateTree(material: THREE.MeshStandardMaterial, leaf = false) {
         float sway = sin(uTime * 1.25 + phase) * 0.68 + sin(uTime * 2.7 + phase + position.y * 0.61) * 0.32;
         float flex = max(0.0, position.y) * 0.09;
         transformed.xz += vec2(0.084, 0.045) * sway * flex * flex * uWind;`)
-    if (leaf) addLeafTransmission(shader)
+    if (leaf) {
+      addLeafTransmission(shader)
+      addLeafCoverage(shader)
+    }
   }
   material.customProgramCacheKey = () => leaf ? 'tree-leaf' : 'tree-bark'
 }
@@ -209,7 +212,7 @@ function treeBatch(species: Species, detail: Detail, alphaToCoverage: boolean): 
   const albedo = species === 'olive' ? 0.39 : species === 'eucalyptus' ? 0.52 : 0.68
   const foliage = new THREE.MeshStandardMaterial({
     name: `${species} foliage`, color: crown.color.clone().multiplyScalar(albedo), map: crown.map, roughness: 0.94,
-    side: THREE.DoubleSide, alphaTest: crown.alphaTest, alphaToCoverage,
+    side: THREE.DoubleSide, alphaTest: crown.alphaTest, alphaToCoverage, alphaHash: !alphaToCoverage,
     vertexColors: true,
   })
   animateTree(bark)

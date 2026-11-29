@@ -28,7 +28,7 @@ export function pathSides(pts: V2[], half: number): [V2[], V2[]] {
   return [left, right]
 }
 
-export interface GroundContact { a: V2; b: V2 }
+export interface GroundContact { a: V2; b: V2; platform?: boolean }
 
 /** Rasterize the landscaped yard, the foundation drainage strip and the path shoulders in world metres. */
 export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundContact[], views: readonly ViewSpec[] = []) {
@@ -88,7 +88,11 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
       if (data[k] && !pointInPoly(origin.x + (i + 0.5) * dx, origin.y + (j + 0.5) * dz, site.boundary)) data[k] = 0
     }
   }
-  for (const { a, b } of walls) paint(1, a, b, 0.28, 0.62)
+  for (const { a, b, platform } of walls) {
+    if (!platform) paint(1, a, b, 0.28, 0.62)
+    // A soft contact footprint shares the mask with drainage and path edges.
+    paint(3, a, b, 0.07, platform ? 0.78 : 1.0, platform ? 0.57 : 0.78)
+  }
   for (const p of site.paths ?? []) {
     if (p.kind === 'stepping') continue
     const [left, right] = pathSides(p.pts, p.width * 0.5)
@@ -202,7 +206,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         // 0.25 mip of sharpening, with stable gradients through phase changes and distance fades.
         const float mip = 0.841;
         vec2 dx = dFdx(p) * mip, dy = dFdy(p) * mip;
-        vec3 mask = texture2D(uGroundMask, (p - uMaskOrigin) / uMaskSize).rgb;
+        vec4 mask = texture2D(uGroundMask, (p - uMaskOrigin) / uMaskSize);
         float eyeDistance = length(vViewPosition);
         vec3 n = normalize(vSiteNormal);
         float slope = length(n.xz) / max(n.y, 0.1);
@@ -302,8 +306,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
           * (1.0 - smoothstep(0.08, 0.55, fwidth(stripeCoord))) * mix(0.52, 1.0, growth);
         float side = clamp(dot((cameraPosition.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
         float wear = (1.0 - smoothstep(0.27, 0.92, turf)) * (0.40 + 0.60 * growth);
-        yard = mix(uTurfRoot, yard * vec3(0.82, 0.77, 1.02), 0.41) * vec3(0.72, 0.86, 0.72);
-        yard *= (1.0 + 0.18 * (growth - 0.5) + 0.15 * (grain - 0.5) + 0.10 * stripe * side);
+        yard = mix(uTurfRoot, yard * vec3(0.82, 0.77, 1.02), 0.41) * vec3(0.71, 0.90, 0.72);
+        yard *= (1.0 + 0.24 * (growth - 0.5) + 0.15 * (grain - 0.5) + 0.13 * stripe * side);
         yard = mix(yard, yard * vec3(1.33, 1.13, 0.69), wear * 0.72);`}
         float transition = 4.0 * turf * (1.0 - turf);
         float yardCover = clamp(turf + (mottle - 0.53) * transition * 0.32, 0.0, 1.0);
@@ -347,7 +351,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
           gravel = textureGrad(uDrainage, p * 1.78, dx * 1.78, dy * 1.78).rgb * mix(0.54, 0.63, mask.b);
           gravel *= mix(vec3(1.0), vec3(0.92, 0.86, 0.73), mask.b);
         }
-        float contact = smoothstep(0.56, 0.98, mask.g) * 0.26;
+        float contact = mask.a * 0.54 + smoothstep(0.37, 0.99, mask.g) * 0.12
+          + smoothstep(0.56, 0.99, mask.b) * 0.16;
         diffuseColor.rgb = mix(groundColor * mix(1.0, mix(0.84, 1.13, broad), (1.0 - turf) * (1.0 - upland)), gravel, border) * (1.0 - contact);
     `)
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `

@@ -110,6 +110,8 @@ class ExposureEffect extends Effect {
 
   constructor(meter: boolean) {
     super('Exposure', `uniform float exposure;
+      uniform float exteriorHighlights;
+      uniform float exteriorWarmth;
       #ifdef METER
       uniform highp sampler2D meterTexture;
       uniform float metering;
@@ -126,8 +128,26 @@ class ExposureEffect extends Effect {
         }
         gain *= mix(1.0, correction, metering);
         #endif
-        outputColor = vec4(inputColor.rgb * gain, inputColor.a);
-      }`, { uniforms: new Map<string, THREE.Uniform>([['exposure', new THREE.Uniform(1)]]) })
+        vec3 exposed = inputColor.rgb * gain;
+        if (exteriorHighlights > 0.0) {
+          // Separate the warm sunlit surfaces from the cooler sky-lit shadows
+          // as the sun drops. Protect the shadow toe from this contrast shaping.
+          float luminance = dot(exposed, vec3(0.2126, 0.7152, 0.0722));
+          float sunlight = smoothstep(0.10, 0.58, luminance);
+          vec3 balance = mix(vec3(0.82, 0.92, 1.10), vec3(1.10, 1.025, 0.85), sunlight);
+          exposed *= mix(vec3(1.0), balance, exteriorWarmth);
+          float peak = max(exposed.r, max(exposed.g, exposed.b));
+          // Leave the middle of the curve alone and feed AgX a softer shoulder
+          // for sunlit white siding, clouds and glass.
+          float shoulder = max(0.0, peak - 0.78);
+          float rolloff = 1.0 / (1.0 + 0.23 * shoulder);
+          float openShadows = 0.09 * (1.0 - smoothstep(0.025, 0.19, peak));
+          exposed *= mix(1.0, rolloff + openShadows, exteriorHighlights);
+        }
+        outputColor = vec4(exposed, inputColor.a);
+      }`, { uniforms: new Map<string, THREE.Uniform>([
+        ['exposure', new THREE.Uniform(1)], ['exteriorHighlights', new THREE.Uniform(0)], ['exteriorWarmth', new THREE.Uniform(0)],
+      ]) })
     if (meter) {
       // The 8-bit input clips the sun disc before averaging, so a bright window can't dominate exposure.
       const size = 64
@@ -167,6 +187,8 @@ class ExposureEffect extends Effect {
   }
 
   set exposure(v: number) { this.uniforms.get('exposure')!.value = v }
+  set exteriorHighlights(v: number) { this.uniforms.get('exteriorHighlights')!.value = v }
+  set exteriorWarmth(v: number) { this.uniforms.get('exteriorWarmth')!.value = v }
   set interior(v: boolean) {
     const uniform = this.uniforms.get('interiorMeter')
     if (uniform && uniform.value !== Number(v)) { uniform.value = Number(v); this.settle() }
@@ -299,6 +321,7 @@ export class Post {
   private readonly looks = LOOKS.map(createLookLut)
   private readonly grade: LUT3DEffect
   private readonly interiorGrade = new THREE.Uniform(0)
+  private readonly exteriorRolloff: boolean
   private shafts: GodraysPass | null = null
   private elevation = -90
   private shaftStrength = -1
@@ -345,6 +368,7 @@ export class Post {
       mipmapBlur: true, radius: 0.45, levels: q.tier === 'high' ? 6 : 4,
     })
     const tm = query.get('tm')
+    this.exteriorRolloff = !tm && !query.has('exp')
     const toneMapping = new ToneMappingEffect({
       mode: tm === 'aces' ? ToneMappingMode.ACES_FILMIC : tm === 'neutral' ? ToneMappingMode.NEUTRAL : ToneMappingMode.AGX,
     })
@@ -527,6 +551,10 @@ export class Post {
 
   render(dt: number, plan = false): void {
     this.updateShafts(plan)
+    const exterior = this.exteriorRolloff && !this.indoors && !plan
+    this.exposure.exteriorHighlights = exterior ? THREE.MathUtils.smoothstep(this.elevation, -3, 16) : 0
+    this.exposure.exteriorWarmth = exterior
+      ? THREE.MathUtils.smoothstep(this.elevation, 0, 9) * (1 - THREE.MathUtils.smoothstep(this.elevation, 17, 49)) : 0
     if (this.weather && this.aerial) {
       this.weather.advance(dt)
       this.aerial.weatherVisible.value = Number(!plan)

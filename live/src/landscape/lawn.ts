@@ -93,7 +93,7 @@ function bladeMaterial(mobile: boolean, dense = false): THREE.MeshStandardMateri
     }
     sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= mix(vec3(0.046, 0.063, 0.019), vec3(0.085, 0.121, 0.039), smoothstep(0.0, 0.95, vH));`)
+        diffuseColor.rgb *= mix(vec3(0.046, 0.065, 0.021), vec3(0.083, 0.128, 0.038), smoothstep(0.0, 0.95, vH));`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
   }
   mat.customProgramCacheKey = () => `lawnBlades-${mobile}-${dense}`
@@ -130,7 +130,9 @@ export function buildLawn(o: LawnOpts): Lawn {
     // per-clump colour variation: lush green with occasional yellowed patches
     const k = rnd()
     const hue = rnd(), value = 0.82 + rnd() * 0.34
-    col.setRGB(value * (0.86 + hue * 0.25 + (1 - cover) * 0.24), value * (0.94 + k * 0.10), value * (0.82 + k * 0.29))
+    const patch = Math.sin(x * 0.77 + z * 0.36) * Math.cos(z * 0.88 - x * 0.19)
+    col.setRGB(value * (0.86 + hue * 0.25 + (1 - cover) * 0.24 - patch * 0.05),
+      value * (0.94 + k * 0.10 + patch * 0.07), value * (0.82 + k * 0.29))
     const key = o.renderer ? 'lawn' : `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`
     let chunk = chunks.get(key)
     if (!chunk) { chunk = { m: [], c: [] }; chunks.set(key, chunk) }

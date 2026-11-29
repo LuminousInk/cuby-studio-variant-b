@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 
-const NIGHT_TINT = new THREE.Color('#9db5df')
-const DAY_TINT = new THREE.Color(1, 1, 1)
+const NIGHT_TINT = new THREE.Color('#91a8cf')
+const DAY_TINT = new THREE.Color('#d2e3ef')
 
-/** A static, scene-linear reflection of the site in architectural glazing. */
+/** Blend the current atmosphere and a static, box-projected site probe over the visible rooms. */
 export class WindowEnvironment {
   private target: THREE.WebGLRenderTarget | null = null
   private readonly origin = new THREE.Uniform(new THREE.Vector3())
@@ -11,20 +11,22 @@ export class WindowEnvironment {
   private readonly max = new THREE.Uniform(new THREE.Vector3())
   private readonly tint = new THREE.Uniform(new THREE.Color())
   private readonly enabled = new THREE.Uniform(false)
+  private readonly sky = new THREE.Uniform<THREE.Texture | null>(null)
+  private readonly skyGain = new THREE.Uniform(0)
+  private readonly daylight = new THREE.Uniform(0)
 
-  constructor(private readonly glass: THREE.MeshStandardMaterial, private readonly roomSide: THREE.Uniform<boolean>) {
-    const compile = glass.onBeforeCompile.bind(glass)
-    const key = glass.customProgramCacheKey()
-    glass.customProgramCacheKey = () => key + '-site-reflection'
-    glass.onBeforeCompile = (shader, renderer) => {
-      compile(shader, renderer)
+  constructor(private readonly glass: THREE.MeshStandardMaterial, roomSide: THREE.Uniform<boolean>) {
+    glass.customProgramCacheKey = () => 'architectural-glazing'
+    glass.onBeforeCompile = (shader) => {
       shader.uniforms.uWindowProbeOrigin = this.origin
       shader.uniforms.uWindowProbeMin = this.min
       shader.uniforms.uWindowProbeMax = this.max
       shader.uniforms.uWindowProbeTint = this.tint
       shader.uniforms.uWindowProbeEnabled = this.enabled
-      const defineRoomSide = !shader.uniforms.uWindowRoomSide
-      shader.uniforms.uWindowRoomSide = this.roomSide
+      shader.uniforms.uWindowRoomSide = roomSide
+      shader.uniforms.uWindowSky = this.sky
+      shader.uniforms.uWindowSkyGain = this.skyGain
+      shader.uniforms.uWindowDaylight = this.daylight
       shader.vertexShader = 'varying vec3 vPanePosition;\n' + shader.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -37,25 +39,6 @@ export class WindowEnvironment {
         #endif
         vPanePosition = ( modelMatrix * panePosition ).xyz;`,
       )
-      // Box projection adapted from drei's MIT-licensed useBoxProjectedEnv. The probe can be off-center.
-      const environment = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
-        'vec3 reflectVec = reflect( - viewDir, normal );',
-        `// The probe was captured outside. Its radiance is invalid for an interior reflection.
-        if ( uWindowRoomSide || !gl_FrontFacing ) return vec3(0.0);
-        vec3 reflectVec = reflect( - viewDir, normal );`,
-      ).replace(
-        'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
-        `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
-        if ( uWindowProbeEnabled ) {
-          vec3 extent = mix( uWindowProbeMin, uWindowProbeMax, step( 0.0, reflectVec ) ) - vPanePosition;
-          vec3 distanceToFace = abs( extent ) / max( abs( reflectVec ), vec3( 0.0001 ) );
-          float distanceToBox = min( distanceToFace.x, min( distanceToFace.y, distanceToFace.z ) );
-          vec3 projected = vPanePosition + reflectVec * distanceToBox - uWindowProbeOrigin;
-          // Sky reflections have effectively infinite depth.
-          reflectVec = mix( normalize( projected ), reflectVec, smoothstep( 0.16, 0.58, reflectVec.y ) );
-        }`,
-      ).replace('return envMapColor.rgb * envMapIntensity;',
-        'return envMapColor.rgb * envMapIntensity * ( uWindowProbeEnabled ? uWindowProbeTint : vec3( 1.0 ) );')
       shader.fragmentShader = `
         varying vec3 vPanePosition;
         uniform vec3 uWindowProbeOrigin;
@@ -63,8 +46,47 @@ export class WindowEnvironment {
         uniform vec3 uWindowProbeMax;
         uniform vec3 uWindowProbeTint;
         uniform bool uWindowProbeEnabled;
-        ${defineRoomSide ? 'uniform bool uWindowRoomSide;' : ''}
-      ` + shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>', environment)
+        uniform bool uWindowRoomSide;
+        uniform samplerCube uWindowSky;
+        uniform float uWindowSkyGain;
+        uniform float uWindowDaylight;
+      ` + shader.fragmentShader
+        .replace('#include <opaque_fragment>', `
+          float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
+          // Schlick reflectance for two dielectric panes, with a low-emissivity coating.
+          float pane = mix(0.086, 1.0, grazing);
+          float fresnel = (2.0 * pane) / (1.0 + pane);
+          bool siteSide = gl_FrontFacing && !uWindowRoomSide;
+          outgoingLight = vec3(0.0);
+          if (siteSide) {
+            #ifdef ENVMAP_TYPE_PMREM
+              vec3 ray = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, normal), viewMatrix);
+              float mip = roughnessToMip(0.035);
+              float skyWeight = uWindowProbeEnabled ? smoothstep(0.03, 0.30, ray.y) : 1.0;
+              vec3 reflection = vec3(0.0);
+              if (skyWeight > 0.0) {
+                reflection = textureLod(uWindowSky, ray, mip).rgb * uWindowSkyGain * skyWeight;
+              }
+              if (skyWeight < 1.0) {
+                // Finite proxy for the yard, following drei's MIT-licensed box-projected environment.
+                vec3 face = mix(uWindowProbeMin, uWindowProbeMax, step(0.0, ray));
+                vec3 distances = abs(face - vPanePosition) / max(abs(ray), vec3(0.0001));
+                float distanceToBox = min(distances.x, min(distances.y, distances.z));
+                vec3 probeRay = vPanePosition + ray * distanceToBox - uWindowProbeOrigin;
+                vec3 site = textureLod(envMap, normalize(probeRay), mip).rgb;
+                reflection += (1.0 - skyWeight) * site * envMapIntensity * uWindowProbeTint;
+              }
+              outgoingLight = reflection * fresnel;
+            #endif
+            // Absorption through both panes increases with path length. The opaque
+            // scene behind the pane supplies the actual parallax, furniture and lamps.
+            diffuseColor.a = 1.0 - (1.0 - fresnel) * mix(0.94, 0.72, uWindowDaylight);
+          } else {
+            diffuseColor.a = 0.032 + 0.24 * grazing;
+          }
+          #include <opaque_fragment>`)
+        // Reflection is already weighted. The blend factors supply the transmitted component.
+        .replace('#include <premultiplied_alpha_fragment>', '')
     }
   }
 
@@ -111,16 +133,20 @@ export class WindowEnvironment {
   }
 
   setSky(sky: THREE.Texture | null): void {
+    this.sky.value = sky
     if (!this.target) this.glass.envMap = sky
   }
 
   setLight(daylight: number, skyIntensity: number): void {
-    this.glass.envMapIntensity = skyIntensity * (this.target ? THREE.MathUtils.lerp(0.30, 2.05, daylight) : 1.28)
+    this.daylight.value = daylight
+    this.skyGain.value = 1.05 * skyIntensity
+    this.glass.envMapIntensity = THREE.MathUtils.lerp(0.08, 2.35, daylight)
     this.tint.value.lerpColors(NIGHT_TINT, DAY_TINT, daylight)
   }
 
   clear(): void {
     this.glass.envMap = null
+    this.sky.value = null
     this.enabled.value = false
     this.target?.dispose()
     this.target = null
