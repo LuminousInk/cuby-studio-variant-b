@@ -85,7 +85,7 @@ function hairline(doc: Doc, x0: number, y0: number, x1: number, y1: number): voi
 function footer(doc: Doc, home: HomeSpec, page: number): void {
   hairline(doc, M, 201.5, RIGHT, 201.5)
   text(doc, `CUBY STUDIO · ${home.collection.toUpperCase()} COLLECTION`, M, 205.6, { size: pt(6), color: MUTED, space: 0.4 })
-  const total = hasLaInteriors(home) ? 3 + LA_REBUILD_STYLES.length : 3
+  const total = hasLaInteriors(home) ? 5 : 3
   text(doc, `${String(page).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, RIGHT, 205.6, { size: pt(6), color: MUTED, space: 0.4, align: 'right' })
 }
 
@@ -690,10 +690,6 @@ async function drawOtherInteriors(doc: Doc, home: HomeSpec, selected: string): P
 // orchestration
 // --------------------------------------------------------------------------------------------
 
-async function capture(engine: Engine, view: ViewSpec, w: number, h: number): Promise<string> {
-  try { return await engine.captureView(view, w, h) } catch (e) { console.warn('brochure capture failed', e); return '' }
-}
-
 // A walk view can clip through a wall or look into a dark corner; score thumbnails on brightness and reject the duds.
 async function scoreStill(url: string): Promise<number> {
   try {
@@ -721,21 +717,40 @@ async function scoreStill(url: string): Promise<number> {
 }
 
 export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}): Promise<string> {
+  const originalScene = engine.home
+  const activeHome = () => engine.home === originalScene && engine.spec?.id === home.id
+  const checkHome = () => {
+    if (!activeHome()) throw new DOMException('Home changed during brochure capture', 'AbortError')
+  }
+  const capture = async (view: ViewSpec, width: number, height: number): Promise<string> => {
+    checkHome()
+    try {
+      const image = await engine.captureView(view, width, height)
+      checkHome()
+      return image
+    } catch (error) {
+      checkHome()
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      console.warn('brochure capture failed', error)
+      return ''
+    }
+  }
   const { jsPDF } = await import('jspdf')
 
   const hero = home.views.find((v) => v.id === 'hero') ?? home.views.find((v) => v.mode === 'orbit') ?? home.views[0]
   onStage?.('Capturing the cover…')
-  const cover = hero ? await capture(engine, hero, 1600, 754) : ''
+  const cover = hero ? await capture(hero, 1600, 754) : ''
 
   const walks = home.views.filter((v) => v.mode === 'walk').slice(0, 4)
   const shots: { view: ViewSpec; img: string; score: number }[] = []
   if (walks.length) {
     const prevHour = engine.hour
     onStage?.('Capturing interiors…')
+    checkHome()
     try {
       await engine.setHour(engine.presetHour('day'))
       for (const v of walks) {
-        const img = await capture(engine, v, 1120, 560)
+        const img = await capture(v, 1120, 560)
         if (!img) continue
         const score = await scoreStill(img)
         shots.push({ view: v, img, score })
@@ -743,7 +758,7 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
         if (good.length >= 2) break
       }
     } finally {
-      await engine.setHour(prevHour)
+      if (activeHome()) await engine.setHour(prevHour)
     }
   }
   const stills = [...shots]
@@ -766,16 +781,16 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
     const views = ['great', 'kitchen', 'dining', 'master', 'bath'].flatMap((id) => home.views.find((view) => view.id === id) ?? [])
     const previousHour = engine.hour
     const styleStills: { view: ViewSpec; img: string }[] = []
+    checkHome()
     try {
-      engine.setHour(engine.presetHour('day'))
+      await engine.setHour(engine.presetHour('day'))
       for (const [index, view] of views.entries()) {
-        if (engine.spec?.id !== home.id) throw new Error('Home changed during brochure capture')
         onStage?.(`Capturing ${view.name}…`)
-        const img = await capture(engine, view, index === 0 ? 1100 : 600, index === 0 ? 697 : 433)
+        const img = await capture(view, index === 0 ? 1100 : 600, index === 0 ? 697 : 433)
         styleStills.push({ view, img })
       }
     } finally {
-      if (engine.spec?.id === home.id) engine.setHour(previousHour)
+      if (activeHome()) await engine.setHour(previousHour)
     }
     doc.addPage('a4', 'landscape')
     drawInteriorStyle(doc, home, finishes, upgrades, styleStills)
@@ -783,6 +798,7 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
     await drawOtherInteriors(doc, home, laInteriorStyle(finishes.interior).id)
   }
 
+  checkHome()
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   window.__lastBrochure = bytes
   onStage?.('Saving the brochure…')

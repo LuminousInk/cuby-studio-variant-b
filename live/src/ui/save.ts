@@ -1,5 +1,5 @@
-// Saving files works through the claude.ai `downloads` capability inside an artifact viewer
-// (plain <a download> links are inert there); elsewhere (local dev, own hosting) a normal link works.
+// Prefer the artifact viewer's downloads capability. A browser download also
+// works on its own or in an iframe whose sandbox allows downloads.
 type DownloadsNS = { save: (r: { filename: string; data: Blob | string | ArrayBuffer }) => Promise<{ status: string }> }
 type ClaudeWin = Window & { claude?: { use?: (n: string) => Promise<unknown> } }
 
@@ -29,11 +29,10 @@ export async function saveFile(filename: string, data: Blob | string): Promise<s
       return 'Saving is not available in this view'
     }
   }
-  if (framed) return 'Saving is not available in this view'
   const a = document.createElement('a')
   a.href = URL.createObjectURL(typeof data === 'string' ? new Blob([data]) : data)
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-  return `Saved ${filename}`
+  return framed ? `Download requested for ${filename}` : `Saved ${filename}`
 }

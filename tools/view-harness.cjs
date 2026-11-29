@@ -1,0 +1,128 @@
+const { chromium, devices } = require('playwright');
+const fs = require('fs'), path = require('path'), http = require('http');
+
+const CSP = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:";
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+
+async function openViewer({
+  dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
+  renderGapMs = 0, collectFrames = false,
+}) {
+  // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
+  // to keep frame presentation and screenshot capture responsive under load.
+  const browser = await chromium.launch({
+    headless: false,
+    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+      '--disable-gpu-watchdog', '--disable-gpu-compositing'],
+  });
+  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width, height } };
+  const context = await browser.newContext(ctxOpts);
+  const page = await context.newPage();
+  const log = [], missing = [], downloads = [];
+  const serve = async (handler) => {
+    const server = http.createServer(handler);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { server, origin: `http://127.0.0.1:${server.address().port}` };
+  };
+  const artifact = await serve((req, res) => {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const file = path.resolve(dist, '.' + pathname);
+    if (!file.startsWith(dist + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      missing.push(pathname);
+      res.writeHead(404).end();
+      return;
+    }
+    const body = fs.readFileSync(file);
+    const headers = { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
+      'content-length': body.length, 'cache-control': 'public, max-age=3600' };
+    if (file.endsWith('.html')) headers['content-security-policy'] = CSP;
+    downloads.push({ path: pathname, bytes: body.length });
+    res.writeHead(200, headers).end(body);
+  });
+  const src = `${artifact.origin}/index.html?home=${home}${view === undefined ? '' : '&view=' + view}${q ? '&q=' + q : ''}${qs ? '&' + qs : ''}`;
+  const viewer = framed ? await serve((req, res) => {
+    if (req.url !== '/') { res.writeHead(204).end(); return; }
+    res.writeHead(200, { 'content-type': 'text/html' }).end(
+      `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%;display:block}</style>` +
+      `<iframe id=a sandbox="allow-scripts allow-same-origin allow-downloads allow-popups" allow="fullscreen; clipboard-write" src="${src}"></iframe>`);
+  }) : null;
+  if (network === 'mobile') {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 80, downloadThroughput: 1_250_000, uploadThroughput: 250_000, connectionType: 'cellular4g'
+    });
+  }
+  await page.addInitScript(({ origin, renderGapMs, collectFrames }) => {
+    if (location.origin !== origin) return;
+    performance.setResourceTimingBufferSize(2000);
+    let engine;
+    Object.defineProperty(window, 'engine', {
+      configurable: true,
+      get: () => engine,
+      set(value) {
+        engine = value;
+        const render = engine.post.render;
+        let marked = false;
+        let nextDraw = 0;
+        let drawnHome;
+        engine.post.render = function (...args) {
+          if (performance.now() < nextDraw && drawnHome === engine.home && !engine.capturing) return;
+          const info = engine.renderer.info;
+          const autoReset = info.autoReset;
+          if (collectFrames) { info.autoReset = false; info.reset(); }
+          let result;
+          try { result = render.apply(this, args); }
+          finally { info.autoReset = autoReset; }
+          if (collectFrames) {
+            const { calls, triangles } = info.render;
+            window.qaFrame = { home: engine.spec?.id, calls, triangles, ms: performance.now() };
+          }
+          nextDraw = performance.now() + renderGapMs;
+          drawnHome = engine.home;
+          if (!marked && engine.home && engine.terrain && engine.scene.getObjectByName('atmosphere')?.visible) {
+            marked = true;
+            performance.mark('first-scene-frame');
+            if (!renderGapMs && !collectFrames) engine.post.render = render;
+          }
+          return result;
+        };
+      }
+    });
+    const observer = new MutationObserver(() => {
+      if (document.body?.dataset.ready === '1') {
+        performance.mark('scene-ready');
+        observer.disconnect();
+      }
+    });
+    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
+  }, { origin: artifact.origin, renderGapMs, collectFrames });
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${m.type()}] ${m.text().slice(0, m.type() === "error" ? 1500 : 220)}`); });
+  page.on('pageerror', (e) => log.push('[pageerror] ' + String(e).slice(0, 220)));
+
+  const app = async () => framed ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
+  async function takeScreenshot(frame, file, timeout = 120000) {
+    // The canvas preserves its last frame. Stop submitting WebGL work while
+    // Chromium reads the composited page so SwiftShader can drain its queue.
+    const resume = await frame.evaluate(() => {
+      const engine = window.engine;
+      if (!engine || engine.renderPaused) return false;
+      engine.renderPaused = true;
+      return true;
+    });
+    try {
+      await page.screenshot({ path: file, timeout });
+    } finally {
+      if (resume) await frame.evaluate(() => { window.engine.renderPaused = false; });
+    }
+  }
+  const navigate = () => page.goto(viewer?.origin ?? src, { waitUntil: 'domcontentloaded' });
+  async function close() {
+    await browser.close();
+    artifact.server.close();
+    viewer?.server.close();
+  }
+  return { browser, context, page, app, takeScreenshot, navigate, close, origin: artifact.origin, log, missing, downloads };
+}
+
+module.exports = { openViewer };

@@ -62,7 +62,7 @@ export class WindowEnvironment {
             #ifdef ENVMAP_TYPE_PMREM
               vec3 ray = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, normal), viewMatrix);
               float mip = roughnessToMip(0.035);
-              float skyWeight = uWindowProbeEnabled ? smoothstep(0.03, 0.30, ray.y) : 1.0;
+              float skyWeight = uWindowProbeEnabled ? smoothstep(0.015, 0.14, ray.y) : 1.0;
               vec3 reflection = vec3(0.0);
               if (skyWeight > 0.0) {
                 reflection = textureLod(uWindowSky, ray, mip).rgb * uWindowSkyGain * skyWeight;
