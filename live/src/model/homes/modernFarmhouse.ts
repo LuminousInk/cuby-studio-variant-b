@@ -1,3 +1,4 @@
+import { listingView } from './listingView'
 import type { HomeSpec, OpeningSpec, V2, WallSpec } from '../spec'
 
 // Variant A's Modern Farmhouse plan. +z is the street, and the Pacific is downhill to the north.
@@ -236,15 +237,20 @@ export const modernFarmhouse: HomeSpec = {
   ],
   views: [
     { id: 'hero', name: 'Golden Hour', mode: 'orbit', pos: [-11.6, 3.35, 26.7], target: [0.9, 2.5, -2.6], fov: 38, fitHouseInPortrait: true },
-    { id: 'porch', name: 'Covered Porch', mode: 'walk', pos: [-4.23, 2.05, 2.02], target: [-8.4, 1.55, 1.44], fov: 60 },
+    listingView('porch', 'Covered Porch', 0.43, [-4.28, 2.08, -8.3, 1.33, 49, 0.075],
+      [-4.2, 2.11, -7.67, 1.52, 60, 0.115], 1.30),
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [-22, 24, 28], target: [0, 0.9, -9.5], fov: 45 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-2.32, 2.07, -0.53], target: [0.8, 1.4, -5.9], fov: 66 },
-    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [2.89, 2.03, -5.30], target: [5.25, 1.49, -8.45], fov: 66 },
-    { id: 'primary', name: 'Primary Suite', mode: 'walk', pos: [-7.09, 2.07, -7.1], target: [-9.68, 1.48, -8.71], fov: 60 },
+    listingView('great', 'Great Room', floor, [0.08, 1.12, 0.06, -3.54, 54, 0.105],
+      [-2.32, -4.72, 1.36, -1.84, 61, 0.11]),
+    listingView('kitchen', 'Kitchen', floor, [2.77, -5.45, 5.12, -8.31, 50, 0.11],
+      [2.78, -5.47, 5.04, -8.16, 61, 0.12]),
+    listingView('primary', 'Primary Suite', floor, [-7.73, -6.43, -9.51, -8.49, 52, 0.11],
+      [-7.3, -7.22, -9.36, -8.43, 63, 0.13]),
     { id: 'front', name: 'Street', mode: 'orbit', pos: [1.5, 2.35, 28.3], target: [1.5, 2.65, -2.6], fov: 39, fitHouseInPortrait: true },
     { id: 'corner', name: 'East Corner', mode: 'orbit', pos: [25, 7.7, 20], target: [1.4, 2.6, -5.6], fov: 44, fitHouseInPortrait: true },
     { id: 'ocean', name: 'Ocean Outlook', mode: 'orbit', pos: [7.2, 10.2, -3.4], target: [1, -2, -78], fov: 48 },
-    { id: 'dining-bay', name: 'Dining Bay', mode: 'walk', pos: [-1.95, 2.07, -6.32], target: [0.2, 1.33, -10.8], fov: 64 },
+    listingView('dining-bay', 'Dining Bay', floor, [-2.1, -5.88, 0.3, -8.37, 50, 0.1],
+      [-1.8, -6.06, 0.09, -8.39, 60, 0.1]),
     { id: 'tour-entry', name: 'Front Approach', mode: 'orbit', pos: [-1.4, 1.75, 8.2], target: [0.25, 2.65, 2.8], fov: 59 },
   ],
   tour: [

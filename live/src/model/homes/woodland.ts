@@ -1,3 +1,4 @@
+import { listingView } from './listingView'
 import type { HomeSpec } from '../spec'
 
 // Woodland Modern — the hero home, recreated from Cuby's golden-hour reference render:
@@ -253,10 +254,15 @@ export const woodland: HomeSpec = {
     { id: 'front', name: 'Front', mode: 'orbit', pos: [0.5, 4.5, 30], target: [0.5, 2.5, 0], fov: 45 },
     { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-19, 2.2, 14], target: [-9.5, 2.0, 3.5], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23, 55, 46], target: [0, -0.2, -2], fov: 39 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [1.70, E + 1.62, 2.60], target: [-2.60, E + 1.17, 1.00], fov: 64 },
-    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-3.6, E + 1.6, 2.6], target: [-3.25, E + 1.15, -3.4], fov: 62 },
-    { id: 'dining', name: 'Dining', mode: 'walk', pos: [-0.25, E + 1.6, 1.5], target: [6.5, E + 1.2, 0.8], fov: 62 },
-    { id: 'primary', name: 'Primary Suite', mode: 'walk', pos: [-6.08, E + 1.6, 2.36], target: [-7.6, E + 1.0, -0.9], fov: 64 },
-    { id: 'bedroom', name: 'Bedroom 2', mode: 'walk', pos: [10.68, E + 1.6, -0.63], target: [8.8, E + 1.0, 1.6], fov: 62 },
+    listingView('great', 'Great Room', E, [1.31, 2.57, -3.53, 1.39, 51, 0.07],
+      [1.06, 2.69, -3.52, 1.45, 60, 0.067]),
+    listingView('kitchen', 'Kitchen', E, [-0.45, -1.74, -3.58, -3.4, 53, 0.105],
+      [-0.55, -1.65, -3.33, -3.37, 60, 0.08]),
+    listingView('dining', 'Dining', E, [3.25, -0.1, 6.14, 1.65, 50, 0.095],
+      [3.22, 0.05, 6.08, 1.5, 63, 0.115]),
+    listingView('primary', 'Primary Suite', E, [-5.96, 2.33, -7.88, 0.7, 50, 0.112],
+      [-5.93, 2.22, -7.95, 0.66, 60, 0.098]),
+    listingView('bedroom', 'Bedroom 2', E, [10.72, -0.57, 9.58, 1.29, 54, 0.095],
+      [10.8, -0.64, 9.63, 1.17, 60, 0.09]),
   ],
 }

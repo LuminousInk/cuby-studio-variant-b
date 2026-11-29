@@ -1,3 +1,4 @@
+import { listingView } from './listingView'
 import type { HomeSpec } from '../spec'
 
 // Desert Modern 3 — compact one-storey desert home (Cuby catalog "House 2").
@@ -499,9 +500,13 @@ export const desertThree: HomeSpec = {
     { id: 'front', name: 'Front', mode: 'orbit', pos: [3.0, 2.4, 26.0], target: [0.0, 1.8, 2.0], fov: 45 },
     { id: 'terrace', name: 'Terrace', mode: 'orbit', pos: [-9.0, 2.45, 10.5], target: [-3.1, 1.45, 3.65], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23, 52, 42], target: [0, -0.7, -1], fov: 42 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [-5.36, E + 1.62, -0.98], target: [-3.94, E + 1.15, 2.81], fov: 61 },
-    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-2.2, E + 1.6, -0.9], target: [-3.4, E + 1.1, -4.8], fov: 60 },
-    { id: 'primary', name: 'Primary Suite', mode: 'walk', pos: [2.95, E + 1.6, -2.12], target: [4.85, E + 1.1, -3.8], fov: 62 },
-    { id: 'bed2', name: 'Bedroom 2', mode: 'walk', pos: [1.56, E + 1.6, -1.94], target: [-0.2, E + 1.1, -4.4], fov: 62 },
+    listingView('great', 'Great Room', E, [-5.59, -0.57, -3.89, 2.81, 50, 0.085],
+      [-5.59, -0.17, -4.05, 2.89, 60, 0.055]),
+    listingView('kitchen', 'Kitchen', E, [-1.62, -0.66, -2.94, -3.8, 50, 0.11],
+      [-1.67, -0.8, -2.82, -3.77, 60, 0.11]),
+    listingView('primary', 'Primary Suite', E, [3.04, -1.68, 4.63, -3.78, 53, 0.09],
+      [3.02, -1.74, 4.61, -3.92, 60, 0.12]),
+    listingView('bed2', 'Bedroom 2', E, [-0.49, -4.79, 0.92, -3.31, 53, 0.095],
+      [0.29, -1.75, 0.87, -3.5, 61, 0.095]),
   ],
 }

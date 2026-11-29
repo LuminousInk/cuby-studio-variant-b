@@ -1,3 +1,4 @@
+import { listingView } from './listingView'
 import type { HomeSpec } from '../spec'
 
 // Desert Modern 1 — a single mono-pitch roof over a long, low bar:
@@ -433,8 +434,11 @@ export const desertOne: HomeSpec = {
     { id: 'front', name: 'Front', mode: 'orbit', pos: [-11.5, 1.65, 15.5], target: [-1.2, 1.9, 1.5], fov: 50 },
     { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-12.5, 2.45, -2.4], target: [-7.6, 1.45, 1.15], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [20, 52, 43], target: [0, -0.8, -1], fov: 42 },
-    { id: 'living', name: 'Living', mode: 'walk', pos: [-0.22, E + 1.6, 1.70], target: [-2.65, E + 1.05, -0.55], fov: 65 },
-    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-4.95, E + 1.6, 0.85], target: [-3.4, E + 0.7, -2.9], fov: 62 },
-    { id: 'bedroom', name: 'Bedroom', mode: 'walk', pos: [3.55, E + 1.6, 0.05], target: [4.09, E + 0.99, -1.58], fov: 62 },
+    listingView('living', 'Living', E, [-0.42, 1.72, -2.49, -0.59, 51, 0.09],
+      [-0.35, 1.67, -2.14, -0.63, 60, 0.09]),
+    listingView('kitchen', 'Kitchen', E, [-5.61, 1.02, -4.35, -1.53, 53, 0.105],
+      [-5.61, 1.17, -4.4, -1.68, 60, 0.092]),
+    listingView('bedroom', 'Bedroom', E, [5.4, 0.4, 4.23, -1.54, 51, 0.095],
+      [4.5, 0.43, 4.26, -1.6, 60, 0.095]),
   ],
 }

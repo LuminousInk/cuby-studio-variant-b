@@ -19,12 +19,21 @@ it.each(LA_REBUILD_STYLES.filter(({ id }) => id !== LA_DEFAULT_STYLE))('$id keep
   expect(await walkViewFailures(laSpecWithInterior(home, id))).toEqual([])
 }, 60000)
 
-it('keeps LA listing views plumb at desktop and phone focal lengths', () => {
-  const home = HOMES.find(({ id }) => id === 'la-rebuild')!
-  const ids = ['great', 'kitchen', 'dining', 'master', 'bedroom', 'bath', 'vanity', 'galley']
-  const floor = home.levels[0].elevation
-  for (const id of ids) {
-    const authored = home.views.find((view) => view.id === id)!
+const listingHomeIds = ['woodland-modern', 'modern-farmhouse', 'aspen', 'desert-694', 'desert-1118', 'la-rebuild']
+it.each(HOMES.filter(({ id }) => listingHomeIds.includes(id)))('$id keeps listing views plumb at desktop and phone focal lengths', (home) => {
+  const laListingIds = ['great', 'kitchen', 'dining', 'master', 'bedroom', 'bath', 'vanity', 'galley']
+  const views = home.views.filter((view) => view.mode === 'walk' && (home.id !== 'la-rebuild' || laListingIds.includes(view.id)))
+  for (const authored of views) {
+    if (home.id !== 'la-rebuild') {
+      expect(authored.portrait?.pos).toBeDefined()
+      expect(authored.portrait?.pos).not.toEqual(authored.pos)
+      expect(authored.portrait?.target).not.toEqual(authored.target)
+    }
+    const floor = home.platforms?.find(({ id }) =>
+      (authored.id === 'porch' && id === 'porch-deck') || (authored.id === 'deckwalk' && id === 'deck'))?.top
+      ?? home.levels.reduce((closest, { elevation }) =>
+        Math.abs(authored.pos[1] - 1.32 - elevation) < Math.abs(authored.pos[1] - 1.32 - closest) ? elevation : closest,
+      home.levels[0].elevation)
     for (const aspect of [1.6, 390 / 664]) {
       const view = fitWalkView(authored, aspect)
       expect(view.pos[1] - floor).toBeGreaterThanOrEqual(1.20)

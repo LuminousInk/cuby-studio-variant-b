@@ -1,3 +1,4 @@
+import { listingView } from './listingView'
 import type { FurnitureItem, HomeSpec, V2 } from '../spec'
 
 // Aspen — a 111' hillside home stepping down a Pacific Palisades canyon lot, from the architect's A101–A105 set
@@ -636,10 +637,15 @@ export const aspen: HomeSpec = {
     { id: 'front', name: 'Entry', mode: 'orbit', pos: [7.5, 4.2, -40], target: [2.0, 1.75, -8.2], fov: 51 },
     { id: 'deckview', name: 'Deck', mode: 'orbit', pos: [19, 5.8, 29], target: [-0.9, 0.5, 5.0], fov: 48 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [25, 54, -49], target: [-0.8, 0.5, 8], fov: 49 },
-    { id: 'great', name: 'Great Room', mode: 'walk', pos: [5.52, 1.62, -5.28], target: [2.28, 1.22, 0.7], fov: 65 },
-    { id: 'kitchen', name: 'Kitchen', mode: 'walk', pos: [-0.75, 1.62, 0.7], target: [-3.65, 1.55, -4.7], fov: 68 },
-    { id: 'master', name: 'Primary Suite', mode: 'walk', pos: [-10.15, 1.62, 5.42], target: [-8.12, 1.18, 3.62], fov: 63 },
-    { id: 'suite', name: 'Lower Suite', mode: 'walk', pos: [3.0, L + 1.62, 10.5], target: [4.5, L + 1.0, 7.2], fov: 64 },
-    { id: 'deckwalk', name: 'On the Deck', mode: 'walk', pos: [-1.0, 1.6, 4.4], target: [3.5, 0.6, 11.0], fov: 62 },
+    listingView('great', 'Great Room', 0, [5.45, -5.08, 1.27, 0.78, 50, 0.073],
+      [5.42, -5.16, 1.56, 0.6, 60, 0.075]),
+    listingView('kitchen', 'Kitchen', 0, [-0.26, 0.44, -3.5, -4.05, 50, 0.085],
+      [-1.7, -0.54, -3.64, -4.18, 60, 0.085]),
+    listingView('master', 'Primary Suite', 0, [-9.77, 1.84, -8.5, 4.38, 52, 0.08],
+      [-9.57, 1.91, -8.35, 4.2, 63, 0.09]),
+    listingView('suite', 'Lower Suite', L, [3.23, 10.47, 4.39, 7.55, 50, 0.11],
+      [3.29, 10.33, 4.44, 7.46, 60, 0.112]),
+    listingView('deckwalk', 'On the Deck', -0.02, [-1.15, 4.56, 3.75, 10.02, 48, 0.12],
+      [-0.56, 4.71, 3.5, 9.87, 64, 0.14], 1.34),
   ],
 }
