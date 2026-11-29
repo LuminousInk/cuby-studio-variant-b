@@ -44,6 +44,7 @@ import { modelsPending } from './models'
 import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
 import { setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
+import { fitWalkView, setWalkLensShift } from '../nav/walkSpawn'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
 import type { PhotoCamera, PhotoRenderer } from './photo'
@@ -402,16 +403,18 @@ export class Engine {
     const plan = this.nav.mode === 'plan'
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
     const laInterior = interiorWalk && this.spec !== null && hasLaInteriors(this.spec)
+    this.terrain?.setWindowDetail?.(laInterior && this.exposureRoom?.kind !== 'bath')
     const floorBounce = (laInterior ? 0.16 : 0.27) * this.skyBrightness + 0.31 * this.practicals
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
+    this.windowEnvironment.interiorGlare.value = laInterior && this.exposureRoom?.kind !== 'bath' ? 0.48 * this.skyBrightness : 0
     const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
     this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
     if (this.windowLights.visible) {
       for (let i = 0; i < this.windowLightCount; i++) {
-        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = 1.65 * windowDaylight
+        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = (laInterior ? 1.22 : 1.65) * windowDaylight
       }
     }
     this.post.setInterior(interiorWalk, laInterior)
@@ -484,7 +487,7 @@ export class Engine {
     if (!acc?.enabled) return
     const cam = this.camera
     cam.updateMatrixWorld()
-    const lens = `${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.near}|${cam.far}`
+    const lens = `${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.near}|${cam.far}|${cam.view?.enabled ? cam.view.offsetY : 0}`
     const a = cam.matrixWorld.elements, b = this.stillAt.elements
     let moved = lens !== this.stillLens
     for (let i = 0; i < 16 && !moved; i++) if (Math.abs(a[i] - b[i]) > 4e-5) moved = true
@@ -614,7 +617,7 @@ export class Engine {
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
     progress(0.32, 'Preparing the landscape')
-    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews] as const
+    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, hasLaInteriors(spec)] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
     if (!terrain || !active()) return
     this.terrain = terrain
@@ -1349,7 +1352,8 @@ export class Engine {
     this.sun.shadow.normalBias = room ? 0.008 : 0.025
     this.sun.shadow.bias = room ? -0.00015 : -0.0002
     // The low-tier map has larger texels, so keep its kernel narrow at wall caps and jambs.
-    this.sun.shadow.radius = room ? 1.8 : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
+    const laRoom = room && this.spec && hasLaInteriors(this.spec)
+    this.sun.shadow.radius = room ? (laRoom ? 1.15 : 1.8) : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
     if (room) {
       // Crop the receiver region in light space. Preserve the depth of the roof,
       // nearby walls and landscaping that can cast shadows into that region.
@@ -1358,7 +1362,7 @@ export class Engine {
         roomBounds.expandByPoint(new THREE.Vector3(x, room.floorY, z))
         roomBounds.expandByPoint(new THREE.Vector3(x, Math.min(room.floorY + 5, b.max.y), z))
       }
-      b.copy(roomBounds).expandByScalar(2.5)
+      b.copy(roomBounds).expandByScalar(laRoom ? 1.55 : 2.5)
     }
     if (room || this.quality.tier === 'low') {
       cam.position.copy(this.sun.position)
@@ -1391,10 +1395,11 @@ export class Engine {
   private walkExposure(interior: boolean): number {
     const low = this.quality.tier === 'low'
     const neutral = this.spec && hasLaInteriors(this.spec)
-    const gain = neutral ? (low ? 1.65 : 1.58) : (low ? 3.25 : 2.1)
+    const gain = neutral ? (low ? 1.70 : 1.59) : (low ? 3.25 : 2.1)
     const daylightGain = interior ? THREE.MathUtils.lerp(1, gain, this.skyBrightness) : 1
     const room = interior ? this.exposureRoom : undefined
-    const bias = room ? (neutral && room.kind === 'bath' ? -0.18 : ROOM_EXPOSURE_EV[room.kind] ?? 0) : 0
+    const smallBath = neutral && room?.kind === 'bath'
+    const bias = room && !smallBath ? ROOM_EXPOSURE_EV[room.kind] ?? 0 : 0
     let weight = 0
     if (room && bias !== 0) {
       const { x, z } = this.camera.position
@@ -1404,7 +1409,8 @@ export class Engine {
       }
       weight = THREE.MathUtils.smoothstep(edge, 0.05, 0.8)
     }
-    return this.viewExposure(interior) * daylightGain * 2 ** (bias * weight)
+    const bathExposure = smallBath ? -0.40 * this.skyBrightness : 0
+    return this.viewExposure(interior) * daylightGain * 2 ** (bias * weight + bathExposure)
   }
 
   /** Snap the live exposure for stills and visual QA. */
@@ -2160,17 +2166,19 @@ export class Engine {
 
   private photoCamera(view: ViewSpec | undefined, aspect: number, autofocus: boolean): PhotoCamera {
     const camera = this.camera.clone()
+    camera.aspect = aspect
     const focusPoint = new THREE.Vector3()
     if (view) {
+      if (view.mode === 'walk' && (view.eyeHeight !== undefined || view.lensShift !== undefined)) view = fitWalkView(view, aspect)
       camera.position.set(...view.pos)
       focusPoint.set(...view.target)
       camera.lookAt(focusPoint)
       camera.fov = view.fov ?? 50
       camera.zoom = 1
+      setWalkLensShift(camera, view.lensShift)
     } else if (autofocus && this.nav.mode !== 'walk') {
       focusPoint.copy(this.nav.snapshot().orbitTarget)
     }
-    camera.aspect = aspect
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     const forward = camera.getWorldDirection(new THREE.Vector3())

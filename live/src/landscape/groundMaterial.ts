@@ -137,7 +137,8 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
 type GroundMask = ReturnType<typeof makeGroundMask>
 
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
-export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compact: boolean, coast: Coast | null, sea: number, daylight: THREE.Uniform<number>): THREE.MeshStandardMaterial {
+export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compact: boolean, coast: Coast | null, sea: number,
+  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>): THREE.MeshStandardMaterial {
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
   const tile = gravel ? 1.6 : 2.2
@@ -159,6 +160,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
     Object.assign(sh.uniforms, {
       uGroundMask: { value: mask.map },
       uGroundSkyDiffuse: groundSkyDiffuse,
+      uGroundWindowDetail: windowDetail ?? { value: 0 },
       uMaskOrigin: { value: mask.origin },
       uMaskSize: { value: mask.size },
       uStraw: { value: straw },
@@ -204,9 +206,15 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         vec2 b = vec2(terrainHash(vec2(cell + 1.0, 4.7)), terrainHash(vec2(cell + 1.0, 8.1)));
         return vec4(a, b);
       }
-      vec3 terrainTile(sampler2D tex, vec2 uv, vec4 phases, float blend, vec2 dx, vec2 dy) {
-        ${compact ? 'return textureGrad(tex, uv + mix(phases.xy, phases.zw, blend), dx, dy).rgb;' :
-          'return mix(textureGrad(tex, uv + phases.xy, dx, dy), textureGrad(tex, uv + phases.zw, dx, dy), blend).rgb;'}
+      uniform float uGroundWindowDetail;
+      vec3 terrainTile(sampler2D tex, vec2 uv, vec4 phases, float blend, vec2 dx, vec2 dy, float eyeDistance) {
+        ${compact ? `if (uGroundWindowDetail < 0.5 || eyeDistance >= 28.0)
+          return textureGrad(tex, uv + mix(phases.xy, phases.zw, blend), dx, dy).rgb;` : ''}
+        ${compact ? `
+          float detail = 1.0 - smoothstep(19.0, 28.0, eyeDistance);
+          vec2 phase = mix(phases.xy, phases.zw, blend);
+          phases = mix(vec4(phase, phase), phases, detail);` : ''}
+        return mix(textureGrad(tex, uv + phases.xy, dx, dy), textureGrad(tex, uv + phases.zw, dx, dy), blend).rgb;
       }
       float terrainLuma(vec3 color) {
         return dot(color, vec3(0.299, 0.587, 0.114));
@@ -248,8 +256,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         float macroDetail = 0.0;
         vec3 wild = vec3(0.0);
         if (turf < 1.0 && upland < 1.0) {
-          vec3 dry = terrainTile(uStraw, p * 0.44, phases, phaseBlend, dx * 0.44, dy * 0.44);
-          vec3 earth = terrainTile(uSoil, p * 0.39 + vec2(0.6, 0.31), phases.yxwz, phaseBlend, dx * 0.39, dy * 0.39);
+          vec3 dry = terrainTile(uStraw, p * 0.44, phases, phaseBlend, dx * 0.44, dy * 0.44, eyeDistance);
+          vec3 earth = terrainTile(uSoil, p * 0.39 + vec2(0.6, 0.31), phases.yxwz, phaseBlend, dx * 0.39, dy * 0.39, eyeDistance);
           vec3 macroStraw = textureGrad(uStraw, p * 0.09 + tileOffset, dx * 0.09, dy * 0.09).rgb;
           vec3 macroSoil = textureGrad(uSoil, p * 0.02 - tileOffset.yx, dx * 0.02, dy * 0.02).rgb;
           macroDetail = terrainLuma(mix(macroStraw * 1.2, macroSoil * 0.75, 0.46));
@@ -309,7 +317,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         }
 
         vec2 yardDx = dFdx(vMapUv) * mip, yardDy = dFdy(vMapUv) * mip;
-        vec3 yard = terrainTile(map, vMapUv, phases, phaseBlend, yardDx, yardDy);
+        vec3 yard = terrainTile(map, vMapUv, phases, phaseBlend, yardDx, yardDy, eyeDistance);
         ${gravel ? `
         yard *= vec3(0.88, 0.87, 0.79);` : `
         float grain = terrainNoise(p * 3.3 + vec2(5.4, -7.2));

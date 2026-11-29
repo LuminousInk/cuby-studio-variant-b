@@ -262,7 +262,8 @@ export async function placeFurniture(
       async () => {
         bedsideLamp ??= makeObject({ id: 'staging:bedside-lamp', type: 'tableLamp', x: 0, z: 0 }, m, opts.tier)
         return (await bedsideLamp)?.clone(true) ?? null
-      }, (item) => num(item.p ?? {}, 'staging', hashId(`${spec.id}:${item.id}`) % 4))
+      }, (item) => num(item.p ?? {}, 'staging', hashId(`${spec.id}:${item.id}`) % 4),
+      hasLaInteriors(spec) && spec.finishes.interior === 'warm-minimal-organic')
     if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []

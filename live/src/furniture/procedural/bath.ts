@@ -22,7 +22,13 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
   const n = num(p, 'sinks', 1) >= 2 ? 2 : 1
   const parts: Part[] = []
 
-  const yBot = 0.38 // cabinet underside, floats above floor (wall-hung)
+  const style = p.style
+  const timber = style === 'oak' || style === 'vessel' || style === 'credenza'
+  const vessel = style === 'vessel' || style === 'plaster'
+  const casework = style === 'credenza' ? m.woodDark : timber ? m.wood
+    : style === 'shaker' ? m.plaster ?? m.linen : style === 'plaster' ? m.counter : m.cabinet
+  const fixture = p.fixture === 'black' ? m.blackMetal : p.fixture === 'nickel' ? m.chrome : m.brass
+  const yBot = style === 'credenza' ? 0.19 : style === 'shaker' ? 0.06 : vessel ? 0.49 : 0.38
   const yCab = 0.83 // top of cabinet sides
   const ct = 0.03 // counter thickness
   const yTop = yCab + ct
@@ -32,26 +38,61 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
   const cabCz = cabBack + cabD / 2
 
   // carcass: bottom, sides, back
-  parts.push(box(len, 0.018, cabD, 0, yBot + 0.009, cabCz, m.cabinet))
+  parts.push(box(len, 0.018, cabD, 0, yBot + 0.009, cabCz, casework))
   const sideH = yCab - 0.001 - yBot
   const sideY = (yBot + yCab - 0.001) / 2
-  for (const s of [-1, 1]) parts.push(box(0.018, sideH, cabD, s * (len / 2 - 0.009), sideY, cabCz, m.cabinet))
-  parts.push(box(len - 0.036, sideH, 0.01, 0, sideY, cabBack + 0.005, m.cabinet))
+  for (const s of [-1, 1]) parts.push(box(0.018, sideH, cabD, s * (len / 2 - 0.009), sideY, cabCz, casework))
+  parts.push(box(len - 0.036, sideH, 0.01, 0, sideY, cabBack + 0.005, casework))
+  if (style === 'credenza' || style === 'shaker') {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(cyl(new THREE.Vector3(x * (len / 2 - 0.056), yBot + 0.005, cabCz + z * (cabD / 2 - 0.047)),
+        new THREE.Vector3(x * (len / 2 - 0.04), 0, cabCz + z * (cabD / 2 - 0.03)), 0.025, 0.014, casework, 12))
+    }
+  }
 
   const bw = len / n
   const zf = cabFront + 0.002
   const centers = Array.from({ length: n }, (_, i) => -len / 2 + bw * (i + 0.5))
   for (const cx of centers) {
-    for (const [yb, yt] of VANITY_FRONTS) {
-      drawer(parts, bw - 0.006, yb, yt, cx, zf, m.cabinet, m.brass, m.blackMetal)
+    if (style === 'plaster') {
+      parts.push(rbox(bw - 0.006, sideH, 0.07, 0.032, cx, sideY, zf - 0.032, m.counter))
+    } else if (style === 'shaker' || style === 'credenza') {
+      parts.push(rbox(bw - 0.012, sideH - 0.014, 0.021, 0.004, cx, sideY, zf, casework))
+      const fieldW = bw - 0.084, fieldH = sideH - 0.086
+      parts.push(rbox(fieldW, fieldH, 0.005, 0.002, cx, sideY, zf + 0.013, casework))
+      for (const y of [-1, 1]) parts.push(rbox(fieldW + 0.01, 0.035, 0.012, 0.003, cx, sideY + y * fieldH / 2, zf + 0.016, casework))
+      for (const x of [-1, 1]) parts.push(rbox(0.032, fieldH + 0.034, 0.012, 0.003, cx + x * fieldW / 2, sideY, zf + 0.016, casework))
+      if (style === 'shaker') {
+        for (let x = cx - fieldW / 2 + 0.032; x < cx + fieldW / 2 - 0.02; x += 0.031) {
+          parts.push(rbox(0.025, fieldH - 0.023, 0.006, 0.002, x, sideY, zf + 0.016, casework))
+        }
+      }
+      parts.push(rbox(0.087, 0.01, 0.022, 0.004, cx, yCab - 0.079, zf + 0.023, fixture))
+    } else if (style === 'oak' || style === 'vessel') {
+      const slide = style === 'oak' ? 0.57 : 0.39
+      const split = yBot + sideH * slide
+      parts.push(rbox(bw - 0.005, split - yBot - 0.007, 0.02, 0.004, cx, (split + yBot) / 2, zf, casework))
+      parts.push(rbox(bw - 0.005, yCab - split - 0.007, 0.02, 0.004, cx, (yCab + split) / 2, zf, casework))
+    } else {
+      for (const [yb, yt] of VANITY_FRONTS) {
+        drawer(parts, bw - 0.006, yb, yt, cx, zf, casework, fixture, m.blackMetal)
+      }
     }
   }
 
   const hd = Math.min(0.32, depth - 0.10)
   const hzc = depth / 2 - 0.05 - hd / 2
   const openings = centers.map(x => ({ x, z: hzc, width: Math.min(0.46, bw - 0.13), depth: hd, radius: 0.065 }))
-  parts.push(stoneTop({ x: 0, z: 0, width: len, depth, radius: 0.008 }, yTop, ct, openings, m.counter))
-  for (const opening of openings) parts.push(...sinkBowl(opening, yCab, 0.139, m.porcelain, m.stainless, m.blackMetal))
+  parts.push(stoneTop({ x: 0, z: 0, width: len, depth, radius: style === 'plaster' ? 0.063 : 0.008 }, yTop, ct, vessel ? [] : openings, m.counter))
+  for (const opening of openings) {
+    if (vessel) {
+      const bowl = Math.min(depth * 0.40, bw * 0.32)
+      parts.push(lathe([[0, 0], [bowl * 0.58, 0], [bowl * 0.69, 0.016], [bowl * 0.98, 0.09],
+        [bowl, 0.112], [bowl * 0.90, 0.112], [bowl * 0.84, 0.077], [bowl * 0.56, 0.03], [0, 0.026]],
+      opening.x, yTop, hzc, style === 'plaster' ? m.counter : m.porcelain, 36))
+      parts.push(cyl(new THREE.Vector3(opening.x, yTop + 0.025, hzc), new THREE.Vector3(opening.x, yTop + 0.029, hzc), 0.023, 0.023, fixture, 16))
+    } else parts.push(...sinkBowl(opening, yCab, 0.139, m.porcelain, m.stainless, m.blackMetal))
+  }
   parts.push(box(len, 0.25, 0.014, 0, yTop + 0.125, cabBack + 0.007, m.tile))
 
   // Stoneware pump on the back ledge, clear of the basin and mixer.
@@ -66,18 +107,18 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
   // wall-mounted faucets above the backsplash, one lever each
   for (let i = 0; i < n; i++) {
     const cx = centers[i]
-    parts.push(cyl(new THREE.Vector3(cx, 1.26, cabBack + 0.009), new THREE.Vector3(cx, 1.26, cabBack + 0.023), 0.032, 0.032, m.brass, 18))
+    parts.push(cyl(new THREE.Vector3(cx, 1.26, cabBack + 0.009), new THREE.Vector3(cx, 1.26, cabBack + 0.023), 0.032, 0.032, fixture, 18))
     parts.push(tube([
       new THREE.Vector3(cx, 1.26, cabBack - 0.012),
       new THREE.Vector3(cx, 1.27, cabBack + 0.2),
       new THREE.Vector3(cx, 1.25, hzc + 0.02),
       new THREE.Vector3(cx, 1.2, hzc + 0.03),
-    ], 0.012, m.brass, 18))
+    ], 0.012, fixture, 18))
     parts.push(cyl(new THREE.Vector3(cx, 1.195, hzc + 0.03), new THREE.Vector3(cx, 1.205, hzc + 0.03), 0.01, 0.012, m.stainless, 12))
     const hx = n === 1 ? cx + 0.17 : cx + (i === 0 ? -0.17 : 0.17)
-    parts.push(cyl(new THREE.Vector3(hx, 1.15, cabBack + 0.003), new THREE.Vector3(hx, 1.15, cabBack + 0.01), 0.018, 0.018, m.brass, 14))
-    parts.push(cyl(new THREE.Vector3(hx, 1.15, cabBack + 0.008), new THREE.Vector3(hx, 1.22, cabBack + 0.026), 0.007, 0.007, m.brass, 10))
-    parts.push(cyl(new THREE.Vector3(hx, 1.21, cabBack + 0.026), new THREE.Vector3(hx, 1.228, cabBack + 0.026), 0.011, 0.008, m.brass, 10))
+    parts.push(cyl(new THREE.Vector3(hx, 1.15, cabBack + 0.003), new THREE.Vector3(hx, 1.15, cabBack + 0.01), 0.018, 0.018, fixture, 14))
+    parts.push(cyl(new THREE.Vector3(hx, 1.15, cabBack + 0.008), new THREE.Vector3(hx, 1.22, cabBack + 0.026), 0.007, 0.007, fixture, 10))
+    parts.push(cyl(new THREE.Vector3(hx, 1.21, cabBack + 0.026), new THREE.Vector3(hx, 1.228, cabBack + 0.026), 0.011, 0.008, fixture, 10))
   }
 
   // A slim halo sits behind the polished glass, leaving room for the mixer beneath it.
@@ -85,19 +126,37 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
     const mw = Math.min(0.6, bw - 0.1), mh = 0.71
     const my = 1.3 + mh / 2
     for (const cx of centers) {
-      if (p.mirrorShape === 'round') {
+      if (p.mirrorShape === 'round' || p.mirrorShape === 'oval') {
         const disc = (radius: number, z: number, mat: THREE.Material) => {
           const shape = new THREE.CircleGeometry(radius, 40)
+          if (p.mirrorShape === 'oval') shape.scale(0.91, 1.42, 1)
           shape.translate(cx, my, cabBack + z)
           parts.push({ geo: metreUV(shape), mat })
         }
         disc(mw * 0.53, 0.021, m.glow)
-        disc(mw * 0.51, 0.038, m.brass)
+        disc(mw * 0.51, 0.038, fixture)
         disc(mw * 0.48, 0.041, m.mirror)
         continue
       }
+      if (p.mirrorShape === 'arch' || p.mirrorShape === 'capsule') {
+        const r = mw / 2, oval = p.mirrorShape === 'capsule'
+        for (const [inset, z, mat] of [[0, 0.034, fixture], [0.012, 0.041, m.mirror]] as const) {
+          const shape = new THREE.Shape()
+          const radius = r - inset
+          const top = mh / 2 - r
+          const bottom = -mh / 2 + (oval ? r : inset)
+          shape.moveTo(-radius, bottom).lineTo(-radius, top)
+          shape.absarc(0, top, radius, Math.PI, 0, true).lineTo(radius, bottom)
+          if (oval) shape.absarc(0, bottom, radius, 0, -Math.PI, true)
+          shape.closePath()
+          const glass = new THREE.ShapeGeometry(shape, 22)
+          glass.translate(cx, my, cabBack + z)
+          parts.push({ geo: metreUV(glass), mat })
+        }
+        continue
+      }
       parts.push(rbox(mw + 0.022, mh + 0.022, 0.018, 0.007, cx, my, cabBack + 0.018, m.glow))
-      parts.push(rbox(mw + 0.005, mh + 0.005, 0.02, 0.008, cx, my, cabBack + 0.032, m.brass))
+      parts.push(rbox(mw + 0.005, mh + 0.005, 0.02, 0.008, cx, my, cabBack + 0.032, fixture))
       parts.push(rbox(mw, mh, 0.012, 0.005, cx, my, cabBack + 0.039, m.mirror))
     }
     const sconceX = n === 1 ? mw / 2 + 0.1 : len / 2 + 0.1
@@ -106,7 +165,7 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
       const x = side * sconceX
       if (typeof p.sconce === 'string' && p.sconce !== 'tube') {
         const shade = p.sconce === 'woven' ? (m.rattan ?? m.wood) : p.sconce === 'paper' ? (m.paper ?? m.lampShade) : m.lampShade
-        const mount = p.sconce === 'paper' ? m.blackMetal : m.brass
+        const mount = p.sconce === 'paper' ? m.blackMetal : fixture
         const y = 1.63
         parts.push(box(0.052, 0.082, 0.025, x, y, z - 0.024, mount))
         parts.push(cyl(new THREE.Vector3(x, y - 0.035, z), new THREE.Vector3(x, y - 0.035, z + 0.046), 0.009, 0.009, mount, 10))
@@ -117,10 +176,10 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
           p.sconce === 'alabaster' ? tinted(m.lampShade, '#f0ddbe') : shade, 22))
         continue
       }
-      parts.push(box(0.023, 0.24, 0.023, x, 1.62, cabBack + 0.014, m.brass))
+      parts.push(box(0.023, 0.24, 0.023, x, 1.62, cabBack + 0.014, fixture))
       parts.push(cyl(new THREE.Vector3(x, 1.5, z), new THREE.Vector3(x, 1.74, z), 0.014, 0.014, m.glow, 12))
       for (const y of [1.5, 1.74]) {
-        parts.push(cyl(new THREE.Vector3(x, y - 0.008, z), new THREE.Vector3(x, y + 0.008, z), 0.021, 0.021, m.brass, 14))
+        parts.push(cyl(new THREE.Vector3(x, y - 0.008, z), new THREE.Vector3(x, y + 0.008, z), 0.021, 0.021, fixture, 14))
       }
     }
   }
@@ -208,6 +267,7 @@ export function makeShower(p: Params, m: FurnMats): THREE.Group {
   const w = num(p, 'w', 1.2)
   const d = num(p, 'd', 0.9)
   const parts: Part[] = []
+  const fixture = p.fixture === 'black' ? m.blackMetal : p.fixture === 'nickel' ? m.chrome : m.brass
   const back = -d / 2
   const left = -w / 2
 
@@ -233,20 +293,20 @@ export function makeShower(p: Params, m: FurnMats): THREE.Group {
   const edge = tinted(m.stainless, '#9eb1ad')
   parts.push(box(0.001, 2.003, 0.009, gx1, 1.046, gz, edge))
   parts.push(box(gw, 0.001, 0.009, (gx0 + gx1) / 2, 2.051, gz, edge))
-  for (const x of [gx0 + 0.065, gx1 - 0.07]) parts.push(rbox(0.046, 0.033, 0.02, 0.003, x, 0.047, gz, m.brass))
-  parts.push(rbox(0.03, 0.044, 0.02, 0.003, left + 0.017, 1.7, gz, m.brass))
-  parts.push(box(gx1 - left - 0.058, 0.012, 0.012, (left + gx1 - 0.058) / 2, 2.055, gz, m.brass))
+  for (const x of [gx0 + 0.065, gx1 - 0.07]) parts.push(rbox(0.046, 0.033, 0.02, 0.003, x, 0.047, gz, fixture))
+  parts.push(rbox(0.03, 0.044, 0.02, 0.003, left + 0.017, 1.7, gz, fixture))
+  parts.push(box(gx1 - left - 0.058, 0.012, 0.012, (left + gx1 - 0.058) / 2, 2.055, gz, fixture))
 
   // wall-mounted rain head on the -Z wall at 2.1
   const flange = back + num(p, 'wallFlange', 0)
   const flangeRadius = p.wallFlange ? 0.038 : 0.03
   const riser = num(p, 'riser', 0)
   const mountY = 2.1 + riser
-  parts.push(cyl(new THREE.Vector3(0, mountY, flange + 0.004), new THREE.Vector3(0, mountY, flange + 0.012), flangeRadius, flangeRadius, m.brass, 16))
-  parts.push(cyl(new THREE.Vector3(0, mountY, back), new THREE.Vector3(0, mountY, back + 0.29), 0.014, 0.012, m.brass, 12))
-  parts.push(cyl(new THREE.Vector3(0, mountY, back + 0.27), new THREE.Vector3(0, mountY - 0.015, back + 0.33), 0.014, 0.014, m.brass, 10))
-  if (riser) parts.push(cyl(new THREE.Vector3(0, mountY - 0.015, back + 0.33), new THREE.Vector3(0, 2.085, back + 0.33), 0.014, 0.014, m.brass, 10))
-  parts.push(cyl(new THREE.Vector3(0, 2.09, back + 0.34), new THREE.Vector3(0, 2.065, back + 0.34), 0.125, 0.125, m.brass, 28))
+  parts.push(cyl(new THREE.Vector3(0, mountY, flange + 0.004), new THREE.Vector3(0, mountY, flange + 0.012), flangeRadius, flangeRadius, fixture, 16))
+  parts.push(cyl(new THREE.Vector3(0, mountY, back), new THREE.Vector3(0, mountY, back + 0.29), 0.014, 0.012, fixture, 12))
+  parts.push(cyl(new THREE.Vector3(0, mountY, back + 0.27), new THREE.Vector3(0, mountY - 0.015, back + 0.33), 0.014, 0.014, fixture, 10))
+  if (riser) parts.push(cyl(new THREE.Vector3(0, mountY - 0.015, back + 0.33), new THREE.Vector3(0, 2.085, back + 0.33), 0.014, 0.014, fixture, 10))
+  parts.push(cyl(new THREE.Vector3(0, 2.09, back + 0.34), new THREE.Vector3(0, 2.065, back + 0.34), 0.125, 0.125, fixture, 28))
 
   // Dark nozzle face inset into the brushed rain head.
   parts.push(cyl(new THREE.Vector3(0, 2.063, back + 0.34), new THREE.Vector3(0, 2.068, back + 0.34), 0.113, 0.113, m.blackMetal, 28))
@@ -259,7 +319,7 @@ export function makeShower(p: Params, m: FurnMats): THREE.Group {
 
   // Valve trim plate and a short lever.
   const vx = left + 0.32
-  parts.push(rbox(0.121, 0.198, 0.012, 0.004, vx, 1.1, back + 0.006, m.brass))
+  parts.push(rbox(0.121, 0.198, 0.012, 0.004, vx, 1.1, back + 0.006, fixture))
   parts.push(cyl(new THREE.Vector3(vx, 1.1, back + 0.008), new THREE.Vector3(vx, 1.1, back + 0.045), 0.02, 0.02, m.chrome, 12))
   parts.push(rbox(0.012, 0.057, 0.015, 0.003, vx, 1.078, back + 0.05, m.stainless))
 

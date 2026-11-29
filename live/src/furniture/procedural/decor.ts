@@ -425,8 +425,8 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
     const sx = Math.cos(a) * mouthR * 0.5
     const sz = Math.sin(a) * mouthR * 0.5
     const start = new THREE.Vector3(sx, mouthY - 0.06 * h, sz)
-    const len = h * (0.55 + rand() * 0.45)
-    const lean = 0.18 + rand() * 0.3
+    const len = h * (p.tall ? 1.7 : 1) * (0.55 + rand() * 0.45)
+    const lean = (p.tall ? 0.50 : 1) * (0.18 + rand() * 0.3)
 
     const p1 = new THREE.Vector3(sx + Math.cos(a) * len * lean * 0.35, start.y + len * 0.42, sz + Math.sin(a) * len * lean * 0.35)
     const p2 = new THREE.Vector3(
@@ -441,7 +441,13 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
     )
 
     const pts = [start, p1, p2, p3]
-    parts.push(tube(pts, 0.0022, m.woodDark, 14))
+    parts.push(tube(pts, p.tall ? 0.0046 : 0.0022, m.woodDark, 14))
+    if (p.dried) {
+      const twig = p.tall ? 0.07 : 0.034
+      parts.push(tube([p2.clone().lerp(p3, 0.12), p2.clone().add(new THREE.Vector3(Math.sin(a) * twig, twig, Math.cos(a) * twig)),
+        p2.clone().add(new THREE.Vector3(Math.sin(a) * 1.4 * twig, twig * 1.5, Math.cos(a) * twig))], 0.0017, m.woodDark, 7))
+      continue
+    }
     const curve = new THREE.CatmullRomCurve3(pts.map((v) => v.clone()))
 
     const nl = 2 + Math.floor(rand() * 3)
@@ -465,9 +471,11 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
 // 6) Tall indoor plant in a ceramic pot: trunk, a few stems, 80–120 leaves.
 // ---------------------------------------------------------------------------------------------
 export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
+  if (p.dried) return makeVase(p, m)
   const h = Math.max(0.6, num(p, 'h', 1.6))
   const seed = num(p, 'seed', 1)
   const olive = p.species === 'olive'
+  const fiddle = p.species === 'fiddle'
   const leafCount = Math.round(Math.min(140, Math.max(30, num(p, 'leaves', 100))))
   const rand = prng(seed)
   const parts: Part[] = []
@@ -499,7 +507,7 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
   const stems: THREE.CatmullRomCurve3[] = []
   for (let i = 0; i < stemCount; i++) {
     const a = (i / stemCount) * Math.PI * 2 + rand() * 0.9
-    const reach = h * (0.11 + rand() * (olive ? 0.15 : 0.09))
+    const reach = h * num(p, 'crownWidth', 1) * (0.11 + rand() * (olive ? 0.15 : 0.09))
     const stemTopY = h * (0.72 + rand() * 0.14)
 
     const s0 = top.clone().add(new THREE.Vector3(0, -0.03, 0))
@@ -516,7 +524,7 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
     stems.push(new THREE.CatmullRomCurve3(pts.map((v) => v.clone())))
   }
 
-  const foliage = olive ? tinted(m.leaf, '#9ba681') : m.leaf
+  const foliage = olive ? tinted(m.leaf, str(p, 'leafTone', '#9ba681')) : fiddle ? tinted(m.leaf, '#536d42') : m.leaf
   // leaves, biggest near the trunk, shrinking toward the tips
   for (let i = 0; i < leafCount; i++) {
     const stem = stems[Math.floor(rand() * stems.length)]!
@@ -531,9 +539,9 @@ export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
       outward.z * (0.75 + rand() * 0.45),
     ).normalize()
 
-    const sizeK = 1.15 - 0.65 * t
+    const sizeK = (fiddle ? h * 1.25 : 1) * (1.15 - 0.65 * t)
     const len = (olive ? 0.075 + rand() * 0.06 : 0.14 + rand() * 0.06) * sizeK
-    const wid = len * ((olive ? 0.15 : 0.55) + rand() * 0.15)
+    const wid = len * ((olive ? (p.crownWidth ? 0.27 : 0.15) : fiddle ? 0.67 : 0.55) + rand() * 0.15)
 
     parts.push(
       leafPart(

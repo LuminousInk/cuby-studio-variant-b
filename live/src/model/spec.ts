@@ -227,10 +227,14 @@ export interface ViewSpec {
   pos: V3
   target: V3
   fov?: number
+  /** Normalized vertical shift of the frame center. Positive values frame more floor. */
+  lensShift?: number
+  /** Walk camera height above the floor at an authored station, in metres. */
+  eyeHeight?: number
   /** Keep the whole exterior in frame on a portrait screen. */
   fitHouseInPortrait?: boolean
   /** Optional composition for a walk view on a portrait screen. */
-  portrait?: { pos: V3; target: V3; fov: number }
+  portrait?: { pos: V3; target: V3; fov?: number; horizontalFov?: number; lensShift?: number }
 }
 
 export interface Mound {

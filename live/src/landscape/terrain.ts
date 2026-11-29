@@ -155,16 +155,19 @@ export interface TerrainResult {
   ocean: OceanMaterial | null
   daylight: THREE.Uniform<number>
   paths: PathSpec[]
+  setWindowDetail?: (active: boolean) => void
   /** Lawn cover from zero on wild ground to one on maintained turf. */
   lawnAt: (x: number, z: number) => number
   dispose: () => void
 }
 
-export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false, contacts: GroundContact[] = [], views: readonly ViewSpec[] = []): TerrainResult {
-  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views))
+export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], detailThroughWindows = false): TerrainResult {
+  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, detailThroughWindows))
 }
 
-export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false, contacts: GroundContact[] = [], views: readonly ViewSpec[] = []): Generator<void, TerrainResult> {
+export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], detailThroughWindows = false): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
@@ -173,7 +176,8 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const g = yield* adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
   const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
   const daylight = new THREE.Uniform(1)
-  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight) : lawnMaterial(site.ground)
+  const windowDetail = compact && detailThroughWindows ? new THREE.Uniform(0) : undefined
+  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail) : lawnMaterial(site.ground)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
     yield* setTerrainCurvature(g, ground)
@@ -197,7 +201,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     group.add(surface)
   } else group.add(mesh, farMesh)
   yield
-  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl) : null
+  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail) : null
   if (neighbours) group.add(neighbours.group)
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
   let ocean: OceanMaterial | null = null
@@ -292,7 +296,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
       if (child.userData.pathMaterial) child.userData.pathMaterial.dispose()
     }
   }
-  return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose }
+  return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose, setWindowDetail: neighbours?.setWindowDetail }
 }
 
 /** The mesh, planting clearances and ground mask share this rounded centreline. */

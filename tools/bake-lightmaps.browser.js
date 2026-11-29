@@ -68,8 +68,8 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
   const rows = [...charts.values()]
   const manifest = {
     version: LIGHTMAP_VERSION, shell: lightmapShellKey(spec), levels,
-    // LA's small window openings need a different indoor daylight anchor.
-    ...(style && { style, environmentBlend: 0.88, irradianceScale: 7.0 }),
+    // The live sun adds the direct term. Calibrate the baked return independently.
+    ...(style && { style, environmentBlend: 0.88, irradianceScale: style === 'california-modern' ? 2.35 : 3.15 }),
     geometryBytes: rows.reduce((sum, row) => sum + row.remap.length * 8 + row.index.length * 4, 0),
   }
 

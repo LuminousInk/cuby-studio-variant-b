@@ -7,6 +7,7 @@ import {
   bool,
   box,
   cushion,
+  cyl,
   mergeByMaterial,
   metreUV,
   num,
@@ -14,6 +15,7 @@ import {
   str,
   tinted,
 } from '../kit'
+import { boucleFabric } from './living'
 
 interface SizeSpec {
   w: number
@@ -181,8 +183,9 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const lowProfile = bool(p, 'lowProfile', false)
   const isTwin = sizeKey === 'twin'
   const compactTwin = isTwin && bool(p, 'compactBedding', false)
-  const timber = style === 'wood' || style === 'slatted'
-  const matFrame = timber ? m.wood : m.fabric
+  const timber = style === 'wood' || style === 'slatted' || style === 'cane' || style === 'platform'
+  const upholstery = p.upholstery === 'boucle' ? boucleFabric(m.fabric) : m.fabric
+  const matFrame = timber ? m.wood : upholstery
 
   const mattressW = spec.w
   const mattressL = spec.l
@@ -193,11 +196,15 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const parts: Part[] = []
 
   // ---- legs (short, inset, plus a centre support) -----------------------------------------
-  const legH = 0.055
+  const raised = p.base === 'tapered'
+  const legH = raised ? 0.145 : 0.055
   const legR = 0.026
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      parts.push(rbox(legR * 2, legH, legR * 2, 0.006, sx * (frameW / 2 - 0.09), legH / 2, sz * (frameL / 2 - 0.09), matFrame))
+      const x = sx * (frameW / 2 - 0.09), z = sz * (frameL / 2 - 0.09)
+      parts.push(raised
+        ? cyl(new THREE.Vector3(x, legH + 0.018, z), new THREE.Vector3(x + sx * 0.025, 0, z + sz * 0.018), legR, 0.014, matFrame, 12)
+        : rbox(legR * 2, legH, legR * 2, 0.006, x, legH / 2, z, matFrame))
     }
   }
   parts.push(rbox(legR * 2, legH, legR * 2, 0.006, 0, legH / 2, 0, m.wood))
@@ -205,8 +212,10 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   // ---- platform: recessed lower body under a flush upper slab (5 cm shadow reveal) -------
   const reveal = 0.05
   const lowerH = platformH - legH - reveal
-  parts.push(rbox(frameW - 0.024, lowerH, frameL - 0.024, 0.012, 0, legH + lowerH / 2, 0, matFrame))
-  parts.push(rbox(frameW, reveal, frameL, 0.01, 0, platformH - reveal / 2, 0, matFrame))
+  const softBase = style === 'slipcover' || p.crown === 'arch'
+  const plinthInset = style === 'platform' ? 0.13 : 0.024
+  parts.push(rbox(frameW - plinthInset, lowerH, frameL - plinthInset, softBase ? 0.045 : 0.012, 0, legH + lowerH / 2, 0, matFrame))
+  parts.push(rbox(frameW, reveal, frameL, softBase ? 0.023 : 0.01, 0, platformH - reveal / 2, 0, matFrame))
   // clean surface for the mattress, 1 mm proud of the slab to avoid z-fighting
   parts.push(box(frameW - 0.004, 0.004, frameL - 0.004, 0, platformH + 0.002, 0, matFrame))
 
@@ -216,7 +225,14 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const headBottom = Math.max(0, legH - 0.02)
   const headHeight = Math.max(headH, platformH + 0.35) - headBottom
 
-  if (style === 'slatted') {
+  if (style === 'cane') {
+    const rail = 0.045, y = headBottom + headHeight / 2
+    parts.push(rbox(frameW - rail * 1.6, headHeight - rail * 1.6, 0.028, 0.013, 0, y, headZ, m.cane ?? m.rattan ?? m.wood))
+    for (const sign of [-1, 1]) {
+      parts.push(rbox(rail, headHeight, 0.062, 0.016, sign * (frameW - rail) / 2, y, headZ, m.wood))
+      parts.push(rbox(frameW - 2 * rail + 0.005, rail, 0.062, 0.013, 0, y + sign * (headHeight - rail) / 2, headZ, m.wood))
+    }
+  } else if (style === 'slatted') {
     const slats = Math.floor(frameW / 0.077)
     const pitch = frameW / slats
     for (let i = 0; i < slats; i++) {
@@ -225,10 +241,18 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
     for (const railY of [headBottom + 0.18, headBottom + headHeight - 0.064]) {
       parts.push(rbox(frameW, 0.042, 0.045, 0.006, 0, railY, headZ - 0.021, m.wood))
     }
+  } else if (style === 'platform') {
+    parts.push(rbox(frameW, headHeight * 0.39, 0.065, 0.017, 0, headBottom + headHeight * 0.805, headZ, m.wood))
+    for (const sign of [-1, 1]) {
+      parts.push(rbox(0.046, headHeight * 0.72, 0.055, 0.008, sign * (frameW / 2 - 0.13), headBottom + headHeight * 0.36, headZ, m.wood))
+    }
   } else if (style === 'wood') {
     parts.push(rbox(frameW, headHeight, headT, 0.012, 0, headBottom + headHeight / 2, headZ, m.wood))
     // shadow gap where the slab meets the frame
     parts.push(box(frameW - 0.02, 0.006, 0.004, 0, headBottom + 0.004, headZ + headT / 2 + 0.001, m.woodDark))
+  } else if (style === 'slipcover') {
+    parts.push(rbox(frameW, headHeight, headT, 0.042, 0, headBottom + headHeight / 2, headZ, m.linen))
+    parts.push(rbox(frameW - 0.03, headHeight - 0.05, 0.026, 0.011, 0, headBottom + headHeight / 2, headZ + 0.036, m.linen))
   } else if (p.crown === 'arch') {
     const side = frameW / 2
     const round = Math.min(0.18, headHeight * 0.38)
@@ -239,7 +263,7 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
     const geo = new THREE.ExtrudeGeometry(shape, { depth: headT - 0.016, bevelSegments: 2,
       bevelThickness: 0.008, bevelSize: 0.008, curveSegments: 12 })
     geo.translate(0, headBottom - 0.008, headZ - headT / 2 + 0.008)
-    parts.push({ geo: metreUV(geo), mat: m.fabric })
+    parts.push({ geo: metreUV(geo), mat: upholstery })
   } else {
     const backT = 0.045
     const cushionT = headT - backT
@@ -313,10 +337,11 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   if (withThrow) {
     const throwDepth = num(p, 'throwDepth', 0.55)
     const throwColor = str(p, 'throwColor', '')
-    const throwZ = duvetEndZ - throwDepth / 2 - 0.01
-    const throwTop = duvetTop + 0.034
+    const throwZ = duvetEndZ - throwDepth / 2 - num(p, 'throwInset', 0.01)
+    const throwTop = duvetTop + num(p, 'throwLift', 0.034)
+    const throwDrop = num(p, 'throwDrop', 0.26)
     const throwMesh = new THREE.Mesh(
-      drapedShell(duvetW + 0.05, throwZ - throwDepth / 2, throwZ + throwDepth / 2, throwTop, 0.26, 0.026, 22, 20, 0.022, 0.026),
+      drapedShell(duvetW + 0.05, throwZ - throwDepth / 2, throwZ + throwDepth / 2, throwTop, throwDrop, 0.026, 22, 20, 0.022, 0.026),
       throwColor ? tinted(m.fabricAccent, throwColor) : m.fabricAccent,
     )
     throwMesh.name = 'throw'

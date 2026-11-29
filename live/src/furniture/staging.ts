@@ -29,7 +29,8 @@ const overlaps = (a: Footprint, b: Footprint) =>
   Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 0.012 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 + 0.012
 
 /** Place full prop footprints on the rendered support, clear of openings, fixtures and existing props. */
-async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMats, load: LoadProp, coffeeStyle: number): Promise<void> {
+async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMats, load: LoadProp, coffeeStyle: number,
+  tonalAccessories: boolean): Promise<void> {
   const { item, object, bounds, floor, level } = entry
   const p = item.p ?? {}
   if (p.undressed) return
@@ -135,7 +136,9 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
       break
     case 'island': {
       const x = size.x * 0.27
-      await lemons([[x, 0.04], [-x, 0.05], [0, 0.15]], 0.32)
+      const positions: Point[] = [[x, 0.04], [-x, 0.05], [0, 0.15]]
+      if (tonalAccessories) await put('bowl', [0.27, 0.055, 0.27], positions)
+      else await lemons(positions, 0.32)
       await put('board', [0.34, 0.021, 0.23], [[-x, -0.13], [-x, 0.12], [0, 0.14]], 0.12)
       await put('kettle', [0.23, 0.24, 0.18], [[-x + 0.36, -0.11], [-x, 0.24], [0, -0.18]], -0.18)
       break
@@ -146,12 +149,13 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
       const stations: Point[] = [0.35, -0.35, 0.19, -0.19, 0.05, -0.05, -0.4, -0.28].flatMap((x) => [0.09, -0.13, 0.215].map((z): Point => [x * size.x, z]))
       await put('board', [0.26, 0.019, 0.16], stations, -0.08)
       await put('kettle', [0.21, 0.22, 0.14], stations)
-      await lemons(stations, 0.23)
+      if (!tonalAccessories) await lemons(stations, 0.23)
       break
     }
     case 'vanity': {
       const x = num(p, 'len', 1.2) / 2
-      await put('plant', [0.104, 0.19, 0.104], [[x - 0.066, -0.035], [-x + 0.066, -0.035], [0, -0.145], [x - 0.066, -0.13]])
+      await put(tonalAccessories ? 'vase' : 'plant', [0.104, 0.19, 0.104],
+        [[x - 0.066, -0.035], [-x + 0.066, -0.035], [0, -0.145], [x - 0.066, -0.13]])
       const width = Math.min(0.37, x * 1.18)
       const basket = await stagingProp('basket', [width, 0.13, 0.27], m, load)
       const towels = await stagingProp('towels', [width * 0.73, 0.17, 0.17], m, load)
@@ -235,7 +239,8 @@ const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', '
 
 /** Support-local dressing follows authored furniture through wall snapping, layout and editor changes. */
 export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: FurnMats, load: LoadProp,
-  lamp: () => THREE.Object3D | null | Promise<THREE.Object3D | null>, coffeeStyle: (item: FurnitureItem) => number = () => 0): Promise<void> {
+  lamp: () => THREE.Object3D | null | Promise<THREE.Object3D | null>,
+  coffeeStyle: (item: FurnitureItem) => number = () => 0, tonalAccessories = false): Promise<void> {
   const indoors = entries.filter((e) => e.room && (e.room !== 'laundry' || e.item.type !== 'kitchenRun'))
   const bedside: { stand: StageEntry; lamp: StageEntry }[] = []
   for (const e of indoors) {
@@ -283,7 +288,7 @@ export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: Fu
     if (e.item.type === 'sofa') return dressSofa(e, m)
     if (SURFACES.has(e.item.type)) {
       const mats = e.item.type === 'island' || e.item.type === 'kitchenRun' ? kitchen : m
-      return dressSurface(e, dressed, mats, load, e.item.type === 'coffeeTable' ? coffeeStyle(e.item) : 0)
+      return dressSurface(e, dressed, mats, load, e.item.type === 'coffeeTable' ? coffeeStyle(e.item) : 0, tonalAccessories)
     }
   }))
   for (const { stand, lamp: light } of bedside) stand.object.add(light.object)

@@ -1,4 +1,5 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
+import type { PerspectiveCamera } from 'three'
 import type { BuiltHome } from '../builder/buildHome'
 import { pointInPoly } from '../builder/geo'
 import type { ViewSpec } from '../model/spec'
@@ -11,8 +12,19 @@ export function walkViewFov(fov: number, aspect: number): number {
 }
 
 export function fitWalkView(view: ViewSpec, aspect: number): ViewSpec {
-  if (aspect < 1 && view.portrait) return { ...view, ...view.portrait }
+  if (aspect > 0 && aspect < 1 && view.portrait) {
+    const { horizontalFov, ...pose } = view.portrait
+    const fov = horizontalFov === undefined ? pose.fov ?? view.fov
+      : Math.min(100, MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(horizontalFov / 2)) / aspect)))
+    return { ...view, ...pose, fov }
+  }
+  if (view.eyeHeight !== undefined || view.lensShift !== undefined) return view
   return { ...view, fov: walkViewFov(view.fov ?? 50, aspect) }
+}
+
+export function setWalkLensShift(camera: PerspectiveCamera, shift = 0): void {
+  if (shift) camera.setViewOffset(camera.aspect, 1, 0, shift, camera.aspect, 1)
+  else if (camera.view?.enabled) camera.clearViewOffset()
 }
 
 /** Find clear floor near an authored walk camera that starts too close to furniture. */

@@ -16,7 +16,7 @@ interface Style {
   walls: { rooms: Record<string, string>; accents?: Record<string, string> }
   furniture: {
     sofa: Params; lounge: Params; table: Params; dining: Params; chair: Params; stool: Params
-    bed: Params; guest: Params; vanity: Params; upper: string
+    bed: Params; guest: Params; nightstand: Params; vanity: Params; upper: string
     pendant: Params; lamp: Params; floorLamp: Params; rug: Params
     art: [number | string, number | string, number | string, number | string, number | string]; frame: string; vase: Params
     loungeType?: string; ceiling: Params; duvet: string; throwColor?: string
@@ -27,20 +27,21 @@ export const LA_REBUILD_STYLES: Style[] = [
   {
     id: LA_DEFAULT_STYLE,
     palette: {
-      label: 'California Modern', wall: '#f7eee0', ceiling: '#f7f3e9', floor: 'light_oak_floor', floorAlbedo: { color: '#d8bb90', tile: 2.0, grain: 0.85, roughness: 0.72 },
+      label: 'California Modern', wall: '#fff5e7', ceiling: '#fff9ed', floor: 'light_oak_floor', floorAlbedo: { color: '#e4cba6', tile: 2.0, grain: 0.85, roughness: 0.72 },
       cabinet: 'white_oak_veneer', cabinetTint: '#f8efe0', counter: 'travertine', counterTint: '#f9f1e3',
       tile: 'travertine', tileTint: '#ebd6bc', fabric: '#dfcfb9', fabricAccent: '#7d865c', metal: '#a8834f', rug: '#cfc3ab', linen: '#e6dccb',
     },
     description: 'Honeyed oak, honed limestone tones and linen and bouclé with olive and terracotta accents.',
     materials: ['Warm chalk plaster', 'Natural white oak', 'Oak veneer', 'Honed limestone tones'],
     details: 'Travertine, cane-backed oak chairs, sculptural plaster pendants and a potted olive tree.',
-    walls: { rooms: { bath: 'venetian' }, accents: { 'w-back-living': 'limewash-chalk' } },
+    walls: { rooms: { bath: 'ivory-zellige' } },
     furniture: {
-      sofa: { style: 'track', len: 2.38, seats: 2, arm: 'slope', model: 'sofa_linen', stageThrow: true, throwTone: '#a7654f' }, lounge: { len: 0.72, depth: 0.76, style: 'cloud', procedural: true, upholstery: 'boucle' },
+      sofa: { style: 'track', len: 2.38, seats: 2, arm: 'slope', model: 'sofa_linen', stageThrow: true, throwTone: '#a7654f' }, lounge: { len: 0.72, depth: 0.76, style: 'oak-lounge', procedural: true, upholstery: 'boucle' },
       table: { shape: 'organic', material: 'stone', procedural: true, len: 1.08, wid: 0.58, staging: 2 }, dining: { len: 1.34, wid: 0.75, legs: 'trestle', model: 'dining_table_trestle' },
-      chair: { style: 'cane', fabric: 'accent', procedural: true }, stool: { dia: 0.36 }, bed: { style: 'wood', headH: 1.02, model: 'bed_oak_linen' }, guest: { style: 'upholstered', channels: 3, headH: 0.91 },
-      vanity: {}, upper: 'shelves', pendant: { style: 'bell', finish: 'plaster', dia: 0.40 }, lamp: { h: 0.50, model: 'table_lamp_ceramic' }, floorLamp: { h: 1.48, model: 'floor_lamp_tripod' },
-      rug: { pattern: 'border', border: 0.10 }, art: ['gen:california-arcs', 'gen:california-bands', 64818, 'gen:california-sun', 'gen:california-blocks'], frame: 'oak', vase: { h: 0.24, branches: 3, tone: '#b66f53', procedural: true },
+      chair: { style: 'cane', fabric: 'accent', procedural: true }, stool: { style: 'cane', dia: 0.38, procedural: true },
+      bed: { style: 'cane', headH: 0.87, procedural: true }, guest: { style: 'cane', headH: 0.95, procedural: true }, nightstand: { style: 'cane' },
+      vanity: { style: 'oak', mirrorShape: 'arch', fixture: 'brass' }, upper: 'shelves', pendant: { style: 'bell', finish: 'plaster', dia: 0.40 }, lamp: { h: 0.48, style: 'terracotta', procedural: true }, floorLamp: { h: 1.48, model: 'floor_lamp_tripod' },
+      rug: { pattern: 'jute', field: '#cbba9b' }, art: ['gen:california-arcs', 'gen:california-bands', 64818, 'gen:california-sun', 'gen:california-blocks'], frame: 'oak', vase: { h: 0.24, branches: 3, tone: '#b66f53', procedural: true },
       ceiling: { style: 'drum', dia: 0.40 }, duvet: '#e8e0cf', throwColor: '#9c5741',
     },
   },
@@ -54,13 +55,13 @@ export const LA_REBUILD_STYLES: Style[] = [
     description: 'Low ash frames, ribbed paper lighting and quiet clay and charcoal finishes.',
     materials: ['Clay plaster', 'Muted oak boards', 'Smoked ash veneer', 'Charcoal mineral worktop'],
     details: 'Low ash seating, woven cord, ribbed paper lanterns and Hiroshige woodblock prints.',
-    walls: { rooms: { bath: 'microcement' }, accents: { 'w-master-back': 'oak-slats' } },
+    walls: { rooms: { bath: 'warm-terrazzo' }, accents: { 'w-master-back': 'oak-slats' } },
     furniture: {
       sofa: { style: 'platform', len: 2.24, depth: 0.87, seats: 2 }, lounge: { model: 'modern_arm_chair_01', len: 0.72, depth: 0.77, fabricFinish: 'linen' },
       table: { shape: 'rect', len: 1.03, wid: 0.55, h: 0.30, staging: 1 }, dining: { len: 1.31, wid: 0.72, legs: 'trestle', procedural: true },
-      chair: { style: 'rail', seat: 'cord', procedural: true }, stool: { dia: 0.36, frame: 'wood', procedural: true },
-      bed: { style: 'slatted', procedural: true, headH: 0.84, platform: 0.22 }, guest: { style: 'slatted', headH: 0.79, platform: 0.22 },
-      vanity: { mirrorShape: 'round', sconce: 'paper' }, upper: 'cabinets', pendant: { style: 'paper', dia: 0.42 },
+      chair: { style: 'rail', seat: 'cord', procedural: true }, stool: { style: 'saddle', dia: 0.37, frame: 'wood', procedural: true },
+      bed: { style: 'platform', procedural: true, headH: 0.69, platform: 0.17 }, guest: { style: 'platform', headH: 0.74, platform: 0.17, procedural: true }, nightstand: { style: 'slab' },
+      vanity: { style: 'vessel', mirrorShape: 'capsule', sconce: 'paper', fixture: 'black' }, upper: 'cabinets', pendant: { style: 'paper', dia: 0.42 },
       lamp: { style: 'paper', procedural: true }, floorLamp: { procedural: true, shade: 'paper', base: 'wood', stem: 'wood', h: 1.44 },
       rug: { pattern: 'jute' }, art: [56905, 81574, 4374, 10926, 56905], frame: 'oak', vase: { h: 0.22, branches: 2, procedural: true },
       ceiling: { style: 'paper', dia: 0.47 }, duvet: '#787367', throwColor: '#a3906b',
@@ -76,15 +77,15 @@ export const LA_REBUILD_STYLES: Style[] = [
     description: 'Walnut cabinetry, a saddle-leather sofa, amber textiles and geometric art.',
     materials: ['Cream plaster', 'Smoked oak boards', 'Walnut veneer', 'Warm travertine'],
     details: 'Saddle leather, molded chairs, a geometric wool rug and opal globes.',
-    walls: { rooms: { bath: 'zellige' }, accents: { 'w-east-master': 'fluted-walnut' } },
+    walls: { rooms: { bath: 'sage-stack-bond' }, accents: { 'w-east-master': 'fluted-walnut' } },
     furniture: {
       sofa: { style: 'midcentury', len: 2.33, depth: 0.86, material: 'leather', seats: 3 },
       loungeType: 'model:lounge_chair', lounge: { len: 0.80, depth: 0.82 },
       table: { shape: 'oval', material: 'walnut', legged: true, len: 1.16, wid: 0.60, staging: 0 },
       dining: { shape: 'round', len: 1.03, wid: 1.03, legs: 'pedestal', top: 'stone', wood: 'dark', procedural: true },
-      chair: { style: 'molded', wood: 'dark', procedural: true }, stool: { dia: 0.35, seat: 'leather' },
-      bed: { style: 'wood', procedural: true, headH: 0.98, woodFinish: 'walnut' }, guest: { style: 'wood', headH: 0.85, woodFinish: 'walnut' },
-      vanity: { mirrorShape: 'round', sconce: 'globe' }, upper: 'cabinets', pendant: { style: 'globe', dia: 0.30 },
+      chair: { style: 'molded', wood: 'dark', procedural: true }, stool: { style: 'swivel', dia: 0.35, seat: 'leather', procedural: true },
+      bed: { style: 'slatted', base: 'tapered', procedural: true, headH: 0.87, woodFinish: 'walnut' }, guest: { style: 'slatted', base: 'tapered', procedural: true, headH: 0.89, woodFinish: 'walnut' }, nightstand: { style: 'credenza', wood: 'dark' },
+      vanity: { style: 'credenza', mirrorShape: 'oval', sconce: 'globe', fixture: 'brass' }, upper: 'cabinets', pendant: { style: 'globe', dia: 0.30 },
       lamp: { style: 'mushroom', procedural: true }, floorLamp: { arc: true },
       rug: { pattern: 'diamond' }, art: ['gen:arcs', 65920, 'gen:blocks', 'gen:bands', 'gen:blocks'], frame: 'black', vase: { h: 0.25, branches: 3, tone: '#835c3b', procedural: true },
       ceiling: { style: 'globe', dia: 0.32 }, duvet: '#d6bd8a', throwColor: '#a26842',
@@ -100,13 +101,13 @@ export const LA_REBUILD_STYLES: Style[] = [
     description: 'Bleached oak, sea-glass cabinetry, woven details and harbor sketches.',
     materials: ['Shell white', 'Bleached oak', 'Sea-glass painted cabinetry', 'Pale marble'],
     details: 'Bleached timber, rattan seating, a striped rug and shell-white linen.',
-    walls: { rooms: { bath: 'zellige', bedroom: 'wainscot' } },
+    walls: { rooms: { bath: 'sea-glass-subway', bedroom: 'wainscot' } },
     furniture: {
       sofa: { style: 'track', len: 2.58, depth: 0.91, seats: 3, model: 'sofa_beige' }, lounge: { style: 'rattan', procedural: true, len: 0.78, depth: 0.80 },
       table: { shape: 'round', material: 'wood', procedural: true, len: 0.83, wid: 0.83, staging: 1 }, dining: { len: 1.24, wid: 0.79, legs: 'trestle', procedural: true },
-      chair: { style: 'ladder', seat: 'rush', procedural: true }, stool: { dia: 0.38, procedural: true, style: 'rattan' }, bed: { style: 'upholstered', headH: 1.08, procedural: true },
-      guest: { style: 'wood', headH: 0.77 }, vanity: { sconce: 'woven' }, upper: 'shelves',
-      pendant: { style: 'woven', dia: 0.43 }, lamp: { style: 'paper', procedural: true, h: 0.48 }, floorLamp: { boundShade: true },
+      chair: { style: 'ladder', seat: 'rush', procedural: true }, stool: { dia: 0.38, procedural: true, style: 'rattan' }, bed: { style: 'slipcover', headH: 0.84, procedural: true },
+      guest: { style: 'slipcover', headH: 0.91, procedural: true }, nightstand: { style: 'shaker' }, vanity: { style: 'shaker', sconce: 'woven', fixture: 'nickel' }, upper: 'shelves',
+      pendant: { style: 'woven', dia: 0.43 }, lamp: { style: 'woven', procedural: true, h: 0.48 }, floorLamp: { boundShade: true },
       rug: { pattern: 'stripe', line: '#426b7f', lineW: 0.055 }, art: [16821, 14598, 14620, 16487, 14561], frame: 'oak', vase: { h: 0.20, branches: 4, procedural: true },
       ceiling: { style: 'woven', dia: 0.42 }, duvet: '#f2eee4', throwColor: '#698d9c',
     },
@@ -114,22 +115,22 @@ export const LA_REBUILD_STYLES: Style[] = [
   {
     id: 'warm-minimal-organic',
     palette: {
-      label: 'Warm Minimal/Organic', wall: '#e8d7c6', ceiling: '#f4e9dd', floor: 'oak_floor', floorAlbedo: { color: '#bda487', tile: 1.85, grain: 0.38, roughness: 0.87 },
-      cabinet: null, cabinetTint: '#b3a693', counter: 'travertine_warm', counterTint: '#eed6bc',
-      tile: 'travertine_warm', tileTint: '#e2c5aa', fabric: '#dfc4a9', fabricAccent: '#a46b54', metal: '#8e644a', rug: '#dccab4', linen: '#ece3d6', ceramic: '#cdb39a', lampShade: '#efe5d6',
+      label: 'Warm Minimal/Organic', wall: '#c7b9ae', ceiling: '#e2d7c9', floor: 'oak_floor', floorAlbedo: { color: '#927a64', tile: 1.85, grain: 0.38, roughness: 0.87 },
+      cabinet: 'walnut_veneer', cabinetTint: '#8f7661', counter: 'travertine_warm', counterTint: '#ddc9b4',
+      tile: 'travertine_warm', tileTint: '#e2c5aa', fabric: '#d0bcaa', fabricAccent: '#b3a092', metal: '#715846', rug: '#c5b6a4', linen: '#e0d5c6', ceramic: '#ac9784', wood: { tex: 'walnut_veneer', tint: '#9b8270' }, lampShade: '#efe5d6',
     },
-    description: 'Rounded upholstery, oat-toned plaster, pink travertine and sculptural ceramics.',
-    materials: ['Oat plaster', 'Warm oak boards', 'Putty painted cabinetry', 'Rose-toned travertine'],
+    description: 'Rounded bouclé, mushroom limewash, smoked walnut and sculptural travertine.',
+    materials: ['Mushroom limewash', 'Smoked oak boards', 'Walnut cabinetry', 'Honed travertine'],
     details: 'Rounded seating, a stone pedestal table, plaster lights and clay-toned art.',
-    walls: { rooms: { bath: 'tadelakt', great: 'limewash-sand' } },
+    walls: { rooms: { bath: 'tadelakt', great: 'limewash-mushroom' } },
     furniture: {
-      sofa: { style: 'cloud', len: 2.42, depth: 0.95, seats: 2 }, lounge: { style: 'cloud', procedural: true, len: 0.90, depth: 0.84 },
+      sofa: { style: 'cloud', len: 2.42, depth: 0.95, seats: 2, upholstery: 'boucle' }, lounge: { style: 'cloud', procedural: true, len: 0.90, depth: 0.84, upholstery: 'boucle' },
       table: { shape: 'round', material: 'stone', len: 0.87, wid: 0.87, h: 0.31, staging: 3 },
       dining: { shape: 'oval', len: 1.37, wid: 0.84, legs: 'pedestal', base: 'stone', procedural: true }, chair: { style: 'barrel', procedural: true, fabric: 'main' },
-      stool: { dia: 0.39, frame: 'wood', procedural: true }, bed: { style: 'upholstered', procedural: true, channels: 1, headH: 1.05, crown: 'arch' },
-      guest: { style: 'upholstered', channels: 1, headH: 0.85 }, vanity: { mirrorShape: 'round', sconce: 'alabaster' }, upper: 'cabinets',
-      pendant: { style: 'dome', finish: 'plaster', dia: 0.44 }, lamp: { procedural: true, h: 0.47 }, floorLamp: { procedural: true, base: 'stone', stem: 'brass', h: 1.52 },
-      rug: { pattern: 'border', border: 0.035 }, art: ['gen:clay-arcs', 'gen:clay-sun', 'gen:clay-bands', 'gen:clay-blocks', 'gen:clay-bands'], frame: 'none', vase: { h: 0.33, branches: 4, procedural: true },
+      stool: { style: 'monolith', dia: 0.38, frame: 'wood', procedural: true }, bed: { style: 'upholstered', procedural: true, channels: 1, headH: 0.89, crown: 'arch', upholstery: 'boucle' },
+      guest: { style: 'upholstered', channels: 1, headH: 0.96, crown: 'arch', upholstery: 'boucle', procedural: true }, nightstand: { style: 'stone' }, vanity: { style: 'plaster', mirrorShape: 'round', sconce: 'alabaster', fixture: 'bronze' }, upper: 'cabinets',
+      pendant: { style: 'dome', finish: 'plaster', dia: 0.44 }, lamp: { style: 'plaster', procedural: true, h: 0.47 }, floorLamp: { procedural: true, base: 'stone', stem: 'brass', h: 1.52 },
+      rug: { pattern: 'jute', field: '#bdad9c' }, art: ['gen:clay-arcs', 'gen:clay-sun', 'gen:clay-bands', 'gen:clay-blocks', 'gen:clay-bands'], frame: 'none', vase: { h: 0.33, branches: 4, dried: true, procedural: true },
       ceiling: { style: 'dome', finish: 'plaster', dia: 0.44 }, duvet: '#d9c3ab', throwColor: '#ddd0bb',
     },
   },
@@ -149,6 +150,7 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
   const f = style.furniture
   const california = style.id === LA_DEFAULT_STYLE
   const coastal = style.id === 'coastal'
+  const warm = style.id === 'warm-minimal-organic'
   id = style.id
   const art = (id: string, x: number, z: number, print: number | string, w: number, h: number) =>
     piece(id, 'art', x, z, { print, frame: f.frame, w, h }, 0, 1.65)
@@ -171,7 +173,7 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       maxCols: 40 }, rot)
   const roman = id === 'japandi'
   const bedTextiles = { duvet: f.duvet, ...(f.throwColor ? { throwColor: f.throwColor } : {}), duvetDrop: 0.25,
-    duvetWidth: 0.082, softThrow: id === 'warm-minimal-organic' }
+    duvetWidth: 0.082, ...(warm && { throwInset: 0.15, throwDrop: 0.19, throwLift: 0.052 }) }
   const bedroomPendant = (id: string, x: number, z: number) =>
     piece(id, 'pendant', x, z, { ...f.ceiling, drop: 0.22 }, 0, 'ceiling')
   return {
@@ -196,10 +198,12 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       rug('living-rug', 9.27, 0.15, 3.05, 2.44),
       { ...art('living-art', 9.36, -2.865, f.art[0], california ? 1.52 : 1.30, california ? 0.88 : 0.73), y: 1.85 },
       { ...art('dining-art', 6.85, -2.865, f.art[4], 1.10, 0.70), y: 1.67 },
-      piece('living-plant', 'plantPot', 9.53, 2.55, { h: 1.47, seed: 173, procedural: true,
-        ...((california || id === 'warm-minimal-organic') && { species: 'olive', leaves: 140, potTone: california ? '#ad7861' : '#b9a48c' }),
-        ...(coastal && { pot: 'basket' }),
-      }),
+      warm ? piece('living-plant', 'plantPot', 9.53, 2.55, { h: 0.65, branches: 7, tall: true, dried: true, tone: '#a59483', procedural: true })
+        : piece('living-plant', 'plantPot', california ? 9.38 : 9.53, 2.54, {
+          h: california ? 2.03 : 1.47, seed: 173, procedural: true,
+          ...(california && { species: 'olive', leaves: 140, crownWidth: 0.63, leafTone: '#768858', potTone: '#af6847' }),
+          ...(coastal && { pot: 'basket' }),
+        }),
       piece('living-side-table', 'coffeeTable', 7.75, 1.55, { shape: 'round', len: 0.36, wid: 0.36, h: 0.49, procedural: true, undressed: true }),
       treatment('living-drape', 8.02, 2.86, roman ? 2.05 : 2.48, 2.43, 180, roman ? 0.43 : undefined),
       treatment('kitchen-shade', 4.56, 2.86, 1.04, 2.30, 180, 0.38),
@@ -210,14 +214,14 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       rug('hall-runner', 12.59, -0.25, 1.72, 0.66),
     ],
     bath: [
-      piece('shower', 'shower', 14.73, -1.57, { w: 1.19, d: 0.60, wallFlange: 0.027, riser: 0.19 }, 0),
-      piece('toilet', 'toilet', 15.08, -0.53, {}, -90),
-      piece('vanity', 'vanity', 15.22, 0.36, { ...f.vanity, len: 0.60, depth: 0.37, sinks: 1 }, -90),
+      piece('shower', 'shower', 14.73, -1.57, { w: 1.19, d: 0.60, wallFlange: 0.027, riser: 0.19, fixture: f.vanity.fixture }, 0),
+      piece('toilet', 'toilet', 14.44, -0.63, {}, 90),
+      piece('vanity', 'vanity', 15.22, 0.29, { ...f.vanity, len: 0.62, depth: 0.37, sinks: 1 }, -90),
       piece('bath-mat', 'rug', 14.53, -0.81, { kind: 'mat', len: 0.60, wid: 0.40 }),
     ],
     bedroom: [
       piece('guest-bed', 'bed', 14.22, 1.92, { size: 'twin', ...f.guest, ...bedTextiles, compactBedding: true, throwDepth: 0.34 }, -90),
-      piece('guest-nightstand', 'nightstand', 15.22, 1.15, { ...storage, w: 0.32 }, -90),
+      piece('guest-nightstand', 'nightstand', 15.22, 1.15, { ...storage, ...f.nightstand, procedural: true, w: 0.32 }, -90),
       lamp('guest-lamp', 15.22, 1.15),
       piece('guest-dresser', 'dresser', 11.76, 2.37, { ...storage, len: 0.78, d: 0.32 }, 90),
       rug('guest-rug', 13.45, 1.91, 1.78, 1.53),
@@ -226,14 +230,16 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       { ...art('guest-art', 15.41, 1.92, f.art[2], 0.82, 0.60), y: 1.86, rot: -90 },
     ],
     master: [
-      piece('primary-bed', 'bed', 14.34, -4.69, { ...f.bed, ...bedTextiles, size: 'full', headH: 0.745, platform: 0.24, lowProfile: true }, 0),
-      piece('primary-nightstand', 'nightstand', 13.04, -5.65, { ...storage, w: 0.35, d: 0.34, h: 0.52 }, 0),
-      piece('primary-nightstand-2', 'nightstand', 15.27, -5.65, { ...storage, w: 0.3, d: 0.34, h: 0.52 }, 0),
+      piece('primary-bed', 'bed', 14.34, -4.69, { ...f.bed, ...bedTextiles, size: 'full', headH: Math.min(0.748, Number(f.bed.headH)), platform: f.bed.platform ?? 0.224, lowProfile: true }, 0),
+      piece('primary-nightstand', 'nightstand', 13.04, -5.65, { ...storage, ...f.nightstand, procedural: true, w: 0.35, d: 0.34, h: 0.52 }, 0),
+      piece('primary-nightstand-2', 'nightstand', 15.27, -5.65, { ...storage, ...f.nightstand, procedural: true, w: 0.3, d: 0.34, h: 0.52 }, 0),
       lamp('primary-lamp', 13.04, -5.65),
       lamp('primary-lamp-2', 15.27, -5.65),
       piece('primary-dresser', 'dresser', 14.79, -2.28, { ...storage, len: 1.06, d: 0.36 }, 180),
       rug('primary-rug', 14.03, -4.18, 2.41, 1.90),
-      piece('primary-dresser-vase', 'vase', 15.00, -2.28, f.vase, 0, 1.23),
+      california
+        ? piece('primary-dresser-vase', 'plantPot', 15.00, -2.28, { h: 0.64, species: 'fiddle', leaves: 30, potTone: '#ad7050', procedural: true }, 0, 1.23)
+        : piece('primary-dresser-vase', 'vase', 15.00, -2.28, f.vase, 0, 1.23),
       { ...art('primary-art', 15.435, -4.30, f.art[3], 1.25, 0.68), y: 1.62, rot: -90 },
       treatment('primary-shade', 14.10, -5.76, 2.0, 2.25, 0, 0.43),
       treatment('primary-drape', 12.75, -4.42, 2.35, 2.33, 90, roman ? 0.38 : undefined),

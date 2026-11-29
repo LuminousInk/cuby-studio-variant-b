@@ -123,6 +123,9 @@ export function makeDiningChair(p: Params, m: FurnMats): THREE.Group {
   parts.push(rbox(0.42, 0.026, 0.44, 0.007, 0, 0.421, -0.01, wood))
   parts.push(cushion(0.4, 0.038, 0.365, 0, 0.451, -0.012, seatMat, 0.3))
   const style = str(p, 'style', 'rail')
+  if (p.easedEdges && style === 'cane') {
+    parts.push(rbox(0.385, 0.009, 0.352, 0.004, 0, 0.464, -0.011, seatMat))
+  }
   for (const sx of [-1, 1]) {
     const frontTop = new THREE.Vector3(sx * 0.185, 0.43, 0.155)
     const frontFoot = new THREE.Vector3(sx * 0.205, 0, 0.185)
@@ -348,6 +351,44 @@ export function makeBarStool(p: Params, m: FurnMats): THREE.Group {
   const frame = timber ? m.wood : m.blackMetal
   const seatMat = woven ? (m.rattan ?? m.wood) : p.seat === 'leather' ? m.leather : timber ? m.wood : m.fabric
   const parts: Part[] = []
+  if (p.style === 'monolith' || p.style === 'swivel') {
+    const plaster = p.style === 'monolith'
+    const base = plaster ? m.counter : m.woodDark
+    const profile: [number, number][] = plaster
+      ? [[0, 0], [R * 0.87, 0], [R, 0.022], [R * 0.73, seatH * 0.25], [R * 0.57, seatH * 0.78], [R * 0.91, seatH - 0.044], [0, seatH - 0.044]]
+      : [[0, 0], [R, 0], [R, 0.014], [R * 0.64, 0.038], [R * 0.20, 0.066], [R * 0.20, seatH - 0.055], [R * 0.61, seatH - 0.04], [0, seatH - 0.04]]
+    parts.push(lathe(profile, 0, 0, 0, base, 32))
+    parts.push(cushion(2 * R, 0.057, 2 * R, 0, seatH - 0.025, 0, plaster ? m.fabric : m.leather, 0.22))
+    if (!plaster) {
+      const footrest = new THREE.TorusGeometry(R * 0.83, 0.009, 6, 28)
+      footrest.rotateX(Math.PI / 2).translate(0, 0.19, 0)
+      parts.push({ geo: metreUV(footrest), mat: m.brass })
+      parts.push(box(R * 1.61, 0.016, 0.016, 0, 0.19, 0, m.brass))
+    }
+    return mergeByMaterial(parts, 'barStool')
+  }
+  if (p.style === 'saddle' || p.style === 'cane') {
+    const cane = p.style === 'cane'
+    const timber = m.wood
+    parts.push(rbox(R * 1.93, 0.065, R * 1.72, 0.025, 0, seatH - 0.035, 0, timber))
+    if (cane) {
+      parts.push(cushion(R * 1.82, 0.041, R * 1.62, 0, seatH, 0, m.rattan ?? m.fabric, 0.16))
+      parts.push(rbox(R * 1.78, 0.122, 0.023, 0.009, 0, seatH + 0.109, -R * 0.78, m.cane ?? m.wood))
+      parts.push(...curvedRail(R * 1.94, seatH + 0.177, -R * 0.78, 0.020, 0.025, 0.024, timber))
+    } else {
+      for (const x of [-1, 1]) {
+        const wing = rbox(R * 0.97, 0.047, R * 1.70, 0.016, 0, 0, 0, timber)
+        wing.geo.rotateZ(x * 0.14).translate(x * R * 0.47, seatH - 0.006, 0)
+        parts.push(wing)
+      }
+    }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(taperedSquareLeg(new THREE.Vector3(x * R * 0.74, cane && z < 0 ? seatH + 0.174 : seatH - 0.02, z * R * 0.72),
+        new THREE.Vector3(x * R * 0.85, 0, z * R * 0.83), 0.035, 0.025, timber, 0.003))
+    }
+    for (const z of [-1, 1]) parts.push(rbox(R * 1.65, 0.026, 0.026, 0.004, 0, 0.20, z * R * 0.78, timber))
+    return mergeByMaterial(parts, 'barStool')
+  }
   // padded seat: flat bottom, rounded dome top
   parts.push(lathe([
     [0.008, 0], [R - 0.02, 0], [R, 0.012], [R - 0.004, 0.034], [R * 0.8, 0.05], [R * 0.45, 0.062], [0.0005, 0.062],
