@@ -51,3 +51,4 @@ landing-preload
 la-rebuild-polish-3
 la-rebuild-polish-4
 interior-camera-all
+bake-quality-all
