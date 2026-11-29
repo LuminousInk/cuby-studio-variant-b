@@ -31,7 +31,7 @@ import { DesignDrawer } from './DesignDrawer'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { Landing, hasLandingRenders } from './Landing'
 import { LoadingScene } from './LoadingScene'
-import { fade, handoffMs, PanelSurface, Selection, spring } from './motion'
+import { fade, focusAfterRender, handoffMs, PanelSurface, Selection, spring } from './motion'
 import { hasPhotoTour, viewFromPose } from './presentationData'
 import type { PhotoPose } from './presentationData'
 import modelCredits from '../furniture/modelCredits.json'
@@ -94,6 +94,8 @@ export function App() {
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
   const reduced = useReducedMotion()
   const [state, setState] = useState<AppState>(initialState)
+  const [routeRevision, setRouteRevision] = useState(0)
+  const pendingHour = useRef<number | null>(null)
   const editHistory = useRef<History | null>(null)
   const [designSpec, setDesignSpec] = useState<HomeSpec | null>(null)
   const [wallView, setWallView] = useState<WallView>('up')
@@ -136,6 +138,7 @@ export function App() {
   const collectionOpen = !hideUi && panel === 'homes'
   const presentationOpen = !hideUi && (panel === 'gallery' || panel === 'photo-tour')
   const landingOpen = landingHomeId !== null
+  const sceneStarted = !landingOpen || landingEntering
   const sceneCovered = landingOpen || collectionOpen || presentationOpen
   const showingPoster = !sceneCovered && (!ready || handoffHome === home.id)
   const viewerCovered = sceneCovered || showingPoster
@@ -183,7 +186,7 @@ export function App() {
 
   // ---- engine lifecycle
   useEffect(() => {
-    if (!canvasRef.current) return
+    if (!sceneStarted || !canvasRef.current) return
     const q = new URLSearchParams(location.search)
     const engine = new Engine(canvasRef.current, { quality: q.get('q') })
     engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
@@ -205,10 +208,10 @@ export function App() {
     engineRef.current = engine
     ;(window as unknown as { engine: Engine }).engine = engine
     return () => { resize.disconnect(); engine.dispose(); engineRef.current = null }
-  }, [markUsed])
+  }, [markUsed, sceneStarted])
 
-  useEffect(() => { engineRef.current?.setLook(state.look) }, [state.look])
-  useEffect(() => { engineRef.current?.setSkyMode(state.sky) }, [state.sky])
+  useEffect(() => { engineRef.current?.setLook(state.look) }, [sceneStarted, state.look])
+  useEffect(() => { engineRef.current?.setSkyMode(state.sky) }, [sceneStarted, state.sky])
 
   // Hold the poster until the updated lighting and camera have reached the canvas.
   useEffect(() => {
@@ -226,6 +229,8 @@ export function App() {
         showPhotoPose(engine, view, pose)
         pendingPhoto.current = null
       }
+      setMode(engine.nav.mode)
+      setRequestedMode(null)
       document.body.dataset.ready = '1'
       setProgress({ p: 1, label: 'Ready' })
     }
@@ -261,13 +266,13 @@ export function App() {
       })
     })
     return () => { current = false; cancelAnimationFrame(frame) }
-  }, [state.homeId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sceneStarted, state.homeId, routeRevision]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- keep the share code in the address bar
   useEffect(() => {
-    if (landingOpen) return
+    if (landingOpen || !ready || location.hash === '#' + shareCode) return
     history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
-  }, [landingOpen, shareCode])
+  }, [landingOpen, ready, shareCode])
 
   const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
 
@@ -359,12 +364,12 @@ export function App() {
     if (panel || timeOpen || viewerCovered || touring) return
     const trigger = opener.current === moreButton.current && !moreButton.current?.offsetWidth
       ? desktopInfo.current : opener.current
-    trigger?.focus({ preventScroll: true })
+    focusAfterRender(trigger)
     opener.current = null
   }, [panel, timeOpen, viewerCovered, touring])
 
   useLayoutEffect(() => {
-    if (panel === 'info' && opener.current === moreButton.current) infoClose.current?.focus({ preventScroll: true })
+    if (panel === 'info' && opener.current === moreButton.current) focusAfterRender(infoClose.current)
   }, [panel])
 
   useEffect(() => {
@@ -373,36 +378,57 @@ export function App() {
     return () => clearTimeout(timer)
   }, [handoffHome])
 
+  const loadRoute = useCallback((next: AppState) => {
+    if (pendingPhoto.current?.homeId !== next.homeId) pendingPhoto.current = null
+    pendingHour.current = null
+    document.body.dataset.ready = '0'
+    setRequestedMode(null)
+    setProgress({ p: 0, label: 'Preparing scene' })
+    setPainting(false)
+    setEyedropper(false)
+    setWallView('up')
+    setBuy(false)
+    setStylePrompt(null)
+    editHistory.current = null
+    setDesignSpec(null)
+    wallUndo.current = []
+    wallPaint.current = next.wallPaint
+    exteriorHistory.current = { past: [], future: [] }
+    const engine = engineRef.current
+    if (engine?.spec?.id === next.homeId && engine.wallView !== 'up') engine.setWallView('up')
+    setState(next)
+    setRouteRevision((revision) => revision + 1)
+    closePanel()
+  }, [closePanel])
+
   const goHome = useCallback((id: string, fromCollection = false, viewId: string | null = null) => {
     const h = homeById(id)
     if (fromCollection && !reduced) setHandoffHome(h.id)
-    if (h.id !== home.id) {
-      if (pendingPhoto.current?.homeId !== h.id) pendingPhoto.current = null
-      document.body.dataset.ready = '0'
-      setRequestedMode(null)
-      setProgress({ p: 0, label: 'Preparing scene' })
-      setPainting(false)
-      setEyedropper(false)
-      setWallView('up')
-      setBuy(false)
-      setStylePrompt(null)
-      editHistory.current = null
-      setDesignSpec(null)
-      wallUndo.current = []
-      const nextPaint = wallPaint.current = emptyWallPaint()
-      exteriorHistory.current = { past: [], future: [] }
-      setState((s) => ({ ...s, homeId: h.id, finishes: { ...h.finishes }, upgrades: {},
-        wallPaint: nextPaint, exterior: undefined, furniture: undefined, hour: hourForHome(h), viewId }))
+    if (h.id === home.id) { closePanel(); return }
+    const next: AppState = {
+      homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, wallPaint: emptyWallPaint(),
+      hour: hourForHome(h), viewId, look: state.look, sky: state.sky,
     }
-    closePanel()
-  }, [closePanel, home.id, reduced])
+    if (!landingOpen) history.pushState(null, '', location.pathname + location.search + '#' + encodeState(next))
+    loadRoute(next)
+  }, [closePanel, home.id, landingOpen, loadRoute, reduced, state.look, state.sky])
 
   useEffect(() => {
-    if (!landingHomeId || landingHomeId === home.id) return
-    // Keep fast swipes responsive and build only the home the visitor settles on.
-    if (landingEntering) { goHome(landingHomeId); return }
-    const timer = setTimeout(() => goHome(landingHomeId), 650)
-    return () => clearTimeout(timer)
+    const onHashChange = () => {
+      const next = decodeState(location.hash, [...HOMES, ...getCustomHomes()])
+      if (!next) return
+      pendingPhoto.current = null
+      setLandingHomeId(null)
+      setLandingEntering(false)
+      setHandoffHome(null)
+      loadRoute(next)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [loadRoute])
+
+  useEffect(() => {
+    if (landingEntering && landingHomeId && landingHomeId !== home.id) goHome(landingHomeId)
   }, [goHome, home.id, landingEntering, landingHomeId])
 
   useLayoutEffect(() => {
@@ -550,7 +576,6 @@ export function App() {
   const setSky = (sky: SkyMode) => setState((s) => ({ ...s, sky }))
 
   // TimeControl keeps the thumb under the pointer while the engine applies at most one update per frame.
-  const pendingHour = useRef<number | null>(null)
   const hourRaf = useRef(0)
   const setHour = useCallback((hour: number, commit: boolean) => {
     const engine = engineRef.current
@@ -630,7 +655,7 @@ export function App() {
 
   useEffect(() => {
     if (!touring) return
-    tourPause.current?.focus({ preventScroll: true })
+    focusAfterRender(tourPause.current)
     const close = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') engineRef.current?.stopTour() }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
@@ -664,6 +689,7 @@ export function App() {
       const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades)
       flash(msg)
     } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
       console.error('brochure failed', e)
       flash('Could not prepare the brochure')
     } finally {
@@ -989,7 +1015,11 @@ export function App() {
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} />}
             {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering} progress={progress.label}
-              onStep={stepLanding} onExplore={() => { opener.current = brandRef.current; setLandingEntering(true) }} />}
+              onStep={stepLanding} onExplore={(id) => {
+                opener.current = brandRef.current
+                setLandingHomeId(id)
+                setLandingEntering(true)
+              }} />}
           </AnimatePresence>
           {presentationOpen && <Suspense fallback={<div className="presentation-loading" role="status">Opening {panel === 'gallery' ? 'render gallery' : 'photo tour'}…</div>}>
             <Presentation initialTour={panel === 'photo-tour' ? home.id : undefined} onClose={closePresentation} onExplore={explorePhoto} />

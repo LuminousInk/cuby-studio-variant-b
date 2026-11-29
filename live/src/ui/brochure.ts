@@ -654,10 +654,6 @@ function drawInteriorStyle(doc: Doc, home: HomeSpec, style: typeof LA_REBUILD_ST
 // orchestration
 // --------------------------------------------------------------------------------------------
 
-async function capture(engine: Engine, view: ViewSpec, w: number, h: number): Promise<string> {
-  try { return await engine.captureView(view, w, h) } catch (e) { console.warn('brochure capture failed', e); return '' }
-}
-
 // A walk view can clip through a wall or look into a dark corner; score thumbnails on brightness and reject the duds.
 async function scoreStill(url: string): Promise<number> {
   try {
@@ -685,11 +681,30 @@ async function scoreStill(url: string): Promise<number> {
 }
 
 export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}): Promise<string> {
+  const originalSpec = engine.spec
+  const originalScene = engine.home
+  const activeHome = () => engine.home === originalScene && engine.spec?.id === home.id
+  const checkHome = () => {
+    if (!activeHome()) throw new DOMException('Home changed during brochure capture', 'AbortError')
+  }
+  const capture = async (view: ViewSpec, width: number, height: number): Promise<string> => {
+    checkHome()
+    try {
+      const image = await engine.captureView(view, width, height)
+      checkHome()
+      return image
+    } catch (error) {
+      checkHome()
+      if (error instanceof DOMException && error.name === 'AbortError') throw error
+      console.warn('brochure capture failed', error)
+      return ''
+    }
+  }
   const { jsPDF } = await import('jspdf')
 
   const hero = home.views.find((v) => v.id === 'hero') ?? home.views.find((v) => v.mode === 'orbit') ?? home.views[0]
   onStage?.('Capturing the cover…')
-  const cover = hero ? await capture(engine, hero, 1600, 754) : ''
+  const cover = hero ? await capture(hero, 1600, 754) : ''
 
   const walks = home.views.filter((v) => v.mode === 'walk').slice(0, 4)
   const shots: { view: ViewSpec; img: string; score: number }[] = []
@@ -699,7 +714,7 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
     try {
       await engine.setHour(engine.presetHour('day'))
       for (const v of walks) {
-        const img = await capture(engine, v, 1120, 560)
+        const img = await capture(v, 1120, 560)
         if (!img) continue
         const score = await scoreStill(img)
         shots.push({ view: v, img, score })
@@ -707,7 +722,7 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
         if (good.length >= 2) break
       }
     } finally {
-      await engine.setHour(prevHour)
+      if (activeHome()) await engine.setHour(prevHour)
     }
   }
   const stills = [...shots]
@@ -731,17 +746,15 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
     const previousHour = engine.hour
     const selected = laInteriorStyle(finishes.interior).id
     const paletteUpgrades = { ...upgrades, flooring: undefined, kitchen: undefined }
-    const activeHome = () => engine.spec?.id === home.id
     try {
       await engine.setHour(engine.presetHour('day'))
       for (const [index, style] of LA_REBUILD_STYLES.entries()) {
-        if (!activeHome()) throw new Error('Home changed during brochure capture')
+        checkHome()
         onStage?.(`Capturing ${style.palette.label}…`)
         await engine.setFinishes({ ...finishes, interior: style.id }, paletteUpgrades, false)
         const stills = []
         for (const view of views) {
-          if (!activeHome()) throw new Error('Home changed during brochure capture')
-          const img = await capture(engine, view, 945, 643)
+          const img = await capture(view, 945, 643)
           stills.push({ view, img })
         }
         doc.addPage('a4', 'landscape')
@@ -749,12 +762,13 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
       }
     } finally {
       if (activeHome()) {
-        await engine.setFinishes(finishes, upgrades, false)
+        await engine.setFinishes(finishes, upgrades, false, originalSpec ?? undefined)
         await engine.setHour(previousHour)
       }
     }
   }
 
+  checkHome()
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   window.__lastBrochure = bytes
   onStage?.('Saving the brochure…')

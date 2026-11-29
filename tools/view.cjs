@@ -8,8 +8,8 @@
 //        [--json metrics.json] [--dist path] [--profile] [--network mobile] [--requests] [--settled] [--ready-only]
 // Prints stage timings, scene and frame totals, fps, heap and console errors / CSP violations.
 // --profile also groups draws by object path and material.
-const { chromium, devices } = require('playwright');
-const fs = require('fs'), path = require('path'), http = require('http');
+const fs = require('fs'), path = require('path');
+const { openViewer } = require('./view-harness.cjs');
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
@@ -27,104 +27,11 @@ const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps
 // {"pointer":[[x,y],[x2,y2]]} sends a mouse or phone touch gesture. A JS expression can compute points in the app frame.
 // Optional "during" runs a JS expression and "duringShot" captures the held drag before release.
 const actions = JSON.parse(opt('actions', '[]'));
-const CSP = "default-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:";
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
-
 (async () => {
-  // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
-  // to keep frame presentation and screenshot capture responsive under load.
-  const browser = await chromium.launch({
-    headless: false,
-    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-      '--disable-gpu-watchdog', '--disable-gpu-compositing'],
-  });
-  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width, height } };
-  const context = await browser.newContext(ctxOpts);
-  const page = await context.newPage();
-  const log = [], missing = [], downloads = [];
-  const serve = async (handler) => {
-    const server = http.createServer(handler);
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    return { server, origin: `http://127.0.0.1:${server.address().port}` };
-  };
-  const artifact = await serve((req, res) => {
-    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    const file = path.resolve(DIST, '.' + pathname);
-    if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      missing.push(pathname);
-      res.writeHead(404).end();
-      return;
-    }
-    const body = fs.readFileSync(file);
-    const headers = { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
-      'content-length': body.length, 'cache-control': 'public, max-age=3600' };
-    if (file.endsWith('.html')) headers['content-security-policy'] = CSP;
-    downloads.push({ path: pathname, bytes: body.length });
-    res.writeHead(200, headers).end(body);
-  });
-  const src = `${artifact.origin}/index.html?home=${home}&view=${view}${q ? '&q=' + q : ''}${qs ? '&' + qs : ''}`;
-  const viewer = framed ? await serve((req, res) => {
-    if (req.url !== '/') { res.writeHead(204).end(); return; }
-    res.writeHead(200, { 'content-type': 'text/html' }).end(
-      `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%;display:block}</style>` +
-      `<iframe id=a sandbox="allow-scripts allow-same-origin allow-downloads allow-popups" allow="fullscreen; clipboard-write" src="${src}"></iframe>`);
-  }) : null;
-  if (network === 'mobile') {
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('Network.enable');
-    await cdp.send('Network.emulateNetworkConditions', {
-      offline: false, latency: 80, downloadThroughput: 1_250_000, uploadThroughput: 250_000, connectionType: 'cellular4g'
-    });
-  }
-  await page.addInitScript((origin) => {
-    if (location.origin !== origin) return;
-    performance.setResourceTimingBufferSize(2000);
-    let engine;
-    Object.defineProperty(window, 'engine', {
-      configurable: true,
-      get: () => engine,
-      set(value) {
-        engine = value;
-        const render = engine.post.render;
-        engine.post.render = function (...args) {
-          const result = render.apply(this, args);
-          if (engine.home && engine.terrain && engine.scene.getObjectByName('atmosphere')?.visible) {
-            performance.mark('first-scene-frame');
-            engine.post.render = render;
-          }
-          return result;
-        };
-      }
-    });
-    const observer = new MutationObserver(() => {
-      if (document.body?.dataset.ready === '1') {
-        performance.mark('scene-ready');
-        observer.disconnect();
-      }
-    });
-    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
-  }, artifact.origin);
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${m.type()}] ${m.text().slice(0, m.type() === "error" ? 1500 : 220)}`); });
-  page.on('pageerror', (e) => log.push('[pageerror] ' + String(e).slice(0, 220)));
-
+  const { context, page, app, takeScreenshot, navigate, close, log, missing, downloads } =
+    await openViewer({ dist: DIST, home, view, q, qs, width, height, phone, framed, network });
   const t0 = Date.now();
-  await page.goto(viewer?.origin ?? src, { waitUntil: 'domcontentloaded' });
-  const app = async () => framed ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
-  async function takeScreenshot(frame, file) {
-    // The canvas preserves its last frame. Stop submitting WebGL work while
-    // Chromium reads the composited page so SwiftShader can drain its queue.
-    const resume = await frame.evaluate(() => {
-      const engine = window.engine;
-      if (!engine || engine.renderPaused) return false;
-      engine.renderPaused = true;
-      return true;
-    });
-    try {
-      await page.screenshot({ path: file, timeout: 120000 });
-    } finally {
-      if (resume) await frame.evaluate(() => { window.engine.renderPaused = false; });
-    }
-  }
+  await navigate();
   // record loading stages as they appear
   const stages = [];
   let last = '', ready = false;
@@ -290,8 +197,6 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   const out = { home, view, phone, framed, network, ready, loadS, ...marks, transfers, stages, stats, frame, results, missing, log: [...new Set(log)].slice(0, 25) };
   console.log(JSON.stringify(out, null, 1));
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
-  await browser.close();
-  artifact.server.close();
-  viewer?.server.close();
+  await close();
   process.exit(ready ? 0 : 2);
 })();

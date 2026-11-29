@@ -5,6 +5,7 @@ import { RenderZoom } from './RenderZoom'
 import { presentationHomes } from './presentationData'
 import type { PhotoPose, RenderShot } from './presentationData'
 import type { ViewSpec } from '../model/spec'
+import { focusAfterRender } from './motion'
 import './presentation.css'
 
 type Category = 'All renders' | RenderShot['category']
@@ -45,12 +46,12 @@ export function Presentation({ initialTour, onClose, onExplore }: {
       gallery.current.scrollTop = galleryScroll.current
       const last = [...gallery.current.querySelectorAll<HTMLButtonElement>('[data-shot]')]
         .find((button) => button.dataset.shot === galleryTrigger.current)
-      if (last) { last.focus({ preventScroll: true }); return }
+      if (last) { focusAfterRender(last); return }
     }
     if (screen.type === 'render' && returningFromTour.current) {
       returningFromTour.current = false
-      tourReturn.current?.focus({ preventScroll: true })
-    } else title.current?.focus({ preventScroll: true })
+      focusAfterRender(tourReturn.current)
+    } else focusAfterRender(title.current)
   }, [screen.type])
 
   function openRender(id: string) {

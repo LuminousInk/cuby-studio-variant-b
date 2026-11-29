@@ -8,6 +8,12 @@ export const fade: Transition = { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
 export const handoffMs = 580
 export const handoff: Transition = { duration: handoffMs / 1000, ease: [0.22, 1, 0.36, 1] }
 
+/** A sandboxed cross-origin viewer can require a user gesture to set focus. */
+export function focusAfterRender(target: HTMLElement | null | undefined) {
+  if (window.top !== window.self && navigator.userActivation?.isActive === false) return
+  target?.focus({ preventScroll: true })
+}
+
 export function Selection({ id }: { id: string }) {
   const reduced = useReducedMotion()
   return <motion.span className="selection" aria-hidden layoutId={reduced ? undefined : id} transition={spring} />
@@ -28,7 +34,7 @@ export function PanelSurface({ id, label, className, side = 'right', modal, chil
   const offset = reduced ? {} : sheet || side === 'bottom' ? { y: 28 } : { x: side === 'left' ? -24 : 24 }
 
   useLayoutEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[data-panel-focus]')?.focus({ preventScroll: true })
+    focusAfterRender(ref.current?.querySelector<HTMLElement>('[data-panel-focus]'))
   }, [])
 
   return (

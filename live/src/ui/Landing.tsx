@@ -24,23 +24,24 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
   entering: boolean
   progress: string
   onStep: (step: number) => void
-  onExplore: () => void
+  onExplore: (id: string) => void
 }) {
-  const [displayedId, setDisplayedId] = useState(home.id)
+  const { id: requestedId, name: requestedName } = home
+  const [displayed, setDisplayed] = useState({ id: requestedId, name: requestedName })
   const start = useRef<{ id: number; x: number; y: number } | null>(null)
   const present = useIsPresent()
   const reduced = useReducedMotion()
 
-  const { id, name } = home
+  const { id, name } = displayed
   useEffect(() => {
-    if (id === displayedId) return
+    if (requestedId === id) return
     const image = new Image()
     let current = true
-    const show = () => { if (current) setDisplayedId(id) }
-    image.src = renderSource(id)
+    const show = () => { if (current) setDisplayed({ id: requestedId, name: requestedName }) }
+    image.src = renderSource(requestedId)
     void image.decode().then(show, show)
     return () => { current = false }
-  }, [id, displayedId])
+  }, [id, requestedId, requestedName])
 
   function finishGesture(event: PointerEvent<HTMLButtonElement>) {
     const origin = start.current
@@ -50,22 +51,21 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
     const x = event.clientX - origin.x
     const y = event.clientY - origin.y
     if (Math.abs(x) >= 42 && Math.abs(x) > Math.abs(y) * 1.2) onStep(x < 0 ? 1 : -1)
-    else if (Math.hypot(x, y) <= 12) onExplore()
+    else if (Math.hypot(x, y) <= 12) onExplore(id)
   }
 
-  const { line } = landingRenders[id]
-  const { focus } = landingRenders[displayedId]
+  const { line, focus } = landingRenders[id]
   return (
     <motion.main className="landing" aria-label="Cuby homes" inert={!present} initial={false}
       exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.65, ease: 'easeInOut' } }}>
       <div className="landing-media" aria-hidden="true">
         <AnimatePresence initial={false}>
-          <motion.div key={displayedId} className="landing-frames" initial={{ opacity: reduced ? 1 : 0 }}
+          <motion.div key={id} className="landing-frames" initial={{ opacity: reduced ? 1 : 0 }}
             animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.7, ease: 'easeInOut' }}>
             {focus.map((position, i) => (
               <div key={i} className={`landing-shot${i ? ' landing-shot-alt' : ''}`} style={{ '--focus': `${position}%` } as CSSProperties}>
                 <div className="landing-drift">
-                  <img src={renderSource(displayedId)} alt="" draggable={false} fetchPriority={i ? undefined : 'high'} />
+                  <img src={renderSource(id)} alt="" draggable={false} fetchPriority={i ? undefined : 'high'} />
                 </div>
               </div>
             ))}
@@ -86,7 +86,7 @@ export function Landing({ home, entering, progress, onStep, onExplore }: {
       <button className="landing-action" type="button" aria-label={`Explore ${name}`} aria-describedby="landing-navigation"
         aria-disabled={entering} onClick={(event) => {
           // Keyboard and assistive activation also use the native button.
-          if (!entering && event.detail === 0) onExplore()
+          if (!entering && event.detail === 0) onExplore(id)
         }} onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return
           start.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
