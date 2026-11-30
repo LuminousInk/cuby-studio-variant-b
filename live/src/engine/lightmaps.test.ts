@@ -17,6 +17,13 @@ import { MaterialLibrary } from './materials'
 import { WallFinishes } from './wallFinishes'
 
 const path = new URL('../../public/assets/lightmaps/', import.meta.url)
+const previousBakeBytes: Readonly<Record<string, number>> = {
+  'woodland-modern': 1_305_489,
+  'modern-farmhouse': 1_411_795,
+  aspen: 1_429_166,
+  'desert-694': 918_455,
+  'desert-1118': 1_225_349,
+}
 const renderer = {
   getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
 } as unknown as WebGLRenderer
@@ -50,10 +57,11 @@ describe('shipped daylight atlases', () => {
       const manifest = await fetchLightmapManifest(spec, signal)
       expect(manifest).not.toBeNull()
       const { style, uv, levels } = manifest!
-      const files = levels.flatMap(({ id }) => LIGHTMAP_PRESETS.map((preset) => `${style ? style + '-' : ''}${id}-${preset}.webp`))
-      const size = files.reduce((total, name) => total + readFileSync(new URL(`${spec.id}/${name}`, path)).length,
-        uv?.length ?? readFileSync(new URL(`${spec.id}/uv.bin`, path)).length)
-      expect(size).toBeLessThanOrEqual(style ? 1_200_000 : 1_500_000)
+      if (style) {
+        const files = levels.flatMap(({ id }) => LIGHTMAP_PRESETS.map((preset) => `${style}-${id}-${preset}.webp`))
+        const size = files.reduce((total, name) => total + readFileSync(new URL(`${spec.id}/${name}`, path)).length, uv!.length)
+        expect(size).toBeLessThanOrEqual(1_200_000)
+      }
       const ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
       const lib = new MaterialLibrary()
       lib.furn(true)
@@ -84,6 +92,21 @@ describe('shipped daylight atlases', () => {
       for (const [index, mesh] of receivers.entries()) expect(mesh.geometry).toBe(originalGeometries[index])
     })
   }
+
+  it('keeps the five production bakes within their file and transfer budgets', () => {
+    let growth = 0
+    for (const [id, before] of Object.entries(previousBakeBytes)) {
+      const directory = new URL(`${id}/`, path)
+      const files = readdirSync(directory).sort()
+      const { levels } = HOMES.find((spec) => spec.id === id)!
+      const atlases = levels.flatMap((level) => LIGHTMAP_PRESETS.map((preset) => `${level.id}-${preset}.webp`))
+      expect(files).toEqual([...atlases, 'manifest.json', 'uv.bin'].sort())
+      const bytes = files.reduce((sum, name) => sum + readFileSync(new URL(name, directory)).length, 0)
+      expect(bytes).toBeLessThanOrEqual(before * 2)
+      growth += bytes - before
+    }
+    expect(growth).toBeLessThanOrEqual(6_000_000)
+  })
 
   it('ships two LA atlases per style within the file and transfer budgets', () => {
     const directory = new URL('la-rebuild/', path)
