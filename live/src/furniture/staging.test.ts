@@ -2,6 +2,8 @@ import '../test/domStub'
 import * as THREE from 'three'
 import { expect, it, vi } from 'vitest'
 import { HOMES } from '../model/homes'
+import { laSpecWithInterior } from '../model/homes/laRebuildStyles'
+import { lightmapFingerprint } from '../engine/lightmapFormat'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
 import { makeGround } from '../test/fixtures/ground'
@@ -87,4 +89,36 @@ it('keeps the framed print at the source image aspect ratio', () => {
   const bounds = new THREE.Box3().setFromObject(frame)
   expect(bounds.max.z).toBeCloseTo(0.024)
   expect(bounds.max.y).toBeLessThanOrEqual(0.651)
+})
+
+it('keeps Coastal rug receivers unique and consistent across bake and runtime batches', async () => {
+  const spec = laSpecWithInterior(HOMES.find(({ id }) => id === 'la-rebuild')!, 'coastal')
+  const renderer = {
+    getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
+  } as unknown as THREE.WebGLRenderer
+  const modes = [
+    { bakeOnly: true },
+    { lightmaps: true },
+    { lightmaps: true, tier: 'low', renderer },
+  ] as const
+  const snapshots = []
+  for (const mode of modes) {
+    const lib = new MaterialLibrary()
+    lib.furn(true)
+    lib.applyFinishes(spec.finishes)
+    const ground = makeGround(spec.site)
+    const home = buildHome(spec, lib, ground, true)
+    try {
+      const root = await placeFurniture(spec, lib, home, ground, { ...mode, configurableKitchen: true })
+      const rugs = root.children.filter((child): child is THREE.Mesh =>
+        child instanceof THREE.Mesh && child.name.startsWith('main/rugs/'))
+      expect(rugs.map(({ name }) => name)).toContain('main/rugs/hall-runner|rug')
+      expect(rugs.map(({ name }) => name)).toContain('main/rugs/primary-rug|rug')
+      expect(new Set(rugs.map(({ name }) => name)).size).toBe(rugs.length)
+      snapshots.push(rugs.map(({ name, geometry }) => [name, lightmapFingerprint(geometry)]).sort())
+    } finally {
+      home.dispose()
+    }
+  }
+  expect(snapshots.slice(1)).toEqual([snapshots[0], snapshots[0]])
 })

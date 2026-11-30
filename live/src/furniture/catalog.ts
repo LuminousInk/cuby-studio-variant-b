@@ -274,7 +274,12 @@ export async function placeFurniture(
     const level = levelOf(it).id
     const rug = bakedRugs && it.type === 'rug'
     if (splitFixtures && (BAKED_FIXTURES.has(it.type) || rug)) {
-      if (rug) holder.traverse((node) => { if (node instanceof THREE.Mesh) node.userData.bakedRug = it.p?.field ?? 'base' })
+      if (rug) {
+        // Stripe widths are measured in metres, so equal field colors can still
+        // produce different textures and separate batches.
+        const receiver = it.p?.woven && it.p.pattern === 'stripe' ? it.id : it.p?.field ?? 'base'
+        holder.traverse((node) => { if (node instanceof THREE.Mesh) node.userData.bakedRug = receiver })
+      }
       const props = object.children.slice(fixtureChildCounts[i])
       if (props.length) fixtureDressing.push({ holder, object, props, level })
       let group = fixed.get(level)
