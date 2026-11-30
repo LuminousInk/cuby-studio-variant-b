@@ -295,6 +295,10 @@ export class Post {
   ao: N8AOPostPass | null = null
   private readonly exteriorAo = new THREE.Uniform(1)
   private readonly lightmapAoMask = new THREE.Uniform(0)
+  private lowAoTarget: THREE.WebGLRenderTarget | null = null
+  private readonly lowAoMap = new THREE.Uniform<THREE.Texture | null>(null)
+  private readonly lowAoReady = new THREE.Uniform(0)
+  private lowAoDirty = true
   private readonly aoCompositers = new WeakSet<THREE.ShaderMaterial>()
   private readonly nightVision = new NightVisionEffect()
   readonly reflections: InteriorReflections | null
@@ -307,6 +311,7 @@ export class Post {
   private readonly looks = LOOKS.map(createLookLut)
   private readonly grade: LUT3DEffect
   private readonly interiorGrade = new THREE.Uniform(0)
+  private readonly listingGrade = new THREE.Uniform(0)
   private readonly exteriorRolloff: boolean
   private shafts: GodraysPass | null = null
   private elevation = -90
@@ -314,34 +319,24 @@ export class Post {
   private readonly shaftColor = new THREE.Color()
   private readonly viewDirection = new THREE.Vector3()
   private readonly sunDirection = new THREE.Vector3()
-  /** still-camera accumulation (null on the low tier or with ?acc=0) */
+  /** Still-camera accumulation, created on demand for the low tier. */
   accum: AccumulatePass | null = null
   private renderPass: RenderPass
   private effectPass: EffectPass
   private fxaa: EffectPass | null = null
 
   constructor(
-    renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.PerspectiveCamera, q: Quality,
+    private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene,
+    private camera: THREE.PerspectiveCamera, private readonly quality: Quality,
     private readonly sun: THREE.DirectionalLight,
   ) {
+    const q = quality
     // hardware MSAA where the GPU allows it (cheap on tiled mobile GPUs, crisper than post-process AA)
     const samples = Math.min(q.msaa, renderer.capabilities.maxSamples)
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: samples })
     this.renderPass = new RenderPass(scene, camera)
     this.composer.addPass(this.renderPass)
-    if (q.ao) {
-      const size = renderer.getDrawingBufferSize(new THREE.Vector2())
-      const ao = new N8AOPostPass(scene, camera, size.x, size.y)
-      ao.configuration.aoRadius = 1.1
-      ao.configuration.distanceFalloff = 0.9
-      ao.configuration.intensity = 2.2
-      ao.configuration.halfRes = q.aoHalfRes
-      ao.configuration.gammaCorrection = false
-      ao.configuration.color = new THREE.Color(0, 0, 0)
-      ao.setQualityMode(q.aoQuality)
-      this.ao = ao
-      this.composer.addPass(ao)
-    }
+    if (q.ao) this.addAo()
     const query = new URLSearchParams(location.search)
     this.reflections = q.tier === 'high' && query.get('ssr') !== '0' ? new InteriorReflections(camera) : null
     if (this.reflections) this.composer.addPass(this.reflections)
@@ -366,20 +361,46 @@ export class Post {
     this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather) : null
     this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial) : null
     const effects: Effect[] = []
+    if (q.tier === 'low') effects.push(new Effect('StillContactOcclusion', `
+      uniform float ready;
+      uniform sampler2D occlusion;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        outputColor = inputColor;
+        if (ready > 0.0) outputColor.rgb *= texture2D(occlusion, uv).r;
+      }`, { uniforms: new Map<string, THREE.Uniform>([
+        ['ready', this.lowAoReady], ['occlusion', this.lowAoMap],
+      ]) }))
     if (this.bloom) effects.push(this.bloom)
     const roomGrade = new Effect('RoomGrade', `
       uniform float strength;
+      uniform float listing;
+      float listingCurve(float y) {
+        if (y < 0.12) return y * (0.05 / 0.12);
+        if (y < 0.50) return mix(0.05, 0.49, (y - 0.12) / 0.38);
+        if (y < 0.90) return mix(0.49, 0.98, (y - 0.50) / 0.40);
+        return mix(0.98, 1.0, (y - 0.90) / 0.10);
+      }
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        const vec3 rec709 = vec3(0.2126, 0.7152, 0.0722);
+        if (listing > 0.0) {
+          vec3 rgb = max(inputColor.rgb, 0.0);
+          float luminance = dot(rgb, rec709);
+          float displayY = sRGBTransferOETF(vec4(vec3(luminance), 1.0)).r;
+          float gradedY = sRGBToLinear(vec4(vec3(listingCurve(displayY)), 1.0)).r;
+          vec3 graded = (vec3(luminance) + 1.06 * (rgb - luminance)) * (gradedY / max(luminance, 0.00001));
+          float vignette = 1.0 - 0.06 * smoothstep(0.25, 0.71, distance(uv, vec2(0.5)));
+          outputColor = vec4(clamp(graded, 0.0, 1.0) * mix(1.0, vignette, listing - 1.0), inputColor.a);
+          return;
+        }
         if (strength <= 0.0) {
           outputColor = inputColor;
           return;
         }
         vec3 rgb = inputColor.rgb;
-        const vec3 rec709 = vec3(0.2126, 0.7152, 0.0722);
         float luminance = dot(rgb, rec709);
         vec3 graded = rgb * (1.0 + 0.32 * (1.0 - smoothstep(0.02, 0.20, luminance)));
         outputColor = vec4(mix(rgb, clamp(graded, 0.0, 1.0), strength), inputColor.a);
-      }`, { uniforms: new Map([['strength', this.interiorGrade]]) })
+      }`, { uniforms: new Map([['strength', this.interiorGrade], ['listing', this.listingGrade]]) })
     effects.push(this.exposure, toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
@@ -397,7 +418,70 @@ export class Post {
     }
   }
 
+  private addAo(progressive = false): void {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
+    const ao = new N8AOPostPass(this.scene, this.camera, size.x, size.y)
+    ao.configuration.aoRadius = 1.1
+    ao.configuration.distanceFalloff = 0.9
+    ao.configuration.intensity = 2.2
+    ao.configuration.halfRes = this.quality.aoHalfRes
+    ao.configuration.gammaCorrection = false
+    ao.configuration.color = new THREE.Color(0, 0, 0)
+    ao.setQualityMode(this.quality.aoQuality)
+    if (progressive) {
+      Object.assign(ao.configuration, { denoiseIterations: 1 })
+      // Low tier already has the opaque depth pass. Avoid rerendering translucent
+      // rain glass and foliage to build N8AO's two extra transparency buffers.
+      ao.configuration.transparencyAware = false
+      Object.assign(ao, { autoDetectTransparency: false })
+      const cache = this.lowAoTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+        depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      })
+      cache.texture.name = 'Listing.ContactAO'
+      this.lowAoMap.value = cache.texture
+      ao.setDisplayMode('AO')
+      // AO depends on settled camera and scene depth. Keep drawing the live
+      // scene and accumulating color while reusing the occlusion multiplier.
+      const renderOcclusion = ao.render.bind(ao)
+      ao.render = (renderer, input) => {
+        if (!this.lowAoDirty) return
+        renderOcclusion(renderer, input, cache)
+        this.lowAoDirty = false
+        this.lowAoReady.value = 1
+      }
+      ao.needsSwap = false
+      ao.enabled = false
+    }
+    this.ao = ao
+    this.composer.addPass(ao, 1)
+  }
+
+  prepareLowRefinement(active: boolean): void {
+    if (!active) return
+    if (!this.accum && new URLSearchParams(location.search).get('acc') !== '0') {
+      this.accum = new AccumulatePass()
+      this.composer.addPass(this.accum)
+      this.setAccumulationEnabled(false)
+    }
+    if (!this.ao && new URLSearchParams(location.search).get('ao') !== '0') this.addAo(true)
+  }
+
+  setLowRefinement(still: boolean): void {
+    if (this.ao && !this.quality.ao && this.ao.enabled !== still) {
+      this.ao.enabled = still
+      this.invalidateLowAo()
+      this.accum?.reset()
+    }
+  }
+
+  invalidateLowAo(): void {
+    if (!this.lowAoTarget) return
+    this.lowAoDirty = true
+    this.lowAoReady.value = 0
+  }
+
   setCamera(camera: THREE.PerspectiveCamera): void {
+    this.invalidateLowAo()
     this.renderPass.mainCamera = camera
     this.effectPass.mainCamera = camera
     if (this.fxaa) this.fxaa.mainCamera = camera
@@ -444,8 +528,8 @@ export class Post {
 
   private updateBloom(): void {
     if (!this.bloom) return
-    this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(this.laInterior ? 1.82 : 1.45, 0.88, this.practicals)
-    this.bloom.intensity = THREE.MathUtils.lerp(this.laInterior ? 0.065 : 0.16, 0.30, this.practicals)
+    this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(this.laInterior ? 1.0 : 1.45, 0.88, this.practicals)
+    this.bloom.intensity = THREE.MathUtils.lerp(this.laInterior ? 0.12 : 0.16, 0.30, this.practicals)
   }
 
   private updateMeter(): void {
@@ -453,14 +537,14 @@ export class Post {
     this.exposure.interior = this.indoors
     this.interiorGrade.value = this.indoors && !this.laInterior ? THREE.MathUtils.smoothstep(this.elevation, 3, 22) : 0
     this.exposure.metering = this.indoors
-      ? (this.laInterior ? 0.22 : 0.7) * THREE.MathUtils.smoothstep(this.elevation, 3, 26)
+      ? (this.laInterior ? 0.12 : 0.7) * THREE.MathUtils.smoothstep(this.elevation, 3, 26)
       : this.exteriorMeter ? THREE.MathUtils.smoothstep(this.elevation, -8, 7) : 0
   }
 
   private updateAoIntensity(): void {
     if (this.ao) {
       this.ao.configuration.intensity = this.indoors
-        ? (this.laInterior ? 2.45 : 1.8) : 2.2
+        ? (this.laInterior ? 3.0 : 1.8) : 2.2
     }
   }
 
@@ -500,6 +584,8 @@ export class Post {
     if (active === this.indoors && laInterior === this.laInterior) return
     this.indoors = active
     this.laInterior = laInterior
+    this.invalidateLowAo()
+    this.listingGrade.value = laInterior ? (this.quality.tier === 'low' ? 2 : 1) : 0
     this.updateBloom()
     this.exteriorAo.value = Number(!active)
     this.updateMeter()
@@ -507,8 +593,8 @@ export class Post {
     this.shaftStrength = -1
     if (this.reflections) this.reflections.enabled = active
     if (this.ao) {
-      this.ao.configuration.aoRadius = active ? (laInterior ? 0.56 : 0.8) : 1.1
-      this.ao.configuration.distanceFalloff = active ? 0.8 : 0.9
+      this.ao.configuration.aoRadius = active ? (laInterior ? 0.35 : 0.8) : 1.1
+      this.ao.configuration.distanceFalloff = active ? (laInterior ? 0.5 : 0.8) : 0.9
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }
     if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.32
@@ -517,6 +603,11 @@ export class Post {
 
   setSize(w: number, h: number): void {
     this.composer.setSize(w, h, false)
+    if (this.lowAoTarget) {
+      const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
+      this.lowAoTarget.setSize(size.x, size.y)
+      this.invalidateLowAo()
+    }
   }
 
   private updateExteriorAo(): void {
@@ -573,6 +664,7 @@ export class Post {
   dispose(): void {
     this.composer.dispose()
     this.weather?.dispose()
+    this.lowAoTarget?.dispose()
     this.looks.forEach((lut) => lut.dispose())
   }
 }

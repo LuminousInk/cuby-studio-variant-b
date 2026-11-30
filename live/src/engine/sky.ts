@@ -63,7 +63,9 @@ export function hourForSky(sky: TimeKey, goldenElevation: number): number {
 }
 
 export function hourForHome(home: HomeSpec, sky = home.openingLight?.sky ?? home.site.sky): number {
-  return hourForSky(sky, home.openingLight?.sunElevation ?? home.site.sunElevation)
+  const opening = home.openingLight
+  if (opening?.sky === sky && sky === 'day') return hourForElevation(opening.sunElevation)
+  return hourForSky(sky, opening?.sky === sky ? opening.sunElevation : home.site.sunElevation)
 }
 
 /** Each lot has its own yaw. Its authored axes retain the spec's +Z-toward-+X golden sun azimuth. */

@@ -62,15 +62,15 @@ function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: nu
 }
 
 /** A single batch covers recessed bases, individual feet and the rug pile. */
-export function furnitureContacts(items: FloorFurniture[], withAo: boolean, daylightStrength = 1): THREE.Mesh | null {
-  const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = []
+export function furnitureContacts(items: FloorFurniture[], withAo: boolean, daylightStrength = 1, listing = false): THREE.Mesh | null {
+  const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = [], footprints: number[] = []
   const meshes = items.filter(({ rug }) => !rug)
   const rugs = items.filter(({ rug }) => rug)
   // A broader penumbra is visible beyond the base of solid sofas and cabinets
   // in rooms lit by a window, where the opaque footprint hides the contact center.
   const daylightPenumbra = daylightStrength > 1
   const footprintPadding = daylightPenumbra ? 0.23 : 0.14
-  const footprintStrength = daylightPenumbra ? 0.39 : 0.28
+  const footprintStrength = listing ? 0.56 : daylightPenumbra ? 0.39 : 0.28
   const worldToRug = new THREE.Matrix4()
   const p = new THREE.Vector3()
 
@@ -82,7 +82,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
     const floorY = holder.getWorldPosition(p).y
     const inverse = holder.matrixWorld.clone().invert()
 
-    const patch = (x: number, z: number, hw: number, hd: number, strength: number, angle = 0, segment = 0): void => {
+    const patch = (x: number, z: number, hw: number, hd: number, strength: number, angle = 0, segment = 0, footprint = false): void => {
       const c = Math.cos(angle), s = Math.sin(angle)
       const corners: V2[] = [[-hw, -hd], [-hw, hd], [hw, hd], [hw, -hd]]
       const polygon = corners.map(([px, pz]): V2 => {
@@ -98,6 +98,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
             uvs.push((dx * c + dz * s) / hw, (-dx * s + dz * c) / hd)
             strengths.push(strength)
             capsules.push(segment / hw)
+            footprints.push(Number(footprint))
           }
         }
       }
@@ -131,7 +132,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
       continue
     }
 
-    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + footprintPadding, depth * 0.5 + footprintPadding, footprintStrength)
+    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + footprintPadding, depth * 0.5 + footprintPadding, footprintStrength, 0, 0, listing)
     if (Math.min(width, depth) < 0.13) continue
     for (const cluster of contactClusters(holder, inverse, min.y + 0.025)) {
       const center = cluster.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(cluster.length)
@@ -152,7 +153,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
       const elongated = along > 2 * (across + 0.5)
       const radius = Math.max(0.044, 1.5 * ((elongated ? across : Math.max(along, across)) + 0.5) * CELL_SIZE)
       const segment = elongated ? Math.max(0, (along - across) * CELL_SIZE) : 0
-      patch((center.x + 0.5) * CELL_SIZE, (center.y + 0.5) * CELL_SIZE, radius + segment, radius, 0.36, angle, segment)
+      patch((center.x + 0.5) * CELL_SIZE, (center.y + 0.5) * CELL_SIZE, radius + segment, radius, listing ? 0.55 : 0.36, angle, segment)
     }
   }
 
@@ -162,18 +163,22 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1))
   geometry.setAttribute('capsule', new THREE.Float32BufferAttribute(capsules, 1))
+  geometry.setAttribute('footprint', new THREE.Float32BufferAttribute(footprints, 1))
   const material = new THREE.ShaderMaterial({
     uniforms: { daylight: new THREE.Uniform(0), daylightStrength: new THREE.Uniform(daylightStrength) },
     vertexShader: `
       attribute float strength;
       attribute float capsule;
+      attribute float footprint;
       varying vec2 shadowUv;
       varying float shadowStrength;
       varying float shadowCapsule;
+      varying float shadowFootprint;
       void main() {
         shadowUv = uv;
         shadowStrength = strength;
         shadowCapsule = capsule;
+        shadowFootprint = footprint;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -183,10 +188,15 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
       varying vec2 shadowUv;
       varying float shadowStrength;
       varying float shadowCapsule;
+      varying float shadowFootprint;
       void main() {
         vec2 shape = abs(shadowUv);
         shape.x = max(0.0, shape.x - shadowCapsule) / (1.0 - shadowCapsule);
         float radius = length(shape);
+        if (shadowFootprint > 0.5) {
+          vec2 corner = shape - vec2(0.74);
+          radius = (length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) + 0.74);
+        }
         float contact = min(0.9, shadowStrength * mix(1.0, 1.13 * daylightStrength, daylight));
         gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.2, 1.0, radius)));
       }

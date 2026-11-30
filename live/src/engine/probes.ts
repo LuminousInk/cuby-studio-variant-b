@@ -11,6 +11,8 @@ import type { RoomInfo } from '../builder/buildHome'
 export class RoomProbes {
   private readonly rt: THREE.WebGLCubeRenderTarget
   private readonly cam: THREE.CubeCamera
+  private bathProbe: { rt: THREE.WebGLCubeRenderTarget; cam: THREE.CubeCamera } | null = null
+  private bathSize = 0
   private readonly pmrem: THREE.PMREMGenerator
   private envs = new Map<string, THREE.WebGLRenderTarget>()
   private rooms = new Map<string, RoomInfo>()
@@ -42,7 +44,7 @@ export class RoomProbes {
 
   setDaylight(daylight: number): void {
     this.daylight = daylight
-    this.intensity = THREE.MathUtils.lerp(0.48, 2.25, daylight)
+    this.intensity = THREE.MathUtils.lerp(this.neutralDaylight ? 0.28 : 0.48, this.neutralDaylight ? 1.85 : 2.25, daylight)
     if (this.appliedEnv) this.applyIntensity()
   }
 
@@ -94,10 +96,16 @@ export class RoomProbes {
   static key(r: { level: string; name: string }): string { return `${r.level}:${r.name}` }
 
   /** Match the neutral daylight fill while retaining room geometry in the reflection. */
-  useNeutralDaylight(enabled: boolean): void {
+  useNeutralDaylight(enabled: boolean, bathSize = 0): void {
+    if (this.bathSize !== bathSize) {
+      this.bathSize = bathSize
+      this.bathProbe?.rt.dispose()
+      this.bathProbe = null
+    }
     if (this.neutralDaylight === enabled) return
     this.restore()
     this.neutralDaylight = enabled
+    this.setDaylight(this.daylight)
     if (!enabled || this.neutralEnvironment) return
     const studio = new RoomEnvironment()
     try {
@@ -173,17 +181,20 @@ export class RoomProbes {
     try {
       for (const key of keys) {
         const room = this.rooms.get(key)!
-        this.cam.position.set(room.center[0], room.floorY + 1.3, room.center[1])
-        if (!this.sliceCapture) this.cam.update(r, scene)
-        else if (this.nextFace < this.cam.children.length) {
+        const bath = room.kind === 'bath' && this.bathSize ? this.getBathProbe() : null
+        const rt = bath?.rt ?? this.rt
+        const cam = bath?.cam ?? this.cam
+        cam.position.set(room.center[0], room.floorY + 1.3, room.center[1])
+        if (!this.sliceCapture) cam.update(r, scene)
+        else if (this.nextFace < cam.children.length) {
           // Leave the previous environment (or the sky fallback) active until every face is complete.
-          this.cam.updateMatrixWorld()
-          r.setRenderTarget(this.rt, this.nextFace)
-          r.render(scene, this.cam.children[this.nextFace] as THREE.Camera)
+          cam.updateMatrixWorld()
+          r.setRenderTarget(rt, this.nextFace)
+          r.render(scene, cam.children[this.nextFace] as THREE.Camera)
           this.nextFace++
           return false
         }
-        const env = this.pmrem.fromCubemap(this.rt.texture)
+        const env = this.pmrem.fromCubemap(rt.texture)
         env.texture.userData.roomProbe = true
         this.envs.get(key)?.dispose()
         this.envs.set(key, env)
@@ -203,6 +214,21 @@ export class RoomProbes {
       this.apply(this.current ?? applied)
     }
     return true
+  }
+
+  private getBathProbe(): { rt: THREE.WebGLCubeRenderTarget; cam: THREE.CubeCamera } {
+    if (!this.bathProbe) {
+      const rt = new THREE.WebGLCubeRenderTarget(this.bathSize, {
+        type: THREE.HalfFloatType, generateMipmaps: false,
+      })
+      const cam = new THREE.CubeCamera(0.05, 120, rt)
+      if (this.sliceCapture) {
+        cam.coordinateSystem = this.renderer.coordinateSystem
+        cam.updateCoordinateSystem()
+      }
+      this.bathProbe = { rt, cam }
+    }
+    return this.bathProbe
   }
 
   /** light interior materials with a room's capture (null = back to the scene environment) */
@@ -228,11 +254,14 @@ export class RoomProbes {
   private applyIntensity(): void {
     for (const e of this.mats) {
       const key = e.m.name
-      const fill = key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.06, this.daylight)
+      const listing = this.neutralDaylight
+      const fill = listing && key === 'baseboard' ? 0.42
+        : listing && (key === 'ceiling' || key === 'wallInt' || key.startsWith('Wall · ')) ? 0.62
+        : key === 'ceiling' ? THREE.MathUtils.lerp(1.28, 1.06, this.daylight)
         : key === 'wallInt' || key.startsWith('Wall · ') ? 1.28
         : key === 'floorWood' ? THREE.MathUtils.lerp(1.12, 0.82, this.daylight) : 1
       e.m.envMapIntensity = e.m.envMap === this.neutralEnvironment?.texture
-        ? THREE.MathUtils.lerp(0.14, 0.50, this.daylight) * fill
+        ? THREE.MathUtils.lerp(0.14, 0.50, this.daylight) * fill * (listing ? 0.37 : 1)
         : this.intensity * fill * (1 - (this.windowFill ? 0.30 * this.daylight : 0))
     }
   }
@@ -252,6 +281,8 @@ export class RoomProbes {
     this.rooms.clear()
     this.stale.clear()
     this.current = null
+    this.bathProbe?.rt.dispose()
+    this.bathProbe = null
     this.mats = []
   }
 

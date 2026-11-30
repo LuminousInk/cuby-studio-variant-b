@@ -67,7 +67,7 @@ async function exportScenes() {
     const exported = []
     page.on('console', (message) => console.log(message.text()))
     page.on('pageerror', (error) => console.error(error))
-    await page.exposeFunction('unwrapLightmap', (meshes, rate) => unwrap(atlas, meshes, rate))
+    await page.exposeFunction('unwrapLightmap', (meshes, rate, padding) => unwrap(atlas, meshes, rate, padding))
     await page.exposeFunction('writeBakeInput', (home, file, base64) => writeInput(home, file, Buffer.from(base64, 'base64')))
     await page.exposeFunction('writeBakeLayout', async (home, manifest, rows, presets) => {
       await writeLayout(home, manifest, rows, presets)
@@ -88,7 +88,7 @@ async function exportScenes() {
   }
 }
 
-function unwrap(atlas, meshes, density) {
+function unwrap(atlas, meshes, density, padding = 5) {
   atlas.createAtlas()
   try {
     const indicesByMesh = new Map(meshes.map(({ id, indices }) => [id, indices]))
@@ -98,7 +98,7 @@ function unwrap(atlas, meshes, density) {
         throw new Error(`Could not unwrap ${id}`)
       }
     }
-    const result = atlas.generateAtlas({}, { texelsPerUnit: density, padding: 5, maxChartSize: 768 })
+    const result = atlas.generateAtlas({}, { texelsPerUnit: density, padding, maxChartSize: 768 })
     if (result.atlasCount !== 1) throw new Error(`Expected a single atlas, got ${result.atlasCount}`)
     const rows = result.meshes.map((mesh) => {
       const original = indicesByMesh.get(mesh.mesh)

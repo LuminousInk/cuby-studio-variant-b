@@ -234,7 +234,7 @@ export class LightmapData {
         }
       }
       if (byId.size || cursor !== view.byteLength || staged.length === 0) return null
-      lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend, this.manifest.irradianceScale)
+      lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend, this.manifest.irradianceScale, !!this.manifest.style)
       const bindings = staged.map((entry) => ({ ...entry, material: lightmaps!.variant(entry.mesh.material, entry.level) }))
       for (const { mesh, geometry, material } of bindings) {
         lightmaps.bind(mesh, material, geometry)
@@ -267,6 +267,14 @@ const bakedLighting = THREE.ShaderChunk.lights_fragment_maps.replace(
   'iblIrradiance += getIBLIrradiance( geometryNormal ) * (1.0 - bakedReplacement);',
 )
 
+const styledBakedLighting = bakedLighting.replace(
+  '\tradiance += iblRadiance;',
+  `const vec3 lightLuma = vec3(0.2126, 0.7152, 0.0722);
+  float specularOcclusion = clamp(dot(lightMapIrradiance, lightLuma) /
+    max(dot(getIBLIrradiance(geometryNormal), lightLuma), 0.0001), 0.0, 1.0);
+  radiance += iblRadiance * mix(1.0, specularOcclusion, bakedReplacement);`,
+)
+
 // The window area lights approximate skylight for movable furniture and unbaked
 // homes. Keep their reflections on mapped surfaces, whose sky diffuse is in the atlas.
 const bakedDirectLighting = THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -290,6 +298,7 @@ export class ShellLightmaps {
   constructor(
     private readonly textures: Map<string, LevelAtlases>, environmentBlend = 1,
     private readonly irradianceScale = 2,
+    private readonly styled = false,
   ) {
     this.environmentBlend = new THREE.Uniform(environmentBlend)
   }
@@ -304,6 +313,12 @@ export class ShellLightmaps {
     if (existing) return existing
     const material = source.clone()
     const { day, golden } = this.textures.get(level)!
+    const floorReceiver = /^(floor|rug)/i.test(source.name)
+    const bakedAoMaskScale = this.styled && floorReceiver ? 0.22 : 1
+    const listingCeiling = this.styled && source.name === 'ceiling'
+    const lighting = listingCeiling ? styledBakedLighting.replace(
+      'irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * 0.40;',
+    ) : this.styled ? styledBakedLighting : bakedLighting
     material.lightMap = day
     material.lightMapIntensity = 0
     material.onBeforeCompile = (shader, renderer) => {
@@ -316,11 +331,11 @@ export class ShellLightmaps {
       shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, bakedOcclusionMask, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
         + shader.fragmentShader
           .replace('#include <lights_fragment_begin>', 'float bakedReplacement = bakedEnvironmentBlend * bakedWeight;\n' + bakedDirectLighting)
-          .replace('#include <lights_fragment_maps>', bakedLighting)
+          .replace('#include <lights_fragment_maps>', lighting)
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-            gl_FragColor.a *= 1.0 - 0.5 * bakedOcclusionMask * bakedReplacement;`)
+            gl_FragColor.a *= 1.0 - 0.5 * ${bakedAoMaskScale.toFixed(2)} * bakedOcclusionMask * bakedReplacement;`)
     }
-    material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap'
+    material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap:' + Number(this.styled) + ':' + bakedAoMaskScale + ':' + Number(listingCeiling)
     variants.set(level, material)
     this.materials.push(material)
     return material
@@ -347,8 +362,8 @@ export class ShellLightmaps {
     }
   }
 
-  update(hour: number, elevation: number, goldenHour: number, enabled: boolean, marine = 0, layoutBlend = 1): void {
-    this.golden.value = THREE.MathUtils.smoothstep(hour, 13, Math.max(13.1, goldenHour))
+  update(hour: number, elevation: number, goldenHour: number, enabled: boolean, marine = 0, layoutBlend = 1, dayHour = 13): void {
+    this.golden.value = THREE.MathUtils.smoothstep(hour, dayHour, Math.max(dayHour + 0.1, goldenHour))
     const daylight = THREE.MathUtils.smoothstep(elevation, 1, 14)
     const morning = THREE.MathUtils.smoothstep(hour, 7, 11)
     this.weight.value = enabled ? daylight * morning * (1 - marine) * layoutBlend : 0

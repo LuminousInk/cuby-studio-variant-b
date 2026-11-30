@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { decodeAtmosphereLookup, hourForElevation, hourForSky, siteFrame, solarDirection, solarElevation } from './sky'
+import { decodeAtmosphereLookup, hourForElevation, hourForHome, hourForSky, siteFrame, solarDirection, solarElevation } from './sky'
+import { laRebuild } from '../model/homes/laRebuild'
 import { marineStrength, SkyWeather } from './weather'
 
 describe('Pacific Palisades sun', () => {
@@ -22,6 +23,11 @@ describe('Pacific Palisades sun', () => {
     expect(frame.determinant()).toBeCloseTo(1)
     expect(THREE.MathUtils.radToDeg(Math.atan2(direction.x, direction.z))).toBeCloseTo(azimuth, 2)
     expect(THREE.MathUtils.radToDeg(Math.asin(direction.y))).toBeCloseTo(elevation, 2)
+  })
+
+  it('uses the LA listing elevation for day and the site elevation for golden', () => {
+    expect(solarElevation(hourForHome(laRebuild, 'day'))).toBeCloseTo(laRebuild.openingLight!.sunElevation, 2)
+    expect(solarElevation(hourForHome(laRebuild, 'golden'))).toBeCloseTo(16, 2)
   })
 
   it('keeps the evening preset above the horizon and dusk at 20:00', () => {
