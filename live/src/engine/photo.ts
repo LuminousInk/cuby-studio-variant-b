@@ -85,6 +85,7 @@ export interface PhotoCamera {
 
 export interface PhotoOptions {
   tiles: number
+  onShotChange?: () => void
   samples: number
   bounces: number
   radius: number
@@ -400,6 +401,7 @@ export class PhotoRenderer {
     }
     this.exposure = exposure
     this.presented = 0
+    this.opts.onShotChange?.()
     if (this.built) {
       this.tracer.setCamera(lens)
       if (wasLit || this.bounceFill.visible) this.tracer.updateLights()
@@ -413,29 +415,33 @@ export class PhotoRenderer {
       const samples = this.tracer.samples
       // Present only after a full frame has been sampled so the first preview has no empty tiles.
       if (!Number.isInteger(samples) || samples <= this.presented) return
-      const { uniforms } = this.denoise
-      uniforms.map.value = this.tracer.target.texture
-      uniforms.range.value = samples < 8 ? 0.25 : samples < 32 ? 0.18 : 0.09
-      const { renderer } = this
-      const toneMapping = renderer.toneMapping
-      const exposure = renderer.toneMappingExposure
-      renderer.toneMapping = THREE.AgXToneMapping
-      renderer.toneMappingExposure = this.exposure
-      try {
-        this.quad.render(renderer)
-      } finally {
-        renderer.toneMapping = toneMapping
-        renderer.toneMappingExposure = exposure
-      }
+      this.present(samples)
       this.presented = samples
     } catch (error) {
       this.error = error
     }
   }
 
+  private present(samples: number): void {
+    const { uniforms } = this.denoise
+    uniforms.map.value = this.tracer.target.texture
+    uniforms.range.value = samples < 8 ? 0.25 : samples < 32 ? 0.18 : 0.09
+    const { renderer } = this
+    const toneMapping = renderer.toneMapping
+    const exposure = renderer.toneMappingExposure
+    renderer.toneMapping = THREE.AgXToneMapping
+    renderer.toneMappingExposure = this.exposure
+    try { this.quad.render(renderer) }
+    finally {
+      renderer.toneMapping = toneMapping
+      renderer.toneMappingExposure = exposure
+    }
+  }
+
   capture(): Promise<Blob> {
     if (this.disposed || this.presented === 0) return Promise.reject(new Error('The photo preview is still rendering'))
     return new Promise((resolve, reject) => {
+      this.present(this.presented)
       this.renderer.domElement.toBlob((blob) => {
         if (blob) resolve(blob)
         else reject(new Error('Could not encode the photo'))

@@ -143,16 +143,31 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
   return { ...view, fov, pos: target.add(offset).toArray() }
 }
 
+const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD']
+
 export class Navigator {
   mode: NavMode = 'orbit'
   editingPlan = false
   onModeChange: ((m: NavMode) => void) | null = null
   onRoomChange: ((room: string | null) => void) | null = null
   onViewChange: ((viewId: string | null) => void) | null = null
+  onInvalidate: (() => void) | null = null
   onGesture: ((gesture: NavGesture) => void) | null = null
   onWallPress: ((x: number, y: number, held: boolean) => boolean) | null = null
   /** virtual joystick input (-1..1), written by the UI */
-  joy = { x: 0, y: 0 }
+  private joystick = { x: 0, y: 0 }
+  get joy() { return this.joystick }
+  set joy(joy: { x: number; y: number }) {
+    this.joystick = joy
+    this.onInvalidate?.()
+  }
+
+  get moving(): boolean {
+    if (this.tourActive) return false
+    const key = MOVE_KEYS.some((code) => this.keys.has(code))
+    return !!(key || this.walkFlight || this.walkTarget || this.joy.x || this.joy.y ||
+      this.markerMat.opacity > 0 || (this.mode !== 'walk' && this.controls.active))
+  }
 
   /** marker ring shown where a tap will take you */
   readonly marker: THREE.Mesh
@@ -245,7 +260,10 @@ export class Navigator {
     el.addEventListener('contextmenu', this.onContextMenu)
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
+    window.addEventListener('blur', this.clearKeys)
     this.controls = new CameraControls(camera, el)
+    this.controls.addEventListener('transitionstart', this.invalidate)
+    this.controls.addEventListener('control', this.invalidate)
     this.controls.smoothTime = 0.3
     this.controls.draggingSmoothTime = 0.12
     this.controls.dollyToCursor = true
@@ -261,6 +279,9 @@ export class Navigator {
     this.marker = new THREE.Mesh(ring, this.markerMat)
     this.marker.renderOrder = 10
   }
+
+  private invalidate = (): void => { this.onInvalidate?.() }
+  private clearKeys = (): void => { this.keys.clear() }
 
   clearWorld(): void {
     this.marker.removeFromParent()
@@ -357,6 +378,7 @@ export class Navigator {
   }
 
   restore(s: NavSnapshot): void {
+    this.onInvalidate?.()
     this.controls.cancel()
     this.walkFlight = s.walkFlight
     this.walkTarget = s.walkTarget
@@ -408,6 +430,7 @@ export class Navigator {
   }
 
   setTourPose(pose: TourPose): void {
+    this.onInvalidate?.()
     this.camera.position.copy(pose.position)
     this.camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
     this.setFov(pose.fov)
@@ -424,6 +447,7 @@ export class Navigator {
   }
 
   private goToView(v: ViewSpec, duration: number, immediate: boolean): void {
+    this.onInvalidate?.()
     const fromWalk = this.mode === 'walk' || this.walkFlight !== null
     this.walkFlight = null
     this.walkTarget = null
@@ -559,6 +583,7 @@ export class Navigator {
   }
 
   setMode(m: NavMode): void {
+    this.onInvalidate?.()
     if (m === this.mode && !this.walkFlight) return
     const view = this.spec?.views.find((v) => v.mode === m)
     if (view) { this.jumpTo(view); return }
@@ -707,7 +732,11 @@ export class Navigator {
         move.multiplyScalar(v / dist)
       }
     }
-    if (move.lengthSq() > 0) this.tryMove(move)
+    if (move.lengthSq() > 0) {
+      const x = this.feet.x, z = this.feet.z
+      this.tryMove(move)
+      if (this.walkTarget && this.feet.x === x && this.feet.z === z) this.walkTarget = null
+    }
     // settle on the floor
     const fy = this.floorAt(this.feet.x, this.feet.z, this.feet.y + STEP)
     if (fy !== null) this.feet.y += (fy - this.feet.y) * Math.min(1, dt * 12)
@@ -832,6 +861,7 @@ export class Navigator {
   private onMove = (e: PointerEvent): void => {
     const p = this.ptrs.get(e.pointerId)
     if (!p) return
+    this.onInvalidate?.()
     const dx = e.clientX - p.x, dy = e.clientY - p.y
     p.x = e.clientX; p.y = e.clientY
     const dragged = Math.hypot(p.x - p.sx, p.y - p.sy) > 7
@@ -889,6 +919,7 @@ export class Navigator {
 
   private onWheel = (e: WheelEvent): void => {
     if (this.tourActive) return
+    this.onInvalidate?.()
     if (this.mode === 'orbit' && e.deltaY !== 0) this.onGesture?.('zoom')
     if (this.mode !== 'walk' || this.walkFlight) return
     e.preventDefault()
@@ -902,6 +933,7 @@ export class Navigator {
     if (this.tourActive || e.defaultPrevented || this.el.closest('[inert]')) return
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return
     this.keys.add(e.code)
+    if (this.moving) this.onInvalidate?.()
   }
 
   private onContextMenu = (e: Event): void => { e.preventDefault() }
@@ -979,6 +1011,7 @@ export class Navigator {
   private showMarker(p: THREE.Vector3): void {
     this.marker.position.set(p.x, p.y + 0.02, p.z)
     this.markerMat.opacity = 0.9
+    this.onInvalidate?.()
   }
 
   get position(): THREE.Vector3 { return this.mode === 'walk' ? this.feet.clone() : this.controls.getTarget(new THREE.Vector3(), false) }
@@ -996,6 +1029,7 @@ export class Navigator {
     this.el.removeEventListener('contextmenu', this.onContextMenu)
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)
+    window.removeEventListener('blur', this.clearKeys)
   }
 }
 

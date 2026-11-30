@@ -167,17 +167,19 @@ export class SceneTextures {
       : Promise.resolve({})
   }
 
-  prepare(root: THREE.Object3D): Promise<void> {
+  private files(root: THREE.Object3D, frustum: THREE.Frustum | null = null): Set<TextureFile> {
     const materials = new Set<THREE.Material>()
-    root.traverse((node) => {
+    const add = (node: THREE.Object3D) => {
       const mesh = node as THREE.Mesh
-      if (!mesh.isMesh) return
+      if (!mesh.isMesh || frustum && mesh.frustumCulled && !frustum.intersectsObject(mesh)) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material)
-    })
-    return this.prepareMaterials(materials)
+    }
+    if (frustum) root.traverseVisible(add)
+    else root.traverse(add)
+    return this.materialFiles(materials)
   }
 
-  prepareMaterials(materials: Iterable<THREE.Material>): Promise<void> {
+  private materialFiles(materials: Iterable<THREE.Material>): Set<TextureFile> {
     const used = new Set<TextureFile>()
     for (const material of materials) {
       for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
@@ -185,7 +187,15 @@ export class SceneTextures {
         if (file) used.add(file)
       }
     }
-    return Promise.all([...used].map((file) => this.request(file))).then(() => undefined)
+    return used
+  }
+
+  prepare(root: THREE.Object3D, frustum: THREE.Frustum | null = null): Promise<void> {
+    return Promise.all([...this.files(root, frustum)].map((file) => this.request(file))).then(() => undefined)
+  }
+
+  prepareMaterials(materials: Iterable<THREE.Material>): Promise<void> {
+    return Promise.all([...this.materialFiles(materials)].map((file) => this.request(file))).then(() => undefined)
   }
 
   /** Upload opening maps independently so the first draw does not send them all at once. */
@@ -223,11 +233,12 @@ export class SceneTextures {
 
   openingFiles(): string[] { return [...this.initial.keys()].map((file) => file.path) }
 
-  async refine(yieldWork: () => Promise<boolean>): Promise<void> {
+  async refine(yieldWork: () => Promise<boolean>, root?: THREE.Object3D): Promise<void> {
     this.opening = false
+    const offscreen = root ? [...this.files(root)].filter((file) => !this.initial.has(file)) : []
     this.initial.clear()
     // Start at most two full-size downloads/uploads per idle slice.
-    const queue = [...this.upgrades]
+    const queue = [...this.upgrades, ...offscreen]
     this.upgrades.clear()
     for (let i = 0; i < queue.length && await yieldWork(); i += 2) {
       await Promise.all(queue.slice(i, i + 2).map((file) => file.load()))

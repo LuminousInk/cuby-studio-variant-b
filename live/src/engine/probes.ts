@@ -64,6 +64,19 @@ export class RoomProbes {
     this.pmrem = new THREE.PMREMGenerator(renderer)
   }
 
+  setSize(size: number, bathSize: number): void {
+    if (this.rt.width === size && this.bathSize === bathSize) return
+    this.rt.setSize(size, size)
+    this.useNeutralDaylight(this.neutralDaylight, bathSize, true)
+    this.nextFace = 0
+    this.stale = new Set(this.rooms.keys())
+    for (const [key, target] of this.envs) {
+      if (key === this.applied) continue
+      target.dispose()
+      this.envs.delete(key)
+    }
+  }
+
   /** Reproject reflections to the room's capture point using its envelope as a proxy. */
   projectRoomReflections(material: THREE.MeshStandardMaterial): void {
     const compile = material.onBeforeCompile.bind(material)
@@ -96,17 +109,22 @@ export class RoomProbes {
   static key(r: { level: string; name: string }): string { return `${r.level}:${r.name}` }
 
   /** Match the neutral daylight fill while retaining room geometry in the reflection. */
-  useNeutralDaylight(enabled: boolean, bathSize = 0): void {
+  useNeutralDaylight(enabled: boolean, bathSize = 0, deferred = false): void {
     if (this.bathSize !== bathSize) {
       this.bathSize = bathSize
       this.bathProbe?.rt.dispose()
       this.bathProbe = null
     }
-    if (this.neutralDaylight === enabled) return
-    this.restore()
-    this.neutralDaylight = enabled
-    this.setDaylight(this.daylight)
-    if (!enabled || this.neutralEnvironment) return
+    if (this.neutralDaylight !== enabled) {
+      this.restore()
+      this.neutralDaylight = enabled
+      this.setDaylight(this.daylight)
+    }
+    if (!deferred) this.prepareNeutralEnvironment()
+  }
+
+  private prepareNeutralEnvironment(): void {
+    if (!this.neutralDaylight || this.neutralEnvironment) return
     const studio = new RoomEnvironment()
     try {
       this.neutralEnvironment = this.pmrem.fromScene(studio, 0.12, 0.1, 100, { size: 64 })
@@ -163,6 +181,7 @@ export class RoomProbes {
       target: r.getRenderTarget(), face: r.getActiveCubeFace(), mip: r.getActiveMipmapLevel(),
       tone: r.toneMapping, auto: r.shadowMap.autoUpdate, needs: r.shadowMap.needsUpdate, xr: r.xr.enabled,
     }
+    this.prepareNeutralEnvironment()
     const applied = this.applied
     const { background, environment, environmentIntensity } = scene
     this.restore()

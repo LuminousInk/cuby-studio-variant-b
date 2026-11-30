@@ -31,6 +31,8 @@ export class TourPlayer {
     this.total = plan.shots.reduce((sum, shot) => sum + shot.duration + shot.hold + (shot.cut ? DIP : 0), 0)
   }
 
+  get playing(): boolean { return !this.paused }
+
   get moving(): boolean {
     const shot = this.plan.shots[this.index]
     return !this.paused && (this.skipTarget >= 0 || this.elapsed < shot.duration + (shot.cut ? DIP : 0))

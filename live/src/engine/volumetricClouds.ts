@@ -36,8 +36,9 @@ export class VolumetricClouds extends CloudsEffect {
   private readonly resources: THREE.Data3DTexture[] = []
   private loaded = false
   active = false
+  private loading: Promise<void> | null = null
 
-  constructor(camera: THREE.PerspectiveCamera, private readonly aerial: AerialPerspectiveEffect) {
+  constructor(camera: THREE.PerspectiveCamera, private readonly aerial: AerialPerspectiveEffect, deferred = false) {
     super(camera)
     // A thin high-altitude layer adds depth to the shared sheet on desktop.
     this.blendMode.blendFunction = BlendFunction.DST
@@ -70,8 +71,10 @@ export class VolumetricClouds extends CloudsEffect {
     this.shadow.temporalPass = false
     this.shadow.temporalJitter = false
     this.shadow.maxIterationCount = 8
-    void this.load()
+    if (!deferred) void this.prepare()
   }
+
+  prepare(): Promise<void> { return this.loading ??= this.load() }
 
   private async load(): Promise<void> {
     try {

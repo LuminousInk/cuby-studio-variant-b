@@ -38,16 +38,21 @@ class NightVisionEffect extends Effect {
 /** Keep the atmospheric lookup on the terrain beyond the house. */
 class TerrainAerialPerspective extends AerialPerspectiveEffect {
   readonly weatherVisible = new THREE.Uniform(1)
+  readonly atmosphereEnabled = new THREE.Uniform(1)
 
   constructor(camera: THREE.PerspectiveCamera, weather: SkyWeather) {
     super(camera, { correctGeometricError: false, moon: false })
     const uniforms = this.uniforms as Map<string, THREE.Uniform>
     for (const [key, uniform] of Object.entries(weather.uniforms)) uniforms.set(key, uniform)
     uniforms.set('weatherVisible', this.weatherVisible)
+    uniforms.set('atmosphereEnabled', this.atmosphereEnabled)
     this.setFragmentShader(this.getFragmentShader().replace('void mainImage(', `
       ${weatherGLSL}
-      uniform float weatherVisible;
+      uniform float weatherVisible, atmosphereEnabled;
       void mainImage(`,
+    ).replace(
+      '  vec3 rayDirection =',
+      '  if (atmosphereEnabled == 0.0) { outputColor = inputColor; return; }\n  vec3 rayDirection =',
     ).replace(
       `vec4 overlay = texture(overlayBuffer, uv);
   if (overlay.a == 1.0) {
@@ -294,6 +299,17 @@ class AccumulatePass extends Pass {
   override dispose(): void { this.a.dispose(); this.b.dispose(); this.blend.dispose(); this.copy.dispose(); super.dispose() }
 }
 
+class SceneEffectPass extends EffectPass {
+  compile(renderer: THREE.WebGLRenderer): Promise<THREE.Object3D> {
+    return renderer.compileAsync(this.scene, this.camera)
+  }
+
+  updateEffects(effects: Effect[]): void {
+    this.setEffects(effects)
+    this.recompile()
+  }
+}
+
 export class Post {
   readonly exposure: ExposureEffect
   readonly aerial: TerrainAerialPerspective | null
@@ -332,7 +348,10 @@ export class Post {
   /** Still-camera accumulation, created on demand for the low tier. */
   accum: AccumulatePass | null = null
   private renderPass: RenderPass
-  private effectPass: EffectPass
+  private effectPass: SceneEffectPass
+  private readonly effects: Effect[]
+  private readonly smaa: SMAAEffect | null
+  private aerialEnabled = true
   private fxaa: EffectPass | null = null
 
   constructor(
@@ -342,7 +361,10 @@ export class Post {
   ) {
     const q = quality
     // hardware MSAA where the GPU allows it (cheap on tiled mobile GPUs, crisper than post-process AA)
-    const samples = Math.min(q.msaa, renderer.capabilities.maxSamples)
+    const gl = renderer.getContext() as WebGL2RenderingContext
+    const hdrSamples = q.desktop && q.msaa ? (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array)[0] ?? 0
+      : renderer.capabilities.maxSamples
+    const samples = Math.min(q.msaa, hdrSamples)
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: samples })
     this.renderPass = new RenderPass(scene, camera)
     this.composer.addPass(this.renderPass)
@@ -369,7 +391,7 @@ export class Post {
     this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.32, offset: 0.32 })
     this.weather = q.aerialPerspective ? new SkyWeather() : null
     this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather) : null
-    this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial) : null
+    this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial, q.desktop) : null
     const effects: Effect[] = []
     if (q.tier === 'low') effects.push(new Effect('StillContactOcclusion', `
       uniform float ready;
@@ -424,19 +446,50 @@ export class Post {
       ]) })
     effects.push(this.exposure, toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
-    if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
+    this.effects = effects
+    this.smaa = q.smaa && (samples === 0 || q.desktop) ? new SMAAEffect({ preset: SMAAPreset.HIGH }) : null
     if (this.aerial) effects.unshift(this.aerial)
     if (this.clouds) effects.unshift(this.clouds)
-    this.effectPass = new EffectPass(camera, ...effects)
+    this.effectPass = new SceneEffectPass(camera, ...this.activeEffects())
     this.composer.addPass(this.effectPass)
     if (q.smaa && samples > 0 && samples < 4) {
       this.fxaa = new EffectPass(camera, new FXAAEffect())
       this.composer.addPass(this.fxaa)
     }
-    if (samples > 0 && query.get('acc') !== '0') {
+    if ((samples > 0 || q.desktop && q.tier !== 'low') && query.get('acc') !== '0') {
       this.accum = new AccumulatePass()
       this.composer.addPass(this.accum)
+      if (q.desktop) this.setAccumulationEnabled(false)
     }
+  }
+
+  compileOpening(): Promise<THREE.Object3D> {
+    return this.effectPass.compile(this.renderer)
+  }
+
+  private activeEffects(): Effect[] {
+    return this.smaa && this.composer.multisampling === 0 ? [...this.effects, this.smaa] : [...this.effects]
+  }
+
+  applyPerformance(msaa: number, ao: boolean, aoHalfRes: boolean, aerial: boolean): void {
+    const samples = this.composer.multisampling
+    this.composer.multisampling = msaa
+    if (samples !== this.composer.multisampling) {
+      this.effectPass.updateEffects(this.activeEffects())
+      if (this.smaa && this.composer.multisampling === 0) {
+        this.smaa.initialize(this.renderer, true, THREE.HalfFloatType)
+        this.smaa.setSize(this.composer.inputBuffer.width, this.composer.inputBuffer.height)
+      }
+      if (this.fxaa) this.fxaa.enabled = this.composer.multisampling > 0
+      this.updateOutputPass()
+    }
+    if (this.ao && this.quality.ao) {
+      this.ao.configuration.halfRes = aoHalfRes
+      this.ao.enabled = ao
+    }
+    this.aerialEnabled = aerial
+    if (this.aerial) this.aerial.atmosphereEnabled.value = Number(aerial)
+    this.accum?.reset()
   }
 
   private addAo(progressive = false): void {
@@ -449,6 +502,10 @@ export class Post {
     ao.configuration.gammaCorrection = false
     ao.configuration.color = new THREE.Color(0, 0, 0)
     ao.setQualityMode(this.quality.aoQuality)
+    if (this.quality.desktop && this.quality.tier !== 'high') {
+      ao.configuration.transparencyAware = false
+      Object.assign(ao, { autoDetectTransparency: false })
+    }
     if (progressive) {
       Object.assign(ao.configuration, { denoiseIterations: 1 })
       // Low tier already has the opaque depth pass. Avoid rerendering translucent
@@ -524,9 +581,15 @@ export class Post {
     if (!this.accum || this.accum.enabled === enabled) return
     this.accum.reset()
     this.accum.enabled = enabled
-    this.accum.renderToScreen = enabled
-    const finishingPass = this.fxaa ?? this.effectPass
-    finishingPass.renderToScreen = !enabled
+    this.updateOutputPass()
+  }
+
+  private updateOutputPass(): void {
+    const accumulation = !!this.accum?.enabled
+    const fxaa = !!this.fxaa?.enabled
+    if (this.accum) this.accum.renderToScreen = accumulation
+    if (this.fxaa) this.fxaa.renderToScreen = fxaa && !accumulation
+    this.effectPass.renderToScreen = !fxaa && !accumulation
   }
 
   setLook(look: Look): void {
@@ -679,7 +742,7 @@ export class Post {
     if (this.weather && this.aerial) {
       this.aerial.weatherVisible.value = Number(!plan)
       if (this.clouds) {
-        this.clouds.active = !plan && this.weather.uniforms.weatherFair.value > 0
+        this.clouds.active = this.aerialEnabled && !plan && this.weather.uniforms.weatherFair.value > 0
       }
     }
     this.updateExteriorAo()
@@ -687,6 +750,7 @@ export class Post {
   }
 
   dispose(): void {
+    if (this.composer.multisampling > 0) this.smaa?.dispose()
     this.composer.dispose()
     this.weather?.dispose()
     this.lowAoTarget?.dispose()

@@ -215,6 +215,7 @@ export class Atmosphere {
   private readonly skyCube: THREE.WebGLCubeRenderTarget
   private readonly cubeCamera: THREE.CubeCamera
   private readonly pmrem: THREE.PMREMGenerator
+  private environmentFaceSize = 0
   private environment: ReturnType<THREE.PMREMGenerator['fromCubemap']> | null = null
   private textures: PrecomputedTextures | null = null
   private stars: THREE.Points | null = null
@@ -343,7 +344,11 @@ export class Atmosphere {
     if (!this.textures || this.disposed) return
     this.cubeCamera.update(this.renderer, this.captureScene)
     yield
-    this.environment = this.pmrem.fromCubemap(this.skyCube.texture, this.environment)
+    const reuse = this.environmentFaceSize === this.skyCube.width
+    const previous = this.environment
+    this.environment = this.pmrem.fromCubemap(this.skyCube.texture, reuse ? previous : null)
+    if (!reuse) previous?.dispose()
+    this.environmentFaceSize = this.skyCube.width
     this.scene.environment = this.environment.texture
     this.scene.environmentIntensity = intensity
   }
@@ -353,6 +358,11 @@ export class Atmosphere {
       if (texture) this.renderer.initTexture(texture)
       yield
     }
+  }
+
+  setProbeSize(size: number): void {
+    if (size === this.skyCube.width) return
+    this.skyCube.setSize(size, size)
   }
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }

@@ -4,7 +4,7 @@
 // the production build with normal browser caching. --network mobile applies an emulated 4G profile.
 //
 //   xvfb-run -a -s "-screen 0 1600x1000x24" node tools/view.cjs --home woodland-modern [--view hero]
-//        [--phone] [--noframe] [--q low|medium|high] [--shot out.png] [--settle 3000] [--fps 4000]
+//        [--phone] [--noframe] [--q low|medium|high] [--dpr 1.5] [--shot out.png] [--settle 3000] [--fps 4000]
 //        [--json metrics.json] [--dist path] [--profile] [--network mobile] [--requests] [--settled] [--ready-only]
 // Prints stage timings, scene and frame totals, fps, heap and console errors / CSP violations.
 // --profile also groups draws by object path and material.
@@ -19,6 +19,7 @@ const qs = opt('qs', ''); // extra query string, e.g. --qs 'tm=neutral&exp=1.2'
 const [width, height] = opt('size', '1280x760').split('x').map(Number);
 const phone = !!opt('phone', false), framed = !opt('noframe', false);
 const q = opt('q', phone ? 'medium' : null);
+const deviceScaleFactor = +opt('dpr', phone ? 2 : 1);
 const profile = !!opt('profile', false), readyOnly = !!opt('ready-only', false);
 const network = opt('network', '');
 const requestLog = !!opt('requests', false), waitForSettled = !!opt('settled', false);
@@ -30,7 +31,7 @@ const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps
 const actions = JSON.parse(opt('actions', '[]'));
 (async () => {
   const { context, page, app, takeScreenshot: screenshot, navigate, close, log, missing, downloads } =
-    await openViewer({ dist: DIST, home, view, q, qs, width, height, phone, framed, network });
+    await openViewer({ dist: DIST, home, view, q, qs, width, height, phone, framed, network, deviceScaleFactor });
   const t0 = Date.now();
   await navigate();
   const captures = [];
@@ -64,13 +65,17 @@ const actions = JSON.parse(opt('actions', '[]'));
   const stats = readyOnly ? null : await f.evaluate(async (ms) => {
     const e = window.engine; if (!e) return null;
     const r = e.renderer, info = r.info;
-    let frames = 0; const t = performance.now();
-    await new Promise((res) => { const tick = () => { frames++; if (performance.now() - t < ms) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); });
+    let frames = 0, issuedFrames = 0; const t = performance.now();
+    const render = e.post.render;
+    e.post.render = function (...args) { issuedFrames++; return render.apply(this, args); };
+    try { await new Promise((res) => { const tick = () => { frames++; if (performance.now() - t < ms) requestAnimationFrame(tick); else res(); }; requestAnimationFrame(tick); }); }
+    finally { e.post.render = render; }
+    const issuedFps = +(issuedFrames * 1000 / (performance.now() - t)).toFixed(1);
     const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
     let meshes = 0, instanced = 0, instances = 0;
     e.scene.traverse((o) => { if (o.isMesh) { meshes++; if (o.isInstancedMesh) { instanced++; instances += o.count; } } });
     const gl = r.getContext();
-    return { fps: +(frames * 1000 / (performance.now() - t)).toFixed(1), calls: info.render.calls, triangles: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures, programs: (info.programs || []).length, heapMB: mem, meshes, instanced, instances, tier: e.quality && e.quality.tier, canvas: [r.domElement.width, r.domElement.height], drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], dprScale: e.dprScale };
+    return { issuedFps, fps: +(frames * 1000 / (performance.now() - t)).toFixed(1), calls: info.render.calls, triangles: info.render.triangles, geometries: info.memory.geometries, textures: info.memory.textures, programs: (info.programs || []).length, heapMB: mem, meshes, instanced, instances, tier: e.quality && e.quality.tier, canvas: [r.domElement.width, r.domElement.height], drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], dprScale: e.dprScale };
   }, fpsMs).catch((err) => ({ error: String(err) }));
   // one frame's totals across every pass (scene, shadows, AO, post)
   const frame = readyOnly ? null : await f.evaluate(async (profile) => {
@@ -111,7 +116,9 @@ const actions = JSON.parse(opt('actions', '[]'));
     try {
       r.info.autoReset = false;
       r.info.reset();
-      await new Promise((res) => requestAnimationFrame(res));
+      const paused = e.renderPaused;
+      e.renderPaused = true;
+      try { e.renderFrame(1 / 60); } finally { e.renderPaused = paused; }
       const { calls, triangles, points } = r.info.render;
       return { calls, triangles, points, passes, ...(profile ? { objects } : {}) };
     } finally {

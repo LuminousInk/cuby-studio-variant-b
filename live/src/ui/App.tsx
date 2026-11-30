@@ -2,7 +2,8 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { KeyboardEvent } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { Engine } from '../engine/Engine'
-import type { NavMode } from '../nav/Navigator'
+import { readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
+import type { NavSnapshot, NavMode } from '../nav/Navigator'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
 import type { Finishes, HomeSpec, LevelSpec, ViewSpec } from '../model/spec'
@@ -118,7 +119,10 @@ export function App() {
   const [landingSelection, setLandingSelection] = useState(landingHomeId)
   const [showLandingProgress, setShowLandingProgress] = useState(false)
   const [landingWork] = useState(() => new LandingWork(landingHomeId === null))
-  const [sceneStarted, setSceneStarted] = useState(false)
+  const [sceneStarted, setSceneStarted] = useState(0)
+  const [graphics, setGraphics] = useState(readQualityMode)
+  const graphicsNotice = useRef(false)
+  const restoreGraphicsPose = useRef<{ pose: NavSnapshot; homeId: string; level: string | null; wall: WallView } | null>(null)
   const releaseStreaming = useRef<(() => void) | null>(null)
   const [editorModel, setEditorModel] = useState(false)
   const [mode, setMode] = useState<NavMode>('orbit')
@@ -197,11 +201,18 @@ export function App() {
       const scheduled = landingWork.background
       if (scheduled && !await landingWork.next(lifetime.signal)) return
       if (!canvasRef.current) return
-      const q = new URLSearchParams(location.search)
-      const engine = new Engine(canvasRef.current, {
-        quality: q.get('q'),
-        resume: scheduled ? () => landingWork.next(lifetime.signal) : undefined,
-      })
+      let engine: Engine
+      try {
+        engine = new Engine(canvasRef.current, {
+          qualityMode: graphics,
+          resume: scheduled ? () => landingWork.next(lifetime.signal) : undefined,
+        })
+      } catch (error) {
+        console.error('Graphics initialization failed', error)
+        setProgress({ p: 0, label: 'WebGL 2 could not start' })
+        return
+      }
+      engine.events.onQualityReduced = () => showGraphicsNotice(engine, true)
       engine.renderPaused = canvasCovered.current || engine.canvas.clientWidth === 0
       engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
       engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
@@ -226,11 +237,11 @@ export function App() {
         engine.dispose()
         engineRef.current = null
       }, { once: true })
-      setSceneStarted(true)
+      setSceneStarted((generation) => generation + 1)
     }
     void start()
     return () => lifetime.abort()
-  }, [landingWork, markUsed])
+  }, [graphics, landingWork, markUsed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { engineRef.current?.setLook(state.look) }, [sceneStarted, state.look])
   useEffect(() => { engineRef.current?.setSkyMode(state.sky) }, [sceneStarted, state.sky])
@@ -240,7 +251,7 @@ export function App() {
     const engine = engineRef.current
     if (!sceneStarted || !engine) return
     const load = new AbortController()
-    const current = () => !load.signal.aborted
+    const current = () => !load.signal.aborted && engineRef.current === engine
     let frame = 0
     const opening = landingOpen ? {
       signal: load.signal,
@@ -257,6 +268,13 @@ export function App() {
         const { view, pose } = pendingPhoto.current
         showPhotoPose(engine, view, pose)
         pendingPhoto.current = null
+      }
+      const saved = restoreGraphicsPose.current
+      if (saved && saved.homeId === engine.spec?.id) {
+        engine.nav.restore(saved.pose)
+        if (saved.level) engine.setPlanLevel(saved.level)
+        engine.setWallView(saved.wall)
+        restoreGraphicsPose.current = null
       }
       setMode(engine.nav.mode)
       setRequestedMode(null)
@@ -290,6 +308,9 @@ export function App() {
           if (!await opening.resume()) return
           engine.drawOpeningFrame()
           finish()
+        } else if (engine.quality.desktop) {
+          engine.drawOpeningFrame()
+          finish()
         } else afterPaint(finish)
       }).catch((e) => {
         if (!current()) return
@@ -315,7 +336,42 @@ export function App() {
     history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
   }, [landingOpen, ready, shareCode])
 
-  const flash = useCallback((msg: string) => { setToast(msg); setTimeout(() => setToast(null), 2200) }, [])
+  const flash = useCallback((msg: string, duration = 2200) => {
+    setToast(msg)
+    setTimeout(() => setToast((current) => current === msg ? null : current), duration)
+  }, [])
+
+  function showGraphicsNotice(engine: Engine, adjusted = false) {
+    if (hideUi || graphicsNotice.current || !engine.quality.desktop) return
+    const message = engine.gpu.software
+      ? 'Software graphics detected. In Edge, turn on Use graphics acceleration under Settings › System.'
+      : graphics === 'auto' && (adjusted || engine.quality.tier !== 'high')
+        ? 'Auto selected lighter graphics for this GPU.'
+        : null
+    if (!message) return
+    graphicsNotice.current = true
+    flash(message, 3500)
+  }
+
+  useEffect(() => {
+    if (ready && !landingOpen && engineRef.current) showGraphicsNotice(engineRef.current)
+  }, [ready, landingOpen, sceneStarted]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function changeGraphics(next: QualityMode) {
+    if (next === graphics || !ready) return
+    const engine = engineRef.current
+    if (engine?.spec) restoreGraphicsPose.current = {
+      pose: engine.nav.snapshot(), homeId: engine.spec.id, level: engine.activePlanLevel, wall: engine.wallView,
+    }
+    const url = new URL(location.href)
+    url.searchParams.delete('q')
+    url.searchParams.delete('quality')
+    history.replaceState(null, '', url)
+    saveQualityMode(next)
+    document.body.dataset.ready = '0'
+    setProgress({ p: 0, label: 'Applying graphics quality' })
+    setGraphics(next)
+  }
 
   const updateWallPaint = useCallback((next: WallPaint, record = true) => {
     if (next === wallPaint.current) return
@@ -965,6 +1021,7 @@ export function App() {
               <AnimatePresence>
                 {panel === 'design' && (
                   <DesignDrawer key={`design-${home.id}`} home={home} state={state} engine={ready ? engineRef.current : null} ready={ready} shareLink={shareLink.href}
+                    graphics={graphics} onGraphics={changeGraphics}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
                     roomName={room} onStartWallPainting={startWallPainting} canUndoWallPaint={wallUndo.current.length > 0}
                     onUndoWallPaint={undoWallPaint} onWallDefault={(key, finish) => updateWallPaint(paintRoom(wallPaint.current, key, finish))}

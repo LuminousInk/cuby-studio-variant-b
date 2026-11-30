@@ -169,7 +169,8 @@ function scanLeafMaterial(source: THREE.MeshStandardMaterial, multisample: boole
   const cached = variants.get(multisample)
   if (cached) return cached
   const material = source.clone()
-  material.alphaToCoverage = source.alphaTest > 0 && multisample
+  material.userData.foliageCoverage = source.alphaTest > 0
+  material.alphaToCoverage = material.userData.foliageCoverage && multisample
   material.alphaHash = source.alphaTest > 0 && !multisample
   material.onBeforeCompile = (shader) => {
     addFoliageWind(shader, 0.043)
@@ -349,7 +350,9 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     if (stream && !await stream.pause()) return group
     const far = sp.endsWith('_lo')
     if (CONIFER_SPECIES[sp]) {
-      group.add(instanceConifers(sp, list, !compact || !far, o.foliageMSAA, rnd, treeClear))
+      const trees = instanceConifers(sp, list, !compact || !far, o.foliageMSAA, rnd, treeClear)
+      if (far) trees.traverse((object) => { object.userData.forestInstances = true })
+      group.add(trees)
       continue
     }
     const base = baseSpecies(sp)
@@ -357,7 +360,9 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       // Pine and gum previously used the scatter PRNG for instance tint. Keep
       // their three draws per tree so existing bed and rock placements repeat.
       const tintRng = base === 'stonePine' || base === 'eucalyptus' ? rnd : undefined
-      group.add(instanceSpecimenTrees(base, list, far ? 'forest' : lite ? 'mobile' : 'specimen', o.foliageMSAA, tintRng, treeClear))
+      const trees = instanceSpecimenTrees(base, list, far ? 'forest' : lite ? 'mobile' : 'specimen', o.foliageMSAA, tintRng, treeClear)
+      if (far) trees.traverse((object) => { object.userData.forestInstances = true })
+      group.add(trees)
       continue
     }
     if (base === 'chaparral' && far && coast) {
