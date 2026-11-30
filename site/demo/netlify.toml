@@ -1,0 +1,26 @@
+[build]
+  publish = "public"
+  command = "echo 'static site, no build step'"
+
+# The client-preview build only carries files that differ from the public app; everything it shares
+# (models, textures, common JS chunks) is served from /studio/app. Real files in /studio/private win
+# because this rewrite is not forced. The studio-gate edge function runs before this rule.
+[[redirects]]
+  from = "/studio/private/*"
+  to = "/studio/app/:splat"
+  status = 200
+
+[[headers]]
+  for = "/studio/private/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/studio/app/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
