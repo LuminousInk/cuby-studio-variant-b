@@ -275,6 +275,18 @@ const styledBakedLighting = bakedLighting.replace(
   radiance += iblRadiance * mix(1.0, specularOcclusion, bakedReplacement);`,
 )
 
+// Use a small reconstructed footprint for broad architectural surfaces. Chart gutters
+// remain three texels wide, so this does not sample across adjacent chart interiors.
+const sampleListingIrradiance = `
+  vec4 sampleListingIrradiance(sampler2D atlas, vec2 uv) {
+    vec2 px = 1.1 / vec2(textureSize(atlas, 0));
+    return 0.28 * texture2D(atlas, uv) + 0.18 * (
+      texture2D(atlas, uv + px) + texture2D(atlas, uv - px) +
+      texture2D(atlas, uv + vec2(px.x, -px.y)) + texture2D(atlas, uv + vec2(-px.x, px.y)));
+  }
+`
+const listingSurfaceLighting = styledBakedLighting.replaceAll('texture2D(', 'sampleListingIrradiance(')
+
 // The window area lights approximate skylight for movable furniture and unbaked
 // homes. Keep their reflections on mapped surfaces, whose sky diffuse is in the atlas.
 const bakedDirectLighting = THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -316,8 +328,12 @@ export class ShellLightmaps {
     const floorReceiver = /^(floor|rug)/i.test(source.name)
     const bakedAoMaskScale = this.styled && floorReceiver ? 0.22 : 1
     const listingCeiling = this.styled && source.name === 'ceiling'
-    const lighting = listingCeiling ? styledBakedLighting.replace(
-      'irradiance += lightMapIrradiance;', 'irradiance += lightMapIrradiance * 0.40;',
+    const listingWall = this.styled && (source.name === 'wallInt' || source.name.startsWith('Wall · '))
+    const paintedCabinet = this.styled && source.name === 'cabinet' && !source.map
+    const listingSurface = listingCeiling || listingWall || paintedCabinet
+    const surfaceGain = listingCeiling ? 0.18 : listingWall ? 1.4 : 1
+    const lighting = listingSurface ? listingSurfaceLighting.replace(
+      'irradiance += lightMapIrradiance;', `irradiance += lightMapIrradiance * ${surfaceGain.toFixed(2)};`,
     ) : this.styled ? styledBakedLighting : bakedLighting
     material.lightMap = day
     material.lightMapIntensity = 0
@@ -329,13 +345,14 @@ export class ShellLightmaps {
       shader.uniforms.goldenBlend = this.golden
       shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
       shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, bakedOcclusionMask, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
+        + (listingSurface ? sampleListingIrradiance : '')
         + shader.fragmentShader
           .replace('#include <lights_fragment_begin>', 'float bakedReplacement = bakedEnvironmentBlend * bakedWeight;\n' + bakedDirectLighting)
           .replace('#include <lights_fragment_maps>', lighting)
           .replace('#include <opaque_fragment>', `#include <opaque_fragment>
             gl_FragColor.a *= 1.0 - 0.5 * ${bakedAoMaskScale.toFixed(2)} * bakedOcclusionMask * bakedReplacement;`)
     }
-    material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap:' + Number(this.styled) + ':' + bakedAoMaskScale + ':' + Number(listingCeiling)
+    material.customProgramCacheKey = () => source.customProgramCacheKey() + '|cycles-lightmap:' + Number(this.styled) + ':' + bakedAoMaskScale + ':' + (listingSurface ? surfaceGain : 0)
     variants.set(level, material)
     this.materials.push(material)
     return material

@@ -387,6 +387,33 @@ export function makeFridge(p: Params, m: FurnMats): THREE.Group {
   return mergeByMaterial(fridgeParts(-w / 2, w / 2, Math.max(0.5, num(p, 'depth', 0.64)), m), 'fridge')
 }
 
+/** Mill a continuous profile so the grooves and their faces unwrap together. */
+function milledFascia(w: number, h: number, x: number, y: number, z: number, mat: THREE.Material, horizontal: boolean): Part {
+  const span = horizontal ? h : w
+  const height = horizontal ? w : h
+  const count = horizontal ? 6 : Math.max(2, Math.round(span / 0.039))
+  const pitch = span / count
+  const offsets = horizontal ? [0, 0.012, 0.06, 0.94, 0.988] : [0, 0.10, 0.29, 0.71, 0.90]
+  const depths = horizontal ? [0.016, 0.016, 0.022, 0.022, 0.016] : [0.001, 0.001, 0.011, 0.011, 0.001]
+  const positions: number[] = [], indices: number[] = []
+  const section = (u: number, depth: number) => {
+    const i = positions.length / 3
+    positions.push(u, -height / 2, depth, u, height / 2, depth)
+    if (i) indices.push(i - 2, i, i - 1, i, i + 1, i - 1)
+  }
+  for (let course = 0; course < count; course++) {
+    offsets.forEach((offset, i) => section((course + offset) * pitch - span / 2, depths[i]))
+  }
+  section(span / 2, depths[0])
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  if (horizontal) geo.rotateZ(Math.PI / 2)
+  geo.translate(x, y, z)
+  return { geo: metreUV(geo), mat }
+}
+
 // ---------------------------------------------------------------------------------------------
 // 2) island (seating overhang on +Z, working side with drawers on -Z)
 // ---------------------------------------------------------------------------------------------
@@ -443,6 +470,8 @@ export function makeIsland(p: Params, m: FurnMats): THREE.Group {
       parts.push(cutVeneer(rbox(bayW - 0.004, faceH, 0.027, 0.004, x, faceY, zBody + 0.013, timber), i + 2, 0.72))
       if (face === 'walnut') parts.push(...barPull(x, counterY0 - 0.087, zBody + 0.023, 0.37, m.brass))
     }
+  } else if (p.easedEdges && waterfall && (face === 'reeded' || face === 'shiplap')) {
+    parts.push(milledFascia(bodyW, faceH, bodyCx, faceY, zBody, timber, face === 'shiplap'))
   } else if (face === 'shiplap') {
     const courses = 6
     for (let i = 0; i < courses; i++) parts.push(rbox(bodyW - 0.004, faceH / courses - 0.004, 0.023, 0.002,

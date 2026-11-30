@@ -415,8 +415,10 @@ export class Engine {
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
     this.terrain?.setWindowDetail?.(laInterior && this.exposureRoom?.kind !== 'bath')
     const bakedWeight = this.lightmaps?.strength ?? 0
+    // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
+    const bathBounce = this.exposureRoom?.kind === 'bath' ? 0.60 * bakedWeight : 0
     const floorBounce = laInterior
-      ? 0.16 * this.skyBrightness * (1 - bakedWeight) + 0.055 * this.practicals
+      ? (0.16 * (1 - bakedWeight) + bathBounce) * this.skyBrightness + 0.055 * this.practicals
       : 0.27 * this.skyBrightness + 0.31 * this.practicals
     if (laInterior) this.interiorTaskLight.intensity = this.taskLightPower * (1 - 0.50 * bakedWeight)
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
@@ -1284,6 +1286,7 @@ export class Engine {
         taskLight.position.set(...fixture.pos)
         taskLight.position.y -= 0.03
         taskLight.target.position.copy(taskLight.position).y -= 1
+        taskLight.angle = room.kind === 'bath' ? 1.26 : 1.05
         this.taskLightPower = room.kind === 'garage' ? 6 : room.kind === 'bath' ? 2.4 : 2.7
       }
     }

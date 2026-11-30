@@ -56,7 +56,9 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
     const originals = new Map(meshes.map((mesh) => [mesh.name, mesh]))
     if (originals.size !== meshes.length) throw new Error(`Duplicate mesh IDs on ${id}`)
     const atlas = await window.unwrapLightmap(meshes.map(({ name, geometry }) => ({
-      id: name, positions: Array.from(geometry.attributes.position.array),
+      // Allocate more samples across the narrow trim faces without scaling the Cycles scene.
+      id: name, positions: Array.from(geometry.attributes.position.array,
+        (coordinate) => style && name.endsWith('/walls:baseboard') ? coordinate * 1.65 : coordinate),
       normals: Array.from(geometry.attributes.normal.array), indices: Array.from(geometry.index.array),
     })), density ?? 22, style ? 3 : 5)
     console.log(`${key}/${id}: ${atlas.width}×${atlas.height}, ${meshes.length} receivers`)
@@ -87,6 +89,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
       let proxy = proxies.get(original)
       if (!proxy) {
         const color = original.color?.clone() ?? new THREE.Color(0.5, 0.5, 0.5)
+        if (style && source.userData.matKey === 'baseboard') color.copy(lib.m.wallInt.color).multiplyScalar(0.92)
         // A texture typically modulates the finish, but opaque room finishes still
         // return substantial diffuse light even when their maps aren't exported.
         if (original.map) color.multiplyScalar(0.8)
