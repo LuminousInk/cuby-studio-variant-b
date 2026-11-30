@@ -297,7 +297,8 @@ export async function placeFurniture(
     if (onFloor) {
       const skirt = ((it.type === 'sofa' || it.type === 'sectional') && it.p?.style !== 'midcentury') ||
         (it.type === 'bed' && it.p?.base !== 'tapered')
-      floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug', skirt })
+      const rugOutline = (object.userData.rugOutline as [number, number][] | undefined)?.map(([x, z]) => new THREE.Vector2(x, z))
+      floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug', skirt, rugOutline })
     }
     holder.traverse((node) => {
       const size = node.userData.tabletopContact as [number, number, number] | undefined

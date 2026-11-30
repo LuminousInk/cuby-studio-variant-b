@@ -203,11 +203,59 @@ async function readSunPair(frame) {
 // Locate the actual support footprints in the rendered view. Test visibility
 // against the floor/rug before turning a world-space 30 cm offset into pixels.
 async function readContactPairs(frame, id, size) {
-  const itemsByView = { great: ['sofa'], master: ['primary-bed'], dining: ['dining-chair-'], kitchen: ['stool-'] }
+  const itemsByView = {
+    great: ['sofa', 'coffee'],
+    kitchen: ['stool-', 'peninsula'],
+    dining: ['dining-chair-'],
+    master: ['primary-bed', 'primary-nightstand'],
+    bedroom: ['guest-bed', 'guest-nightstand'],
+    bath: ['shower'],
+  }
   const prefixes = itemsByView[id]
   if (!prefixes) return []
   return frame.evaluate(({ prefixes, size: [width, height] }) => {
     const e = window.engine
+    const samples = e.contacts?.userData.contactSamples
+    if (samples) {
+      const rect = e.canvas.getBoundingClientRect()
+      const projected = e.camera.position.clone()
+      const screen = (x, y, z) => {
+        projected.set(x, y, z).project(e.camera)
+        const u = (1 + projected.x) * 0.5, v = (1 - projected.y) * 0.5
+        if (u < 0.005 || v < 0.005 || u >= 0.995 || v >= 0.995 || Math.abs(projected.z) >= 1) return null
+        const px = Math.floor(width * u), py = Math.floor(height * v)
+        const hit = e.nav.pick(rect.left + rect.width * (px + 0.5) / width,
+          rect.top + rect.height * (py + 0.5) / height, e.furnitureRoot)
+        if (!hit || Math.abs(hit.point.y - y) > 0.005 || Math.hypot(hit.point.x - x, hit.point.z - z) > 0.04) return null
+        return [px, py]
+      }
+      const pairs = []
+      const seen = new Set()
+      for (const { item, x, y, z, nx, nz, reach } of samples) {
+        if (!prefixes.some((prefix) => item.startsWith(prefix))) continue
+        const depths = [Math.min(reach * 0.16, 0.010), Math.min(reach * 0.27, 0.018)]
+        for (const offset of depths) {
+          const cx = x + offset * nx, cz = z + offset * nz
+          const angle = Math.atan2(nz, nx)
+          for (const elevation of [y + 0.012, y]) {
+            const contact = screen(cx, elevation, cz)
+            if (!contact) continue
+            // Keep the reference on the same floor/rug, exactly 30 cm away.
+            for (const turn of [0, -0.50, 0.50, -0.95, 0.95]) {
+              const reference = screen(cx + 0.30 * Math.cos(angle + turn), elevation, cz + 0.30 * Math.sin(angle + turn))
+              if (!reference) continue
+              const key = `${item}/${contact}/${reference}`
+              if (!seen.has(key)) {
+                seen.add(key)
+                pairs.push({ item, contact, reference, receiver: elevation === y ? 'floor' : 'rug' })
+              }
+              break
+            }
+          }
+        }
+      }
+      return pairs
+    }
     const g = e.contacts?.geometry
     if (!g?.hasAttribute('extent')) return []
     const { position, uv, footprint, extent } = g.attributes
@@ -297,7 +345,8 @@ async function captureLa() {
   const canonicalStyles = await laStyles()
   const styles = process.env.CUBY_CAPTURE_STYLES?.split(',') ?? canonicalStyles
   if (styles.some((style) => !canonicalStyles.includes(style))) throw new Error('Unknown LA style')
-  const dayViews = process.env.CUBY_CAPTURE_VIEWS?.split(',') ?? ['great', 'kitchen', 'dining', 'master', 'bedroom', 'bath']
+  const selectedViews = process.env.CUBY_CAPTURE_VIEWS?.split(',')
+  const dayViews = ['great', 'kitchen', 'dining', 'master', 'bedroom', 'bath']
   const outputDir = resolve(output, tier)
   mkdirSync(outputDir, { recursive: true })
   const phone = tier !== 'high'
@@ -305,8 +354,11 @@ async function captureLa() {
   const expected = (metrics, time) => metrics.settled && metrics.size.every((pixels, axis) => pixels === size[axis]) &&
     (baseline || (time === 'night' ? metrics.strength <= 0.01 : metrics.strength >= 0.99))
   const jobs = styles.flatMap((style) => {
-    const views = dayViews.map((id) => ({ id, time: 'day' }))
-    if (!baseline && !process.env.CUBY_CAPTURE_VIEWS) {
+    const views = (selectedViews ?? dayViews).map((name) => {
+      const time = name.endsWith('-night') ? 'night' : name.endsWith('-golden') ? 'golden' : 'day'
+      return { id: time === 'day' ? name : name.slice(0, -time.length - 1), time }
+    })
+    if (!baseline && !selectedViews) {
       for (const time of ['golden', 'night']) for (const id of ['great', 'master']) views.push({ id, time })
     }
     const pathFor = ({ id, time }) => resolve(outputDir, `${style}-${id}${time === 'day' ? '' : `-${time}`}`)

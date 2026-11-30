@@ -20,12 +20,28 @@ const patched = source.replace(
 if (import.meta.env.DEV && patched === source) throw new Error('The 2D PCF shadow shader patch did not apply.')
 ShaderChunk.shadowmap_pars_fragment = patched
 
-// A negative decay encodes the near radius of a shaded practical. Preserve
-// inverse-square falloff beyond the shade.
-ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin.replace(
-  '1.0 / max( pow( lightDistance, decayExponent ), 0.01 )',
-  '1.0 / ( decayExponent < 0.0 ? pow2( max( lightDistance, -decayExponent ) ) : max( pow( lightDistance, decayExponent ), 0.01 ) )',
-)
+// A negative decay selects a shaded practical and encodes its near radius.
+// The fabric passes a little lateral light. The openings send most of the
+// light down and some toward the ceiling, with inverse-square falloff.
+ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin
+  .replace(
+    '1.0 / max( pow( lightDistance, decayExponent ), 0.01 )',
+    '1.0 / ( decayExponent < 0.0 ? pow2( max( lightDistance, -decayExponent ) ) : max( pow( lightDistance, decayExponent ), 0.01 ) )',
+  )
+  .replace(
+    'float spotAttenuation = getSpotAttenuation( spotLight.coneCos, spotLight.penumbraCos, angleCos );',
+    `float spotAttenuation = getSpotAttenuation( spotLight.coneCos, spotLight.penumbraCos, angleCos );
+    if ( spotLight.decay < 0.0 ) {
+      float down = dot( light.direction, viewMatrix[1].xyz );
+      bool tableShade = spotLight.decay > -0.18;
+      float side = tableShade ? 0.044 : 0.085;
+      float lower = smoothstep( 0.08, 0.66, down );
+      float upper = (tableShade ? 0.14 : 0.25) * smoothstep( 0.62, 0.97, -down );
+      float inward = mix( tableShade ? 0.04 : 0.065, 1.0, smoothstep( -0.28, 0.50, angleCos ) );
+      float vertical = (tableShade ? 0.62 : 0.80) * smoothstep( 0.84, 0.995, abs( down ) );
+      spotAttenuation = mix( side, 1.0, lower + upper ) * max( inward, vertical );
+    }`,
+  )
 
 // A second directional shadow is a larger receiver region for the same sun. Keep the
 // tight map at the house and blend over its last few texels before it clips.
