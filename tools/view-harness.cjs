@@ -6,13 +6,13 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 async function openViewer({
   dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
-  renderGapMs = 0, collectFrames = false,
+  renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false,
 }) {
   // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
   // to keep frame presentation and screenshot capture responsive under load.
   const browser = await chromium.launch({
     headless: false,
-    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+    args: ['--ignore-gpu-blocklist', ...(graphics === 'mesa' ? ['--use-gl=angle', '--use-angle=gl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
       '--disable-gpu-watchdog', '--disable-gpu-compositing'],
   });
   const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width, height } };
@@ -53,7 +53,7 @@ async function openViewer({
       offline: false, latency: 80, downloadThroughput: 1_250_000, uploadThroughput: 250_000, connectionType: 'cellular4g'
     });
   }
-  await page.addInitScript(({ origin, renderGapMs, collectFrames }) => {
+  await page.addInitScript(({ origin, renderGapMs, collectFrames, freezeOpening }) => {
     if (location.origin !== origin) return;
     performance.setResourceTimingBufferSize(2000);
     let engine;
@@ -62,6 +62,7 @@ async function openViewer({
       get: () => engine,
       set(value) {
         engine = value;
+        if (freezeOpening) engine.renderPaused = true;
         const render = engine.post.render;
         let marked = false;
         let nextDraw = 0;
@@ -96,7 +97,7 @@ async function openViewer({
       }
     });
     observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ready'] });
-  }, { origin: artifact.origin, renderGapMs, collectFrames });
+  }, { origin: artifact.origin, renderGapMs, collectFrames, freezeOpening });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${m.type()}] ${m.text().slice(0, m.type() === "error" ? 1500 : 220)}`); });
   page.on('pageerror', (e) => log.push('[pageerror] ' + String(e).slice(0, 220)));
 
@@ -125,4 +126,71 @@ async function openViewer({
   return { browser, context, page, app, takeScreenshot, navigate, close, origin: artifact.origin, log, missing, downloads };
 }
 
-module.exports = { openViewer };
+// Run the same frame path as RAF, including shadow refresh and sliced room probes.
+async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false } = {}) {
+  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile }) => {
+    const e = window.engine;
+    if (!e) return null;
+    if (e.renderer.getContext().isContextLost()) throw new Error('WebGL context was lost before capture');
+    const paused = e.renderPaused;
+    e.renderPaused = true;
+    const info = e.renderer.info;
+    const reset = info.autoReset;
+    try {
+      if (e.hourChangedAt) e.updateSkyEnvironment();
+      e.settleExposure();
+      const pending = () => e.shadowsDirty || e.renderer.shadowMap.needsUpdate || !!e.probes?.currentPending;
+      let settledFrames = 0;
+      do {
+        e.renderFrame(1 / 10);
+        settledFrames++;
+      } while (pending() && settledFrames < maxSettleFrames);
+      e.settleExposure();
+      info.autoReset = false;
+      const gl = e.renderer.getContext();
+      const measuredFrame = () => {
+        info.reset();
+        const start = performance.now();
+        const renderer = e.renderer;
+        const render = renderer.render;
+        const draws = {};
+        if (profile) renderer.render = function (scene, camera) {
+          const before = info.render.calls;
+          const target = this.getRenderTarget();
+          try { return render.call(this, scene, camera); }
+          finally {
+            const key = target?.texture.name || (scene === e.scene ? 'scene' : 'fullscreen');
+            draws[key] = (draws[key] ?? 0) + info.render.calls - before;
+          }
+        };
+        try {
+          e.renderFrame(1 / 60);
+          gl.finish();
+          const { calls, triangles } = info.render;
+          return { calls, triangles, ms: performance.now() - start, ...(profile && { draws }) };
+        } finally {
+          renderer.render = render;
+        }
+      };
+      let motion;
+      if (measureMotion) {
+        e.stillFrames = 0;
+        e.stillLens = '';
+        motion = measuredFrame();
+      }
+      for (let i = 0; i < frames; i++) e.renderFrame(1 / 60);
+      const measured = measuredFrame();
+      if (gl.isContextLost()) throw new Error('WebGL context was lost during capture');
+      return {
+        ...measured, motion, settledFrames, settled: !pending(), appliedProbe: e.probes?.applied ?? null,
+        exposure: e.exposureNow, strength: e.lightmaps?.strength ?? 0, elevation: e.sunElevation,
+        size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      };
+    } finally {
+      info.autoReset = reset;
+      e.renderPaused = paused;
+    }
+  }, { frames, maxSettleFrames, measureMotion, profile });
+}
+
+module.exports = { openViewer, settleViewer };

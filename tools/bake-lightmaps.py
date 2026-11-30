@@ -69,7 +69,7 @@ def extend_chart_edges(rgb: np.ndarray, cover: np.ndarray, steps: int) -> np.nda
     return np.where((distance <= steps)[..., None], palette[labels], 0)
 
 
-def denoise(rgb: np.ndarray, cover: np.ndarray, guides=None, pad_steps: int = 4) -> np.ndarray:
+def denoise(rgb: np.ndarray, cover: np.ndarray, guides=None, pad_steps: int = 4, preserve_chart_edges: bool = False) -> np.ndarray:
     """Fill gutters, denoise the atlas (OIDN, else a coverage-normalised blur), keep chart texels, refill gutters."""
     extend = extend_chart_edges if guides is not None else grow
     filled = extend(rgb, cover, pad_steps)
@@ -81,6 +81,10 @@ def denoise(rgb: np.ndarray, cover: np.ndarray, guides=None, pad_steps: int = 4)
         num = cv2.GaussianBlur(rgb * m[..., None], (9, 9), 1.5)
         den = cv2.GaussianBlur(m, (9, 9), 1.5)
         out = num / np.maximum(den, 1e-6)[..., None]
+    if preserve_chart_edges:
+        distance = cv2.distanceTransform(cover.astype(np.uint8), cv2.DIST_L2, 5)
+        weight = np.clip((distance - 8) / 4, 0, 1)[..., None]
+        out = rgb * (1 - weight) + out * weight
     return extend(np.maximum(out, 0), cover, pad_steps)
 
 
@@ -248,7 +252,7 @@ def set_sky(source, preset, env, sun):
     return energy
 
 
-def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_cache=None, resume=False):
+def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_cache=None, resume=False, listing=False):
     select([target])
     sc.cycles.samples = samples
     atlas = bpy.data.images.new('Irradiance', level['width'], level['height'], float_buffer=True, alpha=True)
@@ -260,13 +264,14 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_c
         nodes.append((material, node))
     t0 = monotonic()
     try:
+        padding = 3 if listing else 4
         if guide_cache is not None and level['id'] not in guide_cache:
             albedo = bake_pass(atlas, {'COLOR'})
             cover = albedo[..., 3] > 0.5
             normal = bake_pass(atlas)[..., :3] * 2 - 1
             guide_cache[level['id']] = (
-                extend_chart_edges(albedo[..., :3], cover, 4),
-                extend_chart_edges(normal, cover, 4),
+                extend_chart_edges(albedo[..., :3], cover, padding),
+                extend_chart_edges(normal, cover, padding),
             )
         threshold = f', adaptive noise {sc.cycles.adaptive_threshold:g}' if guide_cache is not None else ''
         print(f'{destination.name}: {level["width"]}×{level["height"]}, {samples} spp{threshold}')
@@ -287,20 +292,22 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_c
         cover = sky[..., 3] > 0.5
         # Calibrate the sun-free atmosphere and solar bounce independently.
         # The raster sun already provides the direct term in the house.
-        total = sky[..., :3] * 3.0
+        total = sky[..., :3] * (1.5 if listing else 3.0)
         if energy > 0:
             sun.data.energy = energy
             bg.inputs['Strength'].default_value = 0
-            total += 4.0 * bake_pass(atlas, {'INDIRECT'})[..., :3]
+            total += (1.5 if listing else 4.0) * bake_pass(atlas, {'INDIRECT'})[..., :3]
         t2 = monotonic()
         if cover.mean() < 0.08 or not np.isfinite(total).all() or total.max() <= 0:
             raise RuntimeError(f'Invalid Cycles bake for {destination.name}')
-        total = denoise(np.maximum(total, 0), cover, guide_cache.get(level['id']) if guide_cache is not None else None)
+        guides = guide_cache.get(level['id']) if guide_cache is not None else None
+        total = denoise(np.maximum(total, 0), cover, guides, padding, preserve_chart_edges=listing)
         if guide_cache is not None:
             # Preserve the warm/cool relationship of the two presets while tempering
             # the sky's saturation on matte floor and plaster.
             luminance = total @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
-            total = 0.72 * total + 0.28 * luminance[..., None]
+            desaturation = 0.10 if listing else 0.28
+            total = (1 - desaturation) * total + desaturation * luminance[..., None]
         # glTF import flips UV V. Reverse that flip for the app's WebGL texture upload.
         pending = destination.with_suffix('.tmp.webp')
         try:
@@ -317,7 +324,7 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_c
         bpy.data.images.remove(atlas)
 
 
-def fit_atlas_budget(paths, budget):
+def fit_atlas_budget(paths, budget, listing=False):
     total = sum(path.stat().st_size for path in paths)
     if total <= budget:
         return
@@ -326,35 +333,44 @@ def fit_atlas_budget(paths, budget):
 
     # Preserve colour precision on large homes by reducing atlas dimensions if
     # necessary. The normalized UVs and layout signature stay the same.
-    for scale in (1.0, 0.92):
-        atlases = original if scale == 1.0 else [
-            pack_rgbe(cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
-            for rgb in linear
-        ]
-        for bits in (8, 7, 6, 5, 4):
-            if scale == 1.0 and bits == 8:
-                continue
-            encoded = []
-            step = 1 << (8 - bits)
-            for pixels in atlases:
-                quantized = pixels.copy()
-                height = pixels.shape[0] // 2
-                mantissa = pixels[:height].astype(np.uint16)
-                quantized[:height] = np.minimum(256 - step, ((mantissa + step // 2) // step) * step)
-                buffer = io.BytesIO()
-                Image.fromarray(quantized, 'RGB').save(buffer, 'WEBP', lossless=True, quality=100, method=4)
-                encoded.append(buffer.getvalue())
-            size = sum(map(len, encoded))
-            if size <= budget:
-                for path, payload in zip(paths, encoded):
-                    path.write_bytes(payload)
-                print(f'Packed RGBE at {scale:g} scale with {bits}-bit mantissas: {total} → {size} bytes')
-                return
+    attempts = [(scale, bits) for scale in (1.0, 0.92) for bits in (8, 7, 6, 5, 4)
+                if (scale, bits) != (1.0, 8)]
+    if listing:
+        attempts.sort(key=lambda attempt: (attempt[1] < 7, -attempt[0], -attempt[1]))
+    resized = None
+    for scale, bits in attempts:
+        if scale != 1 and resized is None:
+            resized = [pack_rgbe(cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
+                       for rgb in linear]
+        atlases = original if scale == 1 else resized
+        encoded = []
+        step = 1 << (8 - bits)
+        for pixels in atlases:
+            quantized = pixels.copy()
+            height = pixels.shape[0] // 2
+            mantissa = pixels[:height].astype(np.uint16)
+            # A small ordered dither preserves the average irradiance after quantization.
+            if listing and step > 1:
+                y, x = np.ogrid[:height, :pixels.shape[1]]
+                offset = (np.array([[0, 2], [3, 1]])[y % 2, x % 2] + 0.5) * (step / 4)
+                rounded = np.floor((mantissa + offset[..., None]) / step) * step
+            else:
+                rounded = ((mantissa + step // 2) // step) * step
+            quantized[:height] = np.minimum(256 - step, rounded)
+            buffer = io.BytesIO()
+            Image.fromarray(quantized, 'RGB').save(buffer, 'WEBP', lossless=True, quality=100, method=4)
+            encoded.append(buffer.getvalue())
+        size = sum(map(len, encoded))
+        if size <= budget:
+            for path, payload in zip(paths, encoded):
+                path.write_bytes(payload)
+            print(f'{size} bytes: {scale:.0%} atlas scale, {bits}-bit mantissas')
+            return
+
     raise RuntimeError(f'Lightmap atlases exceed transfer budget: {total} bytes (limit {budget})')
 
 
 SHELL_RECEIVERS = ('/walls:wallInt', '/ceilings:ceiling')
-FIXTURE_RECEIVERS = ('|cabinet', '|counter', '|tile', '|wood', '|woodDark')
 
 
 def receiver_geometry(source, level, suffixes):
@@ -553,6 +569,7 @@ def main():
     manifest = json.loads((args.source / 'manifest.json').read_text())
     presets = json.loads((args.source / 'presets.json').read_text())
     levels = manifest['levels']
+    listing = 'style' in manifest
     guide_cache = {}
     paths = []
     rendered = []
@@ -581,41 +598,28 @@ def main():
                 sc, targets, env, bg, sun = scene
                 sc.cycles.use_adaptive_sampling = True
                 sc.cycles.adaptive_threshold = 0.009
-                sc.cycles.adaptive_min_samples = 24
+                sc.cycles.adaptive_min_samples = 64 if listing else 24
             if energy is None:
                 energy = set_sky(args.source / f'{name}.sky.f32', presets[name], env, sun)
-            bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination, guide_cache, args.resume)
+            bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination, guide_cache, args.resume, listing)
             rendered.append(destination)
-    for path in rendered if previous.get('shellFiltered') else paths:
-        level_id = path.name.rsplit('-', 1)[0]
-        filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
-                         SHELL_RECEIVERS, 3.4, 12, 200)
-    manifest['shellFiltered'] = True
-    if 'style' in manifest:
-        # Deep jambs and small return walls can span only a few atlas texels.
-        # Smooth their indirect transport without touching the sun shadow.
-        if manifest['style'] == 'california-modern':
-            for path in rendered if previous.get('revealFilterVersion') == 1 else paths:
-                level_id = path.name.rsplit('-', 1)[0]
-                filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
-                                 SHELL_RECEIVERS, 7.0, 2, 20, max_extent=11)
-            manifest['revealFilterVersion'] = 1
-        # High-frequency cabinet flutes produce narrow UV islands. Filter their
-        # indirect transport independently so direct sun and wood grain stay sharp.
-        for path in rendered if previous.get('fixtureFilterVersion') == 1 else paths:
-            level_id = path.name.rsplit('-', 1)[0]
-            filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
-                             FIXTURE_RECEIVERS, 5.0, 2, 28)
-        manifest['fixtureFilterVersion'] = 1
+    if listing:
+        # High-sample LA atlases already use normals and albedo as OIDN guides.
+        # Preserve the corners and reveals by skipping the second Gaussian pass.
         manifest_bytes = (args.source / 'manifest.json').stat().st_size
     else:
+        for path in rendered if previous.get('shellFiltered') else paths:
+            level_id = path.name.rsplit('-', 1)[0]
+            filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
+                             SHELL_RECEIVERS, 3.4, 12, 200)
+        manifest['shellFiltered'] = True
         for path in rendered if previous.get('shellSeamsBalanced') else paths:
             level_id = path.name.rsplit('-', 1)[0]
             balance_shell_seams(path, args.source, next(level for level in levels if level['id'] == level_id))
         manifest['shellSeamsBalanced'] = True
         manifest_bytes = len(json.dumps(manifest, separators=(',', ':')))
     overhead = (args.source / 'uv.bin').stat().st_size + manifest_bytes
-    fit_atlas_budget(paths, args.budget - overhead)
+    fit_atlas_budget(paths, args.budget - overhead, listing)
     write_result_manifest(manifest, args.destination)
 
 

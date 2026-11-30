@@ -9,15 +9,16 @@
 // Prints stage timings, scene and frame totals, fps, heap and console errors / CSP violations.
 // --profile also groups draws by object path and material.
 const fs = require('fs'), path = require('path');
-const { openViewer } = require('./view-harness.cjs');
+const { openViewer, settleViewer } = require('./view-harness.cjs');
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const DIST = path.resolve(opt('dist', path.join(__dirname, '../live/dist')));
-const home = opt('home', 'woodland-modern'), view = opt('view', '_'), q = opt('q', null);
+const home = opt('home', 'woodland-modern'), view = opt('view', '_');
 const qs = opt('qs', ''); // extra query string, e.g. --qs 'tm=neutral&exp=1.2'
 const [width, height] = opt('size', '1280x760').split('x').map(Number);
 const phone = !!opt('phone', false), framed = !opt('noframe', false);
+const q = opt('q', phone ? 'medium' : null);
 const profile = !!opt('profile', false), readyOnly = !!opt('ready-only', false);
 const network = opt('network', '');
 const requestLog = !!opt('requests', false), waitForSettled = !!opt('settled', false);
@@ -32,15 +33,9 @@ const actions = JSON.parse(opt('actions', '[]'));
     await openViewer({ dist: DIST, home, view, q, qs, width, height, phone, framed, network });
   const t0 = Date.now();
   await navigate();
+  const captures = [];
   async function takeScreenshot(frame, file) {
-    if (waitForSettled) await frame.evaluate(async () => {
-      const e = window.engine;
-      if (!e || e.nav.mode !== 'walk' || !e.probes?.currentPending) return;
-      const start = performance.now();
-      while (e.probes.currentPending && performance.now() - start < 3000) {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
-    });
+    captures.push({ file, lighting: await settleViewer(frame) });
     await screenshot(frame, file);
   }
   // record loading stages as they appear
@@ -65,6 +60,7 @@ const actions = JSON.parse(opt('actions', '[]'));
     finally { engine.renderPaused = paused; }
   });
   await page.waitForTimeout(settle);
+  const lighting = ready && !readyOnly ? await settleViewer(f, { frames: 2 }) : null;
   const stats = readyOnly ? null : await f.evaluate(async (ms) => {
     const e = window.engine; if (!e) return null;
     const r = e.renderer, info = r.info;
@@ -205,7 +201,7 @@ const actions = JSON.parse(opt('actions', '[]'));
     duplicates: [...repeated].filter(([, count]) => count > 1),
     ...(requestLog ? { requests: entries } : {}),
   };
-  const out = { home, view, phone, framed, network, ready, loadS, ...marks, transfers, stages, stats, frame, results, missing, log: [...new Set(log)].slice(0, 25) };
+  const out = { home, view, phone, framed, network, ready, loadS, ...marks, transfers, stages, stats, frame, lighting, results, captures, missing, log: [...new Set(log)].slice(0, 25) };
   console.log(JSON.stringify(out, null, 1));
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
   await close();
