@@ -124,17 +124,6 @@
   })();
   if (area) { var areaLbl = $('[data-area-label]'); if (areaLbl) areaLbl.textContent = 'Custom homes perfect for ' + area + ' wildfire rebuilds'; }
 
-  /* ---------- buttons: arrows surface around the cursor ---------- */
-  if (!reduce) doc.addEventListener('pointermove', function (e) {
-    if (!byMouse(e)) return;
-    /* the dark panels catch a little light where the pointer is */
-    var pn = e.target.closest && e.target.closest('.est, .sheet');
-    if (pn) { var pr = pn.getBoundingClientRect(); pn.style.setProperty('--lx', (e.clientX - pr.left) + 'px'); pn.style.setProperty('--ly', (e.clientY - pr.top) + 'px'); }
-    var b = e.target.closest && e.target.closest('.btn'); if (!b) return;
-    var r = b.getBoundingClientRect();
-    b.style.setProperty('--mx', (e.clientX - r.left) + 'px'); b.style.setProperty('--my', (e.clientY - r.top) + 'px');
-  }, { passive: true });
-
   /* ---------- tap-to-reveal for touch: photo pins ---------- */
   $$('.pin').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -344,17 +333,6 @@
         used(); go((cur + (dx < 0 ? 1 : -1) + N) % N); track('commission_swipe');
       }, { passive: true }); });
     })();
-
-    /* the drawing board answers the pointer: a drafting crosshair */
-    $$('[data-cross]', box).forEach(function (el) {
-      el.addEventListener('pointermove', function (e) {
-        if (e.pointerType !== 'mouse') return;
-        var r = el.getBoundingClientRect();
-        el.style.setProperty('--cx', (e.clientX - r.left) + 'px'); el.style.setProperty('--cy', (e.clientY - r.top) + 'px');
-        el.classList.add('is-cross');
-      });
-      el.addEventListener('pointerleave', function () { el.classList.remove('is-cross'); });
-    });
 
     /* step 3: the palettes change the picture on this card, in place */
     var specArt = $('.art-spec', box), specImg = specArt && $('.art__img', specArt), specNow = 'dark';
@@ -695,18 +673,6 @@
       .to('[data-hero-dim]', { opacity: 0.62, ease: 'none' }, 0)
       .to('.hero__media', { scale: 1.07, ease: 'none' }, 0)
       .to('.hero__content, .hero__rail', { y: -70, ease: 'none' }, 0);
-    /* and it leans a little toward the pointer */
-    if (matchMedia('(pointer: fine)').matches) {
-      var heroEl = $('.hero'), heroImg = $('.hero__media img');
-      var hx = gsap.quickTo(heroImg, 'x', { duration: 1.2, ease: 'power3.out' }), hy = gsap.quickTo(heroImg, 'y', { duration: 1.2, ease: 'power3.out' });
-      heroEl.addEventListener('pointermove', function (e) { hx((0.5 - e.clientX / window.innerWidth) * 26); hy((0.5 - e.clientY / window.innerHeight) * 16); });
-      /* primary buttons pull gently toward the pointer */
-      $$('.btn').forEach(function (b) {
-        var bx = gsap.quickTo(b, 'x', { duration: 0.5, ease: 'power3.out' }), by = gsap.quickTo(b, 'y', { duration: 0.5, ease: 'power3.out' });
-        b.addEventListener('pointermove', function (e) { var r = b.getBoundingClientRect(); bx((e.clientX - r.left - r.width / 2) * 0.22); by((e.clientY - r.top - r.height / 2) * 0.3); });
-        b.addEventListener('pointerleave', function () { bx(0); by(0); });
-      });
-    }
     /* section rules are drawn in */
     $$('.shead').forEach(function (h) { ST.create({ trigger: h, start: 'top 90%', once: true, onEnter: function () { h.classList.add('is-in'); } }); });
     /* the statement fills in word by word as the page scrolls past it */
@@ -1138,26 +1104,6 @@
     if (commission && commission.showSpec) commission.showSpec(now ? now.getAttribute('data-set') : 'dark');
   })();
 
-  /* ---------- the hero on a desk: a lens follows the pointer and shows the drawing under the photograph ---------- */
-  (function () {
-    var hero = $('.hero'), media = hero && $('.hero__media', hero), scrim = hero && $('.hero__scrim', hero);
-    if (!hero || !media || !scrim || reduce || !window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 941px)').matches) return;
-    if (!(window.CSS && CSS.supports && (CSS.supports('mask-image', 'radial-gradient(#000, transparent)') || CSS.supports('-webkit-mask-image', 'radial-gradient(#000, transparent)')))) return;
-    var lens = doc.createElement('div'); lens.className = 'hero__lens'; lens.setAttribute('aria-hidden', 'true');
-    var ring = doc.createElement('i'); ring.className = 'hero__ring'; ring.setAttribute('aria-hidden', 'true');
-    media.parentNode.insertBefore(lens, media.nextSibling); scrim.parentNode.insertBefore(ring, scrim.nextSibling);
-    var x = 0, y = 0, pend = false, ready = false;
-    window.setTimeout(function () { ready = true; }, 2800);
-    function put() { pend = false; hero.style.setProperty('--lx', x + 'px'); hero.style.setProperty('--ly', y + 'px'); }
-    hero.addEventListener('pointermove', function (e) {
-      if (e.pointerType !== 'mouse' || !ready) return;
-      var r = hero.getBoundingClientRect(); x = Math.round(e.clientX - r.left); y = Math.round(e.clientY - r.top);
-      if (!hero.classList.contains('is-lens')) { put(); hero.classList.add('is-lens'); }
-      if (!pend) { pend = true; requestAnimationFrame(put); }
-    });
-    hero.addEventListener('pointerleave', function () { hero.classList.remove('is-lens'); });
-  })();
-
   /* ---------- the frame in 3D (three.js): fetched only when its figure is near, only with WebGL and full motion.
      It is put together as the page scrolls, then turns slowly and can be dragged; the photograph stays one tap away ---------- */
   (function () {
@@ -1464,37 +1410,6 @@
       c.classList.add('is-armed');
       ScrollTrigger.create({ trigger: c, start: 'top 88%', once: true, onEnter: function () { c.classList.add('is-in'); } });
     });
-  })();
-
-  /* ---------- primary buttons lean toward the pointer, a few pixels ---------- */
-  (function () {
-    if (reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches || !window.gsap) return;
-    $$('.btn:not(.btn--ghost)').forEach(function (b) {
-      var xTo = gsap.quickTo(b, 'x', { duration: 0.5, ease: 'power3.out' }), yTo = gsap.quickTo(b, 'y', { duration: 0.5, ease: 'power3.out' });
-      b.addEventListener('pointermove', function (e) { var r = b.getBoundingClientRect(); xTo((e.clientX - r.left - r.width / 2) * 0.12); yTo((e.clientY - r.top - r.height / 2) * 0.2); });
-      b.addEventListener('pointerleave', function () { xTo(0); yTo(0); });
-    });
-  })();
-
-  /* ---------- desktop: a quiet cursor ring that grows over what can be opened, and names it ---------- */
-  (function () {
-    if (reduce || !window.gsap || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    var ring = doc.createElement('div'); ring.className = 'cur'; ring.setAttribute('aria-hidden', 'true'); ring.innerHTML = '<span></span>';
-    doc.body.appendChild(ring);
-    var lbl = ring.firstChild, xTo = gsap.quickTo(ring, 'x', { duration: 0.45, ease: 'power3.out' }), yTo = gsap.quickTo(ring, 'y', { duration: 0.45, ease: 'power3.out' });
-    var named = [['.room', 'Open'], ['.tourx', 'Tour'], ['.film__frame', 'Play'], ['.cgroup li', 'View'], ['.stage', 'Stage'], ['.gal__i', 'Drag']];
-    doc.addEventListener('pointermove', function (e) {
-      if (e.pointerType !== 'mouse') return;
-      ring.classList.add('is-on'); xTo(e.clientX); yTo(e.clientY);
-      var t = e.target, name = '';
-      for (var k = 0; k < named.length; k++) if (t.closest && t.closest(named[k][0])) { name = named[k][1]; break; }
-      ring.classList.toggle('is-big', !!name); lbl.textContent = name;
-      ring.classList.toggle('is-link', !name && !!(t.closest && t.closest('a, button, summary, input, textarea, select, label')));
-      ring.classList.toggle('is-ink', !!(t.closest && t.closest('.on-ink, .hero, .dock, .sheet, .dcard')));
-    }, { passive: true });
-    doc.addEventListener('pointerleave', function () { ring.classList.remove('is-on'); });
-    doc.addEventListener('pointerdown', function () { ring.classList.add('is-down'); });
-    doc.addEventListener('pointerup', function () { ring.classList.remove('is-down'); });
   })();
 
   /* ---------- large pictures open like a slanted steel shutter as they arrive ---------- */
