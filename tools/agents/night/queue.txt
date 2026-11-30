@@ -52,3 +52,5 @@ la-rebuild-polish-3
 la-rebuild-polish-4
 interior-camera-all
 bake-quality-all
+la-light-5
+la-staging-5
