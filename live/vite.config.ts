@@ -8,6 +8,16 @@ export default defineConfig({
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
   plugins: [react(), {
+    // CUBY_PUBLIC=1 builds the public website version: the client's LA Rebuild plan and its solved furniture
+    // layouts are replaced by empty modules, so they never ship in public JS (the home auto-registers by glob).
+    name: 'cuby-public-build',
+    enforce: 'pre',
+    load(id) {
+      if (process.env.CUBY_PUBLIC !== '1') return
+      if (/[\\/]model[\\/]homes[\\/]laRebuild\.ts$/.test(id)) return 'export {}'
+      if (/[\\/]model[\\/]homes[\\/]laRebuildLayouts\.json$/.test(id)) return '{}'
+    },
+  }, {
     name: 'ez-tree-local-textures',
     enforce: 'pre',
     resolveId(source, importer) {
