@@ -9,6 +9,7 @@ import ctypes as c
 import io
 import json
 import math
+from itertools import combinations
 from pathlib import Path
 from struct import unpack_from
 from time import monotonic
@@ -316,7 +317,7 @@ def bake_level(sc, target, bg, sun, energy, level, samples, destination, guide_c
         bpy.data.images.remove(atlas)
 
 
-def fit_atlas_budget(paths, budget, preserve_density=False):
+def fit_atlas_budget(paths, budget):
     total = sum(path.stat().st_size for path in paths)
     if total <= budget:
         return
@@ -325,12 +326,12 @@ def fit_atlas_budget(paths, budget, preserve_density=False):
 
     # Preserve colour precision on large homes by reducing atlas dimensions if
     # necessary. The normalized UVs and layout signature stay the same.
-    for scale in ((1.0, 0.92) if preserve_density else (1.0, 0.82, 0.7, 0.6, 0.5)):
+    for scale in (1.0, 0.92):
         atlases = original if scale == 1.0 else [
             pack_rgbe(cv2.resize(rgb, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
             for rgb in linear
         ]
-        for bits in ((8, 7, 6, 5, 4) if preserve_density else (8, 7, 6, 5)):
+        for bits in (8, 7, 6, 5, 4):
             if scale == 1.0 and bits == 8:
                 continue
             encoded = []
@@ -356,8 +357,8 @@ SHELL_RECEIVERS = ('/walls:wallInt', '/ceilings:ceiling')
 FIXTURE_RECEIVERS = ('|cabinet', '|counter', '|tile', '|wood', '|woodDark')
 
 
-def receiver_charts(source, level, width, height, suffixes):
-    """Rasterize selected receiver charts in the exported glTF UVs."""
+def receiver_geometry(source, level, suffixes):
+    """Load the world triangles and atlas UVs of the selected glTF receivers."""
     glb = (source / 'scene.glb').read_bytes()
     size = unpack_from('<I', glb, 12)[0]
     document = json.loads(glb[20:20 + size])
@@ -373,7 +374,6 @@ def receiver_charts(source, level, width, height, suffixes):
     shell = [mesh for mesh in level['meshes'] if mesh['id'].endswith(suffixes)]
     shell_ids = {mesh['id'] for mesh in shell}
     shell_sizes = {(mesh['vertices'], mesh['indices']) for mesh in shell}
-    coverage = np.zeros((height, width), np.uint8)
     for node in document['nodes']:
         if node.get('name') != f"LM_{level['id']}":
             continue
@@ -382,13 +382,30 @@ def receiver_charts(source, level, width, height, suffixes):
         indices = read_accessor(primitive['indices'], 1).reshape(-1, 3)
         receiver = node.get('extras', {}).get('lightmapReceiver')
         is_shell = receiver in shell_ids if receiver else (len(uv), indices.size) in shell_sizes
-        if not is_shell:
-            continue
+        if is_shell:
+            position = read_accessor(primitive['attributes']['POSITION'], 3)
+            yield position, uv, indices
+
+
+def receiver_charts(source, level, width, height, suffixes):
+    """Rasterize selected receiver charts in the exported glTF UVs."""
+    coverage = np.zeros((height, width), np.uint8)
+    for _, uv, indices in receiver_geometry(source, level, suffixes):
         coords = np.round((uv * (width, height) - 0.5) * 32).astype(np.int32)
         for triangle in coords[indices]:
             if abs(cv2.contourArea(triangle)) > 0:
                 cv2.fillConvexPoly(coverage, triangle, 1, shift=5)
     return coverage
+
+
+def store_receiver_changes(path, pixels, rgb, updated):
+    if updated.any():
+        extended = extend_chart_edges(rgb, updated, 4)
+        replace = (extended.max(axis=-1) > 0) | updated
+        packed = pack_rgbe(extended)
+        mask = np.concatenate((replace, replace))
+        pixels[mask] = packed[mask]
+        Image.fromarray(pixels, 'RGB').save(path, 'WEBP', lossless=True, quality=100, method=4)
 
 
 def filter_receivers(path, source, level, suffixes, sigma, min_extent, min_area, max_extent=None):
@@ -413,14 +430,93 @@ def filter_receivers(path, source, level, suffixes, sigma, min_extent, min_area,
         num = cv2.GaussianBlur(image * weights[..., None], (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
         image[mask] = 0.09 * image[mask] + 0.91 * num[mask] / np.maximum(den[mask, None], 1e-6)
         updated[section] |= mask
-    if updated.any():
-        # Extend the filtered borders over the same four-texel gutters.
-        extended = extend_chart_edges(rgb, updated, 4)
-        replace = (extended.max(axis=-1) > 0) | updated
-        packed = pack_rgbe(extended)
-        mask = np.concatenate((replace, replace))
-        pixels[mask] = packed[mask]
-        Image.fromarray(pixels, 'RGB').save(path, 'WEBP', lossless=True, quality=100, method=4)
+    store_receiver_changes(path, pixels, rgb, updated)
+
+
+def coplanar_chart_edges(source, level, width, height):
+    for positions, uv, indices in receiver_geometry(source, level, SHELL_RECEIVERS):
+        coords = uv * (width, height) - 0.5
+        keys = [tuple(vertex) for vertex in np.round(positions, 4)]
+        edges = {}
+        for a, b, c in indices:
+            normal = np.cross(positions[b] - positions[a], positions[c] - positions[a])
+            length = np.linalg.norm(normal)
+            if length < 1e-6:
+                continue
+            normal /= length
+            for start, end, opposite in ((a, b, c), (b, c, a), (c, a, b)):
+                if keys[start] == keys[end]:
+                    continue
+                edge = (keys[start], keys[end])
+                edges.setdefault(tuple(sorted(edge)), []).append((edge, normal, coords[[start, end, opposite]]))
+        for adjacent in edges.values():
+            for (edge_a, normal_a, uv_a), (edge_b, normal_b, uv_b) in combinations(adjacent, 2):
+                if edge_a == edge_b or normal_a @ normal_b < 0.999:
+                    continue
+                uv_b = uv_b[[1, 0, 2]]
+                if np.max(abs(uv_a[:2] - uv_b[:2])) > 0.5:
+                    yield uv_a, uv_b
+
+
+def balance_edge(rgb, labels, corrections, weights, edge, other):
+    """Match two charts at the edge, tapering the correction into the receiving chart."""
+    start, end, inside = edge
+    direction = end - start
+    length = np.linalg.norm(direction)
+    if length < 4:
+        return
+    inward = np.array([-direction[1], direction[0]]) / length
+    if (inside - start) @ inward < 0:
+        inward *= -1
+    height, width = labels.shape
+    middle = (start + end) / 2 + inward
+    mx, my = np.clip(np.round(middle).astype(int), (0, 0), (width - 1, height - 1))
+    label = labels[my, mx]
+    if label == 0:
+        return
+    radius = 6
+    x0, y0 = np.maximum(0, np.floor(np.minimum(start, end) - radius).astype(int))
+    x1, y1 = np.minimum((width, height), np.ceil(np.maximum(start, end) + radius + 1).astype(int))
+    section = np.s_[y0:y1, x0:x1]
+    y, x = np.mgrid[y0:y1, x0:x1]
+    offsets = np.stack((x, y), axis=-1) - start
+    t = offsets @ direction / (length * length)
+    depth = offsets @ inward
+    mask = (labels[section] == label) & (t >= 0) & (t <= 1) & (depth >= -0.5) & (depth < radius)
+    if not mask.any():
+        return
+
+    def along(vertices):
+        points = vertices[0] + t[mask, None] * (vertices[1] - vertices[0])
+        map_x, map_y = points.T.astype(np.float32)[:, None, :]
+        return cv2.remap(rgb, map_x, map_y, cv2.INTER_LINEAR)[0]
+
+    fade = np.clip((radius - depth[mask]) / (radius - 0.75), 0, 1)
+    fade *= fade * (3 - 2 * fade)
+    corrections[section][mask] += (along(other) - along(edge)) * (0.5 * fade[:, None])
+    weights[section][mask] += fade
+
+
+def balance_shell_seams(path, source, level):
+    with Image.open(path) as encoded:
+        pixels = np.array(encoded.convert('RGB'))
+    rgb = unpack_rgbe(pixels)
+    height, width, _ = rgb.shape
+    edges = list(coplanar_chart_edges(source, level, width, height))
+    if not edges:
+        return
+    shell = receiver_charts(source, level, width, height, SHELL_RECEIVERS)
+    _, labels = cv2.connectedComponents(shell)
+    corrections = np.zeros_like(rgb)
+    weights = np.zeros_like(shell, dtype=np.float32)
+    for a, b in edges:
+        balance_edge(rgb, labels, corrections, weights, a, b)
+        balance_edge(rgb, labels, corrections, weights, b, a)
+    updated = weights > 0
+    rgb[updated] = np.maximum(rgb[updated] + corrections[updated] / np.maximum(weights[updated, None], 1), 0)
+    # Dilate the affected charts, so interpolation uses the corrected edge on both sides.
+    affected = np.isin(labels, np.unique(labels[updated]))
+    store_receiver_changes(path, pixels, rgb, affected)
 
 
 def write_result_manifest(manifest, destination):
@@ -447,7 +543,7 @@ def main():
     parser.add_argument('--pack-only', action='store_true')
     parser.add_argument('--resume', action='store_true', help='reuse completed atlases from this bake and cache')
     parser.add_argument('--budget', type=int, default=1_500_000)
-    parser.add_argument('--samples', type=int, nargs=2, metavar=('GOLDEN', 'DAY'), default=(128, 64))
+    parser.add_argument('--samples', type=int, nargs=2, metavar=('GOLDEN', 'DAY'), default=(512, 512))
     args = parser.parse_args()
     if min(args.samples) < 1:
         parser.error('sample counts must be positive')
@@ -457,8 +553,7 @@ def main():
     manifest = json.loads((args.source / 'manifest.json').read_text())
     presets = json.loads((args.source / 'presets.json').read_text())
     levels = manifest['levels']
-    production = 'style' in manifest
-    guide_cache = {} if production else None
+    guide_cache = {}
     paths = []
     rendered = []
     scene = None
@@ -484,20 +579,19 @@ def main():
             if scene is None:
                 scene = setup(args.source, levels, args.threads)
                 sc, targets, env, bg, sun = scene
-                if production:
-                    sc.cycles.use_adaptive_sampling = True
-                    sc.cycles.adaptive_threshold = 0.009
-                    sc.cycles.adaptive_min_samples = 24
+                sc.cycles.use_adaptive_sampling = True
+                sc.cycles.adaptive_threshold = 0.009
+                sc.cycles.adaptive_min_samples = 24
             if energy is None:
                 energy = set_sky(args.source / f'{name}.sky.f32', presets[name], env, sun)
             bake_level(sc, targets[level_id], bg, sun, energy, level, samples, destination, guide_cache, args.resume)
             rendered.append(destination)
-    if production:
-        for path in rendered if previous.get('shellFiltered') else paths:
-            level_id = path.name.rsplit('-', 1)[0]
-            filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
-                             SHELL_RECEIVERS, 3.4, 12, 200)
-        manifest['shellFiltered'] = True
+    for path in rendered if previous.get('shellFiltered') else paths:
+        level_id = path.name.rsplit('-', 1)[0]
+        filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
+                         SHELL_RECEIVERS, 3.4, 12, 200)
+    manifest['shellFiltered'] = True
+    if 'style' in manifest:
         # Deep jambs and small return walls can span only a few atlas texels.
         # Smooth their indirect transport without touching the sun shadow.
         if manifest['style'] == 'california-modern':
@@ -513,8 +607,15 @@ def main():
             filter_receivers(path, args.source, next(level for level in levels if level['id'] == level_id),
                              FIXTURE_RECEIVERS, 5.0, 2, 28)
         manifest['fixtureFilterVersion'] = 1
-    overhead = sum((args.source / name).stat().st_size for name in ('manifest.json', 'uv.bin'))
-    fit_atlas_budget(paths, args.budget - overhead, preserve_density=production)
+        manifest_bytes = (args.source / 'manifest.json').stat().st_size
+    else:
+        for path in rendered if previous.get('shellSeamsBalanced') else paths:
+            level_id = path.name.rsplit('-', 1)[0]
+            balance_shell_seams(path, args.source, next(level for level in levels if level['id'] == level_id))
+        manifest['shellSeamsBalanced'] = True
+        manifest_bytes = len(json.dumps(manifest, separators=(',', ':')))
+    overhead = (args.source / 'uv.bin').stat().st_size + manifest_bytes
+    fit_atlas_budget(paths, args.budget - overhead)
     write_result_manifest(manifest, args.destination)
 
 

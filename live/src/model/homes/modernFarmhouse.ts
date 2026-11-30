@@ -25,9 +25,9 @@ export const modernFarmhouse: HomeSpec = {
   finishOptions: ['siding', 'roof', 'trim', 'frames', 'door', 'interior'],
   finishes: {
     siding: 'arctic-white', metal: 'charcoal', stucco: 'chalk', roof: 'charcoal',
-    trim: 'black', frames: 'black', door: 'cedar', interior: 'clay-oak',
+    trim: 'black', frames: 'black', door: 'cedar', interior: 'light-oak',
   },
-  interiorLighting: { daylightTint: '#b4a795', reflections: 'sky' },
+  interiorLighting: { reflections: 'sky', bakedIrradianceScale: 3.15 },
   site: {
     climate: 'palisades', sky: 'golden', sunAzimuth: -44, sunElevation: 29, ground: 'lawn',
     slope: { toward: 180, grade: 0.17, flat: 13, drop: 40 },

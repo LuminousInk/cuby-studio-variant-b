@@ -58,7 +58,7 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
     const atlas = await window.unwrapLightmap(meshes.map(({ name, geometry }) => ({
       id: name, positions: Array.from(geometry.attributes.position.array),
       normals: Array.from(geometry.attributes.normal.array), indices: Array.from(geometry.index.array),
-    })), density ?? (style ? 22 : 10))
+    })), density ?? 22)
     console.log(`${key}/${id}: ${atlas.width}×${atlas.height}, ${meshes.length} receivers`)
     for (const row of atlas.meshes) charts.set(originals.get(row.id), row)
     levels.push({ id, width: atlas.width, height: atlas.height, meshes: atlas.meshes.map(({ id, remap, index }) => ({
@@ -66,8 +66,10 @@ async function bakeHome(renderer, atmosphere, lib, spec, { density }, style) {
     })) })
   }
   const rows = [...charts.values()]
+  const bakedIrradianceScale = spec.interiorLighting?.bakedIrradianceScale
   const manifest = {
     version: LIGHTMAP_VERSION, shell: lightmapShellKey(spec), levels,
+    ...(!style && bakedIrradianceScale !== undefined && { irradianceScale: bakedIrradianceScale }),
     // The live sun adds the direct term. Calibrate the baked return independently.
     ...(style && { style, environmentBlend: 0.88, irradianceScale: style === 'california-modern' ? 2.35 : 3.15 }),
     geometryBytes: rows.reduce((sum, row) => sum + row.remap.length * 8 + row.index.length * 4, 0),

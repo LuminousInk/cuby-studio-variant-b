@@ -354,6 +354,8 @@ export interface HomeSpec {
   interiorLighting?: {
     /** Upper hemisphere tint for diffuse daylight in walk mode. */
     daylightTint?: string
+    /** Scale for the authored diffuse irradiance atlases, applied across both presets. */
+    bakedIrradianceScale?: number
     /** Use the sky environment for reflections throughout the interior. */
     reflections?: 'sky'
   }

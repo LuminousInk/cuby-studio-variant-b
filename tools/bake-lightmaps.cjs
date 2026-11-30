@@ -1,5 +1,5 @@
 // BAKE_PYTHON=/tmp/cuby-cycles/bin/python node tools/bake-lightmaps.cjs [home ...]
-// LA Rebuild defaults to 22 texels/m and 512 samples with adaptive sampling.
+// Production defaults are 22 texels/m and 512 samples with adaptive sampling.
 // Resume an interrupted bake with --from-cache --resume and the same cache and settings.
 const { chromium } = require('playwright')
 const { deflateRawSync } = require('node:zlib')
@@ -18,6 +18,7 @@ const { values, positionals: homes } = parseArgs({
     cache: { type: 'string', default: '/tmp/cuby-lightmaps' },
     density: { type: 'string' },
     threads: { type: 'string', default: '4' },
+    budget: { type: 'string', default: '1500000' },
     'samples-golden': { type: 'string' },
     'samples-day': { type: 'string' },
     'export-only': { type: 'boolean' },
@@ -29,7 +30,7 @@ const { values, positionals: homes } = parseArgs({
 const cache = resolve(values.cache)
 const python = process.env.BAKE_PYTHON ?? '/tmp/cuby-cycles/bin/python'
 const threads = Number(values.threads)
-if (![values.density, threads, values['samples-golden'], values['samples-day']]
+if (![values.density, threads, values.budget, values['samples-golden'], values['samples-day']]
   .every((v) => v === undefined || (Number.isInteger(Number(v)) && Number(v) > 0))) throw new Error('Invalid bake settings')
 if (!homes.every((name) => /^[\w-]+$/.test(name))) throw new Error('Invalid home ID')
 
@@ -141,9 +142,7 @@ async function writeLayout(home, manifest, rows, presets) {
 async function runCycles(key, publishOnly, budget) {
   const input = join(cache, key)
   const out = join(input, 'result')
-  const production = key.startsWith('la-rebuild/')
-  const samples = [values['samples-golden'] ?? (production ? '512' : '128'),
-    values['samples-day'] ?? (production ? '512' : '64')]
+  const samples = [values['samples-golden'] ?? '512', values['samples-day'] ?? '512']
   await mkdir(out, { recursive: true })
   await new Promise((resolve, reject) => {
     const args = ['-u', join(__dirname, 'bake-lightmaps.py'), input, out, '--threads', String(threads),
@@ -170,7 +169,7 @@ const LA_STYLE_BUDGET = LA_BAKE_BUDGET / 5
 
 async function readHomeBakes(home, publishOnly) {
   if (home !== 'la-rebuild') {
-    const { manifest, atlases, uv } = await runCycles(home, publishOnly, 1_500_000)
+    const { manifest, atlases, uv } = await runCycles(home, publishOnly, Number(values.budget))
     return [...atlases, ['uv.bin', uv], ['manifest.json', Buffer.from(JSON.stringify(manifest))]]
   }
   const styles = (await readdir(join(cache, home), { withFileTypes: true }))
@@ -197,7 +196,7 @@ async function publishHome(home, publishOnly) {
   const files = await readHomeBakes(home, publishOnly)
   const atlases = files.map(([name]) => name).filter((name) => name.endsWith('.webp'))
   const size = files.reduce((sum, [, data]) => sum + data.length, 0)
-  const budget = home === 'la-rebuild' ? LA_BAKE_BUDGET : 1_500_000
+  const budget = home === 'la-rebuild' ? LA_BAKE_BUDGET : Number(values.budget)
   if (size > budget) throw new Error(`${home} exceeds the lightmap transfer budget (${size} bytes)`)
   const directory = join(publicDir, home)
   await mkdir(directory, { recursive: true })
