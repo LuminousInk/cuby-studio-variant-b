@@ -253,13 +253,13 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
 }
 
 /** Thin and cull desktop grass in 3D so the aerial views rely on the texture. */
-export function updateLawnLod(lawn: THREE.Object3D, eye: THREE.Vector3): void {
+export function updateLawnLod(lawn: THREE.Object3D, eye: THREE.Vector3, density = 1): void {
   for (const c of lawn.children) {
     const im = c as THREE.InstancedMesh
     if (!im.isInstancedMesh || !im.boundingSphere || im.userData.full === undefined) continue
     const d = Math.max(0, im.boundingSphere.center.distanceTo(eye) - im.boundingSphere.radius)
     const share = 1 - THREE.MathUtils.smoothstep(d, 12, 25)
-    im.count = Math.round((im.userData.full as number) * share)
+    im.count = Math.round((im.userData.full as number) * share * density)
     im.visible = im.count > 0
   }
 }

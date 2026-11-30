@@ -1,4 +1,129 @@
+export type GpuClass = 'software' | 'integrated' | 'discrete' | 'unknown'
+export type QualityMode = 'auto' | 'performance' | 'balanced' | 'quality'
+
+export const QUALITY_MODES: readonly QualityMode[] = ['auto', 'performance', 'balanced', 'quality']
+const QUALITY_STORAGE = 'cuby-graphics-quality'
+
+export function qualityModeFromQuery(): QualityMode | null {
+  const query = new URLSearchParams(location.search)
+  const value = query.get('quality') ?? query.get('q')
+  switch (value) {
+    case 'low': return 'performance'
+    case 'medium': return 'balanced'
+    case 'high': return 'quality'
+    default: return QUALITY_MODES.find((mode) => mode === value) ?? null
+  }
+}
+
+export function readQualityMode(): QualityMode {
+  const override = qualityModeFromQuery()
+  if (override) return override
+  let saved: string | null = null
+  try { saved = localStorage.getItem(QUALITY_STORAGE) } catch { /* storage may be blocked in an embed */ }
+  return QUALITY_MODES.find((mode) => mode === saved) ?? 'auto'
+}
+
+export function saveQualityMode(mode: QualityMode): void {
+  try { localStorage.setItem(QUALITY_STORAGE, mode) } catch { /* keep the selection for this session */ }
+}
+
+export function classifyGpu(renderer: string): GpuClass {
+  if (/swiftshader|llvmpipe|softpipe|microsoft basic render|\bwarp\b|software rasterizer/i.test(renderer)) return 'software'
+  if (/\b(?:geforce|quadro|rtx|gtx)\b|radeon\s+(?:rx|pro)\b|apple\s+m\d+\s+(?:pro|max|ultra)\b|\barc(?:\s*\(tm\)|™)?\s+[ab]\d{3}\b/i.test(renderer)) return 'discrete'
+  if (/\bintel\b.*(?:uhd|iris|\bxe\b|\barc\b|hd graphics)|radeon(?:\s*\(tm\))?\s+graphics|radeon.*vega|adreno|apple\s+m\d+\b/i.test(renderer)) return 'integrated'
+  return 'unknown'
+}
+
+export function detectGpu(gl: WebGL2RenderingContext, majorCaveat: boolean, override: string | null) {
+  const debug = gl.getExtension('WEBGL_debug_renderer_info')
+  const renderer = debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : ''
+  const actual = majorCaveat ? 'software' : classifyGpu(renderer)
+  const kind = override === 'integrated' || override === 'discrete' || override === 'software' ? override : actual
+  return { kind, renderer, software: kind === 'software' }
+}
+
+export function desktopDpr(q: Quality, width: number, height: number, deviceDpr: number, scale: number, still: boolean): number {
+  const pixels = q.tier === 'high' ? 3_700_000 : q.tier === 'low' ? 1_200_000 : still ? 2_100_000 : 1_450_000
+  return Math.min(deviceDpr, q.maxDpr, Math.sqrt(pixels / (width * height))) * scale
+}
+
+/** One transition at a time, based on sustained movement. Asynchronous query results never block rendering. */
+export class QualityGovernor {
+  step = 0
+  fps = 0
+  private extension: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null
+  private readonly queries: WebGLQuery[] = []
+  private readonly gpuSamples: number[] = []
+  private readonly frameSamples: number[] = []
+  private lastFrame = 0
+  private changedAt = 0
+  private slow = 0
+  private fast = 0
+
+  constructor(private readonly gl: WebGL2RenderingContext) { this.restore() }
+
+  restore(): void {
+    this.reset()
+    this.extension = this.gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  }
+
+  begin(): WebGLQuery | null {
+    const ext = this.extension
+    if (!ext) return null
+    const gl = this.gl
+    if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+      for (const query of this.queries.splice(0)) gl.deleteQuery(query)
+      this.gpuSamples.length = 0
+    }
+    while (this.queries.length && gl.getQueryParameter(this.queries[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const query = this.queries.shift()!
+      this.gpuSamples.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6)
+      gl.deleteQuery(query)
+    }
+    if (this.queries.length >= 4) return null
+    const query = gl.createQuery()
+    if (query) gl.beginQuery(ext.TIME_ELAPSED_EXT, query)
+    return query
+  }
+
+  end(query: WebGLQuery | null): void {
+    if (!query || !this.extension) return
+    this.gl.endQuery(this.extension.TIME_ELAPSED_EXT)
+    this.queries.push(query)
+  }
+
+  sample(now: number, allowAdjustment: boolean, maxStep: number): boolean {
+    if (this.lastFrame) this.frameSamples.push(now - this.lastFrame)
+    this.lastFrame = now
+    if (this.frameSamples.length < 18) return false
+    const median = (samples: number[]) => samples.sort((a, b) => a - b)[samples.length >> 1]
+    const frameMs = median(this.frameSamples)
+    const timed = this.gpuSamples.length >= 9
+    const gpuMs = timed ? median(this.gpuSamples) : frameMs
+    this.fps = Math.round(1000 / frameMs)
+    this.frameSamples.length = this.gpuSamples.length = 0
+    this.slow = gpuMs > 19 ? this.slow + 1 : 0
+    const headroom = timed ? gpuMs < 12 && frameMs < 19 : frameMs < 17.5
+    this.fast = headroom ? this.fast + 1 : 0
+    if (!allowAdjustment || now - this.changedAt < 3000) return false
+    const before = this.step
+    if ((this.slow >= 3 || (this.slow >= 2 && gpuMs > 30)) && before < maxStep) this.step++
+    else if (this.fast >= 8 && before > 0 && now - this.changedAt >= 9000) this.step--
+    if (before === this.step) return false
+    this.changedAt = now
+    this.reset()
+    return true
+  }
+
+  reset(): void {
+    this.lastFrame = this.slow = this.fast = 0
+    this.frameSamples.length = this.gpuSamples.length = 0
+    for (const query of this.queries.splice(0)) this.gl.deleteQuery(query)
+  }
+}
+
 export interface Quality {
+  desktop: boolean
   tier: 'low' | 'medium' | 'high'
   maxDpr: number
   shadowSize: number
@@ -25,23 +150,25 @@ export function isTouchDevice(): boolean {
   return typeof window !== 'undefined' && (('ontouchstart' in window) || navigator.maxTouchPoints > 1) && matchMedia('(pointer: coarse)').matches
 }
 
-export function pickQuality(forced?: string | null): Quality {
-  const touch = isTouchDevice()
-  const small = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600
+export function pickQuality(forced?: string | null, gpu: GpuClass = 'unknown', mode: QualityMode = 'auto'): Quality {
+  const desktop = !isTouchDevice() && Math.min(window.innerWidth, window.innerHeight) >= 600
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8
-  let tier: Quality['tier'] = touch || small ? 'medium' : 'high'
-  if (mem <= 3) tier = 'low'
-  if (forced === 'low' || forced === 'medium' || forced === 'high') tier = forced
-  // look-dev / debugging overrides: ?msaa=0&probe=0&ao=0
-  const qp = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null
-  const tune = (qq: Quality): Quality => {
-    const n = (k: string) => (qp?.get(k) != null ? Number(qp.get(k)) : null)
-    return { ...qq, msaa: n('msaa') ?? qq.msaa, probe: n('probe') ?? qq.probe, ao: n('ao') != null ? n('ao') === 1 : qq.ao }
+  const query = new URLSearchParams(location.search)
+  const override = query.get('quality') ?? forced ?? query.get('q')
+  const requested = ({ performance: 'low', balanced: 'medium', quality: 'high', low: 'low', medium: 'medium', high: 'high' } as const)
+  const preset = Object.entries(requested).find(([name]) => name === (override ?? mode))?.[1]
+  const automatic = desktop ? gpu === 'discrete' ? 'high' : gpu === 'software' ? 'low' : 'medium'
+    : mem <= 3 ? 'low' : 'medium'
+  const q = tierConfig(preset ?? automatic)
+  return {
+    ...q, desktop,
+    msaa: query.has('msaa') ? Number(query.get('msaa')) : desktop && q.tier !== 'high' ? 0 : q.msaa,
+    probe: query.has('probe') ? Number(query.get('probe')) : q.probe,
+    ao: query.has('ao') ? query.get('ao') === '1' : q.ao,
   }
-  return tune(tierConfig(tier))
 }
 
-function tierConfig(tier: Quality['tier']): Quality {
+function tierConfig(tier: Quality['tier']): Omit<Quality, 'desktop'> {
   switch (tier) {
     case 'high': return { tier, maxDpr: 2, shadowSize: 4096, ao: true, aoHalfRes: false, aoQuality: 'Medium', smaa: true, msaa: 4, probe: 128, skyProbe: 128, aerialPerspective: true, grass: 70000, forest: 1, aniso: 8 }
     case 'medium': return { tier, maxDpr: 1.5, shadowSize: 2048, ao: true, aoHalfRes: true, aoQuality: 'Low', smaa: true, msaa: 4, probe: 64, skyProbe: 64, aerialPerspective: true, grass: 16000, forest: 0.55, aniso: 4 }

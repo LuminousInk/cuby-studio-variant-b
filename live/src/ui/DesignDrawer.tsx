@@ -5,6 +5,7 @@ import { baseEstimate, hasPreviewChanges, packageGroups, validUpgrade, type Pack
 import { authoredStyle, EMPTY_EXTERIOR, EXTERIOR_SLOT_LABELS, exteriorStyle, exteriorZones } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
 import type { ComparisonStills, Engine } from '../engine/Engine'
+import { QUALITY_MODES, type QualityMode } from '../engine/quality'
 import { LOOKS, type Look } from '../engine/looks'
 import { CubyMark, IconClose, IconPrev, IconShare } from './icons'
 import { PanelSurface, Selection } from './motion'
@@ -24,6 +25,8 @@ interface Props {
   state: AppState
   engine: Engine | null
   ready: boolean
+  graphics: QualityMode
+  onGraphics: (mode: QualityMode) => void
   shareLink: string
   hasSaved: boolean
   roomName: string | null
@@ -53,7 +56,7 @@ interface Props {
 }
 
 export function DesignDrawer({
-  home, state, engine, ready, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
+  home, state, engine, ready, graphics, onGraphics, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
   onUndoWallPaint, onWallDefault, onChange, onExterior, onUndo, onRedo, canUndo, canRedo,
   onSky, onLook, onSave, onLoad, onShare, onCompare, onClose,
   loadingStyle, canUndoInterior, canRedoInterior, onUndoInterior, onRedoInterior, onStyleTour,
@@ -62,6 +65,15 @@ export function DesignDrawer({
   const lookSelectionId = useId()
   const styled = hasLaInteriors(home)
   const [screen, setScreen] = useState<'style' | 'exterior' | 'packages' | 'settings' | 'walls' | 'review'>(styled ? 'style' : 'exterior')
+  const [fps, setFps] = useState(0)
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    if (screen !== 'settings' || !engine) return
+    const read = () => { setFps(engine.fps); setIdle(engine.idleRendering) }
+    read()
+    const interval = setInterval(read, 700)
+    return () => clearInterval(interval)
+  }, [engine, screen])
   const previousScreen = useRef<Exclude<typeof screen, 'review'>>('exterior')
   const [selectedRoom, setSelectedRoom] = useState<string>()
   const [active, setActive] = useState<PackageGroup['key'] | null>('interior')
@@ -215,6 +227,14 @@ export function DesignDrawer({
         ))}
 
         {screen === 'settings' && <>
+          <section className="group wall-settings" aria-label="Graphics">
+            <label>Quality
+              <select value={graphics} disabled={!ready} onChange={(event) => onGraphics(event.currentTarget.value as QualityMode)}>
+                {QUALITY_MODES.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
+              </select>
+            </label>
+            {engine && <p title={engine.gpu.renderer}>GPU {engine.gpu.kind} · {idle ? 'Idle' : 'Active'} · {fps > 0 ? fps : '—'} FPS</p>}
+          </section>
           {onSky && <section className="group">
             <h3 className="group-title">Sky</h3>
             <SkyControl sky={state.sky} onSky={onSky} />

@@ -84,12 +84,15 @@ export class ExteriorWalls {
     return wall ? { key: wall.key, value: wall.value, inherited: this.inherited(wall, desired) } : null
   }
 
-  highlight(key: string | null): void {
-    if (this.hovered === key) return
+  highlight(key: string | null): boolean {
+    if (this.hovered === key) return false
     this.hovered = key
     const wall = key && this.walls.get(key)
     this.overlay(this.hover, wall ? [wall] : [])
+    return true
   }
+
+  get animating(): boolean { return this.pulse.visible }
 
   step(now: number): boolean {
     if (!this.pulse.visible) return false

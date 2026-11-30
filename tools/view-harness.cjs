@@ -6,7 +6,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 async function openViewer({
   dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
-  renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = 2,
+  renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
 }) {
   // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
   // to keep frame presentation and screenshot capture responsive under load.
@@ -15,7 +15,7 @@ async function openViewer({
     args: ['--ignore-gpu-blocklist', ...(graphics === 'mesa' ? ['--use-gl=angle', '--use-angle=gl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
       '--disable-gpu-watchdog', '--disable-gpu-compositing'],
   });
-  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor } : { viewport: { width, height } };
+  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor } : { viewport: { width, height }, deviceScaleFactor };
   const context = await browser.newContext(ctxOpts);
   const page = await context.newPage();
   const log = [], missing = [], downloads = [];
@@ -64,6 +64,7 @@ async function openViewer({
         engine = value;
         if (freezeOpening) engine.renderPaused = true;
         const render = engine.post.render;
+        if (renderGapMs) window.unthrottleQa = () => { engine.post.render = render; };
         let marked = false;
         let nextDraw = 0;
         let drawnHome;
@@ -103,8 +104,8 @@ async function openViewer({
 
   const app = async () => framed ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
   async function takeScreenshot(frame, file, timeout = 120000) {
-    // The canvas preserves its last frame. Stop submitting WebGL work while
-    // Chromium reads the composited page so SwiftShader can drain its queue.
+    // Chromium reads the last composited frame. Pause drawing so software GL
+    // can finish any queued work before taking a page screenshot.
     const resume = await frame.evaluate(() => {
       const engine = window.engine;
       if (!engine || engine.renderPaused) return false;
