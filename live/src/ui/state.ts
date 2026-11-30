@@ -44,7 +44,9 @@ export const OPTIONS: Record<keyof Finishes, string[]> = {
 /** Legacy code and optional look and sky, followed by packages in fixed category order. */
 export function encodeState(s: AppState): string {
   const digits = FINISH_KEYS.map((k) => Math.max(0, OPTIONS[k].indexOf(s.finishes[k] as string)).toString(36)).join('')
-  const hour = 'h' + Math.round(s.hour * 12).toString(36)
+  const steps = Math.round(s.hour * 12)
+  // Keep the five-minute prefix readable by older viewers and preserve exact preset times.
+  const hour = 'h' + steps.toString(36) + (s.hour === steps / 12 ? '' : ':' + s.hour)
   const sky = s.sky === DEFAULT_SKY ? '' : '~' + SKY_MODES.indexOf(s.sky)
   const look = s.look === 'Natural' && !sky ? '' : '~' + s.look.toLowerCase()
   const fields = UPGRADE_KEYS.map((key) => s.upgrades[key] ?? '').join('.').replace(/\.+$/, '')
@@ -118,11 +120,16 @@ function decodeExterior(field: string, home: HomeSpec): ExteriorDesign | undefin
   return Object.keys(exterior).length ? exterior : undefined
 }
 
-/** 'h<base36 5-minute steps since 00:00>', or one of the old time keys (golden/day/dusk/night) */
+/** Five-minute steps with an optional exact hour, or a legacy named preset. */
 function decodeHour(field: string, home: HomeSpec): number {
   if (field.startsWith('h')) {
-    const steps = parseInt(field.slice(1), 36)
-    if (Number.isFinite(steps)) return Math.min(HOUR_MAX, Math.max(HOUR_MIN, steps / 12))
+    const [coarse, exact] = field.slice(1).split(':', 2)
+    const steps = parseInt(coarse, 36)
+    if (Number.isFinite(steps)) {
+      const preciseHour = exact ? Number(exact) : NaN
+      const hour = Number.isFinite(preciseHour) ? preciseHour : steps / 12
+      return Math.min(HOUR_MAX, Math.max(HOUR_MIN, hour))
+    }
   }
   const sky = field === 'day' || field === 'dusk' || field === 'night' ? field : field ? 'golden' : undefined
   return hourForHome(home, sky)
