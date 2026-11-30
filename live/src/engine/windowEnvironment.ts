@@ -14,7 +14,7 @@ export class WindowEnvironment {
   private readonly sky = new THREE.Uniform<THREE.Texture | null>(null)
   private readonly skyGain = new THREE.Uniform(0)
   private readonly daylight = new THREE.Uniform(0)
-  readonly interiorGlare = new THREE.Uniform(0)
+  private readonly windowPull = new THREE.Uniform(0)
 
   constructor(private readonly glass: THREE.MeshStandardMaterial, roomSide: THREE.Uniform<boolean>) {
     glass.customProgramCacheKey = () => 'architectural-glazing'
@@ -28,7 +28,7 @@ export class WindowEnvironment {
       shader.uniforms.uWindowSky = this.sky
       shader.uniforms.uWindowSkyGain = this.skyGain
       shader.uniforms.uWindowDaylight = this.daylight
-      shader.uniforms.uWindowInteriorGlare = this.interiorGlare
+      shader.uniforms.uWindowPull = this.windowPull
       shader.vertexShader = 'varying vec3 vPanePosition;\n' + shader.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -52,7 +52,7 @@ export class WindowEnvironment {
         uniform samplerCube uWindowSky;
         uniform float uWindowSkyGain;
         uniform float uWindowDaylight;
-        uniform float uWindowInteriorGlare;
+        uniform float uWindowPull;
       ` + shader.fragmentShader
         .replace('#include <opaque_fragment>', `
           float grazing = pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0);
@@ -86,11 +86,7 @@ export class WindowEnvironment {
             diffuseColor.a = 1.0 - (1.0 - fresnel) * mix(0.94, 0.72, uWindowDaylight);
           } else {
             diffuseColor.a = 0.032 + 0.24 * grazing;
-            // A small scene-linear daylight veil keeps view-through highlights
-            // above the metered room while retaining exterior parallax and detail.
-            if (uWindowRoomSide) {
-              outgoingLight = vec3(0.78, 0.84, 0.93) * uWindowInteriorGlare * (0.85 + 0.15 * grazing);
-            }
+            if (uWindowPull > 0.0) outgoingLight = vec3(uWindowPull * (1.0 - diffuseColor.a));
           }
           #include <opaque_fragment>`)
         // Reflection is already weighted. The blend factors supply the transmitted component.
@@ -143,6 +139,16 @@ export class WindowEnvironment {
   setSky(sky: THREE.Texture | null): void {
     this.sky.value = sky
     if (!this.target) this.glass.envMap = sky
+  }
+
+  setInteriorPull(transmission: number): void {
+    if (this.windowPull.value === transmission) return
+    this.windowPull.value = transmission
+    this.glass.blending = transmission > 0 ? THREE.CustomBlending : THREE.NormalBlending
+    this.glass.blendSrc = THREE.DstColorFactor
+    this.glass.blendDst = THREE.ZeroFactor
+    this.glass.blendSrcAlpha = THREE.ZeroFactor
+    this.glass.blendDstAlpha = THREE.OneFactor
   }
 
   setLight(daylight: number, skyIntensity: number): void {

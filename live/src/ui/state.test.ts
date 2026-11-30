@@ -64,6 +64,16 @@ describe('configuration share codes', () => {
     }
   })
 
+  it('preserves exact times in URL hashes with a readable five-minute prefix', () => {
+    const legacy = 'cuby-woodland-modern-10000102-h60-primary-suite'
+    const state = { ...decodeState(legacy, HOMES)!, hour: 18.0123456789 }
+    const url = new URL('https://cuby.example/')
+    url.hash = encodeState(state)
+    expect(url.hash).toBe('#' + legacy.replace('h60', 'h60:18.0123456789'))
+    expect(decodeState(url.hash, HOMES)).toEqual(state)
+    expect(decodeState(url.hash.replace('18.0123456789', 'invalid'), HOMES)?.hour).toBe(18)
+  })
+
   it('ignores invalid exterior styles, wall ids and malformed encoded fields', () => {
     const level = aspen.levels.find((entry) => entry.walls.some((wall) => wall.outside))!
     const key = wallKey(level.id, level.walls.find((wall) => wall.outside)!.id)

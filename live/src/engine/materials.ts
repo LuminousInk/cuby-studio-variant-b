@@ -1014,8 +1014,8 @@ export class MaterialLibrary {
     this.interiorFixtures = { rattan, paper: shade, plaster, cane }
   }
 
-  setPaperLight(level: number): void {
-    if (this.interiorFixtures) this.interiorFixtures.paper.emissiveIntensity = 0.12 + level * 0.52
+  setPaperLight(level: number, listing = false): void {
+    if (this.interiorFixtures) this.interiorFixtures.paper.emissiveIntensity = 0.12 + level * (listing ? 2.5 : 0.52)
   }
 
   private resetFloorGrain(): void {
