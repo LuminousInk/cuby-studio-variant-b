@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FloorFurniture } from './contactShadows'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 import { hasLaInteriors } from '../model/homes/laRebuildStyles'
-import { INTERIOR_PALETTES, METAL_FINISHES, pbr } from '../engine/materials'
+import { copyPhysicalFinish, INTERIOR_PALETTES, METAL_FINISHES, pbr } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
@@ -223,7 +223,9 @@ export async function placeFurniture(
     const mats = it.type === 'kitchenRun' || it.type === 'fridge' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
     const tier = splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.bakeOnly ? 'low' : opts.tier
     const item = resolvePendant(it, spec)
-    return makeObject(hasLaInteriors(spec) ? { ...item, p: { ...item.p, easedEdges: true } } : item, mats, tier)
+    return makeObject(hasLaInteriors(spec)
+      ? { ...item, p: { ...item.p, easedEdges: true, looseEdgeFinish: !opts.bakeOnly && !BAKED_FIXTURES.has(it.type) } }
+      : item, mats, tier)
   }
   const stream = opts.stream
   const objects: ReturnType<typeof create>[] = []
@@ -292,7 +294,11 @@ export async function placeFurniture(
     opts.onFurnitureBounds?.(holder, box)
     if (!opts.onFloorFurniture || it.y === 'ceiling') return
     const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
-    if (onFloor) floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug' })
+    if (onFloor) {
+      const skirt = ((it.type === 'sofa' || it.type === 'sectional') && it.p?.style !== 'midcentury') ||
+        (it.type === 'bed' && it.p?.base !== 'tapered')
+      floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug', skirt })
+    }
     holder.traverse((node) => {
       const size = node.userData.tabletopContact as [number, number, number] | undefined
       if (!size || !(node instanceof THREE.Group)) return
@@ -469,6 +475,26 @@ async function loadStagingModel(prop: Parameters<LoadProp>[0], tier?: Quality['t
 }
 
 const fittedBounds = new WeakMap<THREE.Object3D, THREE.Box3>()
+const loungeFinishes = new WeakMap<THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial>()
+
+function loungeLeather(model: THREE.Object3D): void {
+  model.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return
+    const source = node.material
+    let material = loungeFinishes.get(source)
+    if (!material) {
+      material = new THREE.MeshPhysicalMaterial()
+      copyPhysicalFinish(source, material)
+      material.clearcoat = 0.17
+      material.clearcoatRoughness = 0.43
+      material.clearcoatNormalMap = source.normalMap
+      material.clearcoatNormalScale.setScalar(0.3)
+      loungeFinishes.set(source, material)
+    }
+    node.material = material
+  })
+}
+
 function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Object3D, type: string, asset: AssetModel): THREE.Object3D {
   const turn = new THREE.Group()
   turn.add(model)
@@ -537,6 +563,7 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
   if (it.type.startsWith('model:')) {
     try {
       const model = (await loadModelLod(it.type.slice(6), lod)).clone(true)
+      if (it.type === 'model:lounge_chair' && it.p?.looseEdgeFinish) loungeLeather(model)
       const transform = modelPlacement(it, new THREE.Box3().setFromObject(model))
       if (transform) model.applyMatrix4(transform)
       return model

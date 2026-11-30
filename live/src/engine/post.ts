@@ -95,6 +95,7 @@ class ExposureEffect extends Effect {
     super('Exposure', `uniform float exposure;
       uniform float exteriorHighlights;
       uniform float exteriorWarmth;
+      uniform float interiorShoulder;
       #ifdef METER
       uniform highp sampler2D meterTexture;
       uniform float metering;
@@ -127,9 +128,16 @@ class ExposureEffect extends Effect {
           float openShadows = 0.09 * (1.0 - smoothstep(0.025, 0.19, peak));
           exposed *= mix(1.0, rolloff + openShadows, exteriorHighlights);
         }
+        if (interiorShoulder > 0.0) {
+          float peak = max(exposed.r, max(exposed.g, exposed.b));
+          float excess = max(0.0, peak - 2.2);
+          float shoulder = 2.2 + log(1.0 + 0.47 * excess) / 0.47;
+          exposed *= mix(1.0, shoulder / max(peak, 2.2), interiorShoulder);
+        }
         outputColor = vec4(exposed, inputColor.a);
       }`, { uniforms: new Map<string, THREE.Uniform>([
         ['exposure', new THREE.Uniform(1)], ['exteriorHighlights', new THREE.Uniform(0)], ['exteriorWarmth', new THREE.Uniform(0)],
+        ['interiorShoulder', new THREE.Uniform(0)],
       ]) })
     if (meter) {
       // The 8-bit input clips the sun disc before averaging, so a bright window can't dominate exposure.
@@ -312,6 +320,7 @@ export class Post {
   private readonly grade: LUT3DEffect
   private readonly interiorGrade = new THREE.Uniform(0)
   private readonly listingGrade = new THREE.Uniform(0)
+  private readonly listingMidtones = new THREE.Uniform(0)
   private readonly exteriorRolloff: boolean
   private shafts: GodraysPass | null = null
   private elevation = -90
@@ -374,6 +383,7 @@ export class Post {
     const roomGrade = new Effect('RoomGrade', `
       uniform float strength;
       uniform float listing;
+      uniform float listingMidtones;
       float listingCurve(float y) {
         if (y < 0.12) return y * (0.05 / 0.12);
         if (y < 0.50) return mix(0.05, 0.49, (y - 0.12) / 0.38);
@@ -387,7 +397,8 @@ export class Post {
           vec3 rgb = max(inputColor.rgb, 0.0);
           float luminance = dot(rgb, rec709);
           float displayY = sRGBTransferOETF(vec4(vec3(luminance), 1.0)).r;
-          float gradedY = sRGBToLinear(vec4(vec3(listingCurve(displayY)), 1.0)).r;
+          float midtones = smoothstep(0.09, 0.30, displayY) * (1.0 - smoothstep(0.34, 0.65, displayY));
+          float gradedY = sRGBToLinear(vec4(vec3(listingCurve(displayY) + listingMidtones * midtones), 1.0)).r;
           vec3 graded = (vec3(luminance) + 1.06 * (rgb - luminance)) * (gradedY / max(luminance, 0.00001));
           float vignette = 1.0 - 0.06 * smoothstep(0.25, 0.71, distance(uv, vec2(0.5)));
           outputColor = vec4(clamp(graded, 0.0, 1.0) * mix(1.0, vignette, listing - 1.0), inputColor.a);
@@ -401,7 +412,7 @@ export class Post {
         float luminance = dot(rgb, rec709);
         vec3 graded = rgb * (1.0 + 0.32 * (1.0 - smoothstep(0.02, 0.20, luminance)));
         outputColor = vec4(mix(rgb, clamp(graded, 0.0, 1.0), strength), inputColor.a);
-      }`, { uniforms: new Map([['strength', this.interiorGrade], ['listing', this.listingGrade]]) })
+      }`, { uniforms: new Map([['strength', this.interiorGrade], ['listing', this.listingGrade], ['listingMidtones', this.listingMidtones]]) })
     effects.push(this.exposure, toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
     if (q.smaa && samples === 0) effects.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
@@ -536,6 +547,9 @@ export class Post {
   private updateMeter(): void {
     this.nightVision.strength.value = (this.indoors ? 0.10 : 0.6) * (1 - THREE.MathUtils.smoothstep(this.elevation, -11, -6))
     this.exposure.interior = this.indoors
+    const golden = THREE.MathUtils.smoothstep(this.elevation, 3, 13) * (1 - THREE.MathUtils.smoothstep(this.elevation, 16, 30))
+    this.exposure.uniforms.get('interiorShoulder')!.value = this.laInterior ? golden : 0
+    this.listingMidtones.value = this.laInterior && this.quality.tier === 'medium' ? 0.047 : 0
     this.interiorGrade.value = this.indoors && !this.laInterior ? THREE.MathUtils.smoothstep(this.elevation, 3, 22) : 0
     this.exposure.metering = this.indoors
       ? (this.laInterior ? 0.12 : 0.7) * THREE.MathUtils.smoothstep(this.elevation, 3, 26)

@@ -413,19 +413,28 @@ export class Engine {
     }
     const plan = this.nav.mode === 'plan'
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
-    this.terrain?.setWindowDetail?.(laInterior && this.exposureRoom?.kind !== 'bath')
+    const guestWindow = laInterior && this.exposureRoom?.id === 'bedroom'
+    this.terrain?.setWindowDetail?.(laInterior && this.exposureRoom?.kind !== 'bath', guestWindow)
+    this.atmosphere.setWindowView(laInterior ? THREE.MathUtils.smoothstep(this.sunElevation, -4, 24) : 0, guestWindow)
     const bakedWeight = this.lightmaps?.strength ?? 0
     // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
-    const bathBounce = this.exposureRoom?.kind === 'bath' ? 0.60 * bakedWeight : 0
+    const isBath = this.exposureRoom?.kind === 'bath'
+    const bathBounce = isBath ? 0.72 * bakedWeight : 0
     const floorBounce = laInterior
-      ? (0.16 * (1 - bakedWeight) + bathBounce) * this.skyBrightness + 0.055 * this.practicals
+      ? (0.16 * (1 - bakedWeight) + bathBounce + (this.quality.tier === 'medium' ? 0.22 : 0.09) * bakedWeight) *
+        this.skyBrightness + 0.055 * this.practicals
       : 0.27 * this.skyBrightness + 0.31 * this.practicals
     if (laInterior) this.interiorTaskLight.intensity = this.taskLightPower * (1 - 0.50 * bakedWeight)
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
-    this.windowEnvironment.setInteriorPull(laInterior ? THREE.MathUtils.lerp(1, 0.46, bakedWeight) : 0)
+    const roomReflection = this.lib.m.floorWood.envMap
+    this.windowEnvironment.setInteriorPull(
+      laInterior && !isBath ? THREE.MathUtils.lerp(0.92, THREE.MathUtils.lerp(0.32, 0.39, this.skyBrightness), bakedWeight) : 0,
+      laInterior && !isBath && roomReflection?.userData.roomProbe ? roomReflection : null,
+    )
+    this.lightmaps?.setCeilingBalance(laInterior && this.quality.tier === 'medium' ? this.skyBrightness : 0)
     const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
     this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
     if (this.windowLights.visible) {
@@ -1287,7 +1296,7 @@ export class Engine {
         taskLight.position.y -= 0.03
         taskLight.target.position.copy(taskLight.position).y -= 1
         taskLight.angle = room.kind === 'bath' ? 1.26 : 1.05
-        this.taskLightPower = room.kind === 'garage' ? 6 : room.kind === 'bath' ? 2.4 : 2.7
+        this.taskLightPower = room.kind === 'garage' ? 6 : room.kind === 'bath' ? 3.0 : 2.7
       }
     }
     const windowsEnabled = this.quality.tier !== 'low' || (spec !== null && hasLaInteriors(spec))
@@ -1412,7 +1421,12 @@ export class Engine {
     this.sun.shadow.bias = room ? -0.00015 : -0.0002
     // The low-tier map has larger texels, so keep its kernel narrow at wall caps and jambs.
     const laRoom = room && this.spec && hasLaInteriors(this.spec)
-    this.sun.shadow.radius = room ? (laRoom ? 1.15 : 1.8) : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
+    const golden = THREE.MathUtils.smoothstep(this.sunElevation, 1, 10) *
+      (1 - THREE.MathUtils.smoothstep(this.sunElevation, 16, 31))
+    const listingKernel = THREE.MathUtils.lerp(1.15, this.quality.tier === 'low' ? 3.6 : 4.4, golden)
+    // The signed radius selects the wider PCF tent only for the listing sun.
+    const listingRadius = golden > 0.36 ? -listingKernel : listingKernel
+    this.sun.shadow.radius = room ? (laRoom ? listingRadius : 1.8) : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
     if (room) {
       // Crop the receiver region in light space. Preserve the depth of the roof,
       // nearby walls and landscaping that can cast shadows into that region.
@@ -1468,7 +1482,7 @@ export class Engine {
       }
       weight = THREE.MathUtils.smoothstep(edge, 0.05, 0.8)
     }
-    const bathExposure = smallBath ? -0.40 * this.skyBrightness : 0
+    const bathExposure = smallBath ? -0.37 * this.skyBrightness : 0
     // Apply the same fade as the atlas, including streamed loading, an edited
     // floor plan, overcast weather and darkness.
     const bakedGain = neutral && interior ? 1 + 1.7 * (this.lightmaps?.strength ?? 0) : 1
@@ -1651,7 +1665,8 @@ export class Engine {
         positions.push(new THREE.Vector3(x, Math.min(y, ceiling(x, z)) - 0.25, z))
       }
       if (!positions.length) positions.push(new THREE.Vector3(r.center[0], r.floorY + 1.75, r.center[1]))
-      const limit = r.kind === 'living' && r.area > 38 ? (tier === 'high' ? 3 : 2) : 1
+      const bedsidePair = laRebuild && fixtures.filter(({ type }) => type === 'tableLamp').length >= 2
+      const limit = bedsidePair ? 2 : r.kind === 'living' && r.area > 38 ? (tier === 'high' ? 3 : 2) : 1
       const sources: THREE.Vector3[] = []
       for (const position of positions) {
         if (sources.length === limit) break
@@ -1663,13 +1678,16 @@ export class Engine {
       const reach = THREE.MathUtils.clamp(Math.sqrt(r.area) * 1.1, 2.5, 8)
       for (const [index, position] of sources.entries()) {
         const color = index === 0 ? principalColor : '#ffd09f'
-        const pendant = laRebuild && fixtures.some((item) => item.type === 'pendant' && item.x === position.x && item.z === position.z)
+        const fixture = laRebuild && fixtures.find((item) => item.x === position.x && item.z === position.z)
+        const pendant = fixture && fixture.type === 'pendant'
+        const tableLamp = fixture && fixture.type === 'tableLamp'
+        const floorLamp = fixture && fixture.type === 'floorLamp'
         const light = pendant
           ? new THREE.SpotLight(color, 0, reach, THREE.MathUtils.degToRad(50), 0.6, 2)
-          : new THREE.PointLight(color, 0, reach, 2)
+          : new THREE.PointLight(color, 0, reach, tableLamp ? -0.62 : floorLamp ? -0.73 : 2)
         if (light instanceof THREE.SpotLight) light.target.position.copy(position).y -= 1
         light.position.copy(position)
-        this.roomLights.push({ light, intensity })
+        this.roomLights.push({ light, intensity: tableLamp ? Math.min(1.85, intensity) : floorLamp ? Math.min(3.6, intensity) : intensity })
       }
     }
     for (const sc of home.sconces.slice(0, tier === 'high' ? 6 : 3)) {

@@ -618,6 +618,51 @@ function excludeRoomLights(material: THREE.MeshStandardMaterial, moonlight?: THR
   material.customProgramCacheKey = () => key + (moonlight ? '-roof-edge' : '-shell')
 }
 
+/** A fine second lobe of the plaster scan, filtered by the texture mip at viewing distance. */
+export function listingPlaster(material: THREE.MeshStandardMaterial): void {
+  material.customProgramCacheKey = () => 'listing-plaster'
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps
+      .replace('mapN.xy *= normalScale;', `mapN.xy *= normalScale;
+        vec2 sweep = mat2(0.94, 0.34, -0.34, 0.94) * vNormalMapUv * 5.6 + vec2(0.37, 0.19);
+        mapN.xy += (texture2D(normalMap, sweep).xy * 2.0 - 1.0) * vec2(0.19, 0.12);`))
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        #ifdef USE_ROUGHNESSMAP
+          float trowel = texture2D(roughnessMap, vRoughnessMapUv * vec2(3.4, 6.8) + 0.28).g;
+          roughnessFactor = clamp(roughnessFactor + 0.28 * (trowel - 0.65), 0.3, 1.0);
+        #endif`)
+  }
+}
+
+export function copyPhysicalFinish(source: THREE.MeshStandardMaterial, target: THREE.MeshPhysicalMaterial): void {
+  THREE.MeshStandardMaterial.prototype.copy.call(target, source)
+  target.defines = { STANDARD: '', PHYSICAL: '' }
+  target.needsUpdate = true
+}
+
+function listingMillwork(material: THREE.MeshStandardMaterial): void {
+  material.customProgramCacheKey = () => 'listing-millwork'
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      // Routed edges have a smoother finish than the face grain. Use the
+      // existing bevel normals so the change stays on the machined edge.
+      #ifndef FLAT_SHADED
+        float easedEdge = smoothstep(0.025, 0.19, length(fwidth(vNormal)));
+        roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.42), easedEdge * 0.68);
+      #endif
+    `)
+  }
+}
+
+function setListingFinish(material: THREE.MeshStandardMaterial, finish?: typeof listingPlaster): void {
+  if (finish) finish(material)
+  else {
+    material.onBeforeCompile = THREE.Material.prototype.onBeforeCompile
+    material.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey
+  }
+  material.needsUpdate = true
+}
 
 const exteriorRecipes: Record<string, { source: TexKey | number; tile: number; height?: number; rotate?: number; normalScale: number; roughness?: number; metalness?: number; useRoughMap?: boolean; clearcoat?: number; anisotropy?: number }> = {
   cedar: { source: 'cedar_siding', tile: 1.1, normalScale: 1.05, roughness: 0.87, clearcoat: 0.14, anisotropy: 0.14 },
@@ -664,6 +709,8 @@ export class MaterialLibrary {
   private readonly floorGrain = new THREE.Uniform(1)
   private readonly floorAlbedo = new THREE.Uniform(new THREE.Color(1, 1, 1))
   private readonly floorSource = new THREE.Uniform(new THREE.Color(1, 1, 1))
+  private listingFloor = false
+  private listingTextiles?: Record<'fabric' | 'fabricAccent' | 'leather', THREE.MeshPhysicalMaterial>
   private readonly moonlightOnRoofEdges = new THREE.Uniform(1)
 
   setRoofMoonlight(moon: boolean): void {
@@ -766,8 +813,19 @@ export class MaterialLibrary {
           diffuseColor.rgb = max(vec3(0.0), uFloorAlbedo + uFloorGrain * (diffuseColor.rgb - uFloorSource));
         #endif
       `)
+      if (this.listingFloor) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+          #include <roughnessmap_fragment>
+          #if defined(USE_MAP)
+            // The albedo scan already encodes the board joints. Following it
+            // keeps the roughness variation aligned with the installed planks.
+            float oakTone = dot(diffuseColor.rgb - uFloorAlbedo, vec3(0.2126, 0.7152, 0.0722));
+            roughnessFactor = clamp(roughnessFactor - 0.62 * oakTone, 0.18, 1.0);
+          #endif
+        `)
+      }
     }
-    oak.customProgramCacheKey = () => 'floor-grain'
+    oak.customProgramCacheKey = () => this.listingFloor ? 'floor-grain-listing' : 'floor-grain'
     m.floorWood = oak
     m.floorTile = pbr('travertine', { tile: 1.6, roughness: 0.75, normalScale: 0.55 })
     m.floorStone = pbr('travertine_warm', { tile: 1.6, roughness: 0.7, normalScale: 0.55 })
@@ -877,13 +935,17 @@ export class MaterialLibrary {
       const counter = m.counter.clone()
       counter.roughness = 0.45
       this.kitchenMaterials = { cabinet: m.cabinet.clone(), counter, tile: this.backsplash!.clone() }
+      if (this.listingFloor) {
+        listingMillwork(counter)
+        listingMillwork(this.kitchenMaterials.cabinet)
+      }
     }
     return {
       fabric: m.fabric, sofaFabric: m.sofaFabric, fabricAccent: m.fabricAccent, linen: m.linen, mattress: m.mattress, leather: m.leather,
       wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: tiled ? this.backsplash! : m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
       ceramic: m.ceramic, rug: m.rug, ...this.interiorFixtures, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
-      ...(kitchen ? this.kitchenMaterials : null),
+      ...(this.listingFloor ? this.listingTextiles : null), ...(kitchen ? this.kitchenMaterials : null),
     }
   }
 
@@ -1031,6 +1093,14 @@ export class MaterialLibrary {
     const m = this.m
     const floor = p.floorAlbedo
     const style = LA_REBUILD_STYLES.some(({ id }) => id === key)
+    if (style !== this.listingFloor) {
+      this.listingFloor = style
+      m.floorWood.needsUpdate = true
+      for (const material of [m.wallInt, m.ceiling]) setListingFinish(material, style ? listingPlaster : undefined)
+      const millwork = [m.wood, m.woodDark, m.cabinet, m.counter]
+      if (this.kitchenMaterials) millwork.push(this.kitchenMaterials.cabinet, this.kitchenMaterials.counter)
+      for (const material of millwork) setListingFinish(material, style ? listingMillwork : undefined)
+    }
     if (style) this.prepareInteriorFixtures()
     swapTex(m.floorWood, p.floor, 0, floor?.tile)
     this.resetFloorGrain()
@@ -1067,15 +1137,15 @@ export class MaterialLibrary {
     m.fabric.color.set(p.fabric)
     swapTex(m.fabric, style ? key === 'california-modern' || key === 'coastal' ? 'linen' : 'wool_weave' : 'fabric_weave',
       0, style ? (key === 'california-modern' || key === 'coastal' ? 0.24 : 0.36) : 0.36)
-    m.fabric.normalScale.setScalar(style ? 0.40 : 0.55)
+    m.fabric.normalScale.setScalar(style ? 0.66 : 0.55)
     const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial
     sofa.color.set(p.fabric)
     sofa.sheenColor.copy(sofa.color)
     swapTex(sofa, style ? 'linen' : 'fabric_weave', 0, style ? 0.24 : 1 / 7)
-    sofa.normalScale.setScalar(style ? 0.43 : 0.48)
-    sofa.sheen = style ? 0 : 0.4
+    sofa.normalScale.setScalar(style ? 0.65 : 0.48)
+    sofa.sheen = style ? 0.24 : 0.4
     swapTex(m.fabricAccent, style ? 'wool_weave' : 'fabric_weave', 0, 0.32)
-    m.fabricAccent.normalScale.setScalar(style ? 0.43 : 0.6)
+    m.fabricAccent.normalScale.setScalar(style ? 0.63 : 0.6)
     m.fabricAccent.color.set(key === 'warm-minimal-organic' ? '#b9a18a' : p.fabricAccent)
     m.brass.color.set(p.metal)
     const jute = key === 'japandi'
@@ -1111,6 +1181,24 @@ export class MaterialLibrary {
     m.leather.roughnessMap = m.leather.aoMap = leather.arm
     m.leather.normalScale.setScalar(style ? 0.61 : 0.45)
     m.leather.roughness = style ? 1 : 0.58
+    if (style) {
+      const finish = this.listingTextiles ??= {
+        fabric: new THREE.MeshPhysicalMaterial(),
+        fabricAccent: new THREE.MeshPhysicalMaterial(),
+        leather: new THREE.MeshPhysicalMaterial(),
+      }
+      for (const name of ['fabric', 'fabricAccent', 'leather'] as const) copyPhysicalFinish(m[name], finish[name])
+      finish.fabric.sheen = 0.19
+      finish.fabric.sheenRoughness = 0.75
+      finish.fabric.sheenColor.copy(m.fabric.color)
+      finish.fabricAccent.sheen = key === 'mid-century-modern' ? 0.58 : 0.28
+      finish.fabricAccent.sheenRoughness = 0.63
+      finish.fabricAccent.sheenColor.copy(m.fabricAccent.color).lerp(new THREE.Color('#eee2cb'), 0.29)
+      finish.leather.clearcoat = 0.23
+      finish.leather.clearcoatRoughness = 0.48
+      finish.leather.clearcoatNormalMap = leather.normalMap
+      finish.leather.clearcoatNormalScale.setScalar(0.24)
+    }
     swapTex(m.stair, p.cabinet)
     m.stair.color.set(p.cabinetTint)
   }

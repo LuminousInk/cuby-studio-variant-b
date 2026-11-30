@@ -1,7 +1,8 @@
 // Capture stills from a production build, or export scenes for render-panoramas.py.
 // xvfb-run -a node tools/render-presentation.cjs /tmp/cuby-dist/gallery-tour [--cycles-export] [home-id ...]
 // For LA QA: CUBY_CAPTURE_OUTPUT=/tmp/la-captures xvfb-run -a node tools/render-presentation.cjs DIST --la-qa high|medium|low
-// Use --lighting-metrics for paired direct-sun measurements and --style-sprite on the final high tier.
+// Use --lighting-metrics for daylight measurements, --realism-metrics for support
+// and golden-hour measurements, and --style-sprite on the final high tier.
 const { chromium } = require('playwright')
 const { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } = require('node:fs')
 const { createServer } = require('node:http')
@@ -137,7 +138,7 @@ async function run() {
 async function laStyles() {
   const root = resolve(__dirname, '../live')
   const { createServer: createVite } = await import(pathToFileURL(resolve(root, 'node_modules/vite/dist/node/index.js')))
-  const vite = await createVite({ root, server: { middlewareMode: true, watch: null, hmr: false } })
+  const vite = await createVite({ root, server: { middlewareMode: true, watch: null, hmr: false, ws: false } })
   try {
     const { LA_REBUILD_STYLES } = await vite.ssrLoadModule('/src/model/homes/laRebuildStyles.ts')
     return LA_REBUILD_STYLES.map(({ id }) => id)
@@ -199,6 +200,90 @@ async function readSunPair(frame) {
   })
 }
 
+// Locate the actual support footprints in the rendered view. Test visibility
+// against the floor/rug before turning a world-space 30 cm offset into pixels.
+async function readContactPairs(frame, id, size) {
+  const itemsByView = { great: ['sofa'], master: ['primary-bed'], dining: ['dining-chair-'], kitchen: ['stool-'] }
+  const prefixes = itemsByView[id]
+  if (!prefixes) return []
+  return frame.evaluate(({ prefixes, size: [width, height] }) => {
+    const e = window.engine
+    const g = e.contacts?.geometry
+    if (!g?.hasAttribute('extent')) return []
+    const { position, uv, footprint, extent } = g.attributes
+    const items = e.spec.furniture.filter(({ id }) => prefixes.some((prefix) => id.startsWith(prefix)))
+      .map((item) => ({ id: item.id, pose: e.furniturePose(item, e.spec) })).filter(({ pose }) => pose)
+    const rect = e.canvas.getBoundingClientRect()
+    const projected = e.camera.position.clone()
+    const result = []
+    const seen = new Set()
+    const screen = (x, y, z, tolerance = 0.009) => {
+      projected.set(x, y, z).project(e.camera)
+      if (Math.max(Math.abs(projected.x), Math.abs(projected.y), Math.abs(projected.z)) >= 0.99) return null
+      const u = (1 + projected.x) * 0.5, v = (1 - projected.y) * 0.5
+      const hit = e.nav.pick(rect.left + rect.width * u, rect.top + rect.height * v, e.furnitureRoot)
+      if (!hit || Math.abs(hit.point.y - y) > tolerance || Math.hypot(hit.point.x - x, hit.point.z - z) > 0.04) return null
+      return [Math.round(width * u), Math.round(height * v)]
+    }
+    for (let i = 0; i < position.count; i += 3) {
+      const mode = footprint.getX(i)
+      if (mode < 2) continue
+      const a = uv.getX(i), b = uv.getY(i)
+      const du = uv.getX(i + 1) - a, dv = uv.getY(i + 1) - b
+      const eu = uv.getX(i + 2) - a, ev = uv.getY(i + 2) - b
+      const det = du * ev - dv * eu
+      if (Math.abs(det) < 1e-6) continue
+      const onPatch = (u, v) => {
+        const s = ((u - a) * ev - (v - b) * eu) / det
+        const t = ((v - b) * du - (u - a) * dv) / det
+        return [
+          position.getX(i) * (1 - s - t) + position.getX(i + 1) * s + position.getX(i + 2) * t,
+          position.getZ(i) * (1 - s - t) + position.getZ(i + 1) * s + position.getZ(i + 2) * t,
+        ]
+      }
+      const [cx, cz] = onPatch(0, 0)
+      const y = position.getY(i)
+      const key = [cx, y, cz].map((x) => Math.round(x * 1000)).join('/')
+      if (seen.has(key)) continue
+      seen.add(key)
+      const entry = items.find(({ pose }) => {
+        if (Math.abs(y - pose.baseY) > 0.035) return false
+        const { x, z, rot } = pose.item
+        const theta = rot * Math.PI / 180
+        const dx = cx - x, dz = cz - z
+        const lx = dx * Math.cos(theta) - dz * Math.sin(theta), lz = dx * Math.sin(theta) + dz * Math.cos(theta)
+        const { min, max } = pose.box
+        return lx >= min[0] - 0.01 && lx <= max[0] + 0.01 && lz >= min[2] - 0.01 && lz <= max[2] + 0.01
+      })
+      if (!entry) continue
+      const hw = extent.getX(i), hd = extent.getY(i)
+      // Plinths and skirts use their ground-facing rim. Feet use their actual
+      // footprint plus 8 mm so the sample lands just outside the opaque foot.
+      const pad = mode === 2 ? 0.055 : mode === 3 || mode === 5 ? 0.048 : 0.042
+      const u = Math.max(0.02, (hw - pad) / hw), v = Math.max(0.02, (hd - pad) / hd)
+      const points = mode < 4
+        ? [[-u, -v / 2], [-u, 0], [-u, v / 2], [u, -v / 2], [u, 0], [u, v / 2],
+          [-u / 2, -v], [0, -v], [u / 2, -v], [-u / 2, v], [0, v], [u / 2, v]]
+        : Array.from({ length: 12 }, (_, j) => [u * Math.cos(j * Math.PI / 6), v * Math.sin(j * Math.PI / 6)])
+      for (const [px, pz] of points) {
+        const [x, z] = onPatch(px, pz)
+        const d = Math.hypot(x - cx, z - cz)
+        if (d < 0.001) continue
+        const contact = screen(x, y, z)
+        if (!contact) continue
+        const angle = Math.atan2(z - cz, x - cx)
+        for (const offset of [0, -0.56, 0.56, -1.05, 1.05]) {
+          const reference = screen(x + 0.30 * Math.cos(angle + offset), y, z + 0.30 * Math.sin(angle + offset), 0.013)
+          if (!reference) continue
+          result.push({ item: entry.id, contact, reference, mode })
+          break
+        }
+      }
+    }
+    return result
+  }, { prefixes, size })
+}
+
 async function captureLa() {
   const { openViewer, settleViewer } = require('./view-harness.cjs')
   const tier = args[args.indexOf('--la-qa') + 1]
@@ -207,6 +292,7 @@ async function captureLa() {
   const baseline = args.includes('--baseline')
   const sprite = args.includes('--style-sprite')
   const measureSun = args.includes('--lighting-metrics')
+  const measureRealism = args.includes('--realism-metrics')
   if (sprite && (tier !== 'high' || baseline)) throw new Error('The sprite requires final high-tier captures')
   const canonicalStyles = await laStyles()
   const styles = process.env.CUBY_CAPTURE_STYLES?.split(',') ?? canonicalStyles
@@ -227,7 +313,8 @@ async function captureLa() {
     const pending = views.filter((view) => {
       const path = pathFor(view)
       return !existsSync(`${path}.json`) || !existsSync(`${path}.png`) ||
-        (measureSun && view.time === 'day' && !existsSync(`${path}.f32`)) ||
+        ((measureSun && view.time === 'day' || measureRealism && view.time === 'golden') && !existsSync(`${path}.f32`)) ||
+        (measureRealism && view.time === 'day' && !('contactPairs' in JSON.parse(readFileSync(`${path}.json`, 'utf8')))) ||
         !expected(JSON.parse(readFileSync(`${path}.json`, 'utf8')), view.time)
     })
     return pending.length ? [{ style, pathFor, pending }] : []
@@ -235,10 +322,10 @@ async function captureLa() {
   if (jobs.length) {
     // The bath has fewer visible shaders to compile during the opening frame.
     const viewer = await openViewer({ dist, home: 'la-rebuild', view: 'bath', qs: 'ui=0', q: tier,
-      width: 960, height: 600, phone, deviceScaleFactor: 1, graphics: process.env.CUBY_CAPTURE_GL })
+      width: 960, height: 600, phone, deviceScaleFactor: 1, graphics: process.env.CUBY_CAPTURE_GL, freezeOpening: true })
     const checkBrowser = () => {
       if (viewer.missing.length || viewer.log.some((line) => /pageerror|\[error\]/.test(line))) {
-        throw new Error(JSON.stringify({ missing: viewer.missing, log: viewer.log }))
+        throw new Error(JSON.stringify({ missing: viewer.missing, log: viewer.log.filter((line) => /pageerror|\[error\]/.test(line)).slice(0, 3) }))
       }
     }
     try {
@@ -305,7 +392,8 @@ async function captureLa() {
           if (!expected(metrics, time)) {
             throw new Error(`${style}/${id}/${time} failed to settle at the intended size or lightmap strength (${JSON.stringify(metrics)})`)
           }
-          if (measureSun && time === 'day') {
+          if (measureRealism && time === 'day') metrics.contactPairs = await readContactPairs(frame, id, size)
+          if (measureSun && time === 'day' || measureRealism && time === 'golden') {
             const { data, ...dimensions } = await readSunPair(frame)
             metrics.sunPair = dimensions
             writeFileSync(`${path}.f32`, Buffer.from(data, 'base64'))
@@ -313,7 +401,9 @@ async function captureLa() {
           checkBrowser()
           writeFileSync(`${path}.png`, Buffer.from(source, 'base64'))
           writeFileSync(`${path}.json`, JSON.stringify(metrics))
-          console.log(`${style}/${id}/${time} ${JSON.stringify(metrics)}`)
+          const { contactPairs, ...summary } = metrics
+          if (contactPairs) summary.contactPairs = contactPairs.length
+          console.log(`${style}/${id}/${time} ${JSON.stringify(summary)}`)
         }
       }
     } finally { await viewer.close() }

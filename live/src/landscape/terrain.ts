@@ -155,7 +155,7 @@ export interface TerrainResult {
   ocean: OceanMaterial | null
   daylight: THREE.Uniform<number>
   paths: PathSpec[]
-  setWindowDetail?: (active: boolean) => void
+  setWindowDetail?: (active: boolean, shadedForeground: boolean) => void
   /** Lawn cover from zero on wild ground to one on maintained turf. */
   lawnAt: (x: number, z: number) => number
   dispose: () => void
@@ -176,8 +176,10 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const g = yield* adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
   const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
   const daylight = new THREE.Uniform(1)
-  const windowDetail = compact && detailThroughWindows ? new THREE.Uniform(0) : undefined
-  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail) : lawnMaterial(site.ground)
+  const windowDetail = detailThroughWindows ? new THREE.Uniform(0) : undefined
+  const windowContrast = windowDetail ? new THREE.Uniform(0) : undefined
+  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, windowContrast)
+    : lawnMaterial(site.ground)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
     yield* setTerrainCurvature(g, ground)
@@ -251,7 +253,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   }
   for (const p of paths) {
     yield
-    const path = buildPath(p, ground, lib, compact)
+    const path = buildPath(p, ground, lib, compact, windowDetail)
     if (compact && p.kind === 'gravel') addSurface('gravel paths', path)
     else group.add(path)
   }
@@ -296,7 +298,12 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
       if (child.userData.pathMaterial) child.userData.pathMaterial.dispose()
     }
   }
-  return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose, setWindowDetail: neighbours?.setWindowDetail }
+  return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose,
+    setWindowDetail: windowDetail && windowContrast ? (active, shadedForeground) => {
+      windowDetail.value = Number(active)
+      windowContrast.value = Number(active && shadedForeground)
+      neighbours?.setWindowDetail(active)
+    } : undefined }
 }
 
 /** The mesh, planting clearances and ground mask share this rounded centreline. */
@@ -377,7 +384,8 @@ export function drapePolygon(poly: V2[], ground: GroundFn, mat: THREE.Material, 
 
 // Matching end rows let bends share the same cross section. The rolled kerb and buried
 // side faces are part of the paved surface's mesh, with their own vertex tint.
-function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean): THREE.Mesh {
+function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean,
+  windowDetail?: THREE.Uniform<number>): THREE.Mesh {
   const isGravel = p.kind === 'gravel'
   const mat = isGravel ? pbr('gravel_light', { tile: 0.55, color: '#c3af91', normalScale: 0.86, roughness: 0.95 }) : (p.kind === 'pavers' ? lib.m.pavers : lib.m.concrete).clone()
   mat.vertexColors = true
@@ -482,6 +490,17 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
     }
     mat.customProgramCacheKey = () => 'paved-path-joints'
   }
+  if (windowDetail && !isGravel) {
+    const compile = mat.onBeforeCompile
+    const key = mat.customProgramCacheKey()
+    mat.onBeforeCompile = (shader, renderer) => {
+      compile.call(mat, shader, renderer)
+      shader.uniforms.uPathWindow = windowDetail
+      shader.fragmentShader = 'uniform float uPathWindow;\n' + shader.fragmentShader.replace('#include <opaque_fragment>',
+        'outgoingLight *= mix(vec3(1.0), vec3(0.55, 0.58, 0.65), uPathWindow);\n#include <opaque_fragment>')
+    }
+    mat.customProgramCacheKey = () => key + '|listing-path'
+  }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
@@ -497,8 +516,9 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
 }
 
 /** Stepping stones, or a continuous strip for drives, pavers, gravel and concrete. */
-function buildPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean): THREE.Mesh {
-  if (p.kind !== 'stepping') return pavedPath(p, ground, lib, compact)
+function buildPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean,
+  windowDetail?: THREE.Uniform<number>): THREE.Mesh {
+  if (p.kind !== 'stepping') return pavedPath(p, ground, lib, compact, windowDetail)
   const rnd = mulberry(p.pts.length * 977 + Math.round(p.width * 100))
   const geos: THREE.BufferGeometry[] = []
   const step = 0.68

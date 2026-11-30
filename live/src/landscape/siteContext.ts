@@ -194,8 +194,8 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   }
 
   return { group, setWindowDetail: (active: boolean) => {
-    if (!windowDetail || roadMesh) return
-    roofs.visible = active
+    if (!windowDetail) return
+    if (!roadMesh) roofs.visible = active
     windowDetail.value = Number(active)
   }, dispose: () => {
     walls.dispose()

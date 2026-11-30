@@ -5,7 +5,10 @@ import { ShaderChunk } from 'three'
 const source = ShaderChunk.shadowmap_pars_fragment
 const patched = source.replace(
   /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;[\s\S]*?\) \* 0\.2;/,
-  `vec2 st = radius * 0.5 + texelSize * 0.75;
+  `// The LA sun opts into a wider overlap of hardware-filtered taps.
+				vec2 st = shadowRadius < 0.0
+					? texelSize * ( -0.40 * shadowRadius + 0.35 )
+					: radius * 0.5 + texelSize * 0.75;
 				shadow = (
 					texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) ) * 4.0 +
 					( texture( shadowMap, vec3( shadowCoord.xy + vec2( st.x, 0.0 ), shadowCoord.z ) ) + texture( shadowMap, vec3( shadowCoord.xy - vec2( st.x, 0.0 ), shadowCoord.z ) ) +
@@ -16,6 +19,13 @@ const patched = source.replace(
 )
 if (import.meta.env.DEV && patched === source) throw new Error('The 2D PCF shadow shader patch did not apply.')
 ShaderChunk.shadowmap_pars_fragment = patched
+
+// A negative decay encodes the near radius of a shaded practical. Preserve
+// inverse-square falloff beyond the shade.
+ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin.replace(
+  '1.0 / max( pow( lightDistance, decayExponent ), 0.01 )',
+  '1.0 / ( decayExponent < 0.0 ? pow2( max( lightDistance, -decayExponent ) ) : max( pow( lightDistance, decayExponent ), 0.01 ) )',
+)
 
 // A second directional shadow is a larger receiver region for the same sun. Keep the
 // tight map at the house and blend over its last few texels before it clips.

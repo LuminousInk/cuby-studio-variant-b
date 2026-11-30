@@ -302,6 +302,7 @@ export class ShellLightmaps {
   private readonly weight = new THREE.Uniform(0)
   private readonly occlusionMask = new THREE.Uniform(0)
   private readonly golden = new THREE.Uniform(0)
+  private readonly ceilingBalance = new THREE.Uniform(0)
   private readonly environmentBlend: THREE.Uniform<number>
   private readonly materials: THREE.MeshStandardMaterial[] = []
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
@@ -317,6 +318,7 @@ export class ShellLightmaps {
 
   get strength(): number { return this.weight.value }
   setOcclusionMask(enabled: boolean): void { this.occlusionMask.value = Number(enabled) }
+  setCeilingBalance(strength: number): void { this.ceilingBalance.value = strength }
 
   variant(source: THREE.MeshStandardMaterial, level: string): THREE.MeshStandardMaterial {
     let variants = this.variants.get(source)
@@ -332,8 +334,9 @@ export class ShellLightmaps {
     const paintedCabinet = this.styled && source.name === 'cabinet' && !source.map
     const listingSurface = listingCeiling || listingWall || paintedCabinet
     const surfaceGain = listingCeiling ? 0.18 : listingWall ? 1.4 : 1
+    const gain = listingCeiling ? 'listingCeilingGain()' : surfaceGain.toFixed(2)
     const lighting = listingSurface ? listingSurfaceLighting.replace(
-      'irradiance += lightMapIrradiance;', `irradiance += lightMapIrradiance * ${surfaceGain.toFixed(2)};`,
+      'irradiance += lightMapIrradiance;', `irradiance += lightMapIrradiance * ${gain};`,
     ) : this.styled ? styledBakedLighting : bakedLighting
     material.lightMap = day
     material.lightMapIntensity = 0
@@ -344,6 +347,26 @@ export class ShellLightmaps {
       shader.uniforms.bakedOcclusionMask = this.occlusionMask
       shader.uniforms.goldenBlend = this.golden
       shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
+      if (listingCeiling) {
+        shader.uniforms.ceilingBalance = this.ceilingBalance
+        shader.vertexShader = 'varying vec2 vCeilingXZ;\n' + shader.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\nvCeilingXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
+        shader.fragmentShader = `
+          varying vec2 vCeilingXZ;
+          uniform float ceilingBalance;
+          float listingCeilingGain() {
+            float x = vCeilingXZ.x, z = vCeilingXZ.y;
+            // Side light fills the dining half of the vault. Keep a darker
+            // return above the great-room windows and the primary-suite bed.
+            float dining = (1.0 - smoothstep(-1.05, 0.35, z)) * smoothstep(4.0, 5.6, x)
+              * (1.0 - smoothstep(8.0, 9.4, x));
+            float kitchen = (1.0 - smoothstep(5.4, 7.0, x)) * smoothstep(-1.0, 0.6, z);
+            float living = smoothstep(7.0, 8.5, x) * (1.0 - smoothstep(10.7, 11.7, x)) * (1.0 - dining);
+            float primary = smoothstep(12.0, 12.8, x) * (1.0 - smoothstep(-2.5, -1.85, z));
+            return 0.18 * (1.0 + ceilingBalance * (1.43 * dining + 0.22 * kitchen - 0.54 * living - 0.32 * primary));
+          }
+        ` + shader.fragmentShader
+      }
       shader.fragmentShader = 'uniform float bakedWeight, bakedEnvironmentBlend, bakedOcclusionMask, goldenBlend;\nuniform sampler2D goldenLightMap;\n'
         + (listingSurface ? sampleListingIrradiance : '')
         + shader.fragmentShader

@@ -72,15 +72,16 @@ export function makeDiningTable(p: Params, m: FurnMats): THREE.Group {
   const h = num(p, 'h', 0.75)
   const wood = str(p, 'wood', 'light') === 'dark' ? m.woodDark : m.wood
   const topT = 0.045
+  const edge = p.looseEdgeFinish ? 0.006 : 0.012
   const parts: Part[] = []
   const top = p.top === 'stone' ? m.counter : wood
   if (p.shape === 'round' || p.shape === 'oval') {
     const r = len / 2
-    const disc = lathe([[0, 0], [r - 0.012, 0], [r, 0.012], [r, topT - 0.012], [r - 0.012, topT], [0, topT]],
+    const disc = lathe([[0, 0], [r - edge, 0], [r, edge], [r, topT - edge], [r - edge, topT], [0, topT]],
       0, h - topT, 0, top, 40)
     disc.geo.scale(1, 1, wid / len)
     parts.push(disc)
-  } else parts.push(rbox(len, topT, wid, 0.012, 0, h - topT / 2, 0, top))
+  } else parts.push(rbox(len, topT, wid, edge, 0, h - topT / 2, 0, top))
   const legs = str(p, 'legs', 'four')
   if (legs === 'pedestal') {
     const stone = p.base === 'stone'
