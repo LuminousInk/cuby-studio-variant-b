@@ -129,15 +129,33 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
     const my = 1.3 + mh / 2
     for (const cx of centers) {
       if (p.mirrorShape === 'round' || p.mirrorShape === 'oval') {
-        const disc = (radius: number, z: number, mat: THREE.Material) => {
-          const shape = new THREE.CircleGeometry(radius, 40)
+        const listing = bool(p, 'listing', false)
+        const fit = (shape: THREE.BufferGeometry) => {
           if (p.mirrorShape === 'oval') shape.scale(0.91, 1.42, 1)
-          shape.translate(cx, my, cabBack + z)
-          parts.push({ geo: metreUV(shape), mat })
+          shape.translate(cx, my, cabBack)
+          return metreUV(shape)
         }
-        disc(mw * 0.53, 0.021, m.glow)
-        disc(mw * 0.51, 0.038, fixture)
-        disc(mw * 0.48, 0.041, m.mirror)
+        const disc = (radius: number, z: number, mat: THREE.Material) => {
+          const shape = new THREE.CircleGeometry(radius, listing ? 96 : 40).translate(0, 0, z)
+          parts.push({ geo: fit(shape), mat })
+        }
+        if (listing) {
+          const outer = mw * 0.51, inner = mw * 0.48
+          const profile = [
+            [inner - 0.002, 0.023], [outer - 0.003, 0.023], [outer, 0.026],
+            [outer, 0.041], [outer - 0.0015, 0.044], [outer - 0.004, 0.045],
+            [inner + 0.001, 0.045], [inner - 0.001, 0.043], [inner - 0.002, 0.039],
+            [inner - 0.002, 0.023],
+          ].map(([r, z]) => new THREE.Vector2(r, z))
+          const frame = fixture.clone()
+          if (frame instanceof THREE.MeshStandardMaterial) frame.roughness = Math.max(frame.roughness, 0.46)
+          parts.push({ geo: fit(new THREE.LatheGeometry(profile, 96).rotateX(Math.PI / 2)), mat: frame })
+          disc(inner, 0.040, m.mirror)
+        } else {
+          disc(mw * 0.53, 0.021, m.glow)
+          disc(mw * 0.51, 0.038, fixture)
+          disc(mw * 0.48, 0.041, m.mirror)
+        }
         continue
       }
       if (p.mirrorShape === 'arch' || p.mirrorShape === 'capsule') {

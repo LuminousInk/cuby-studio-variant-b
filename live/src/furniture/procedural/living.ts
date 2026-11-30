@@ -571,6 +571,12 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
     curveSegments: 6,
   })
   geo.rotateX(-Math.PI / 2).translate(0, bevel, 0)
+  const outline = shape.getPoints(6)
+  if (outline[0].equals(outline[outline.length - 1])) outline.pop()
+  const withOutline = (group: THREE.Group) => {
+    group.userData.rugOutline = outline.map(({ x, y }) => [x, -y])
+    return group
+  }
   const painted = p.woven === true
   if (pattern === 'diamond' || painted) {
     const rug = new THREE.Mesh(metreUV(geo), painted ? wovenRug(material, p, wid) : diamondRug(material))
@@ -585,9 +591,9 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
     const group = new THREE.Group()
     group.name = painted ? 'woven rug' : 'diamond rug'
     group.add(rug)
-    return group
+    return withOutline(group)
   }
-  if (p.kind === 'mat' || pattern === 'jute') return mergeByMaterial([{ geo: metreUV(geo), mat: material }], 'rug')
+  if (p.kind === 'mat' || pattern === 'jute') return withOutline(mergeByMaterial([{ geo: metreUV(geo), mat: material }], 'rug'))
   // A flush stitched binding, lifted 0.4 mm to keep the two surfaces from fighting.
   const band = new THREE.Shape()
   roundedInto(band, len - 0.028, wid - 0.028, edgeRadius - 0.008)
@@ -613,7 +619,7 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
       }
     }
   }
-  return mergeByMaterial(parts, 'rug')
+  return withOutline(mergeByMaterial(parts, 'rug'))
 }
 
 const diamondMaterials = new WeakMap<THREE.Material, THREE.Material>()

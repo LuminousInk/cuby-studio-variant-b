@@ -420,9 +420,10 @@ export class Engine {
     // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
     const isBath = this.exposureRoom?.kind === 'bath'
     const bathBounce = isBath ? 0.72 * bakedWeight : 0
+    const practicalBounce = this.quality.tier === 'low' && this.exposureRoom?.kind === 'bed' ? 0.085 : 0.067
     const floorBounce = laInterior
       ? (0.16 * (1 - bakedWeight) + bathBounce + (this.quality.tier === 'medium' ? 0.22 : 0.09) * bakedWeight) *
-        this.skyBrightness + 0.055 * this.practicals
+        this.skyBrightness + practicalBounce * this.practicals
       : 0.27 * this.skyBrightness + 0.31 * this.practicals
     if (laInterior) this.interiorTaskLight.intensity = this.taskLightPower * (1 - 0.50 * bakedWeight)
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
@@ -961,6 +962,7 @@ export class Engine {
   private furnitureRoot: THREE.Group | null = null
   private contacts: THREE.Mesh | null = null
   private readonly vanityShades = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>()
+  private readonly scannedLampShades = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>()
 
   private prepareVanityLighting(listing: boolean): void {
     for (const [source, shade] of this.vanityShades) {
@@ -981,6 +983,25 @@ export class Engine {
       },
       onFurnitureBounds: (holder, bounds) => {
         if (this.spec && hasLaInteriors(this.spec)) {
+          // Full-detail scans keep the fabric's own UVs and maps. Give the drum
+          // its transmitted light separately from the procedural/mobile shade.
+          holder.traverse((object) => {
+            if (!(object instanceof THREE.Mesh)) return
+            const lightShade = (source: THREE.Material) => {
+              if (!(source instanceof THREE.MeshStandardMaterial) ||
+                !['Lamp_Shade_Inside', 'Lamp_Shade_Outside'].includes(source.name)) return source
+              let shade = this.scannedLampShades.get(source)
+              if (!shade) {
+                shade = source.clone()
+                shade.emissive.set('#f5c994')
+                shade.emissiveMap = null
+                this.scannedLampShades.set(source, shade)
+              }
+              shade.emissiveIntensity = 0.75 * this.practicals
+              return shade
+            }
+            object.material = Array.isArray(object.material) ? object.material.map(lightShade) : lightShade(object.material)
+          })
           const vanity = holder.getObjectByName('vanity')
           vanity?.traverse((object) => {
             if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return
@@ -1682,12 +1703,29 @@ export class Engine {
         const pendant = fixture && fixture.type === 'pendant'
         const tableLamp = fixture && fixture.type === 'tableLamp'
         const floorLamp = fixture && fixture.type === 'floorLamp'
-        const light = pendant
-          ? new THREE.SpotLight(color, 0, reach, THREE.MathUtils.degToRad(50), 0.6, 2)
-          : new THREE.PointLight(color, 0, reach, tableLamp ? -0.62 : floorLamp ? -0.73 : 2)
-        if (light instanceof THREE.SpotLight) light.target.position.copy(position).y -= 1
+        const light = pendant || tableLamp || floorLamp
+          ? new THREE.SpotLight(color, 0, reach, THREE.MathUtils.degToRad(50), 0.6, tableLamp ? -0.16 : floorLamp ? -0.20 : 2)
+          : new THREE.PointLight(color, 0, reach, 2)
         light.position.copy(position)
-        this.roomLights.push({ light, intensity: tableLamp ? Math.min(1.85, intensity) : floorLamp ? Math.min(3.6, intensity) : intensity })
+        if (floorLamp && fixture.p?.arc === true) {
+          const rotation = THREE.MathUtils.degToRad(fixture.rot ?? 0)
+          light.position.x += 0.55 * Math.cos(rotation)
+          light.position.z -= 0.55 * Math.sin(rotation)
+          const height = typeof fixture.p.h === 'number' ? fixture.p.h : 1.6
+          light.position.y += height * 0.15 - 0.32
+        }
+        if (light instanceof THREE.SpotLight) {
+          // Shade openings face vertically. The horizontal axis favors the
+          // seating side and softens the spill toward the wall behind the lamp.
+          const sofa = floorLamp && spec.furniture?.find(({ id }) => id === 'sofa')
+          if (tableLamp || floorLamp) {
+            light.target.position.set(sofa ? sofa.x : r.center[0], light.position.y, sofa ? sofa.z - 0.55 : r.center[1])
+          } else {
+            light.target.position.copy(position).y -= 1
+          }
+        }
+        const power = tableLamp ? Math.min(10.0, intensity * 2.45) : floorLamp ? intensity * 2.60 : intensity
+        this.roomLights.push({ light, intensity: power })
       }
     }
     for (const sc of home.sconces.slice(0, tier === 'high' ? 6 : 3)) {
@@ -1719,6 +1757,7 @@ export class Engine {
     m.glow.emissiveIntensity = 0.08 + level * 0.90
     const listing = this.spec !== null && hasLaInteriors(this.spec)
     m.lampShade.emissiveIntensity = level * (listing ? 1.02 : 0.32)
+    if (listing) for (const shade of this.scannedLampShades.values()) shade.emissiveIntensity = 0.75 * level
     this.lib.setPaperLight(level, listing)
     this.prepareVanityLighting(listing)
     if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
@@ -2374,6 +2413,7 @@ export class Engine {
     this.nav.dispose()
     this.probes?.dispose()
     for (const shade of this.vanityShades.values()) shade.dispose()
+    for (const shade of this.scannedLampShades.values()) shade.dispose()
     this.wallFinishes.dispose()
     this.atmosphere.dispose()
     this.post.dispose()

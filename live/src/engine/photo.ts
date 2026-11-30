@@ -308,12 +308,16 @@ export class PhotoRenderer {
         if (light instanceof THREE.DirectionalLight || light instanceof THREE.SpotLight || light instanceof THREE.PointLight) {
           const c = light.clone()
           // The raster shader's signed near radius is local to that renderer.
-          if (c instanceof THREE.PointLight && c.decay < 0) c.decay = 2
+          if ((c instanceof THREE.PointLight || c instanceof THREE.SpotLight) && c.decay < 0) c.decay = 2
           c.matrixAutoUpdate = false
           c.matrix.copy(light.matrixWorld)
           if ('target' in light && 'target' in c) {
             const target = new THREE.Object3D()
             light.target.getWorldPosition(target.position)
+            if (light instanceof THREE.SpotLight && light.decay < 0) {
+              // The tracer uses a single cone. Aim it through the lower opening of the shade.
+              target.position.y -= target.position.distanceTo(light.getWorldPosition(pv))
+            }
             this.scene.add(target)
             c.target = target
           }
