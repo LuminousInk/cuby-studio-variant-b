@@ -28,6 +28,12 @@ LA Rebuild (REAL CLIENT). Two passes just merged from the verified review tools/
 5. Fix any remaining defect you see in the final captures (clipping, z-fighting, floating, bad crops).
 
 ## Acceptance
+- GATE: main currently has 17 failing tests in live/src/engine/lightmaps.test.ts ("shipped daylight atlases" — listed in
+  /home/user/wt/night/la-staging-5.fails) because the LA bakes are stale after la-staging-5. They are NOT on the known-
+  failures list: your re-bake must make all of them pass (do not weaken or skip the tests).
+- The package is at 294 files after la-staging-5 (three new texture packs); stay < 300, +0 files from this task.
+- la-staging-5's blind results (live lighting): gemini-3-flash-preview 5/5 on desktop high, phone medium and phone low;
+  flash-lite 1/5, 2/5, 3/5 (CA Modern <-> Warm Minimal still swapped by flash-lite). Do not regress the 5/5.
 - Final sheets: desktop high 1600x1000, iPhone-13 q=medium portrait (primary phone gate), q=low portrait (floor) — 5
   styles x 6 rooms day; golden + night for the great room and primary suite. Look at every image yourself.
 - Blind Gemini review of the unlabelled final sheets, same prompt as polish-4, with gemini-3.1-flash-lite AND the
