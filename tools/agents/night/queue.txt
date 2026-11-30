@@ -57,3 +57,4 @@ la-staging-5
 la-bake-qa-5
 la-realism-6
 la-contact-6b
+desktop-perf-1
