@@ -6,7 +6,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 async function openViewer({
   dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
-  renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false,
+  renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = 2,
 }) {
   // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
   // to keep frame presentation and screenshot capture responsive under load.
@@ -15,7 +15,7 @@ async function openViewer({
     args: ['--ignore-gpu-blocklist', ...(graphics === 'mesa' ? ['--use-gl=angle', '--use-angle=gl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
       '--disable-gpu-watchdog', '--disable-gpu-compositing'],
   });
-  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor: 2 } : { viewport: { width, height } };
+  const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor } : { viewport: { width, height } };
   const context = await browser.newContext(ctxOpts);
   const page = await context.newPage();
   const log = [], missing = [], downloads = [];
@@ -127,8 +127,8 @@ async function openViewer({
 }
 
 // Run the same frame path as RAF, including shadow refresh and sliced room probes.
-async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false } = {}) {
-  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile }) => {
+async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false, alreadySettled = false } = {}) {
+  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile, alreadySettled }) => {
     const e = window.engine;
     if (!e) return null;
     if (e.renderer.getContext().isContextLost()) throw new Error('WebGL context was lost before capture');
@@ -141,10 +141,10 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
       e.settleExposure();
       const pending = () => e.shadowsDirty || e.renderer.shadowMap.needsUpdate || !!e.probes?.currentPending;
       let settledFrames = 0;
-      do {
+      while ((!alreadySettled && settledFrames === 0) || (pending() && settledFrames < maxSettleFrames)) {
         e.renderFrame(1 / 10);
         settledFrames++;
-      } while (pending() && settledFrames < maxSettleFrames);
+      }
       e.settleExposure();
       info.autoReset = false;
       const gl = e.renderer.getContext();
@@ -190,7 +190,7 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
       info.autoReset = reset;
       e.renderPaused = paused;
     }
-  }, { frames, maxSettleFrames, measureMotion, profile });
+  }, { frames, maxSettleFrames, measureMotion, profile, alreadySettled });
 }
 
 module.exports = { openViewer, settleViewer };

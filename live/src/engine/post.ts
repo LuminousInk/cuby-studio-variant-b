@@ -377,8 +377,9 @@ export class Post {
       float listingCurve(float y) {
         if (y < 0.12) return y * (0.05 / 0.12);
         if (y < 0.50) return mix(0.05, 0.49, (y - 0.12) / 0.38);
-        if (y < 0.90) return mix(0.49, 0.98, (y - 0.50) / 0.40);
-        return mix(0.98, 1.0, (y - 0.90) / 0.10);
+        if (y < 0.75) return mix(0.49, 0.796, (y - 0.50) / 0.25);
+        if (y < 0.90) return mix(0.796, 0.95, (y - 0.75) / 0.15);
+        return mix(0.95, 0.98, (y - 0.90) / 0.10);
       }
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         const vec3 rec709 = vec3(0.2126, 0.7152, 0.0722);

@@ -1,11 +1,14 @@
 // Capture stills from a production build, or export scenes for render-panoramas.py.
 // xvfb-run -a node tools/render-presentation.cjs /tmp/cuby-dist/gallery-tour [--cycles-export] [home-id ...]
+// For LA QA: CUBY_CAPTURE_OUTPUT=/tmp/la-captures xvfb-run -a node tools/render-presentation.cjs DIST --la-qa high|medium|low
+// Use --lighting-metrics for paired direct-sun measurements and --style-sprite on the final high tier.
 const { chromium } = require('playwright')
 const { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } = require('node:fs')
 const { createServer } = require('node:http')
 const { tmpdir } = require('node:os')
 const { extname, resolve } = require('node:path')
 const { pipeline } = require('node:stream/promises')
+const { pathToFileURL } = require('node:url')
 const catalog = require('../live/src/ui/presentationCatalog.json')
 
 const dist = resolve(process.argv[2] || 'live/dist')
@@ -131,4 +134,207 @@ async function run() {
   }
 }
 
-run().catch((error) => { console.error(error); process.exitCode = 1 })
+async function laStyles() {
+  const root = resolve(__dirname, '../live')
+  const { createServer: createVite } = await import(pathToFileURL(resolve(root, 'node_modules/vite/dist/node/index.js')))
+  const vite = await createVite({ root, server: { middlewareMode: true, watch: null, hmr: false } })
+  try {
+    const { LA_REBUILD_STYLES } = await vite.ssrLoadModule('/src/model/homes/laRebuildStyles.ts')
+    return LA_REBUILD_STYLES.map(({ id }) => id)
+  } finally { await vite.close() }
+}
+
+// Paired pre-tonemap luminance for measuring the live sun against the baked and live fill.
+async function readSunPair(frame) {
+  return frame.evaluate(() => {
+    const e = window.engine
+    const { renderer, sun } = e
+    const gl = renderer.getContext()
+    const pass = e.post.effectPass
+    const render = pass.render
+    const intensity = sun.intensity
+    const comparing = e.comparing
+    const stride = 4
+    const decode = (bits) => {
+      const exponent = (bits >> 10) & 31, fraction = (bits & 1023) / 1024
+      const magnitude = exponent ? (1 + fraction) * 2 ** (exponent - 15) : fraction * 2 ** -14
+      return bits & 0x8000 ? -magnitude : magnitude
+    }
+    let width, height, halfPixels, floatPixels, pair, offset = 0
+    pass.render = function (renderer, target, ...args) {
+      width = Math.ceil(target.width / stride)
+      height = Math.ceil(target.height / stride)
+      pair ??= new Float32Array(width * height * 2)
+      const previous = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, renderer.properties.get(target).__webglFramebuffer)
+      const float = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.FLOAT
+      const length = target.width * target.height * 4
+      const pixels = float ? (floatPixels ??= new Float32Array(length)) : (halfPixels ??= new Uint16Array(length))
+      try { gl.readPixels(0, 0, target.width, target.height, gl.RGBA, float ? gl.FLOAT : gl.HALF_FLOAT, pixels) }
+      finally { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, previous) }
+      const value = float ? (i) => pixels[i] : (i) => decode(pixels[i])
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const i = ((target.height - 1 - y * stride) * target.width + x * stride) * 4
+        pair[(y * width + x) * 2 + offset] =
+          0.2126 * value(i) + 0.7152 * value(i + 1) + 0.0722 * value(i + 2)
+      }
+      return render.call(this, renderer, target, ...args)
+    }
+    try {
+      e.comparing = true
+      e.renderFrame(0)
+      offset = 1
+      sun.intensity = 0
+      e.renderFrame(0)
+      if (!pair?.some((value) => value > 0)) throw new Error('Missing pre-tonemap buffer')
+      const bytes = new Uint8Array(pair.buffer)
+      let data = ''
+      for (let i = 0; i < bytes.length; i += 16384) data += String.fromCharCode(...bytes.subarray(i, i + 16384))
+      return { data: btoa(data), width, height, stride }
+    } finally {
+      sun.intensity = intensity
+      e.comparing = comparing
+      pass.render = render
+    }
+  })
+}
+
+async function captureLa() {
+  const { openViewer, settleViewer } = require('./view-harness.cjs')
+  const tier = args[args.indexOf('--la-qa') + 1]
+  if (!['high', 'medium', 'low'].includes(tier)) throw new Error('Choose high, medium or low for --la-qa')
+  if (!process.env.CUBY_CAPTURE_OUTPUT) throw new Error('Set CUBY_CAPTURE_OUTPUT to the QA capture directory')
+  const baseline = args.includes('--baseline')
+  const sprite = args.includes('--style-sprite')
+  const measureSun = args.includes('--lighting-metrics')
+  if (sprite && (tier !== 'high' || baseline)) throw new Error('The sprite requires final high-tier captures')
+  const canonicalStyles = await laStyles()
+  const styles = process.env.CUBY_CAPTURE_STYLES?.split(',') ?? canonicalStyles
+  if (styles.some((style) => !canonicalStyles.includes(style))) throw new Error('Unknown LA style')
+  const dayViews = process.env.CUBY_CAPTURE_VIEWS?.split(',') ?? ['great', 'kitchen', 'dining', 'master', 'bedroom', 'bath']
+  const outputDir = resolve(output, tier)
+  mkdirSync(outputDir, { recursive: true })
+  const phone = tier !== 'high'
+  const size = phone ? [390, 664] : [1600, 1000]
+  const expected = (metrics, time) => metrics.settled && metrics.size.every((pixels, axis) => pixels === size[axis]) &&
+    (baseline || (time === 'night' ? metrics.strength <= 0.01 : metrics.strength >= 0.99))
+  const jobs = styles.flatMap((style) => {
+    const views = dayViews.map((id) => ({ id, time: 'day' }))
+    if (!baseline && !process.env.CUBY_CAPTURE_VIEWS) {
+      for (const time of ['golden', 'night']) for (const id of ['great', 'master']) views.push({ id, time })
+    }
+    const pathFor = ({ id, time }) => resolve(outputDir, `${style}-${id}${time === 'day' ? '' : `-${time}`}`)
+    const pending = views.filter((view) => {
+      const path = pathFor(view)
+      return !existsSync(`${path}.json`) || !existsSync(`${path}.png`) ||
+        (measureSun && view.time === 'day' && !existsSync(`${path}.f32`)) ||
+        !expected(JSON.parse(readFileSync(`${path}.json`, 'utf8')), view.time)
+    })
+    return pending.length ? [{ style, pathFor, pending }] : []
+  })
+  if (jobs.length) {
+    // The bath has fewer visible shaders to compile during the opening frame.
+    const viewer = await openViewer({ dist, home: 'la-rebuild', view: 'bath', qs: 'ui=0', q: tier,
+      width: 960, height: 600, phone, deviceScaleFactor: 1, graphics: process.env.CUBY_CAPTURE_GL })
+    const checkBrowser = () => {
+      if (viewer.missing.length || viewer.log.some((line) => /pageerror|\[error\]/.test(line))) {
+        throw new Error(JSON.stringify({ missing: viewer.missing, log: viewer.log }))
+      }
+    }
+    try {
+      await viewer.navigate()
+      console.log(`Loading ${tier} / LA Rebuild`)
+      const deadline = Date.now() + 240_000
+      let frame
+      while (true) {
+        frame = await viewer.app()
+        if (await frame.evaluate(() => document.body?.dataset.ready === '1').catch(() => false)) break
+        if (Date.now() >= deadline) throw new Error(`Timed out loading LA Rebuild (${viewer.log.join('; ')})`)
+        await viewer.page.waitForTimeout(250)
+      }
+      await frame.evaluate(async ([w, h]) => {
+        const e = window.engine
+        e.renderPaused = true
+        await e.whenSettled()
+        // Use native display pixels for matching captures across desktop and the two phone tiers.
+        e.setStillResolution(false)
+        e.setStillResolution = () => {}
+        e.adaptResolution = () => {}
+        e.renderer.setPixelRatio(1)
+        e.renderer.setSize(w, h, false)
+        e.post.setSize(w, h)
+      }, size)
+      for (const { style, pathFor, pending } of jobs) {
+        await frame.evaluate(async (id) => {
+          const e = window.engine
+          if (e.lib.finishes.interior !== id) await e.setFinishes({ ...e.lib.finishes, interior: id }, undefined, false)
+          await e.whenSettled()
+        }, style)
+        console.log(`Ready ${tier} / ${style}`)
+        for (const view of pending) {
+          const { id, time } = view
+          await frame.evaluate(({ id, time, size: [w, h] }) => {
+            const e = window.engine
+            const shot = e.spec.views.find((view) => view.id === id)
+            if (!shot) throw new Error(`Missing LA viewpoint ${id}`)
+            e.camera.aspect = w / h
+            if (e.hour !== e.presetHour(time)) e.setTime(time)
+            e.nav.jumpTo(shot, { immediate: true })
+            e.nav.marker.visible = false
+            if (e.hourChangedAt) e.updateSkyEnvironment()
+            // Draw the shadow refresh once. Further probe slices can run without recompositing the still.
+            const render = e.post.render
+            const shadowsPending = () => e.shadowsDirty || e.renderer.shadowMap.needsUpdate
+            e.settleExposure()
+            try {
+              e.post.render = (...args) => {
+                if (e.renderer.shadowMap.needsUpdate) return render.apply(e.post, args)
+              }
+              for (let i = 0; i < 12; i++) {
+                e.renderFrame(0.1)
+                if (!shadowsPending() && !e.probes?.currentPending) break
+              }
+            } finally {
+              e.post.render = render
+              e.post.accum?.reset()
+            }
+          }, { id, time, size })
+          const metrics = await settleViewer(frame, { frames: tier === 'low' ? 3 : 0, alreadySettled: true })
+          const source = await frame.evaluate(() => window.engine.canvas.toDataURL('image/png').split(',')[1])
+          const path = pathFor(view)
+          if (!expected(metrics, time)) {
+            throw new Error(`${style}/${id}/${time} failed to settle at the intended size or lightmap strength (${JSON.stringify(metrics)})`)
+          }
+          if (measureSun && time === 'day') {
+            const { data, ...dimensions } = await readSunPair(frame)
+            metrics.sunPair = dimensions
+            writeFileSync(`${path}.f32`, Buffer.from(data, 'base64'))
+          }
+          checkBrowser()
+          writeFileSync(`${path}.png`, Buffer.from(source, 'base64'))
+          writeFileSync(`${path}.json`, JSON.stringify(metrics))
+          console.log(`${style}/${id}/${time} ${JSON.stringify(metrics)}`)
+        }
+      }
+    } finally { await viewer.close() }
+  }
+  if (sprite) {
+    const { execFileSync } = require('node:child_process')
+    const program = [
+      'import sys', 'from PIL import Image, ImageOps', 'sprite = Image.new("RGB", (3360, 420))',
+      'for index, path in enumerate(sys.argv[2:]):', '    with Image.open(path) as image:',
+      '        sprite.paste(ImageOps.fit(image.convert("RGB"), (672, 420), Image.Resampling.LANCZOS), (index * 672, 0))',
+      'sprite.save(sys.argv[1], "WEBP", quality=88, method=6)',
+    ].join('\n')
+    const spritePath = resolve(__dirname, '../live/public/assets/la-styles.webp')
+    const tiles = canonicalStyles.map((style) => {
+      const path = resolve(outputDir, `${style}-great`)
+      if (!expected(JSON.parse(readFileSync(`${path}.json`, 'utf8')), 'day')) throw new Error(`Missing a final great-room capture for ${style}`)
+      return `${path}.png`
+    })
+    execFileSync('python3', ['-c', program, spritePath, ...tiles])
+    console.log(`Updated ${spritePath}`)
+  }
+}
+
+(args.includes('--la-qa') ? captureLa() : run()).catch((error) => { console.error(error); process.exitCode = 1 })
