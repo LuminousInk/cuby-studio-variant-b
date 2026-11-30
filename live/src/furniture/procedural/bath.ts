@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type FurnMats, type Params, type Part, bool, box, cyl, lathe, mergeByMaterial, metreUV, num, rbox, tinted, tube } from '../kit'
+import { clothShell } from '../cloth'
 import { drawer, sinkBowl, stoneTop } from './fittings'
 
 // Bathroom furniture: wall-hung vanity, rimless toilet, soaking tub, walk-in shower.
@@ -93,7 +94,8 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
       parts.push(cyl(new THREE.Vector3(opening.x, yTop + 0.025, hzc), new THREE.Vector3(opening.x, yTop + 0.029, hzc), 0.023, 0.023, fixture, 16))
     } else parts.push(...sinkBowl(opening, yCab, 0.139, m.porcelain, m.stainless, m.blackMetal))
   }
-  parts.push(box(len, 0.25, 0.014, 0, yTop + 0.125, cabBack + 0.007, m.tile))
+  if (p.upstand === 'stone') parts.push(rbox(len, 0.10, 0.024, 0.005, 0, yTop + 0.05, cabBack + 0.011, m.counter))
+  else parts.push(box(len, 0.25, 0.014, 0, yTop + 0.125, cabBack + 0.007, m.tile))
 
   // Stoneware pump on the back ledge, clear of the basin and mixer.
   const soapX = -len / 2 + 0.075, soapZ = cabBack + 0.056
@@ -323,8 +325,37 @@ export function makeShower(p: Params, m: FurnMats): THREE.Group {
   parts.push(cyl(new THREE.Vector3(vx, 1.1, back + 0.008), new THREE.Vector3(vx, 1.1, back + 0.045), 0.02, 0.02, m.chrome, 12))
   parts.push(rbox(0.012, 0.057, 0.015, 0.003, vx, 1.078, back + 0.05, m.stainless))
 
+  if (p.stool) parts.push(...showerStool(m, -w * 0.23, -d * 0.08))
   const shower = mergeByMaterial(parts, 'shower')
   const screen = shower.children.find(child => (child as THREE.Mesh).material === m.glass) as THREE.Mesh
   screen.castShadow = false
   return shower
+}
+
+export function makeTowelRail(p: Params, m: FurnMats): THREE.Group {
+  const metal = p.finish === 'black' ? m.blackMetal : p.finish === 'nickel' ? m.chrome : m.brass
+  const cloth = tinted(m.linen, typeof p.tone === 'string' ? p.tone : '#b2997b')
+  const parts: Part[] = [cyl(new THREE.Vector3(-0.22, 0, 0.071), new THREE.Vector3(0.22, 0, 0.071), 0.009, 0.009, metal, 10)]
+  for (const x of [-0.185, 0.185]) {
+    parts.push(cyl(new THREE.Vector3(x, 0, 0.005), new THREE.Vector3(x, 0, 0.075), 0.013, 0.008, metal, 10))
+  }
+  const folded = clothShell(20, 20, (u, v) => {
+    const turn = Math.max(0, 1 - Math.abs(v - 0.5) * 6)
+    const side = (v - 0.5) * 2
+    const fold = Math.cos(u * 18 + v * 2) * 0.010 * (1 - turn)
+    return [(u - 0.5) * 0.30, 0.013 - (side > 0 ? 0.34 : 0.22) * Math.abs(side) ** 1.1, 0.071 + side * 0.019 + fold]
+  }, 0.006)
+  parts.push({ geo: metreUV(folded), mat: cloth })
+  folded.dispose()
+  return mergeByMaterial(parts, 'towel rail')
+}
+
+function showerStool(m: FurnMats, cx: number, cz: number): Part[] {
+  const parts: Part[] = []
+  for (const x of [-0.083, 0, 0.083]) parts.push(rbox(0.078, 0.025, 0.205, 0.012, cx + x, 0.37, cz, m.wood))
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    parts.push(cyl(new THREE.Vector3(cx + x * 0.087, 0.37, cz + z * 0.068), new THREE.Vector3(cx + x * 0.108, 0.03, cz + z * 0.082),
+      0.014, 0.011, m.wood, 10))
+  }
+  return parts
 }

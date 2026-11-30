@@ -52,6 +52,7 @@ export type Generator = (p: Params, m: FurnMats) => THREE.Group
 
 type Detail = 'low' | 'medium' | 'high'
 let detail: Detail = 'high'
+export const furnitureDetail = (): Detail => detail
 
 /** Procedural generators are synchronous. Scope tessellation to one generator invocation. */
 export function generateFurniture(generator: Generator, p: Params, m: FurnMats, tier: Detail): THREE.Group {
@@ -132,8 +133,10 @@ export function tube(points: THREE.Vector3[], r: number, mat: THREE.Material, se
   return { geo: metreUV(g), mat }
 }
 
+interface CushionTailoring { sag: number; bulge: number; welt: number; seed: number; channels?: number }
+
 /** soft cushion: rounded box with a slight crown on top (pillows, seat cushions, mattresses) */
-export function cushion(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, crown = 0.25, rotY = 0): Part {
+export function cushion(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, crown = 0.25, rotY = 0, tailoring?: CushionTailoring): Part {
   const r = Math.min(h * 0.45, 0.06)
   const g = new RoundedBoxGeometry(w, h, d, { low: 2, medium: 3, high: 4 }[detail], r)
   const pos = g.getAttribute('position')
@@ -145,12 +148,37 @@ export function cushion(w: number, h: number, d: number, x: number, y: number, z
     const fx = Math.max(0, 1 - (px / hw) ** 2)
     const fz = Math.max(0, 1 - (pz / hd) ** 2)
     const stretch = 1 + 2 * crown * fx * fz
-    pos.setY(i, py * stretch)
+    if (tailoring) {
+      const { sag, bulge, seed, channels = 0 } = tailoring
+      const load = sag * (1 + 0.2 * Math.sin(seed))
+      const boxing = Math.exp(-36 * (py / h) ** 2)
+      const seam = 0.003 * boxing
+      const front = Math.max(0, pz / hd) ** 4
+      const tuft = channels ? 0.008 * Math.exp(-26 * Math.sin(px / w * channels * Math.PI) ** 2) : 0
+      pos.setXYZ(i, px - px / hw * seam, py * stretch - (py > 0 ? load * fx * fz : 0),
+        pz - pz / hd * seam + front * (bulge * fx * (1 - 4 * (py / h) ** 2) - tuft))
+    } else pos.setY(i, py * stretch)
     // Inverse transpose of the local deformation keeps the rounded edges smoothly lit.
     const ny = normal.getY(i) / stretch
     n.set(normal.getX(i) + ny * 4 * crown * py * px * fz / (hw * hw),
       ny, normal.getZ(i) + ny * 4 * crown * py * pz * fx / (hd * hd)).normalize()
     normal.setXYZ(i, n.x, n.y, n.z)
+  }
+  if (tailoring?.welt) {
+    const path = new THREE.Path()
+    const a = hw - 0.004, b = hd - 0.004, c = Math.min(0.031, b * 0.6)
+    path.moveTo(-a + c, -b).lineTo(a - c, -b).quadraticCurveTo(a, -b, a, -b + c)
+      .lineTo(a, b - c).quadraticCurveTo(a, b, a - c, b).lineTo(-a + c, b)
+      .quadraticCurveTo(-a, b, -a, b - c).lineTo(-a, -b + c).quadraticCurveTo(-a, -b, -a + c, -b)
+    const meshes = [metreUV(g)]
+    for (const seam of [-1, 1]) {
+      meshes.push(tube(path.getPoints(2).map(({ x, y }) => new THREE.Vector3(x, seam * h * 0.26, y)),
+        tailoring.welt, mat, 24).geo)
+    }
+    const merged = mergeGeometries(meshes)!
+    meshes.forEach((mesh) => mesh.dispose())
+    if (rotY) merged.rotateY(rotY)
+    return { geo: merged.translate(x, y, z), mat }
   }
   if (rotY) g.rotateY(rotY)
   g.translate(x, y, z)

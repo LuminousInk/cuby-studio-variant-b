@@ -223,7 +223,9 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
   parts.push(...sinkBowl(sink, counterY0, 0.195, m.stainless, m.chrome, m.blackMetal))
   parts.push(...faucet(sinkX, -sinkD / 2 - 0.055, counterTop, m, 0.27, 1))
 
-  const hoodMat = p.hood === 'plaster' ? tinted(m.plaster ?? m.ceramic, '#e3dbce') : m.cabinet
+  const hoodMat = p.hood === 'coastal' ? tinted(m.plaster ?? m.ceramic, '#f6f0e3')
+    : p.hood === 'curved' ? tinted(m.plaster ?? m.ceramic, '#dfcbb3')
+      : p.hood === 'plaster' ? tinted(m.plaster ?? m.ceramic, '#e3dbce') : m.cabinet
   const hoodX = baseLen < 1.65 ? compactHoodCenter(p, baseX0, baseX1, len)
     : clamp(rangeX, baseX0 + 0.45, baseX1 - 0.45)
   if (hasRange) {
@@ -262,10 +264,23 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
     // Tapered millwork hood with a real inset liner, baffles and task light.
     const hoodD = Math.min(0.5, depth - 0.06), hz = backZ + hoodD / 2
     const hoodW = 0.9
-    const capDepth = Math.max(0.24, hoodD - 0.18)
-    const capW = Math.min(0.46, hoodW - 0.1)
+    const boxed = p.hood === 'ash-box'
+    const stepped = p.hood === 'walnut-step' || p.hood === 'coastal'
+    const curved = p.hood === 'curved'
+    const capDepth = boxed ? hoodD - 0.055 : Math.max(0.24, hoodD - 0.18)
+    const capW = boxed ? hoodW - 0.085 : Math.min(0.46, hoodW - 0.1)
     parts.push(rbox(hoodW, 0.05, hoodD, 0.0035, hoodX, 1.575, hz, hoodMat))
-    parts.push(frustum(hoodW - 0.012, hoodD - 0.012, capW, capDepth, 1.594, 2.3, hoodX, hz, hoodMat))
+    if (boxed) {
+      parts.push(rbox(capW, 0.72, capDepth, 0.012, hoodX, 1.94, hz, hoodMat))
+    } else if (stepped) {
+      parts.push(rbox(hoodW - 0.025, 0.205, hoodD - 0.026, 0.015, hoodX, 1.70, hz, hoodMat))
+      parts.push(rbox(capW, 0.52, capDepth, 0.014, hoodX, 2.04, hz - 0.002, hoodMat))
+      const lip = p.hood === 'walnut-step' ? m.brass : hoodMat
+      parts.push(rbox(hoodW - 0.014, 0.021, hoodD - 0.014, 0.004, hoodX, 1.80, hz, lip))
+    } else if (curved) {
+      parts.push(rbox(hoodW - 0.012, 0.40, hoodD - 0.012, 0.105, hoodX, 1.78, hz, hoodMat))
+      parts.push(frustum(hoodW - 0.077, hoodD - 0.076, capW, capDepth, 1.865, 2.3, hoodX, hz, hoodMat))
+    } else parts.push(frustum(hoodW - 0.012, hoodD - 0.012, capW, capDepth, 1.594, 2.3, hoodX, hz, hoodMat))
     parts.push(box(hoodW - 0.11, 0.007, hoodD - 0.085, hoodX, 1.547, hz, m.stainless))
     const filterW = (hoodW - 0.16) / 2
     for (const side of [-1, 1]) {
@@ -279,7 +294,8 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
     chimney = { x: hoodX, z: hz, width: capW, depth: capDepth, bottom: 2.299 }
   }
 
-  if (backsplashH > 0.02) parts.push(box(baseLen, backsplashH, 0.014, runCx, counterTop + backsplashH / 2, backZ + 0.007, m.tile))
+  if (backsplashH > 0.02) parts.push(box(baseLen, backsplashH, 0.014, runCx, counterTop + backsplashH / 2,
+    backZ + 0.007, p.backsplash === 'limestone' ? m.counter : m.tile))
 
   // Uppers split around the hood, each side only when wide enough.
   const segs: Segment[] = []
@@ -317,21 +333,33 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
       const nd = Math.max(1, Math.round(w / 0.5))
       for (let i = 0; i < nd; i++) {
         const dw = w / nd, dx = s.x0 + (i + 0.5) * dw
-        parts.push(rbox(dw - gap, upH - 2 * gap, panelT, 0.0025, dx, upCy, backZ + 0.33 + panelT / 2, m.cabinet))
+        const door = rbox(dw - gap, upH - 2 * gap, panelT, 0.0025, dx, upCy, backZ + 0.33 + panelT / 2, m.cabinet)
+        parts.push(p.veneer ? cutVeneer(door, i + Math.round(s.x0 * 31), 0.60) : door)
         parts.push(...barPull(dx, 1.5, backZ + 0.35, Math.min(0.22, dw - 0.1), m.brass))
       }
     }
   }
 
-  if (hasFridge) parts.push(...fridgeParts(baseX1, len / 2, depth, m))
+  if (hasFridge) parts.push(...fridgeParts(baseX1, len / 2, depth, m, p.veneer === true))
 
   const run = mergeByMaterial(parts, 'kitchen-run')
   run.userData.chimney = chimney && { ...chimney, material: hoodMat }
   return run
 }
 
+/** Vary veneer cuts per panel and stretch the tall grain across a single sheet. */
+function cutVeneer(part: Part, seed: number, verticalScale: number): Part {
+  const uv = part.geo.getAttribute('uv')
+  const flip = seed % 2 ? -1 : 1
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * flip + Math.sin(seed * 17.7) * 0.33,
+      uv.getY(i) * verticalScale + Math.cos(seed * 11.3) * 0.36)
+  }
+  return part
+}
+
 /** Panel-ready fridge used at the end of a run or as a separate tall cabinet. */
-function fridgeParts(x0: number, x1: number, depth: number, m: FurnMats): Part[] {
+function fridgeParts(x0: number, x1: number, depth: number, m: FurnMats, veneer = false): Part[] {
   const parts: Part[] = []
   const fw = x1 - x0, fcx = (x0 + x1) / 2
   const toeH = 0.1, backZ = -depth / 2, frontZ = depth / 2 - 0.02, panelT = 0.02, gap = 0.003
@@ -341,7 +369,8 @@ function fridgeParts(x0: number, x1: number, depth: number, m: FurnMats): Part[]
   parts.push(box(fw, 2.3 - toeH, carcD, fcx, (toeH + 2.3) / 2, carcCz, m.cabinet))
   const doorZ = frontZ - panelT / 2
   for (const [a, b] of [[0.103, 0.7], [0.706, 2.2], [2.206, 2.294]] as Array<[number, number]>) {
-    parts.push(rbox(fw - gap, b - a, panelT, 0.0025, fcx, (a + b) / 2, doorZ, m.cabinet))
+    const door = rbox(fw - gap, b - a, panelT, 0.0025, fcx, (a + b) / 2, doorZ, m.cabinet)
+    parts.push(veneer ? cutVeneer(door, 11, 0.35) : door)
   }
   // Dark recessed gaskets sit behind the 6 mm door reveals.
   for (const y of [0.703, 2.203]) {
@@ -405,12 +434,28 @@ export function makeIsland(p: Params, m: FurnMats): THREE.Group {
     drawer(parts, bw, fy0, split - 0.005, x, zFace, m.cabinet, m.brass, m.blackMetal, -1)
   }
 
-  // Reeded timber under the seating overhang. Box battens keep the repeating part inexpensive.
-  const nb = Math.max(2, Math.round(bodyW / 0.039))
-  const pitch = bodyW / nb
-  for (let i = 0; i < nb; i++) {
-    const x = bodyX0 + (i + 0.5) * pitch
-    parts.push(box(pitch * 0.65, counterY0 - toeH, 0.012, x, (counterY0 + toeH) / 2, zBody + 0.006, p.woodBase ? m.wood : m.cabinet))
+  const face = str(p, 'fascia', 'reeded')
+  const timber = p.woodBase ? m.wood : m.cabinet
+  const faceH = counterY0 - toeH, faceY = (counterY0 + toeH) / 2
+  if (face === 'slab' || face === 'walnut') {
+    for (let i = 0; i < bays; i++) {
+      const x = bodyX0 + (i + 0.5) * bayW
+      parts.push(cutVeneer(rbox(bayW - 0.004, faceH, 0.027, 0.004, x, faceY, zBody + 0.013, timber), i + 2, 0.72))
+      if (face === 'walnut') parts.push(...barPull(x, counterY0 - 0.087, zBody + 0.023, 0.37, m.brass))
+    }
+  } else if (face === 'shiplap') {
+    const courses = 6
+    for (let i = 0; i < courses; i++) parts.push(rbox(bodyW - 0.004, faceH / courses - 0.004, 0.023, 0.002,
+      bodyCx, toeH + (i + 0.5) * faceH / courses, zBody + 0.011, timber))
+  } else if (face === 'plaster') {
+    parts.push(rbox(bodyW, faceH, 0.14, 0.055, bodyCx, faceY, zBody - 0.015, m.plaster ?? m.ceramic))
+  } else {
+    const nb = Math.max(2, Math.round(bodyW / 0.039))
+    const pitch = bodyW / nb
+    for (let i = 0; i < nb; i++) {
+      const x = bodyX0 + (i + 0.5) * pitch
+      parts.push(box(pitch * 0.65, faceH, 0.012, x, faceY, zBody + 0.006, timber))
+    }
   }
 
   const sink = { x: 0, z: -0.085, width: Math.min(0.46, len * 0.22), depth: 0.34, radius: 0.042 }

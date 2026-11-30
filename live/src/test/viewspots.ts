@@ -116,14 +116,16 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   const localEye = new THREE.Vector3()
   const failures: string[] = []
   for (const authored of spec.views.filter((view) => view.mode === 'walk')) {
-    for (const [format, aspect] of [['phone', 390 / 664], ['desktop', 1280 / 760]] as const) {
+    for (const [format, aspect] of [['phone', 390 / 664], ['desktop', spec.interiorStyles === 'la-rebuild' ? 1600 / 1000 : 1280 / 760]] as const) {
       const view = fitWalkView(authored, aspect)
       const [x, y, z] = view.pos
       const height = view.eyeHeight ?? 1.62
       const floor = y - height
       const room = home.rooms.find((r) => Math.abs(r.floorY - floor) < 0.4 && pointInPoly(x, z, r.poly))
       const feet = room?.floorY ?? floor
-      const eye = clearWalkSpawn(new THREE.Vector3(x, feet + height, z), feet, home, obstacles)
+      const authoredEye = new THREE.Vector3(x, feet + height, z)
+      const listing = spec.interiorStyles === 'la-rebuild' && view.lensShift !== undefined
+      const eye = listing ? authoredEye : clearWalkSpawn(authoredEye, feet, home, obstacles)
       const camera = new THREE.PerspectiveCamera(view.fov ?? 50, aspect, 0.05, 100)
       camera.position.copy(eye)
       camera.lookAt(new THREE.Vector3(...view.target))
@@ -168,13 +170,21 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
       }
 
       if (spec.id === 'la-rebuild' && view.id === 'bath') {
+        const toilet = furniture.getObjectByName('item:toilet')
+        if (format === 'phone' && toilet) {
+          const frustum = new THREE.Frustum().setFromProjectionMatrix(
+            new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+          if (frustum.intersectsBox(new THREE.Box3().setFromObject(toilet))) failures.push(`${label}: toilet enters the portrait frame`)
+        }
         const vanity = furniture.getObjectByName('item:vanity')
         if (vanity) {
           const mid = new THREE.Box3().setFromObject(vanity).getCenter(new THREE.Vector3()).project(camera)
           if (Math.abs(mid.x) >= 1 || Math.abs(mid.y) >= 1) failures.push(`${label}: vanity is outside the frustum`)
         }
       }
-      const id = subjects[spec.id]?.[view.id]
+      // The portrait bath composes the vanity and keeps the shower at the left edge.
+      const id = spec.id === 'la-rebuild' && view.id === 'bath' && format === 'phone'
+        ? 'vanity' : subjects[spec.id]?.[view.id]
       const subject = id && furniture.getObjectByName(`item:${id}`)
       const bounds = subject ? new THREE.Box3().setFromObject(subject) : null
       const opening = view.id === 'great'

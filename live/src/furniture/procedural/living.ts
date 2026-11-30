@@ -17,6 +17,8 @@ import {
   tinted,
   tube,
 } from '../kit'
+import { clothShell, pillow } from '../cloth'
+import { wovenRug } from './rugPattern'
 
 // ---------------------------------------------------------------------------------------------
 // Living-room generators: sofa / armchair (shared carcass), coffee table, media console,
@@ -102,7 +104,9 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const platform = style === 'platform'
   const midcentury = style === 'midcentury'
   const cloud = style === 'cloud'
-  const upholstery = p.upholstery === 'boucle' ? boucleFabric(m.fabric)
+  const tailored = bool(p, 'tailored', false)
+  const boucle = p.upholstery === 'boucle' ? boucleFabric(m.fabric) : undefined
+  const upholstery = boucle ? (typeof p.boucleTone === 'string' ? tinted(boucle, p.boucleTone) : boucle)
     : str(p, 'material', 'fabric') === 'leather' ? m.leather : modern ? (m.sofaFabric ?? m.fabric) : m.fabric
 
   const AW = cloud ? Math.min(0.25, len * 0.16) : platform || midcentury ? 0.12 : 0.16 // arm width
@@ -117,7 +121,9 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const parts: Part[] = []
 
   // recessed wood plinth (runs 20 mm up into the carcass, never coplanar)
-  if (midcentury || platform) {
+  if (platform && tailored) {
+    parts.push(rbox(len - 0.10, 0.125, depth - 0.10, 0.012, 0, 0.0625, 0, m.woodDark))
+  } else if (midcentury || platform) {
     const wood = midcentury ? m.woodDark : m.wood
     const top = plinthH + 0.025
     parts.push(rbox(len - 0.055, 0.055, depth - 0.036, 0.014, 0, plinthH, 0, wood))
@@ -154,13 +160,15 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
   const seatZ = (zFront + zBackFront) / 2 + 0.002
   for (let i = 0; i < seats; i++) {
     const cx = -innerW / 2 + 0.004 + cw / 2 + i * (cw + gap)
-    parts.push(cushion(cw - 0.006, seatH, seatD, cx, bodyTop + seatH / 2, seatZ, upholstery, 0.2))
+    parts.push(cushion(cw - 0.006, seatH, seatD, cx, bodyTop + seatH / 2, seatZ, upholstery, tailored ? 0.09 : 0.2, 0,
+      tailored ? { sag: 0.012, bulge: 0.006, welt: 0.003, seed: i } : undefined))
   }
 
   // back cushions, leaning back 12 degrees
   for (let i = 0; i < seats; i++) {
     const cx = -innerW / 2 + 0.004 + cw / 2 + i * (cw + gap)
-    parts.push(tiltX(cushion(cw - 0.016, 0.38, 0.2, cx, 0.52, -0.26, upholstery, 0.14), -0.21, cx, 0.34, -0.3))
+    parts.push(tiltX(cushion(cw - 0.016, 0.38, 0.2, cx, platform && tailored ? 0.47 : 0.52, -0.26, upholstery, 0.14, 0,
+      tailored ? { sag: 0.008, bulge: 0.006, welt: 0.003, seed: i + 3, channels: midcentury ? 2 : 0 } : undefined), -0.21, cx, 0.34, -0.3))
   }
 
   // throw pillows tucked into the corners
@@ -171,7 +179,9 @@ function buildSofa(p: Params, m: FurnMats, cfg: SofaCfg): THREE.Group {
     const px = pillowXs[i]!
     const py = 0.6
     const pz = -0.12
-    const pil = cushion(pillowW, 0.38, 0.15, px, py, pz, m.fabricAccent, 0.3, i % 2 === 0 ? 0.3 : -0.26)
+    const pil = tailored ? pillow(pillowW, platform ? 0.28 : 0.38, 0.15, m.fabricAccent, 4 + i, 0.026)
+      : cushion(pillowW, 0.38, 0.15, px, py, pz, m.fabricAccent, 0.3, i % 2 === 0 ? 0.3 : -0.26)
+    if (tailored) pil.geo.rotateZ(i ? 0.18 : -0.18).translate(px, platform ? py - 0.084 : py, pz)
     parts.push(tiltX(pil, -0.28, px, py - 0.19, pz))
   }
 
@@ -201,24 +211,81 @@ export function boucleFabric(fabric: THREE.Material): THREE.Material {
 }
 
 export function makeArmchair(p: Params, m: FurnMats): THREE.Group {
-  if (p.style === 'oak-lounge') {
+  if (p.style === 'oak-lounge' || p.style === 'sling') {
     const w = num(p, 'len', 0.72), d = num(p, 'depth', 0.76)
-    const wood = m.wood, fabric = boucleFabric(m.fabric)
+    const seat = num(p, 'seatH', 0.40)
+    const sling = p.style === 'sling'
+    const wood = m.wood, fabric = p.upholstery === 'linen' ? m.linen : boucleFabric(m.fabric)
     const parts: Part[] = []
-    parts.push(cushion(w - 0.12, 0.125, d * 0.66, 0, 0.40, d * 0.06, fabric, 0.23))
-    const seam = new THREE.Path()
-    roundedInto(seam, w - 0.123, d * 0.657, 0.038)
-    parts.push(tube(seam.getPoints(3).map(({ x, y }) => new THREE.Vector3(x, 0.402, y + d * 0.06)), 0.0035, fabric, 32))
-    parts.push(tiltX(cushion(w - 0.136, 0.32, 0.105, 0, 0.60, -d * 0.28, fabric, 0.26), -0.23, 0, 0.48, -d * 0.25))
+    if (sling) {
+      const surface = clothShell(16, 25, (u, v) => {
+        const x = (u - 0.5) * (w - 0.12)
+        const z = d * (-0.46 + v * 0.79)
+        const rise = Math.max(0, (-z / d - 0.035) / 0.425)
+        const sag = 0.053 * Math.sin(Math.PI * u) * (1 - rise)
+        const roll = Math.max(0, (v - 0.93) / 0.07)
+        return [x, seat + 0.33 * rise ** 1.44 - sag - 0.021 * roll ** 2, z]
+      }, 0.011)
+      parts.push({ geo: metreUV(surface), mat: m.leather })
+      surface.dispose()
+      parts.push(rbox(w - 0.10, 0.038, 0.038, 0.012, 0, seat + 0.33, -d * 0.43, wood))
+    } else {
+      const fitted = p.upholstery === 'linen'
+      parts.push(cushion(w - 0.12, 0.125, d * 0.66, 0, seat, d * 0.06, fabric, 0.23, 0,
+        fitted ? { sag: 0.012, bulge: 0.006, welt: 0.003, seed: 5 } : undefined))
+      if (!fitted) {
+        const seam = new THREE.Path()
+        roundedInto(seam, w - 0.123, d * 0.657, 0.038)
+        parts.push(tube(seam.getPoints(3).map(({ x, y }) => new THREE.Vector3(x, 0.402, y + d * 0.06)), 0.0035, fabric, 32))
+      }
+      parts.push(tiltX(cushion(w - 0.136, 0.32, 0.105, 0, seat + 0.20, -d * 0.28, fabric, 0.26),
+        -0.23, 0, seat + 0.08, -d * 0.25))
+    }
     for (const x of [-1, 1]) {
       const rail = x * (w / 2 - 0.05)
       parts.push(rbox(0.071, 0.04, d * 0.78, 0.018, rail, 0.555, -d * 0.06, wood))
-      parts.push(rbox(0.045, 0.039, d * 0.70, 0.01, rail, 0.335, -d * 0.035, wood))
+      parts.push(rbox(0.045, 0.039, d * 0.70, 0.01, rail, seat - 0.065, -d * 0.035, wood))
       parts.push(cyl(new THREE.Vector3(rail, 0.55, d * 0.26), new THREE.Vector3(rail * 1.08, 0, d * 0.39), 0.026, 0.016, wood, 12))
       parts.push(cyl(new THREE.Vector3(rail, 0.74, -d * 0.43), new THREE.Vector3(rail * 1.08, 0, -d * 0.36), 0.025, 0.017, wood, 12))
     }
-    parts.push(rbox(w - 0.10, 0.044, 0.049, 0.012, 0, 0.333, d * 0.29, wood))
+    parts.push(rbox(w - 0.10, 0.044, 0.049, 0.012, 0, seat - 0.067, d * 0.29, wood))
     return mergeByMaterial(parts, 'oak lounge chair')
+  }
+  if (p.style === 'tub') {
+    const w = num(p, 'len', 0.79), d = num(p, 'depth', 0.77)
+    const fabric = tinted(boucleFabric(m.fabric), str(p, 'boucleTone', '#b39278'))
+    const parts: Part[] = [
+      rbox(w * 0.82, 0.16, d * 0.75, 0.078, 0, 0.107, 0, fabric),
+      cushion(w * 0.72, 0.15, d * 0.65, 0, 0.355, 0.066, fabric, 0.17, 0,
+        { sag: 0.012, bulge: 0.007, welt: 0.003, seed: 2 }),
+    ]
+    // An upholstered tub wraps continuously around the seat. The arms fall toward the opening.
+    const arch: [number, number][] = [[0.32, 0.09], [0.37, 0.13], [0.41, 0.33], [0.405, 0.63],
+      [0.38, 0.70], [0.35, 0.72], [0.32, 0.69], [0.30, 0.60], [0.31, 0.37], [0.29, 0.16], [0.32, 0.09]]
+    const start = Math.PI * 0.34, sweep = Math.PI * 1.32
+    const scaleX = w / 0.83, scaleZ = d / 0.83
+    const shape = new THREE.LatheGeometry(arch.map(([r, y]) => new THREE.Vector2(r, y)), 36, start, sweep)
+    const fit = (g: THREE.BufferGeometry) => {
+      const pos = g.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const r = Math.hypot(pos.getX(i), pos.getZ(i)), h = pos.getY(i)
+        const forward = r ? Math.max(0, (pos.getZ(i) / r + 0.24) / 0.73) : 0
+        pos.setXYZ(i, pos.getX(i) * scaleX, h - forward * 0.21 * (h / 0.72) ** 2, pos.getZ(i) * scaleZ)
+      }
+      g.computeVertexNormals()
+      parts.push({ geo: metreUV(g), mat: fabric })
+    }
+    fit(shape)
+    const cap = new THREE.Shape(arch.map(([r, y]) => new THREE.Vector2(r, y)))
+    fit(new THREE.ShapeGeometry(cap).rotateY(start - Math.PI / 2))
+    const far = new THREE.ShapeGeometry(cap).rotateY(start + sweep - Math.PI / 2)
+    const index = far.index!
+    for (let i = 0; i < index.count; i += 3) {
+      const first = index.getX(i)
+      index.setX(i, index.getX(i + 1)).setX(i + 1, first)
+    }
+    fit(far)
+    return mergeByMaterial(parts, 'bouclé tub chair')
   }
   if (p.style === 'rattan') {
     const w = num(p, 'len', 0.78), d = num(p, 'depth', 0.80)
@@ -361,7 +428,7 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
     ),
   )
 
-  const shadeH = p.shade === 'paper' ? 0.39 : 0.3
+  const shadeH = p.shade === 'washi' ? 0.55 : p.shade === 'paper' ? 0.39 : 0.3
   const shadeTop = arc ? hL - 0.22 : hL
   const shadeBot = shadeTop - shadeH
   const shadeX = arc ? 0.55 : 0
@@ -394,10 +461,11 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
     parts.push(ball(0.032, 0, shadeBot + 0.105, 0, m.glow, 24))
   }
 
-  if (p.shade === 'paper') {
+  if (p.shade === 'paper' || p.shade === 'washi') {
     const profile = Array.from({ length: 25 }, (_, i): [number, number] => {
       const u = i / 24
-      return [0.19 * Math.sin(Math.PI * (0.17 + 0.66 * u)) * (i % 2 ? 0.94 : 1), shadeH * u]
+      const radius = p.shade === 'washi' ? 0.125 + 0.008 * Math.sin(Math.PI * u) : 0.19 * Math.sin(Math.PI * (0.17 + 0.66 * u))
+      return [radius * (i % 2 ? 0.94 : 1), shadeH * u]
     })
     parts.push(lathe(profile, shadeX, shadeBot, 0, m.paper ?? m.lampShade, 32))
   } else parts.push(shadeShell(0.19, shadeH, shadeX, shadeBot, 0, m.lampShade, 0.006, 56))
@@ -483,7 +551,13 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
   const edgeRadius = 0.04
   const bevel = 0.003
   const shape = new THREE.Shape()
-  roundedInto(shape, len - 2 * bevel, wid - 2 * bevel, edgeRadius)
+  if (pattern === 'carved') {
+    const x = len / 2 - bevel, z = wid / 2 - bevel
+    shape.moveTo(-x * 0.81, -z).bezierCurveTo(-x * 0.18, -z, -x * 0.07, -z * 0.80, x * 0.60, -z * 0.91)
+    shape.bezierCurveTo(x * 1.10, -z, x, -z * 0.56, x, z * 0.44)
+      .quadraticCurveTo(x, z, x * 0.56, z).bezierCurveTo(x * 0.16, z, -x * 0.4, z * 0.81, -x * 0.70, z * 0.86)
+      .quadraticCurveTo(-x, z * 0.88, -x, z * 0.30).quadraticCurveTo(-x * 1.03, -z, -x * 0.81, -z).closePath()
+  } else roundedInto(shape, len - 2 * bevel, wid - 2 * bevel, edgeRadius)
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: RUG_HEIGHT - 2 * bevel,
     bevelThickness: bevel,
@@ -492,8 +566,9 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
     curveSegments: 6,
   })
   geo.rotateX(-Math.PI / 2).translate(0, bevel, 0)
-  if (pattern === 'diamond') {
-    const rug = new THREE.Mesh(metreUV(geo), diamondRug(material))
+  const painted = p.woven === true
+  if (pattern === 'diamond' || painted) {
+    const rug = new THREE.Mesh(metreUV(geo), painted ? wovenRug(material, p, wid) : diamondRug(material))
     const positions = geo.getAttribute('position')
     const uvs = new Float32Array(positions.count * 2)
     for (let i = 0; i < positions.count; i++) {
@@ -503,7 +578,7 @@ export function makeRug(p: Params, m: FurnMats): THREE.Group {
     geo.setAttribute('uv3', new THREE.BufferAttribute(uvs, 2))
     rug.receiveShadow = true
     const group = new THREE.Group()
-    group.name = 'diamond rug'
+    group.name = painted ? 'woven rug' : 'diamond rug'
     group.add(rug)
     return group
   }

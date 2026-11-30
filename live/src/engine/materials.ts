@@ -14,6 +14,7 @@ export type TexKey =
   | 'cedar_siding' | 'board_siding' | 'stucco_exterior' | 'stone_veneer' | 'board_concrete'
   | 'pebbles' | 'river_pebbles' | 'forest_ground' | 'mud_leaves' | 'stone_path' | 'concrete' | 'plaster'
   | 'travertine' | 'travertine_warm' | 'marble' | 'glazed_tile' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather' | 'boucle_detail'
+  | 'wool_weave' | 'saddle_leather' | 'cotton_percale'
   | 'desert_ground' | 'sandy_gravel' | 'gravel_light' | 'bark'
 
 /** real-world size (m) covered by one texture tile */
@@ -22,6 +23,7 @@ export const TEX_TILE: Record<TexKey, number> = {
   cedar_siding: 1.1, board_siding: 1.6, stucco_exterior: 1.8, stone_veneer: 2, board_concrete: 1.8,
   deck: 2.0, pebbles: 1.2, river_pebbles: 1.2, forest_ground: 2.0, mud_leaves: 2.0, stone_path: 2.5,
   concrete: 2.0, plaster: 2.0, travertine: 1.6, travertine_warm: 1.6, marble: 1.4, glazed_tile: 0.72, fabric_weave: 0.5, linen: 0.6,
+  wool_weave: 0.36, saddle_leather: 0.30, cotton_percale: 0.11,
   jute: 0.8, grass: 2.5, leather: 0.6, boucle_detail: 0.15, desert_ground: 3, sandy_gravel: 1.5, gravel_light: 1.5, bark: 1.0,
 }
 
@@ -1063,11 +1065,17 @@ export class MaterialLibrary {
     m.floorTile.color.set(style ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
     m.fabric.color.set(p.fabric)
-    m.fabric.normalScale.setScalar(style ? 0.85 : 0.55)
+    swapTex(m.fabric, style ? key === 'california-modern' || key === 'coastal' ? 'linen' : 'wool_weave' : 'fabric_weave',
+      0, style ? (key === 'california-modern' || key === 'coastal' ? 0.24 : 0.36) : 0.36)
+    m.fabric.normalScale.setScalar(style ? 0.40 : 0.55)
     const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial
     sofa.color.set(p.fabric)
     sofa.sheenColor.copy(sofa.color)
-    sofa.normalScale.setScalar(style ? 0.74 : 0.48)
+    swapTex(sofa, style ? 'linen' : 'fabric_weave', 0, style ? 0.24 : 1 / 7)
+    sofa.normalScale.setScalar(style ? 0.43 : 0.48)
+    sofa.sheen = style ? 0 : 0.4
+    swapTex(m.fabricAccent, style ? 'wool_weave' : 'fabric_weave', 0, 0.32)
+    m.fabricAccent.normalScale.setScalar(style ? 0.43 : 0.6)
     m.fabricAccent.color.set(key === 'warm-minimal-organic' ? '#b9a18a' : p.fabricAccent)
     m.brass.color.set(p.metal)
     const jute = key === 'japandi'
@@ -1076,7 +1084,17 @@ export class MaterialLibrary {
     m.rug.map = jute ? texSet('jute', 0.7).map : this.wovenRug
     m.rug.normalScale.setScalar(key === 'warm-minimal-organic' ? 1.0 : 0.66)
     m.linen.color.set(p.linen ?? '#f6f3ee')
-    m.linen.normalScale.setScalar(style ? 0.74 : 0.32)
+    const linen = texSet('linen', style ? 0.23 : 0.35, 0, style ? 'linen' : 'fabric_weave')
+    for (const material of [m.linen, m.lampShade]) {
+      material.map = linen.map
+      material.normalMap = linen.normalMap
+      material.aoMap = material.roughnessMap = linen.arm
+    }
+    m.lampShade.emissiveMap = linen.map
+    m.lampShade.normalScale.setScalar(style ? 0.37 : 0.25)
+    m.linen.normalScale.setScalar(style ? 0.43 : 0.32)
+    swapTex(m.mattress, style ? 'cotton_percale' : 'fabric_weave', 0, style ? 0.11 : 0.30)
+    m.mattress.normalScale.setScalar(style ? 0.23 : 0.45)
     m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0)
     m.ceramic.color.set(p.ceramic ?? '#e8e2d6')
     m.lampShade.color.set(p.lampShade ?? '#f1e9dc')
@@ -1084,14 +1102,14 @@ export class MaterialLibrary {
     m.wood.normalScale.setScalar(style ? 0.72 : 0.45)
     if (p.wood?.albedo) m.wood.color.copy(albedoMultiplier(p.wood.albedo, new THREE.Color(ALBEDO_AVERAGES[p.wood.tex])))
     else m.wood.color.set(p.wood?.tint ?? '#ffffff')
-    m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : '#ffffff')
+    m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : key === 'japandi' ? '#514c46' : '#ffffff')
     m.woodDark.normalScale.setScalar(style ? 0.72 : 0.5)
-    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES.leather)) : new THREE.Color('#ae7854'))
-    const leather = texSet('leather', style ? 0.24 : 0.38)
+    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES[style ? 'saddle_leather' : 'leather'])) : new THREE.Color('#ae7854'))
+    const leather = texSet(style ? 'saddle_leather' : 'leather', style ? 0.30 : 0.38)
     m.leather.map = leather.map
     m.leather.normalMap = leather.normalMap
     m.leather.roughnessMap = m.leather.aoMap = leather.arm
-    m.leather.normalScale.setScalar(style ? 0.78 : 0.45)
+    m.leather.normalScale.setScalar(style ? 0.61 : 0.45)
     m.leather.roughness = style ? 1 : 0.58
     swapTex(m.stair, p.cabinet)
     m.stair.color.set(p.cabinetTint)
@@ -1099,7 +1117,7 @@ export class MaterialLibrary {
 }
 
 const ALBEDO_AVERAGES: Partial<Record<TexKey, string>> = {
-  light_oak_floor: '#9b8163', oak_floor: '#a27654', leather: '#633829', white_oak_veneer: '#907a63', jute: '#bcb194',
+  light_oak_floor: '#9b8163', oak_floor: '#a27654', leather: '#633829', saddle_leather: '#673e29', white_oak_veneer: '#907a63', jute: '#bcb194',
 }
 
 function albedoMultiplier(target: string, source: THREE.Color): THREE.Color {

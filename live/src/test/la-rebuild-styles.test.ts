@@ -63,11 +63,11 @@ it('keeps the five interior styles when the plan is saved as a new home', () => 
   expect(laSpecWithInterior(copy, 'japandi').furniture).toEqual(laStyledFurniture('japandi'))
 })
 
-it('selects the intended Variant A scans for the style-specific sofas and accent chairs', () => {
+it('selects the intended Variant A scans for the style-specific sofas and keeps Japandi seating procedural', () => {
   const scan = (style: string, item: string) => furnitureScan(laStyledFurniture(style).find(({ id }) => id === item)!)?.key
   expect(scan('california-modern', 'sofa')).toBe('sofa_linen')
   expect(scan('california-modern', 'lounge')).toBeUndefined()
-  expect(scan('japandi', 'lounge')).toBe('modern_arm_chair_01')
+  expect(scan('japandi', 'lounge')).toBeUndefined()
   expect(scan('coastal', 'sofa')).toBe('sofa_beige')
   expect(scan('coastal', 'lounge')).toBeUndefined()
   expect(scan('warm-minimal-organic', 'lounge')).toBeUndefined()

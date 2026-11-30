@@ -116,12 +116,12 @@ legend: a=shelves(shelving), b=garage-bench(bench), c=kitchen-run(kitchenRun)
  -1.9  DD.............ooommummnnn..............#ww
  -1.7  DD.............ooommmmmnnn..............#ww
  -1.5  DD.................qq...................#ww
- -1.3  ##.................qq...kk..............###
- -1.1  ##ccc......ddd.........kkkk.............###
- -0.9  ##ccc......ddd........akkkkaaaaaaaaaaa..D
- -0.7  ##ccc......ddd........aakkaaaaaaaaaaaa..D
- -0.5  ##ccc......ddd.e......aaaaaaaaaaaaaaaa..D b
- -0.3  ##ccc......ddd.e......aaaaaaaaaaaaaaaa..D b
+ -1.3  ##.................qq...................###
+ -1.1  ##ccc......ddd...........k..............###
+ -0.9  ##ccc......ddd........aakkkaaaaaaaaaaa..D
+ -0.7  ##ccc......ddd........akkkkkaaaaaaaaaa..D
+ -0.5  ##ccc......ddd.e......aakkkaaaaaaaaaaa..D b
+ -0.3  ##ccc......ddd.e......aaakaaaaaaaaaaaa..D b
  -0.1  ##ccc......ddd........aaaaaajjjjjaaaaa..D b
   0.1  ##ccc......ddd........aaaaaajjjjjaaaaa..D
   0.3  ##ccc......ddd.f......aaaaaajjjjjaaaaa..D
@@ -133,10 +133,10 @@ legend: a=shelves(shelving), b=garage-bench(bench), c=kitchen-run(kitchenRun)
   1.5  ##ccc......ddd........s..iiiiiiiiiii....#
   1.7  ##ccc......ddd........s..iiiiiiiiiii....#
   1.9  ##ccc......ddd...........iiiiiiiiiii....#
-  2.1  ##ccc......ddd......ll..................#
-  2.3  ##ccc......ddd......ll.......rrr........#vv
-  2.5  ##ccc......ddd...............rrr........#vv
-  2.7  ##.........ddd...............rrr........#vv
+  2.1  ##ccc......ddd..........................#
+  2.3  ##ccc......ddd......rrrr................#vv
+  2.5  ##ccc......ddd......rrrr......ll........#vv
+  2.7  ##.........ddd......rrrr......ll........#vv
   2.9  ####WWWWW##########WWWWWWWWWW#####DDDDD####
   3.1  ####WWWWW##########WWWWWWWWWW#####DDDDD####
   3.3 D##
@@ -224,16 +224,16 @@ legend: a=guest-rug(rug), b=vanity(vanity), c=guest-bed(bed), d=guest-nightstand
  -5.7  ##.h..eeeeeeeei##
  -5.5  ##.f..eeeeeeeeg##
  -5.3  DD....eeeeeeee.##
- -5.1  DD..bbeeeeeeeeb##
- -4.9  DD..bbeeeeeeeeb##
- -4.7  DD..bbeeeeeeeeb##
- -4.5  DD..bbeeeeeeeeb##
- -4.3  DD..bbeeeeeeeeb##
- -4.1  DD..bbeeeeeeeeb##
- -3.9  DD..bbeeeeeeeeb##
- -3.7  DD..bbeeeeeeeeb##
- -3.5  DD..bbbbbbbbbbb##
- -3.3  ##..bbbbbbbbbbb##
+ -5.1  DDbbbbeeeeeeeeb##
+ -4.9  DDbbbbeeeeeeeeb##
+ -4.7  DDbbbbeeeeeeeeb##
+ -4.5  DDbbbbeeeeeeeeb##
+ -4.3  DDbbbbeeeeeeeeb##
+ -4.1  DDbbbbeeeeeeeeb##
+ -3.9  DDbbbbeeeeeeeeb##
+ -3.7  DDbbbbeeeeeeeeb##
+ -3.5  DDbbbbbbbbbbbbb##
+ -3.3  ##bbbbbbbbbbbbb##
  -3.1 ###.............##
  -2.9 ###.............##
  -2.7  ##.............##
@@ -254,80 +254,82 @@ legend: a=bath-mat(rug), b=primary-rug(rug), c=shower(shower), d=toilet(toilet),
 ```
       1    2
       |    |
- -3.3        ##
+ -3.3        ##a
  -3.1 #########
  -2.9 #########
- -2.7  ##b...##
- -2.5  ##b...DD
- -2.3  ##b...DD
- -2.1  ##b...DD
- -1.9  ##b...DD
- -1.7  ##b...DD
- -1.5  ##b...##
+ -2.7  ##c...##
+ -2.5  ##c...DD
+ -2.3  ##c...DD
+ -2.1  ##c...DD
+ -1.9  ##c...DD
+ -1.7  ##c...DD
+ -1.5  ##c...##
  -1.3  ########D
  -1.1  ########D
  -0.9  DD
  -0.7  DD
 ```
-legend: a=primary-drape(curtain), b=closet-storage(wardrobe)
+legend: a=primary-rug(rug), b=primary-drape(curtain), c=closet-storage(wardrobe)
 
 ## Furniture now (world footprint corners and height)
 - shelves shelving at (0.31, -1.23) rot 90 p {"len":1.48,"d":0.34,"h":1.72,"contents":"bins"} → footprint (0.13, -0.48) (0.13, -1.97) (0.48, -1.97) (0.48, -0.48), height 1.72
 - garage-bench bench at (0.68, -2.70) rot 0 p {"len":1.08,"d":0.36,"h":0.78,"utility":true} → footprint (0.13, -2.88) (1.22, -2.88) (1.22, -2.52) (0.13, -2.52), height 0.78
-- kitchen-run kitchenRun at (3.91, 0.67) rot 90 p {"len":3.74,"sinkAt":-1.29,"rangeAt":0.09,"uppers":"shelves","hood":"plaster"} → footprint (3.59, 2.54) (3.59, -1.20) (4.25, -1.20) (4.25, 2.54), height 2.30
-- peninsula island at (5.79, 0.86) rot 90 p {"len":4.05,"depth":0.66,"seats":3} → footprint (5.45, 2.89) (5.45, -1.17) (6.12, -1.17) (6.12, 2.89), height 0.91
-- stool-0 barStool at (6.34, -0.33) rot -90 p {"style":"cane","dia":0.38,"procedural":true} → footprint (6.51, -0.52) (6.51, -0.14) (6.17, -0.14) (6.17, -0.52), height 0.84
-- stool-1 barStool at (6.34, 0.38) rot -90 p {"style":"cane","dia":0.38,"procedural":true} → footprint (6.51, 0.19) (6.51, 0.57) (6.17, 0.57) (6.17, 0.19), height 0.84
-- stool-2 barStool at (6.34, 1.09) rot -90 p {"style":"cane","dia":0.38,"procedural":true} → footprint (6.51, 0.90) (6.51, 1.28) (6.17, 1.28) (6.17, 0.90), height 0.84
+- kitchen-run kitchenRun at (3.91, 0.67) rot 90 p {"len":3.74,"sinkAt":-1.29,"rangeAt":0.09,"uppers":"shelves","hood":"plaster","backsplash":"limestone","veneer":true} → footprint (3.59, 2.54) (3.59, -1.20) (4.25, -1.20) (4.25, 2.54), height 2.30
+- peninsula island at (5.79, 0.86) rot 90 p {"len":4.05,"depth":0.66,"seats":3,"fascia":"slab","dressed":true,"woodBase":true,"bowl":"#a65d3c","fruit":"lemon"} → footprint (5.45, 2.89) (5.45, -1.17) (6.12, -1.17) (6.12, 2.89), height 0.91
+- stool-0 barStool at (6.34, -0.33) rot -90 p {"style":"cane","seat":"leather","dia":0.38,"procedural":true} → footprint (6.51, -0.52) (6.51, -0.14) (6.17, -0.14) (6.17, -0.52), height 0.84
+- stool-1 barStool at (6.34, 0.38) rot -90 p {"style":"cane","seat":"leather","dia":0.38,"procedural":true} → footprint (6.51, 0.19) (6.51, 0.57) (6.17, 0.57) (6.17, 0.19), height 0.84
+- stool-2 barStool at (6.34, 1.09) rot -90 p {"style":"cane","seat":"leather","dia":0.38,"procedural":true} → footprint (6.51, 0.90) (6.51, 1.28) (6.17, 1.28) (6.17, 0.90), height 0.84
 - peninsula-pendant-1 pendant at (5.79, -0.30) rot 0 y ceiling p {"style":"bell","finish":"plaster","dia":0.4} → footprint (5.59, -0.50) (5.99, -0.50) (5.99, -0.10) (5.59, -0.10), height 1.13
 - peninsula-pendant-2 pendant at (5.79, 0.86) rot 0 y ceiling p {"style":"bell","finish":"plaster","dia":0.4} → footprint (5.59, 0.66) (5.99, 0.66) (5.99, 1.06) (5.59, 1.06), height 1.13
 - peninsula-pendant-3 pendant at (5.79, 2.02) rot 0 y ceiling p {"style":"bell","finish":"plaster","dia":0.4} → footprint (5.59, 1.82) (5.99, 1.82) (5.99, 2.22) (5.59, 2.22), height 1.13
-- fireplace fireplace at (9.36, -2.63) rot 0 p {"len":1.66,"h":1.23} → footprint (8.53, -2.81) (10.19, -2.81) (10.19, -2.23) (8.53, -2.23), height 1.23
-- sofa sofa at (9.36, 1.43) rot 180 p {"style":"track","len":2.38,"seats":2,"arm":"slope","model":"sofa_linen","stageThrow":true,"throwTone":"#a7654f"} → footprint (10.55, 1.92) (8.17, 1.92) (8.17, 0.94) (10.55, 0.94), height 0.84
+- fireplace fireplace at (9.36, -2.63) rot 0 p {"len":1.66,"h":1.23,"enclosedBurner":true} → footprint (8.53, -2.81) (10.19, -2.81) (10.19, -2.23) (8.53, -2.23), height 1.23
+- sofa sofa at (9.36, 1.43) rot 180 p {"style":"track","len":2.38,"seats":2,"arm":"slope","model":"sofa_linen","stageThrow":true,"tailored":true,"throwTone":"#874a2e"} → footprint (10.55, 1.92) (8.17, 1.92) (8.17, 0.93) (10.55, 0.93), height 0.81
 - coffee coffeeTable at (9.36, 0.15) rot 180 p {"shape":"organic","material":"stone","procedural":true,"len":1.08,"wid":0.58,"staging":2} → footprint (9.88, 0.43) (8.81, 0.43) (8.81, -0.12) (9.88, -0.12), height 0.36
-- lounge armchair at (8.27, -0.94) rot 45 p {"len":0.72,"depth":0.76,"style":"oak-lounge","procedural":true,"upholstery":"boucle"} → footprint (7.77, -0.94) (8.27, -1.44) (8.74, -0.97) (8.24, -0.47), height 0.78
-- living-lamp floorLamp at (7.54, 2.20) rot 0 p {"h":1.48,"model":"floor_lamp_tripod"} → footprint (7.35, 2.01) (7.73, 2.01) (7.73, 2.39) (7.35, 2.39), height 1.48
-- dining-table diningTable at (7.34, -1.87) rot 0 p {"len":1.34,"wid":0.75,"legs":"trestle","model":"dining_table_trestle"} → footprint (6.66, -2.25) (8.01, -2.25) (8.01, -1.50) (6.66, -1.50), height 0.75
+- lounge armchair at (8.40, -0.62) rot 45 p {"len":0.77,"depth":0.78,"style":"sling","procedural":true} → footprint (7.87, -0.61) (8.41, -1.15) (8.89, -0.66) (8.36, -0.13), height 0.75
+- living-lamp floorLamp at (9.42, 2.53) rot 0 p {"h":1.48,"model":"floor_lamp_tripod"} → footprint (9.23, 2.34) (9.61, 2.34) (9.61, 2.72) (9.23, 2.72), height 1.48
+- dining-table diningTable at (7.34, -1.87) rot 0 p {"len":1.34,"wid":0.75,"legs":"trestle","model":"dining_table_trestle","curated":true} → footprint (6.66, -2.25) (8.01, -2.25) (8.01, -1.50) (6.66, -1.50), height 0.75
 - dining-chair-0 diningChair at (8.12, -1.87) rot -90 p {"style":"cane","fabric":"accent","procedural":true} → footprint (8.40, -2.10) (8.40, -1.65) (7.91, -1.65) (7.91, -2.10), height 0.78
 - dining-chair-1 diningChair at (6.56, -1.87) rot 90 p {"style":"cane","fabric":"accent","procedural":true} → footprint (6.27, -1.65) (6.27, -2.10) (6.76, -2.10) (6.76, -1.65), height 0.78
 - dining-chair-2 diningChair at (7.34, -2.36) rot 0 p {"style":"cane","fabric":"accent","procedural":true} → footprint (7.11, -2.64) (7.56, -2.64) (7.56, -2.15) (7.11, -2.15), height 0.78
 - dining-chair-3 diningChair at (7.34, -1.39) rot 180 p {"style":"cane","fabric":"accent","procedural":true} → footprint (7.56, -1.11) (7.11, -1.11) (7.11, -1.60) (7.56, -1.60), height 0.78
 - dining-pendant pendant at (7.34, -1.87) rot 0 y ceiling p {"style":"bell","finish":"plaster","dia":0.4,"table":"dining-table"} → footprint (7.13, -2.08) (7.54, -2.08) (7.54, -1.67) (7.13, -1.67), height 1.13
-- living-rug rug at (9.27, 0.15) rot 0 p {"pattern":"jute","field":"#cbba9b","len":3.05,"wid":2.44} → footprint (7.75, -1.07) (10.79, -1.07) (10.79, 1.37) (7.75, 1.37), height 0.01
-- living-art art at (9.36, -2.86) rot 0 y 1.85 p {"print":"gen:california-arcs","frame":"oak","w":1.52,"h":0.88} → footprint (8.65, -2.87) (10.07, -2.87) (10.07, -2.84) (8.65, -2.84), height 0.88
-- dining-art art at (6.85, -2.86) rot 0 y 1.67 p {"print":"gen:california-blocks","frame":"oak","w":1.1,"h":0.7} → footprint (6.34, -2.87) (7.36, -2.87) (7.36, -2.84) (6.34, -2.84), height 0.70
-- living-plant plantPot at (9.38, 2.54) rot 0 p {"h":2.03,"seed":173,"procedural":true,"species":"olive","leaves":140,"crownWidth":0.63,"leafTone":"#768858","potTone":"#af6847"} → footprint (9.05, 2.29) (9.64, 2.29) (9.64, 2.83) (9.05, 2.83), height 1.74
-- living-side-table coffeeTable at (7.75, 1.55) rot 0 p {"shape":"round","len":0.36,"wid":0.36,"h":0.49,"procedural":true,"undressed":true} → footprint (7.57, 1.37) (7.93, 1.37) (7.93, 1.73) (7.57, 1.73), height 0.49
-- living-drape curtain at (8.02, 2.86) rot 180 p {"w":2.48,"h":2.43,"open":0.78,"maxCols":40} → footprint (9.36, 2.95) (6.68, 2.95) (6.68, 2.81) (9.36, 2.81), height 2.45
-- kitchen-shade curtain at (4.56, 2.86) rot 180 p {"w":1.04,"h":2.3,"kind":"shade","shadeH":0.38,"maxCols":40} → footprint (5.09, 2.88) (4.03, 2.88) (4.03, 2.83) (5.09, 2.83), height 0.41
+- living-rug rug at (9.27, 0.15) rot 0 p {"pattern":"vintage","field":"#c3a379","woven":true,"len":3.05,"wid":2.44} → footprint (7.75, -1.07) (10.79, -1.07) (10.79, 1.37) (7.75, 1.37), height 0.01
+- living-art art at (9.36, -2.86) rot 0 y 1.85 p {"print":65937,"frame":"oak","w":1.2,"h":0.93} → footprint (8.78, -2.87) (9.94, -2.87) (9.94, -2.84) (8.78, -2.84), height 0.93
+- dining-art art at (6.17, -2.86) rot 0 y 1.81 p {"print":"gen:california-gesture","frame":"oak","w":1,"h":0.73} → footprint (5.69, -2.87) (6.65, -2.87) (6.65, -2.84) (5.69, -2.84), height 0.73
+- living-plant plantPot at (7.79, 2.54) rot 0 p {"h":2.06,"seed":173,"procedural":true,"species":"olive","leaves":420,"crownWidth":0.85,"leafTone":"#768858","potTone":"#9b5638"} → footprint (7.35, 2.19) (8.11, 2.19) (8.11, 2.91) (7.35, 2.91), height 1.77
+- living-side-table coffeeTable at (7.75, 1.55) rot 0 p {"shape":"round","material":"wood","len":0.36,"wid":0.36,"h":0.49,"procedural":true,"undressed":true} → footprint (7.57, 1.37) (7.93, 1.37) (7.93, 1.73) (7.57, 1.73), height 0.49
+- living-drape curtain at (8.02, 2.86) rot 180 p {"w":2.9,"h":3.15,"open":0.78,"maxCols":40,"sewn":true} → footprint (9.57, 2.95) (6.47, 2.95) (6.47, 2.79) (9.57, 2.79), height 3.18
+- kitchen-shade curtain at (4.56, 2.86) rot 180 p {"w":1.04,"h":2.3,"kind":"shade","shadeH":0.38,"maxCols":40,"sewn":true} → footprint (5.08, 2.86) (4.04, 2.86) (4.04, 2.81) (5.08, 2.81), height 0.39
 - dining-vessel vase at (7.34, -1.87) rot 0 y 1.20 p {"h":0.24,"branches":3,"tone":"#b66f53","procedural":true} → footprint (7.22, -2.00) (7.47, -2.00) (7.47, -1.81) (7.22, -1.81), height 0.43
 - hall-art art at (12.07, -1.07) rot 0 y 1.63 p {"print":"gen:california-bands","frame":"oak","w":0.52,"h":0.64} → footprint (11.81, -1.07) (12.33, -1.07) (12.33, -1.05) (11.81, -1.05), height 0.62
-- hall-runner rug at (12.59, -0.25) rot 0 p {"pattern":"jute","field":"#cbba9b","len":1.72,"wid":0.66} → footprint (11.73, -0.58) (13.45, -0.58) (13.45, 0.08) (11.73, 0.08), height 0.01
-- shower shower at (14.73, -1.57) rot 0 p {"w":1.19,"d":0.6,"wallFlange":0.027,"riser":0.19,"fixture":"brass"} → footprint (14.13, -1.87) (15.33, -1.87) (15.33, -1.26) (14.13, -1.26), height 2.33
+- hall-runner rug at (12.59, -0.25) rot 0 p {"pattern":"vintage","field":"#c3a379","woven":true,"len":1.72,"wid":0.66} → footprint (11.73, -0.58) (13.45, -0.58) (13.45, 0.08) (11.73, 0.08), height 0.01
+- shower shower at (14.73, -1.57) rot 0 p {"w":1.19,"d":0.6,"wallFlange":0.027,"riser":0.19,"stool":false,"fixture":"brass"} → footprint (14.13, -1.87) (15.33, -1.87) (15.33, -1.26) (14.13, -1.26), height 2.33
 - toilet toilet at (14.44, -0.63) rot 90 p {} → footprint (14.09, -0.44) (14.09, -0.82) (14.75, -0.82) (14.75, -0.44), height 0.75
-- vanity vanity at (15.22, 0.29) rot -90 p {"style":"oak","mirrorShape":"arch","fixture":"brass","len":0.62,"depth":0.37,"sinks":1} → footprint (15.42, -0.09) (15.42, 0.67) (15.03, 0.67) (15.03, -0.09), height 1.63
+- vanity vanity at (15.22, 0.29) rot -90 p {"style":"oak","mirrorShape":"arch","fixture":"brass","len":0.62,"depth":0.37,"sinks":1,"upstand":"stone","listing":true} → footprint (15.42, -0.09) (15.42, 0.67) (15.03, 0.67) (15.03, -0.09), height 1.63
+- bath-towel-rail towelRail at (15.42, -0.64) rot -90 y 1.55 p {"tone":"#6f7650","finish":"brass"} → footprint (15.42, -0.86) (15.42, -0.42) (15.32, -0.42) (15.32, -0.86), height 0.34
+- bath-art art at (15.42, -0.67) rot -90 y 1.72 p {"print":"gen:california-bands","frame":"oak","w":0.35,"h":0.42} → footprint (15.42, -0.84) (15.42, -0.50) (15.40, -0.50) (15.40, -0.84), height 0.40
 - bath-mat rug at (14.53, -0.81) rot 0 p {"kind":"mat","len":0.6,"wid":0.4} → footprint (14.23, -1.01) (14.83, -1.01) (14.83, -0.61) (14.23, -0.61), height 0.01
-- guest-bed bed at (13.99, 1.99) rot -90 p {"size":"twin","style":"cane","headH":0.95,"procedural":true,"duvet":"#e8e0cf","throwColor":"#9c5741","duvetDrop":0.25,"duvetWidth":0.082,"compactBedding":true,"throwDepth":0.34} → footprint (15.08, 1.39) (15.08, 2.59) (12.97, 2.59) (12.97, 1.39), height 0.95
+- guest-bed bed at (13.99, 1.99) rot -90 p {"size":"twin","style":"cane","headH":0.95,"procedural":true,"dressing":"hotel","duvet":"#e6d9c1","throwColor":"#874a2e","lumbar":"#6f7650","compactBedding":true,"throwDepth":0.34} → footprint (15.08, 1.40) (15.08, 2.58) (12.97, 2.58) (12.97, 1.40), height 0.96
 - guest-nightstand nightstand at (15.24, 1.15) rot -90 p {"procedural":true,"style":"cane","w":0.32} → footprint (15.44, 0.99) (15.44, 1.31) (15.01, 1.31) (15.01, 0.99), height 0.52
 - guest-lamp tableLamp at (15.24, 1.15) rot 0 y 0.97 p {"h":0.48,"style":"terracotta","procedural":true} → footprint (15.12, 1.03) (15.35, 1.03) (15.35, 1.27) (15.12, 1.27), height 0.48
 - guest-dresser dresser at (11.63, 2.55) rot 90 p {"procedural":false,"len":0.78,"d":0.32} → footprint (11.47, 2.93) (11.47, 2.16) (11.79, 2.16) (11.79, 2.93), height 0.78
-- guest-rug rug at (13.85, 1.99) rot -90 p {"pattern":"jute","field":"#cbba9b","len":1.95,"wid":1.55} → footprint (14.62, 1.01) (14.62, 2.97) (13.07, 2.97) (13.07, 1.01), height 0.01
-- guest-drape curtain at (14.05, 2.86) rot 180 p {"w":2.4,"h":2.45,"open":0.78,"maxCols":40} → footprint (15.35, 2.95) (12.75, 2.95) (12.75, 2.81) (15.35, 2.81), height 2.47
-- guest-ceiling pendant at (13.10, 2.20) rot 0 y ceiling p {"style":"drum","dia":0.4,"drop":0.22} → footprint (12.90, 2.00) (13.30, 2.00) (13.30, 2.40) (12.90, 2.40), height 0.38
+- guest-rug rug at (13.85, 1.99) rot -90 p {"pattern":"vintage","field":"#c3a379","woven":true,"len":1.95,"wid":1.55} → footprint (14.62, 1.01) (14.62, 2.97) (13.07, 2.97) (13.07, 1.01), height 0.01
+- guest-drape curtain at (14.05, 2.86) rot 180 p {"w":2.4,"h":2.45,"open":0.78,"maxCols":40,"sewn":true} → footprint (15.35, 2.95) (12.75, 2.95) (12.75, 2.79) (15.35, 2.79), height 2.48
+- guest-ceiling pendant at (13.65, 2.02) rot 0 y ceiling p {"style":"drum","dia":0.4,"drop":0.22} → footprint (13.45, 1.82) (13.85, 1.82) (13.85, 2.22) (13.45, 2.22), height 0.38
 - guest-art art at (15.44, 1.99) rot -90 y 1.81 p {"print":64818,"frame":"oak","w":0.82,"h":0.6} → footprint (15.44, 1.58) (15.44, 2.40) (15.41, 2.40) (15.41, 1.58), height 0.53
-- primary-bed bed at (14.34, -4.69) rot 0 p {"style":"cane","headH":0.748,"procedural":true,"duvet":"#e8e0cf","throwColor":"#9c5741","duvetDrop":0.25,"duvetWidth":0.082,"size":"full","platform":0.224,"lowProfile":true} → footprint (13.55, -5.78) (15.13, -5.78) (15.13, -3.67) (13.55, -3.67), height 0.75
+- primary-bed bed at (14.34, -4.69) rot 0 p {"style":"cane","headH":0.748,"procedural":true,"dressing":"hotel","duvet":"#e6d9c1","throwColor":"#874a2e","lumbar":"#6f7650","size":"full","platform":0.224,"lowProfile":true} → footprint (13.56, -5.78) (15.12, -5.78) (15.12, -3.67) (13.56, -3.67), height 0.76
 - primary-nightstand nightstand at (13.04, -5.65) rot 0 p {"procedural":true,"style":"cane","w":0.35,"d":0.34,"h":0.52} → footprint (12.87, -5.82) (13.21, -5.82) (13.21, -5.45) (12.87, -5.45), height 0.52
 - primary-nightstand-2 nightstand at (15.27, -5.65) rot 0 p {"procedural":true,"style":"cane","w":0.3,"d":0.34,"h":0.52} → footprint (15.12, -5.82) (15.42, -5.82) (15.42, -5.45) (15.12, -5.45), height 0.52
 - primary-lamp tableLamp at (13.04, -5.65) rot 0 y 0.97 p {"h":0.48,"style":"terracotta","procedural":true} → footprint (12.92, -5.77) (13.16, -5.77) (13.16, -5.53) (12.92, -5.53), height 0.48
 - primary-lamp-2 tableLamp at (15.27, -5.65) rot 0 y 0.97 p {"h":0.48,"style":"terracotta","procedural":true} → footprint (15.15, -5.77) (15.39, -5.77) (15.39, -5.53) (15.15, -5.53), height 0.48
 - primary-dresser dresser at (14.88, -2.23) rot 180 p {"procedural":false,"len":1.06,"d":0.36} → footprint (15.41, -2.05) (14.35, -2.05) (14.35, -2.41) (15.41, -2.41), height 0.78
-- primary-rug rug at (14.32, -4.18) rot 0 p {"pattern":"jute","field":"#cbba9b","len":2.25,"wid":1.9} → footprint (13.19, -5.13) (15.44, -5.13) (15.44, -3.23) (13.19, -3.23), height 0.01
+- primary-rug rug at (14.10, -4.18) rot 0 p {"pattern":"vintage","field":"#c3a379","woven":true,"len":2.6,"wid":2} → footprint (12.80, -5.18) (15.40, -5.18) (15.40, -3.18) (12.80, -3.18), height 0.01
 - primary-dresser-vase plantPot at (15.09, -2.23) rot 0 y 1.23 p {"h":0.64,"species":"fiddle","leaves":30,"potTone":"#ad7050","procedural":true} → footprint (14.94, -2.39) (15.19, -2.39) (15.19, -2.09) (14.94, -2.09), height 0.57
-- primary-art art at (15.44, -4.30) rot -90 y 1.62 p {"print":"gen:california-sun","frame":"oak","w":1.25,"h":0.68} → footprint (15.44, -4.87) (15.44, -3.73) (15.41, -3.73) (15.41, -4.87), height 0.68
-- primary-shade curtain at (14.10, -5.76) rot 0 p {"w":2,"h":2.25,"kind":"shade","shadeH":0.43,"maxCols":40} → footprint (13.09, -5.78) (15.11, -5.78) (15.11, -5.73) (13.09, -5.73), height 0.46
-- primary-drape curtain at (12.75, -4.42) rot 90 p {"w":2.35,"h":2.33,"open":0.78,"maxCols":40} → footprint (12.66, -3.15) (12.66, -5.69) (12.80, -5.69) (12.80, -3.15), height 2.35
+- primary-art art at (15.44, -4.30) rot -90 y 1.62 p {"print":65925,"frame":"oak","w":1.25,"h":0.68} → footprint (15.44, -4.71) (15.44, -3.89) (15.41, -3.89) (15.41, -4.71), height 0.68
+- primary-shade curtain at (14.10, -5.76) rot 0 p {"w":2,"h":2.25,"kind":"shade","shadeH":0.43,"maxCols":40,"sewn":true} → footprint (13.10, -5.76) (15.10, -5.76) (15.10, -5.71) (13.10, -5.71), height 0.44
+- primary-drape curtain at (12.75, -4.42) rot 90 p {"w":2.35,"h":2.33,"open":0.78,"maxCols":40,"sewn":true} → footprint (12.66, -3.15) (12.66, -5.69) (12.82, -5.69) (12.82, -3.15), height 2.36
 - primary-ceiling pendant at (14.02, -4.30) rot 0 y ceiling p {"style":"drum","dia":0.4,"drop":0.22} → footprint (13.82, -4.50) (14.22, -4.50) (14.22, -4.10) (13.82, -4.10), height 0.38
-- closet-storage wardrobe at (11.63, -2.07) rot 90 p {"open":true,"len":1.55,"d":0.33,"h":2.3,"garmentMain":"#dfcfb9","garmentLinen":"#e6dccb","garmentAccent":"#7d865c"} → footprint (11.46, -1.30) (11.46, -2.84) (11.80, -2.84) (11.80, -1.30), height 2.30
+- closet-storage wardrobe at (11.63, -2.07) rot 90 p {"open":true,"len":1.55,"d":0.33,"h":2.3,"garmentMain":"#efe9de","garmentLinen":"#e6dccb","garmentAccent":"#6f7650"} → footprint (11.46, -1.30) (11.46, -2.84) (11.80, -2.84) (11.80, -1.30), height 2.30
 - deck-sofa outdoorSofa at (8.27, -6.03) rot 0 p {"len":2.02,"depth":0.77} → footprint (7.26, -6.41) (9.28, -6.41) (9.28, -5.65) (7.26, -5.65), height 0.88
 - deck-chair outdoorChair at (7.03, -4.72) rot 110 p {} → footprint (6.77, -4.17) (6.48, -4.98) (7.29, -5.27) (7.58, -4.46), height 0.88
 - deck-coffee outdoorCoffeeTable at (8.26, -4.92) rot 0 p {"w":0.93,"d":0.52} → footprint (7.82, -5.16) (8.70, -5.16) (8.70, -4.68) (7.82, -4.68), height 0.72

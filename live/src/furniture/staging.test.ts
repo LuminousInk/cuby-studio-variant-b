@@ -2,6 +2,8 @@ import '../test/domStub'
 import * as THREE from 'three'
 import { expect, it, vi } from 'vitest'
 import { HOMES } from '../model/homes'
+import { laSpecWithInterior } from '../model/homes/laRebuildStyles'
+import { lightmapFingerprint } from '../engine/lightmapFormat'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
 import { makeGround } from '../test/fixtures/ground'
@@ -56,15 +58,22 @@ it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
   expect(bowl.min.y).toBeCloseTo(island.position.y + 0.91, 4)
   expect(staged(island, 'lemon').min.y).toBeGreaterThan(bowl.min.y)
   expect(staged(island, 'board').min.y).toBeCloseTo(bowl.min.y, 4)
-  expect(staged(island, 'kettle').min.y).toBeCloseTo(bowl.min.y, 4)
+  if (spec.id === 'la-rebuild') expect(island.getObjectByName('staging:kettle')).toBeUndefined()
+  else expect(staged(island, 'kettle').min.y).toBeCloseTo(bowl.min.y, 4)
   const stool = support('barStool')!
   const oldStool = spec.furniture?.find((q) => q.type === 'barStool')!
   expect(stool.position.distanceTo(island.position)).toBeLessThan(Math.hypot(oldStool.x - island.position.x, oldStool.z - island.position.z))
 
   const vanity = support('vanity')!
-  if (spec.id !== 'la-rebuild') expect(staged(vanity, 'plant').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
-  expect(staged(vanity, 'basket').min.y).toBeCloseTo(vanity.position.y, 4)
-  staged(vanity, 'towels')
+  expect(staged(vanity, 'plant').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
+  if (spec.id === 'la-rebuild') {
+    expect(staged(vanity, 'tray').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
+    expect(root.getObjectByName('item:bath-towel-rail')).toBeDefined()
+    expect(root.getObjectByName('item:bath-art')).toBeDefined()
+  } else {
+    expect(staged(vanity, 'basket').min.y).toBeCloseTo(vanity.position.y, 4)
+    staged(vanity, 'towels')
+  }
   const desk = support('desk')
   if (desk) staged(desk, 'book')
 })
@@ -80,4 +89,36 @@ it('keeps the framed print at the source image aspect ratio', () => {
   const bounds = new THREE.Box3().setFromObject(frame)
   expect(bounds.max.z).toBeCloseTo(0.024)
   expect(bounds.max.y).toBeLessThanOrEqual(0.651)
+})
+
+it('keeps Coastal rug receivers unique and consistent across bake and runtime batches', async () => {
+  const spec = laSpecWithInterior(HOMES.find(({ id }) => id === 'la-rebuild')!, 'coastal')
+  const renderer = {
+    getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
+  } as unknown as THREE.WebGLRenderer
+  const modes = [
+    { bakeOnly: true },
+    { lightmaps: true },
+    { lightmaps: true, tier: 'low', renderer },
+  ] as const
+  const snapshots = []
+  for (const mode of modes) {
+    const lib = new MaterialLibrary()
+    lib.furn(true)
+    lib.applyFinishes(spec.finishes)
+    const ground = makeGround(spec.site)
+    const home = buildHome(spec, lib, ground, true)
+    try {
+      const root = await placeFurniture(spec, lib, home, ground, { ...mode, configurableKitchen: true })
+      const rugs = root.children.filter((child): child is THREE.Mesh =>
+        child instanceof THREE.Mesh && child.name.startsWith('main/rugs/'))
+      expect(rugs.map(({ name }) => name)).toContain('main/rugs/hall-runner|rug')
+      expect(rugs.map(({ name }) => name)).toContain('main/rugs/primary-rug|rug')
+      expect(new Set(rugs.map(({ name }) => name)).size).toBe(rugs.length)
+      snapshots.push(rugs.map(({ name, geometry }) => [name, lightmapFingerprint(geometry)]).sort())
+    } finally {
+      home.dispose()
+    }
+  }
+  expect(snapshots.slice(1)).toEqual([snapshots[0], snapshots[0]])
 })

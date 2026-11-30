@@ -227,6 +227,7 @@ export function pendantShadeDepth(p: Params): number {
   const radius = Math.max(0.12, num(p, 'dia', 0.4) / 2)
   if (style === 'globe') return 2 * radius
   if (style === 'paper') return radius * 1.7
+  if (style === 'washi') return radius * 2.45
   if (style === 'drum') return radius * 0.8
   if (style === 'woven' || style === 'bell') return radius * 1.14
   return radius * (style === 'cone' ? 0.95 : 0.62) + 0.012
@@ -271,13 +272,14 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
     return mergeByMaterial(parts, 'pendant')
   }
 
-  if (style === 'paper' || style === 'woven') {
-    const paper = style === 'paper'
+  if (style === 'paper' || style === 'washi' || style === 'woven') {
+    const paper = style !== 'woven'
     const height = pendantShadeDepth(p)
     const steps = paper ? 28 : 16
     const profile = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
       const u = i / steps
-      const radius = paper ? R * Math.sin(Math.PI * (0.14 + 0.72 * u)) * (i % 2 ? 0.93 : 1)
+      const radius = style === 'washi' ? R * (0.79 + 0.12 * Math.sin(Math.PI * u)) * (i % 2 ? 0.945 : 1)
+        : paper ? R * Math.sin(Math.PI * (0.14 + 0.72 * u)) * (i % 2 ? 0.93 : 1)
         : R * (0.36 + 0.64 * (1 - u ** 2))
       return [radius, height * u]
     })
@@ -372,7 +374,7 @@ export function makeBarStool(p: Params, m: FurnMats): THREE.Group {
     const timber = m.wood
     parts.push(rbox(R * 1.93, 0.065, R * 1.72, 0.025, 0, seatH - 0.035, 0, timber))
     if (cane) {
-      parts.push(cushion(R * 1.82, 0.041, R * 1.62, 0, seatH, 0, m.rattan ?? m.fabric, 0.16))
+      parts.push(cushion(R * 1.82, 0.041, R * 1.62, 0, seatH, 0, p.seat === 'leather' ? m.leather : m.rattan ?? m.fabric, 0.16))
       parts.push(rbox(R * 1.78, 0.122, 0.023, 0.009, 0, seatH + 0.109, -R * 0.78, m.cane ?? m.wood))
       parts.push(...curvedRail(R * 1.94, seatH + 0.177, -R * 0.78, 0.020, 0.025, 0.024, timber))
     } else {
