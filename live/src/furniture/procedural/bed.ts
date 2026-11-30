@@ -16,6 +16,7 @@ import {
   tinted,
 } from '../kit'
 import { boucleFabric } from './living'
+import { clothOverBox, pillow } from '../cloth'
 
 interface SizeSpec {
   w: number
@@ -291,6 +292,65 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const duvetTop = mattTop + 0.022
   const skirtDepth = num(p, 'duvetDrop', 0.22)
   const duvetW = mattressW + num(p, 'duvetWidth', 0.02)
+  if (p.dressing) {
+    const dressing = str(p, 'dressing', 'hotel')
+    const low = dressing === 'low', tailored = dressing === 'tailored', layered = dressing === 'layered'
+    const quilt = dressing === 'quilt'
+    const duvetMat = tinted(tailored ? m.fabric : quilt ? m.mattress : m.linen, str(p, 'duvet', '#ece4d7'))
+    const side = low ? 0.09 : tailored ? 0.13 : 0.18
+    const foot = low ? 0.08 : tailored ? 0.12 : 0.19
+    const start = -mattressL / 2 + (layered ? 0.48 : 0.39)
+    const end = mattressL / 2 - 0.027
+    const width = mattressW - 0.056
+    const top = mattTop + 0.031
+    const base = { width, start, end, top, side, foot, radius: tailored ? 0.04 : 0.065,
+      thickness: 0.027, loft: low ? 0.019 : 0.037, wrinkles: tailored ? 0.003 : layered ? 0.013 : 0.009, quilt }
+    parts.push({ geo: clothOverBox(base), mat: duvetMat })
+    if (!low && !tailored && !layered) {
+      parts.push({ geo: clothOverBox({ ...base, end: start + 0.28, top: top + 0.028, foot: 0, thickness: 0.018 }),
+        mat: m.linen })
+    }
+    const count = isTwin ? 1 : 2
+    const pillowW = isTwin ? 0.56 : mattressW / 2 - 0.04
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * (pillowW + 0.055)
+      if (layered) {
+        const euro = pillow(pillowW + 0.025, 0.54, 0.15, duvetMat, i + 2, 0.03)
+        euro.geo.rotateX(lowProfile ? -0.94 : -0.22)
+          .translate(x, mattTop + (lowProfile ? 0.163 : 0.245), -mattressL / 2 + (lowProfile ? 0.253 : 0.15))
+        parts.push(euro)
+      }
+      const sleep = pillow(pillowW, low ? 0.39 : layered ? 0.34 : 0.44, 0.125, m.mattress, i + 3, low ? 0 : 0.02)
+      const lean = low ? -1.40 : lowProfile ? (layered ? -0.77 : -0.94) : layered ? -0.44 : -0.31
+      const raise = low ? 0.064 : lowProfile ? 0.15 : layered ? 0.152 : 0.197
+      const inset = low || layered || lowProfile ? 0.29 : 0.15
+      sleep.geo.rotateZ(i ? 0.03 : -0.045).rotateX(lean).translate(x, mattTop + raise, -mattressL / 2 + inset)
+      parts.push(sleep)
+    }
+    if (!low) {
+      const faceMat = tinted(layered ? boucleFabric(m.fabric) : m.fabricAccent, str(p, 'lumbar', '#78755a'))
+      const lumbar = pillow(isTwin ? 0.46 : layered ? 0.72 : 0.55, layered ? 0.24 : 0.20, 0.132, faceMat, 5, layered ? 0.028 : 0)
+      lumbar.geo.rotateX(-0.28).translate(0.02, mattTop + 0.115, -mattressL / 2 + (layered ? 0.48 : 0.36))
+      parts.push(lumbar)
+    }
+    if (withThrow) {
+      const runner = low || tailored
+      const throwEnd = end - (runner ? 0.16 : layered ? 0.075 : -0.025)
+      const throwTop = top + (layered ? 0.057 : 0.051)
+      const throwMat = tinted(layered ? boucleFabric(m.fabric) : m.fabricAccent, str(p, 'throwColor', '#83634b'))
+      const band = { width: width + (runner ? 0.035 : 0.10), start: throwEnd - (low ? 0.29 : 0.40), end: throwEnd,
+        top: throwTop, side: runner ? 0.061 : 0.145, foot: runner || layered ? 0 : 0.11, radius: runner ? 0.047 : 0.06,
+        thickness: layered ? 0.021 : 0.011, wrinkles: runner ? 0.004 : 0.011, quilt, angle: layered ? 0.16 : 0 }
+      parts.push({ geo: clothOverBox(band), mat: throwMat })
+      if (!runner && !layered) {
+        // A narrow turnback stays on top of the coverlet. The skirt is one continuous piece.
+        parts.push({ geo: clothOverBox({ ...band, width: width * 0.9, end: band.start + 0.056,
+          top: throwTop + 0.008, side: 0, foot: 0, loft: 0, thickness: 0.009 }), mat: throwMat })
+      }
+    }
+    return mergeByMaterial(parts, 'bed')
+  }
+
   const extraMeshes: THREE.Mesh[] = []
   const duvetColor = str(p, 'duvet', '')
   const duvetMat = duvetColor ? tinted(m.linen, duvetColor) : m.linen

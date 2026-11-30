@@ -471,7 +471,10 @@ export class Navigator {
     const floor = this.floorAt(toPos.x, toPos.z, toPos.y - eyeHeight + 0.3)
     if (floor !== null) {
       toPos.y = floor + eyeHeight
-      if (this.home) {
+      // LA listing stations are composed against their authored furniture. The free-walk
+      // clearance radius would shift the camera by different amounts for each interior.
+      const listing = authored && this.spec?.interiorStyles === 'la-rebuild' && view.lensShift !== undefined
+      if (this.home && !listing) {
         const clear = clearWalkSpawn(toPos, floor, this.home, this.spawnFurniture)
         if (clear !== toPos) {
           const clearFloor = this.floorAt(clear.x, clear.z, floor + 0.25)

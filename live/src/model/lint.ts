@@ -20,7 +20,7 @@ export type P = [number, number]
 const f2 = (v: number) => v.toFixed(2)
 
 // ---- item classes (exported for the layout solver, src/layout) --------------------------------------------
-export const WALL_ITEMS = new Set(['art', 'mirror'])
+export const WALL_ITEMS = new Set(['art', 'mirror', 'towelRail'])
 export const SURFACE_ITEMS = new Set(['tableLamp', 'vase', 'books'])
 export const NON_BLOCKING = new Set(['rug', 'curtain', 'downlight'])
 /** items whose front (local +z) must be reachable */

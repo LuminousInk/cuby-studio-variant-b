@@ -256,7 +256,7 @@ export async function placeFurniture(
     const compactProps = opts.tier === 'low' && hasLaInteriors(spec)
     let bedsideLamp: ReturnType<typeof makeObject> | undefined
     if (!opts.bakeOnly) await dressRooms(staged, m, kitchen, (prop) => {
-      if ((stream && !stream.active()) || (compactProps && SIMPLE_STAGING_PROPS.has(prop))) return Promise.resolve(null)
+      if ((stream && !stream.active()) || (compactProps && (SIMPLE_STAGING_PROPS.has(prop) || prop === 'kettle'))) return Promise.resolve(null)
       return loadStagingModel(prop, opts.tier)
     },
       async () => {

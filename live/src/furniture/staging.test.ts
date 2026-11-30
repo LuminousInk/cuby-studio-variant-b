@@ -56,15 +56,22 @@ it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
   expect(bowl.min.y).toBeCloseTo(island.position.y + 0.91, 4)
   expect(staged(island, 'lemon').min.y).toBeGreaterThan(bowl.min.y)
   expect(staged(island, 'board').min.y).toBeCloseTo(bowl.min.y, 4)
-  expect(staged(island, 'kettle').min.y).toBeCloseTo(bowl.min.y, 4)
+  if (spec.id === 'la-rebuild') expect(island.getObjectByName('staging:kettle')).toBeUndefined()
+  else expect(staged(island, 'kettle').min.y).toBeCloseTo(bowl.min.y, 4)
   const stool = support('barStool')!
   const oldStool = spec.furniture?.find((q) => q.type === 'barStool')!
   expect(stool.position.distanceTo(island.position)).toBeLessThan(Math.hypot(oldStool.x - island.position.x, oldStool.z - island.position.z))
 
   const vanity = support('vanity')!
-  if (spec.id !== 'la-rebuild') expect(staged(vanity, 'plant').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
-  expect(staged(vanity, 'basket').min.y).toBeCloseTo(vanity.position.y, 4)
-  staged(vanity, 'towels')
+  expect(staged(vanity, 'plant').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
+  if (spec.id === 'la-rebuild') {
+    expect(staged(vanity, 'tray').min.y).toBeCloseTo(vanity.position.y + 0.86, 4)
+    expect(root.getObjectByName('item:bath-towel-rail')).toBeDefined()
+    expect(root.getObjectByName('item:bath-art')).toBeDefined()
+  } else {
+    expect(staged(vanity, 'basket').min.y).toBeCloseTo(vanity.position.y, 4)
+    staged(vanity, 'towels')
+  }
   const desk = support('desk')
   if (desk) staged(desk, 'book')
 })

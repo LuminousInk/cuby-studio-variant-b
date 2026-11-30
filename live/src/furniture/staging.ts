@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { FurnitureItem } from '../model/spec'
 import type { FurnMats } from './kit'
+import { pillow, clothShell } from './cloth'
 import { cushion, mergeByMaterial, metreUV, num, str, tinted } from './kit'
 import { localPoint, worldPoint } from './snap'
 import { stagingProp } from './stagingProps'
@@ -54,7 +55,7 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
     occupied.push({ x, z, w: w * c + d * s, d: w * s + d * c })
   }
 
-  async function put(prop: Prop, dims: Size, candidates: Point[], angle = 0): Promise<THREE.Object3D | undefined> {
+  async function put(prop: Prop, dims: Size, candidates: Point[], angle = 0, tone?: string): Promise<THREE.Object3D | undefined> {
     const [w, ht, d] = dims
     const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle))
     const width = w * c + d * s, depth = w * s + d * c
@@ -66,7 +67,7 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
         topAt(object, x + dx * width, z + dz * depth, h + ht + 0.015, counter)))
       if (heights.some((y) => y === undefined || Math.abs(y - h) > 0.0035)) continue
       const y = Math.max(...heights as number[])
-      const model = await stagingProp(prop, dims, m, load)
+      const model = await stagingProp(prop, dims, m, load, tone)
       model.position.set(x, y, z)
       model.rotation.y = angle
       // A little soft occlusion remains visible even in the low tier without screen-space AO.
@@ -89,8 +90,8 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
     book.add(second)
   }
 
-  async function lemons(candidates: Point[], diameter: number): Promise<void> {
-    const bowl = await put('bowl', [diameter, 0.075, diameter], candidates)
+  async function lemons(candidates: Point[], diameter: number, tone?: string, orange = false): Promise<void> {
+    const bowl = await put('bowl', [diameter, 0.075, diameter], candidates, 0, tone)
     if (!bowl) return
     // Work at bowl-local coordinates and sample the actual scanned interior.
     const surface = new THREE.Group().add(...[...bowl.children])
@@ -99,7 +100,7 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
     const fruit = await Promise.all(Array.from({ length: count }, async (_, i) => {
       const a = i * Math.PI * 2 / count
       const x = Math.cos(a) * diameter * 0.235, z = Math.sin(a) * diameter * 0.235
-      const lemon = await stagingProp('lemon', [0.068, 0.058, 0.054], m, load)
+      const lemon = await stagingProp('lemon', orange ? [0.067, 0.063, 0.067] : [0.068, 0.058, 0.054], m, load, orange ? '#d8822d' : undefined)
       lemon.rotation.y = -a + 0.25 * i
       lemon.position.set(x, topAt(surface, x, z, 0.08) ?? 0.035, z)
       return lemon
@@ -131,12 +132,25 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
     }
     case 'diningSet':
     case 'diningTable':
-      await put('vase', [0.155, 0.29, 0.155], [[0, 0]])
+      const vessel = p.curated && entries.some((other) => other.item.id === 'dining-vessel' && other.room === entry.room)
+      if (!vessel) await put('vase', [0.155, 0.29, 0.155], [[0, 0]])
       await put('bowl', [0.23, 0.054, 0.23], [[0.27, 0.04], [-0.27, 0], [0, 0]])
       break
     case 'island': {
       const x = size.x * 0.27
       const positions: Point[] = [[x, 0.04], [-x, 0.05], [0, 0.15]]
+      if (p.dressed) {
+        const bowl = typeof p.bowl === 'string' ? p.bowl : undefined
+        if (p.fruit) await lemons(positions, 0.32, bowl, p.fruit === 'orange')
+        else await put('bowl', [0.28, 0.064, 0.28], positions, 0, bowl)
+        if (typeof p.kettle === 'string') {
+          await put('kettle', [0.25, 0.235, 0.19], [[-x, -0.035], [0, 0.13]], -0.18, p.kettle)
+          await put('branchVase', [0.11, 0.30, 0.11], [[-x + 0.34, 0.04]], 0.20, bowl)
+        } else if (!tonalAccessories) {
+          await put('board', [0.32, 0.021, 0.20], [[-x, -0.07], [0, 0.14]], 0.12)
+        }
+        break
+      }
       if (tonalAccessories) await put('bowl', [0.27, 0.055, 0.27], positions)
       else await lemons(positions, 0.32)
       await put('board', [0.34, 0.021, 0.23], [[-x, -0.13], [-x, 0.12], [0, 0.14]], 0.12)
@@ -154,6 +168,11 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
     }
     case 'vanity': {
       const x = num(p, 'len', 1.2) / 2
+      if (p.listing) {
+        await put('plant', [0.069, 0.21, 0.069], [[-x + 0.042, 0.012], [x - 0.042, 0.012]])
+        await put('tray', [0.065, 0.018, 0.10], [[x - 0.04, -0.035], [-x + 0.04, -0.035]])
+        break
+      }
       await put(tonalAccessories ? 'vase' : 'plant', [0.104, 0.19, 0.104],
         [[x - 0.066, -0.035], [-x + 0.066, -0.035], [0, -0.145], [x - 0.066, -0.13]])
       const width = Math.min(0.37, x * 1.18)
@@ -180,7 +199,7 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
 const throwMaterials = new WeakMap<THREE.Material, THREE.Material>()
 function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
   // The imported upholstery already includes its own fitted cushions.
-  if (object.userData.asset && !item.p?.stageThrow) return
+  if (item.p?.noThrow || (object.userData.asset && !item.p?.stageThrow)) return
   const { min, max } = bounds, w = max.x - min.x, d = max.z - min.z
   // Fit a folded throw to the actual seat, then drape it over the rounded front edge.
   const centre = w * 0.17, width = Math.min(0.45, w * 0.23)
@@ -210,15 +229,25 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
     }
   }
   cloth.computeVertexNormals()
-  // Give the folded edge a visible underside without a separate draw call.
   const textile = tinted(m.fabricAccent, str(item.p ?? {}, 'throwTone', '#a89a82'))
-  let throwMaterial = throwMaterials.get(textile)
-  if (!throwMaterial) {
-    throwMaterial = textile.clone()
-    throwMaterial.side = THREE.DoubleSide
-    throwMaterials.set(textile, throwMaterial)
+  let mesh: THREE.Mesh
+  if (item.p?.tailored) {
+    const geo = clothShell(12, 20, (u, v) => {
+      const i = Math.round(v * 20) * 13 + Math.round(u * 12)
+      const roll = v > 0.65 ? Math.sin(Math.PI * Math.min(1, (v - 0.65) * 3.8)) * 0.018 : 0
+      return [pos.getX(i), pos.getY(i) + 0.003 * Math.sin(u * 16 - v * 4), pos.getZ(i) + roll]
+    }, 0.007)
+    mesh = new THREE.Mesh(metreUV(geo), textile)
+    geo.dispose()
+  } else {
+    let throwMaterial = throwMaterials.get(textile)
+    if (!throwMaterial) {
+      throwMaterial = textile.clone()
+      throwMaterial.side = THREE.DoubleSide
+      throwMaterials.set(textile, throwMaterial)
+    }
+    mesh = new THREE.Mesh(metreUV(cloth), throwMaterial)
   }
-  const mesh = new THREE.Mesh(metreUV(cloth), throwMaterial)
   cloth.dispose()
   mesh.name = 'staging:throw'
   object.add(mesh)
@@ -229,8 +258,16 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
     const pillows = [-1, 1].map((sign) => {
       const x = sign * w * 0.285
       const seat = Math.min(seatHeight, topAt(object, x, start, max.y + 0.02) ?? seatHeight)
-      return cushion(size, size, 0.14, x, seat + size * 0.42, z, m.fabricAccent, 0.3, -sign * 0.22)
+      if (!item.p?.tailored) return cushion(size, size, 0.14, x, seat + size * 0.42, z, m.fabricAccent, 0.3, -sign * 0.22)
+      const accent = pillow(size * 1.06, size, 0.14, m.fabricAccent, sign, 0.026)
+      accent.geo.rotateZ(sign * 0.12).rotateX(-0.25).translate(x, seat + size * 0.42, z)
+      return accent
     })
+    if (item.p?.tailored) for (const sign of [-1, 1]) {
+      const rust = pillow(size * 0.81, size * 0.83, 0.12, textile, sign + 3, 0.021)
+      rust.geo.rotateZ(-sign * 0.22).rotateX(-0.34).translate(sign * w * 0.22, seatHeight + size * 0.35, z + 0.092)
+      pillows.push(rust)
+    }
     object.add(mergeByMaterial(pillows, 'staging:accent-pillows'))
   }
 }

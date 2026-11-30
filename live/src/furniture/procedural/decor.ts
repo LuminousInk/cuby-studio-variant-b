@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clothShell } from '../cloth'
 import { assetTexture, canvasTex } from '../../engine/materials'
 import artworks from '../artworks.json'
 import {
@@ -8,7 +9,9 @@ import {
   box,
   cyl,
   lathe,
+  furnitureDetail,
   mergeByMaterial,
+  metreUV,
   num,
   rbox,
   str,
@@ -68,7 +71,54 @@ function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial 
   const map = canvasTex(w, h, (ctx) => {
     ctx.fillStyle = colors[0]
     ctx.fillRect(0, 0, w, h)
-    if (motif === 'california-blocks') {
+    if (motif === 'enso') {
+      ctx.fillStyle = '#efe8da'
+      ctx.fillRect(0, 0, w, h)
+      const diameter = Math.min(w, h) * 0.64
+      for (let i = 0; i < 20; i++) {
+        ctx.strokeStyle = i % 3 ? '#28272275' : '#181a17c0'
+        ctx.lineWidth = 1 + i % 5
+        ctx.beginPath()
+        ctx.ellipse(w * 0.50 + Math.sin(i) * 3, h * 0.50, diameter * (0.448 + i * 0.005),
+          diameter * (0.44 + i * 0.005), -0.18, -0.36 + i * 0.024, Math.PI * 1.83 - i % 5 * 0.075)
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#9d3729'
+      ctx.fillRect(w * 0.735, h * 0.76, h * 0.048, h * 0.048)
+      ctx.fillStyle = '#e4d6bf'
+      ctx.fillRect(w * 0.748, h * 0.775, 1, h * 0.026)
+    } else if (motif === 'california-gesture') {
+      ctx.fillStyle = '#ece4d6'
+      ctx.fillRect(0, 0, w, h)
+      const ink = ['#84442e42', '#b0703440', '#37383332', '#a6784055', '#6c643e39', '#9e5f3d4f']
+      const random = prng(437)
+      for (let stroke = 0; stroke < ink.length; stroke++) {
+        const start = w * (0.1 + random() * 0.38)
+        const rise = h * (0.18 + random() * 0.54)
+        for (let hair = 0; hair < 32; hair++) {
+          const spread = (hair / 31 - 0.5) * h * 0.12
+          ctx.strokeStyle = ink[stroke]
+          ctx.lineWidth = 0.6 + random() * 3.7
+          ctx.beginPath()
+          ctx.moveTo(start + random() * 33, rise + spread)
+          ctx.bezierCurveTo(start - w * 0.12, rise + h * 0.30 + spread, w * 0.79, h * 0.85 - rise * 0.42 + spread,
+            w * (0.77 + random() * 0.13), rise * 0.39 + h * 0.24 + spread)
+          ctx.stroke()
+        }
+      }
+    } else if (motif === 'clay-relief' || motif === 'clay-dining') {
+      ctx.fillStyle = '#dfd1bf'
+      ctx.fillRect(0, 0, w, h)
+      for (let i = 0; i < 13; i++) {
+        ctx.strokeStyle = i % 2 ? '#c3a889' : '#c7af93'
+        ctx.lineWidth = 4.2
+        ctx.beginPath()
+        const x = w * (motif === 'clay-dining' ? 0.44 : 0.13) + i * w * 0.045
+        ctx.moveTo(x - w * 0.1, h)
+        ctx.bezierCurveTo(x + w * 0.52, h * 0.57, x - w * 0.26, h * 0.30, x + w * 0.09, -4)
+        ctx.stroke()
+      }
+    } else if (motif === 'california-blocks') {
       // The dining print echoes the terracotta vessel and olive foliage in the room.
       ctx.fillStyle = '#dcb698'
       ctx.fillRect(w * 0.13, h * 0.66, w * 0.74, h * 0.19)
@@ -165,6 +215,10 @@ function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial 
   })
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping
   const material = new THREE.MeshStandardMaterial({ name: `Art · ${motif}`, map, roughness: 0.95 })
+  if (motif.startsWith('clay-')) {
+    material.bumpMap = map
+    material.bumpScale = 0.009
+  }
   abstracts.set(key, material)
   return material
 }
@@ -180,8 +234,8 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   const frame = str(p, 'frame', (seed >>> 5) % 3 === 0 ? 'black' : 'oak')
   const hasFrame = frame !== 'none'
   const frameMat = frame === 'black' ? m.blackMetal : m.wood
-  const fw = 0.018 // slim face
-  const fd = 0.024
+  const fw = frame === 'float' ? 0.012 : 0.018
+  const fd = frame === 'float' ? 0.032 : 0.024
   const backT = hasFrame ? 0.008 : 0.036
   const parts: Part[] = []
 
@@ -192,7 +246,7 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   const suitable = options.filter((work) => work.mismatch <= best + 0.24)
   const motif = typeof p.print === 'string' && p.print.startsWith('gen:') ? p.print.slice(4) : null
   const work = artworks.find(({ id }) => id === p.print) ?? suitable[seed % suitable.length]
-  const matBorder = hasFrame ? Math.min(maxW, maxH) * 0.065 : 0
+  const matBorder = frame === 'float' ? 0.007 : hasFrame ? Math.min(maxW, maxH) * 0.065 : 0
   const border = hasFrame ? fw + matBorder : 0
   const artAspect = motif ? aspect : work.width / work.height
   const artW = Math.min(maxW - 2 * border, (maxH - 2 * border) * artAspect)
@@ -270,6 +324,17 @@ export function makeCurtain(p: Params, m: FurnMats): THREE.Group {
   const fabric = color ? tinted(m.linen, color) : m.linen
   if (p.kind === 'shade') {
     const height = num(p, 'shadeH', 0.42)
+    if (p.sewn) {
+      const shade = clothShell(furnitureDetail() === 'high' ? 24 : 12, 36, (u, v) => {
+        const roll = (0.5 - 0.5 * Math.cos(v * Math.PI * 8)) ** 1.5
+        const sag = Math.sin(Math.PI * u) * v * (0.009 + roll * 0.02)
+        return [(u - 0.5) * w, h - v * height - sag, 0.009 + (0.025 + 0.026 * v) * roll]
+      }, 0.005)
+      const parts = [{ geo: metreUV(shade), mat: fabric },
+        rbox(w - 0.018, 0.018, 0.027, 0.006, 0, h - height + 0.005, 0.011, fabric)]
+      shade.dispose()
+      return mergeByMaterial(parts, 'roman shade')
+    }
     const parts: Part[] = [box(w + 0.027, 0.034, 0.045, 0, h, 0, m.wood)]
     parts.push(box(w, height, 0.012, 0, h - height / 2, 0.005, fabric))
     for (let i = 1; i < 5; i++) {
@@ -302,6 +367,22 @@ export function makeCurtain(p: Params, m: FurnMats): THREE.Group {
   for (let pi = 0; pi < spans.length; pi++) {
     const [x0, pw] = spans[pi]!
     const cols = Math.max(10, Math.min(num(p, 'maxCols', 110), Math.round(pw / 0.014)))
+    if (p.sewn) {
+      const high = furnitureDetail() === 'high'
+      const panel = clothShell(high ? cols : Math.min(cols, 25), high ? 26 : 18, (u, v) => {
+        const flare = smoothstep(0.025, 0.45, v)
+        const phase = (u * pw / 0.123) * Math.PI * 2 + 0.41 * Math.sin(u * 11 + pi) + 0.75 * v
+        const pinch = smoothstep(0.0, 0.078, v)
+        const pleat = (0.023 + 0.031 * flare) * (Math.sin(phase) + (1 - pinch) * 0.40 * Math.sin(3 * phase))
+        const hem = smoothstep(0.98, 1, v)
+        const shift = (pi ? -1 : 1) * (u - (pi ? 0 : 1)) * flare * 0.055
+        const y = THREE.MathUtils.lerp(yTop, 0.004, v) + hem * (0.005 + 0.005 * Math.cos(phase))
+        return [x0 + u * pw + shift, y, pleat + hem * 0.013 + 0.007 * Math.sin(u * 6 + v * 7 + pi)]
+      }, 0.006)
+      parts.push({ geo: metreUV(panel), mat: fabric })
+      panel.dispose()
+      continue
+    }
     const rows = 16
     const verts: number[] = []
     const idx: number[] = []
@@ -441,7 +522,7 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
     )
 
     const pts = [start, p1, p2, p3]
-    parts.push(tube(pts, p.tall ? 0.0046 : 0.0022, m.woodDark, 14))
+    parts.push(tube(pts, num(p, 'branchRadius', p.tall ? 0.0046 : 0.0022), m.woodDark, 14))
     if (p.dried) {
       const twig = p.tall ? 0.07 : 0.034
       parts.push(tube([p2.clone().lerp(p3, 0.12), p2.clone().add(new THREE.Vector3(Math.sin(a) * twig, twig, Math.cos(a) * twig)),
@@ -472,11 +553,33 @@ export function makeVase(p: Params, m: FurnMats): THREE.Group {
 // ---------------------------------------------------------------------------------------------
 export function makePlantPot(p: Params, m: FurnMats): THREE.Group {
   if (p.dried) return makeVase(p, m)
+  if (p.species === 'bonsai') {
+    const wood = m.woodDark
+    const bush = tinted(m.leaf, '#38442c')
+    const parts: Part[] = [rbox(0.24, 0.052, 0.155, 0.012, 0, 0.026, 0, wood)]
+    const trunk = [new THREE.Vector3(-0.035, 0.044, 0), new THREE.Vector3(0.005, 0.12, -0.01),
+      new THREE.Vector3(-0.023, 0.21, 0.022), new THREE.Vector3(0.018, 0.32, -0.023)]
+    parts.push(tube(trunk, 0.012, wood, 18))
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.12, h = 0.139 + i * 0.042
+      const branch = new THREE.Vector3(Math.cos(a) * (0.165 - i * 0.025), h, Math.sin(a) * 0.054)
+      const from = trunk[i < 2 ? 1 : 2]
+      parts.push(tube([from, from.clone().lerp(branch, 0.52).add(new THREE.Vector3(0, -0.017, 0)), branch], 0.005, wood, 8))
+      for (let j = 0; j < 7; j++) {
+        const angle = j * 2.399, spread = j ? 0.049 : 0
+        const foliage = new THREE.IcosahedronGeometry(1, 1)
+        foliage.scale(0.063 - i * 0.004, 0.025 + j % 3 * 0.003, 0.055 - i * 0.004)
+        foliage.translate(branch.x + Math.cos(angle) * spread, h + 0.016 + Math.sin(j) * 0.011, branch.z + Math.sin(angle) * spread)
+        parts.push({ geo: metreUV(foliage), mat: bush })
+      }
+    }
+    return mergeByMaterial(parts, 'bonsai')
+  }
   const h = Math.max(0.6, num(p, 'h', 1.6))
   const seed = num(p, 'seed', 1)
   const olive = p.species === 'olive'
   const fiddle = p.species === 'fiddle'
-  const leafCount = Math.round(Math.min(140, Math.max(30, num(p, 'leaves', 100))))
+  const leafCount = Math.round(Math.min(olive ? 520 : 140, Math.max(30, num(p, 'leaves', 100))))
   const rand = prng(seed)
   const parts: Part[] = []
 

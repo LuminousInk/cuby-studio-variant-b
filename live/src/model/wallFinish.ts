@@ -30,7 +30,7 @@ export const WALL_FINISHES: WallFinish[] = [
   { id: 'limewash-terracotta', label: 'Limewash · terracotta', surface: 'limewash', color: '#b9785c', swatch: '#b9785c', tile: 2.0, normal: 0.2 },
   { id: 'limewash-ink', label: 'Limewash · ink', surface: 'limewash', color: '#3d4248', swatch: '#3d4248', tile: 2.0, normal: 0.2 },
   { id: 'venetian', label: 'Venetian plaster', surface: 'venetian', color: '#d8cfc0', swatch: 'linear-gradient(135deg,#e2dacb,#c9beab 45%,#ded5c5)', tile: 2.0, normal: 0.35 },
-  { id: 'tadelakt', label: 'Tadelakt', surface: 'tadelakt', color: '#cfc6b4', swatch: 'linear-gradient(135deg,#ded6c6,#bdb29c 50%,#d6ccb9)', tile: 2.0, normal: 0.28 },
+  { id: 'tadelakt', label: 'Tadelakt', surface: 'tadelakt', color: '#cfc6b4', swatch: 'linear-gradient(135deg,#ded6c6,#bdb29c 50%,#d6ccb9)', tile: 2.0, normal: 0.45 },
   { id: 'microcement', label: 'Microcement', surface: 'microcement', color: '#a9a49c', swatch: 'linear-gradient(135deg,#b4afa6,#9a948b)', tile: 2.0, normal: 0.4 },
   { id: 'grasscloth', label: 'Grasscloth', surface: 'grasscloth', color: '#c8b596', swatch: 'repeating-linear-gradient(0deg,#c8b596,#d3c1a2 2px,#bda98a 3px,#c8b596 6px)', tile: 0.9, normal: 0.55 },
   { id: 'oak-slats', label: 'Vertical oak slats', surface: 'slats', color: '#b98a58', swatch: 'repeating-linear-gradient(90deg,#a9763f,#c99a68 6px,#7c5227 8px,#b98a58 12px)', tile: 0.96, normal: 0.8 },

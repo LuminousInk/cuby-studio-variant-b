@@ -7,7 +7,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "fdf3e5",
+   "color": "f5f3ee",
    "emissive": "000000",
    "roughness": 0.6,
    "metalness": 0,
@@ -372,7 +372,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "fff9ed",
+   "color": "fcfbf8",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -880,7 +880,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "dfcfb9",
+   "color": "efe9de",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -893,14 +893,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.85,
-    0.85
+    0.4,
+    0.4
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -916,8 +916,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -933,8 +933,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -950,8 +950,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -972,7 +972,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "7d865c",
+   "color": "6f7650",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -985,8 +985,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.6,
-    0.6
+    0.43,
+    0.43
    ],
    "map": {
     "src": "Texture:0",
@@ -1714,14 +1714,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.25,
-    0.25
+    0.37,
+    0.37
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1737,8 +1737,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1754,8 +1754,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1771,8 +1771,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1788,8 +1788,8 @@
    "emissiveMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1834,7 +1834,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ae7854",
+   "color": "faf8e7",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -1847,14 +1847,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.78,
-    0.78
+    0.61,
+    0.61
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -1870,8 +1870,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -1887,8 +1887,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -1904,8 +1904,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -1939,14 +1939,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.74,
-    0.74
+    0.43,
+    0.43
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1962,8 +1962,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1979,8 +1979,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -1996,8 +1996,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -2031,14 +2031,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.45,
-    0.45
+    0.23,
+    0.23
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -2054,8 +2054,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -2071,8 +2071,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -2088,8 +2088,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -3044,9 +3044,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "dfcfb9",
+   "color": "efe9de",
    "emissive": "000000",
-   "sheenColor": "dfcfb9",
+   "sheenColor": "efe9de",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.9,
@@ -3059,7 +3059,7 @@
    "ior": 1.5,
    "clearcoat": 0,
    "clearcoatRoughness": 0,
-   "sheen": 0.4,
+   "sheen": 0,
    "sheenRoughness": 0.6,
    "specularIntensity": 1,
    "polygonOffsetFactor": 0,
@@ -3068,14 +3068,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.74,
-    0.74
+    0.43,
+    0.43
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -3091,8 +3091,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -3108,8 +3108,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -3125,8 +3125,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -3932,7 +3932,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "fff5e7",
+   "color": "f7f5f0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4616,7 +4616,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "dfcfb9",
+   "color": "efe9de",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4629,14 +4629,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.85,
-    0.85
+    0.4,
+    0.4
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -4652,8 +4652,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -4669,8 +4669,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -4686,8 +4686,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     2.7778,
-     2.7778
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -4708,7 +4708,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "7d865c",
+   "color": "6f7650",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4721,8 +4721,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.6,
-    0.6
+    0.43,
+    0.43
    ],
    "map": {
     "src": "Texture:0",
@@ -4872,14 +4872,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.25,
-    0.25
+    0.37,
+    0.37
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -4895,8 +4895,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -4912,8 +4912,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -4929,8 +4929,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -4946,8 +4946,8 @@
    "emissiveMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -4992,7 +4992,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ae7854",
+   "color": "faf8e7",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5005,14 +5005,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.78,
-    0.78
+    0.61,
+    0.61
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -5028,8 +5028,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -5045,8 +5045,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -5062,8 +5062,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     4.1667,
-     4.1667
+     3.3333,
+     3.3333
     ],
     "offset": [
      0,
@@ -5097,14 +5097,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.74,
-    0.74
+    0.43,
+    0.43
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -5120,8 +5120,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -5137,8 +5137,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -5154,8 +5154,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     2.8571,
-     2.8571
+     4.3478,
+     4.3478
     ],
     "offset": [
      0,
@@ -5189,14 +5189,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.45,
-    0.45
+    0.23,
+    0.23
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -5212,8 +5212,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -5229,8 +5229,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -5246,8 +5246,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     3.3333,
-     3.3333
+     9.0909,
+     9.0909
     ],
     "offset": [
      0,
@@ -5650,9 +5650,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "dfcfb9",
+   "color": "efe9de",
    "emissive": "000000",
-   "sheenColor": "dfcfb9",
+   "sheenColor": "efe9de",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.9,
@@ -5665,7 +5665,7 @@
    "ior": 1.5,
    "clearcoat": 0,
    "clearcoatRoughness": 0,
-   "sheen": 0.4,
+   "sheen": 0,
    "sheenRoughness": 0.6,
    "specularIntensity": 1,
    "polygonOffsetFactor": 0,
@@ -5674,14 +5674,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.74,
-    0.74
+    0.43,
+    0.43
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -5697,8 +5697,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -5714,8 +5714,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,
@@ -5731,8 +5731,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     7,
-     7
+     4.1667,
+     4.1667
     ],
     "offset": [
      0,

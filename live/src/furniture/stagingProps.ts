@@ -8,9 +8,13 @@ export type Size = [width: number, height: number, depth: number]
 export type LoadProp = (prop: Prop) => Promise<THREE.Object3D | null>
 
 /** Normalize scans and procedural shapes to the same physical footprint and contact plane. */
-export async function stagingProp(prop: Prop, [w, h, d]: Size, m: FurnMats, load: LoadProp): Promise<THREE.Group> {
-  const scan = await load(prop)
-  const content = scan ?? fallback(prop, m)
+export async function stagingProp(prop: Prop, [w, h, d]: Size, m: FurnMats, load: LoadProp, tone?: string): Promise<THREE.Group> {
+  const scan = tone && (prop === 'bowl' || prop === 'vase' || prop === 'branchVase' || prop === 'lemon') ? null : await load(prop)
+  const content = scan ?? fallback(prop, m, tone)
+  if (scan && tone && prop === 'kettle') content.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material) || !(node.material instanceof THREE.MeshStandardMaterial)) return
+    node.material = tinted(node.material, new THREE.Color(tone).multiply(node.material.color).getStyle())
+  })
   const oriented = new THREE.Group().add(content)
   if (scan && prop === 'book') content.rotation.z -= Math.PI / 2
   oriented.updateMatrixWorld(true)
@@ -23,11 +27,11 @@ export async function stagingProp(prop: Prop, [w, h, d]: Size, m: FurnMats, load
   return group
 }
 
-function fallback(prop: Prop, m: FurnMats): THREE.Group {
+function fallback(prop: Prop, m: FurnMats, tone?: string): THREE.Group {
   const parts: Part[] = []
   switch (prop) {
     case 'branchVase':
-      return makeVase({ branches: 4, seed: 17 }, m)
+      return makeVase({ branches: tone ? 1 : 4, seed: 17, tone }, m)
     case 'candle': {
       const jar = tinted(m.ceramic, '#aa7a50')
       parts.push(lathe([[0, 0], [0.46, 0], [0.5, 0.1], [0.5, 0.94], [0.46, 1], [0.4, 1], [0.4, 0.82], [0, 0.82]],
@@ -42,23 +46,23 @@ function fallback(prop: Prop, m: FurnMats): THREE.Group {
       break
     }
     case 'vase':
-      parts.push(lathe([[0, 0], [0.32, 0], [0.47, 0.17], [0.48, 0.45], [0.34, 0.73], [0.21, 0.94], [0.21, 1], [0.16, 1], [0.17, 0.88]], 0, 0, 0, m.ceramic, 20))
+      parts.push(lathe([[0, 0], [0.32, 0], [0.47, 0.17], [0.48, 0.45], [0.34, 0.73], [0.21, 0.94], [0.21, 1], [0.16, 1], [0.17, 0.88]], 0, 0, 0, tone ? tinted(m.ceramic, tone) : m.ceramic, 20))
       break
     case 'bowl':
-      parts.push(lathe([[0, 0], [0.22, 0], [0.32, 0.1], [0.43, 0.27], [0.5, 0.5], [0.46, 0.5], [0.37, 0.26], [0.26, 0.11], [0, 0.07]], 0, 0, 0, m.wood, 24))
+      parts.push(lathe([[0, 0], [0.22, 0], [0.32, 0.1], [0.43, 0.27], [0.5, 0.5], [0.46, 0.5], [0.37, 0.26], [0.26, 0.11], [0, 0.07]], 0, 0, 0, tone ? tinted(m.ceramic, tone) : m.wood, 24))
       break
     case 'board':
       parts.push(rbox(1, 0.06, 0.7, 0.022, 0, 0.03, 0, m.wood), rbox(0.28, 0.06, 0.25, 0.02, 0.57, 0.03, 0, m.wood))
       break
     case 'kettle': {
-      const enamel = tinted(m.ceramic, '#e2dbcd')
+      const enamel = tinted(m.ceramic, tone ?? '#e2dbcd')
       parts.push(lathe([[0, 0], [0.42, 0], [0.48, 0.1], [0.38, 0.74], [0.27, 0.79], [0.12, 0.81], [0.12, 0.86], [0, 0.86]], 0, 0, 0, enamel, 24))
       parts.push(cyl(new THREE.Vector3(-0.35, 0.35, 0), new THREE.Vector3(-0.66, 0.7, 0), 0.12, 0.076, enamel))
       parts.push(tube([new THREE.Vector3(0.3, 0.69, 0), new THREE.Vector3(0.55, 0.68, 0), new THREE.Vector3(0.59, 0.44, 0), new THREE.Vector3(0.37, 0.29, 0)], 0.055, m.blackMetal, 12))
       break
     }
     case 'lemon':
-      parts.push(lathe([[0, 0], [0.13, 0.03], [0.32, 0.11], [0.43, 0.3], [0.44, 0.48], [0.36, 0.66], [0.15, 0.76], [0, 0.8]], 0, 0, 0, tinted(m.ceramic, '#e0ad27'), 16))
+      parts.push(lathe([[0, 0], [0.13, 0.03], [0.32, 0.11], [0.43, 0.3], [0.44, 0.48], [0.36, 0.66], [0.15, 0.76], [0, 0.8]], 0, 0, 0, tinted(m.ceramic, tone ?? '#e0ad27'), 16))
       break
     case 'plant':
       parts.push(lathe([[0, 0], [0.26, 0], [0.36, 0.35], [0, 0.35]], 0, 0, 0, m.ceramic, 16))

@@ -4,7 +4,7 @@
     {"id":"garage-bench","x":0.675,"z":-2.7,"rot":0},
     {"id":"sofa","x":9.36,"z":1.427,"rot":180},
     {"id":"coffee","x":9.36,"z":0.147,"rot":180},
-    {"id":"lounge","x":8.269,"z":-0.944,"rot":45},
+    {"id":"lounge","x":8.40,"z":-0.62,"rot":45},
     {"id":"dining-table","x":7.335,"z":-1.875,"rot":0},
     {"id":"dining-chair-0","x":8.115,"z":-1.875,"rot":-90},
     {"id":"dining-chair-1","x":6.555,"z":-1.875,"rot":90},
@@ -20,7 +20,7 @@
     {"id":"guest-rug","x":13.849,"z":1.99,"rot":-90,"len":1.95,"wid":1.55},
     {"id":"guest-art","x":15.435,"z":1.99,"y":1.81,"rot":-90},
     {"id":"primary-dresser","x":14.88,"z":-2.23,"rot":180},
-    {"id":"primary-rug","x":14.315,"z":-4.177,"rot":0,"len":2.25,"wid":1.9},
+    {"id":"primary-rug","x":14.10,"z":-4.177,"rot":0,"len":2.6,"wid":2.0},
     {"id":"primary-dresser-vase","x":15.09,"z":-2.23,"y":1.23,"rot":0}
   ],
   "japandi": [
@@ -37,7 +37,7 @@
     {"id":"guest-rug","x":13.962,"z":1.99,"rot":-90,"len":1.95,"wid":1.55},
     {"id":"guest-art","x":15.435,"z":1.99,"y":1.73,"rot":-90},
     {"id":"primary-dresser","x":14.88,"z":-2.23,"rot":180},
-    {"id":"primary-rug","x":14.315,"z":-4.177,"rot":0,"len":2.25,"wid":1.9},
+    {"id":"primary-rug","x":14.10,"z":-4.177,"rot":0,"len":2.6,"wid":2.0},
     {"id":"primary-dresser-vase","x":15.09,"z":-2.23,"y":1.23,"rot":0}
   ],
   "mid-century-modern": [
@@ -52,7 +52,7 @@
     {"id":"guest-rug","x":13.962,"z":1.99,"rot":-90,"len":1.95,"wid":1.55},
     {"id":"guest-art","x":15.435,"z":1.99,"y":1.81,"rot":-90},
     {"id":"primary-dresser","x":14.88,"z":-2.23,"rot":180},
-    {"id":"primary-rug","x":14.315,"z":-4.177,"rot":0,"len":2.25,"wid":1.9},
+    {"id":"primary-rug","x":14.10,"z":-4.177,"rot":0,"len":2.6,"wid":2.0},
     {"id":"primary-dresser-vase","x":15.09,"z":-2.23,"y":1.23,"rot":0},
     {"id":"dining-chair-0","x":7.775,"z":-1.93,"rot":-90},
     {"id":"dining-chair-1","x":6.545,"z":-1.93,"rot":90},
@@ -73,7 +73,7 @@
     {"id":"guest-rug","x":13.962,"z":1.99,"rot":-90,"len":1.95,"wid":1.55},
     {"id":"guest-art","x":15.435,"z":1.99,"y":1.81,"rot":-90},
     {"id":"primary-dresser","x":14.88,"z":-2.23,"rot":180},
-    {"id":"primary-rug","x":14.205,"z":-4.097,"rot":0,"len":2.45,"wid":1.9},
+    {"id":"primary-rug","x":14.10,"z":-4.097,"rot":0,"len":2.6,"wid":2.0},
     {"id":"primary-dresser-vase","x":15.09,"z":-2.23,"y":1.23,"rot":0}
   ],
   "warm-minimal-organic": [
@@ -86,10 +86,10 @@
     {"id":"guest-nightstand","x":15.235,"z":1.15,"rot":-90},
     {"id":"guest-lamp","x":15.235,"z":1.15,"y":0.97,"rot":0},
     {"id":"guest-dresser","x":11.63,"z":2.545,"rot":90},
-    {"id":"guest-rug","x":13.859,"z":1.99,"rot":-90,"len":1.95,"wid":1.55},
+    {"id":"guest-rug","x":13.859,"z":1.90,"rot":-90,"len":1.95,"wid":1.55},
     {"id":"guest-art","x":15.435,"z":1.99,"y":1.81,"rot":-90},
     {"id":"primary-dresser","x":14.88,"z":-2.23,"rot":180},
-    {"id":"primary-rug","x":14.205,"z":-4.097,"rot":0,"len":2.45,"wid":1.9},
+    {"id":"primary-rug","x":14.10,"z":-4.097,"rot":0,"len":2.6,"wid":2.0},
     {"id":"primary-dresser-vase","x":15.09,"z":-2.23,"y":1.23,"rot":0},
     {"id":"dining-chair-0","x":7.945,"z":-1.93,"rot":-90},
     {"id":"dining-chair-1","x":6.375,"z":-1.93,"rot":90},

@@ -87,6 +87,32 @@
    0.3113
   ]
  },
+ "towelRail": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "brass": {
+    "meshes": 1,
+    "tris": 120,
+    "verts": 360,
+    "checksum": 31.348
+   },
+   "linen": {
+    "meshes": 1,
+    "tris": 1760,
+    "verts": 5280,
+    "checksum": -233.375
+   }
+  },
+  "bounds": [
+   -0.22,
+   -0.3274,
+   0.005,
+   0.22,
+   0.013000000000000001,
+   0.0998
+  ]
+ },
  "tub": {
   "meshes": 4,
   "instances": 4,

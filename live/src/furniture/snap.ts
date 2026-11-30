@@ -6,7 +6,7 @@ import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 // it. Applied when furniture is placed, so authored layouts, editor drops and generated layouts all behave.
 
 /** hung on a wall: position and orientation come from the wall */
-export const WALL_HUNG = new Set(['art', 'mirror'])
+export const WALL_HUNG = new Set(['art', 'mirror', 'towelRail'])
 /** stands with its back (local -z) against a wall */
 export const BACK_TO_WALL = new Set(['bed', 'dresser', 'wardrobe', 'desk', 'shelving', 'mediaConsole', 'fireplace', 'vanity', 'toilet', 'shower', 'kitchenRun', 'nightstand', 'curtain'])
 
