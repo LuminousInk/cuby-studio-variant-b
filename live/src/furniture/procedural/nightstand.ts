@@ -19,7 +19,7 @@ export function makeNightstand(p: Params, m: FurnMats): THREE.Group {
     const raised = p.style === 'credenza'
     const base = raised ? 0.15 : p.style === 'slab' ? 0.045 : 0.065
     const body = p.style === 'shaker' ? m.cabinet : wood
-    const parts: Part[] = [rbox(w, h - base, d, 0.014, 0, (h + base) / 2, 0, body)]
+    const parts: Part[] = [rbox(w, h - base, d, p.looseEdgeFinish ? 0.004 : 0.014, 0, (h + base) / 2, 0, body)]
     const rows = p.style === 'cane' || raised ? 1 : 2
     const frontH = (h - base - 0.024) / rows
     for (let i = 0; i < rows; i++) {

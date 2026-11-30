@@ -99,12 +99,16 @@ function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
   material.uniforms.airglow = new THREE.Uniform(0)
   material.uniforms.twilight = new THREE.Uniform(0)
   material.uniforms.coastalHaze = new THREE.Uniform(0)
+  material.uniforms.listingWindow = new THREE.Uniform(0)
+  material.uniforms.listingWindowLift = new THREE.Uniform(0)
   if (weather) Object.assign(material.uniforms, weather.uniforms)
   material.fragmentShader = material.fragmentShader.replace(
     'void main() {',
     `uniform float airglow;
     uniform float twilight;
     uniform float coastalHaze;
+    uniform float listingWindow;
+    uniform float listingWindowLift;
     ${weather ? weatherGLSL : ''}
     void main() {`,
   ).replace(
@@ -125,6 +129,12 @@ function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
       outputColor.rgb = marineClouds(outputColor.rgb, vec3(0.0), localRay, 45000.0);
     }` : ''}
     ` : ''}
+    if (listingWindow > 0.0) {
+      // Keep the coastal horizon blue under indoor white balance and exposure.
+      vec3 cool = outputColor.rgb * vec3(0.87, 1.13, 1.44);
+      outputColor.rgb = mix(outputColor.rgb, cool, listingWindow * mix(0.72, 0.92, horizon));
+      outputColor.rgb *= 1.0 + 0.14 * listingWindowLift;
+    }
     outputColor.a = 1.0;`,
   )
   return material
@@ -282,6 +292,11 @@ export class Atmosphere {
     for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial, this.clouds]) {
       material?.worldToECEFMatrix.copy(this.frame)
     }
+  }
+
+  setWindowView(strength: number, shadedForeground: boolean): void {
+    this.sky.uniforms.listingWindow.value = strength
+    this.sky.uniforms.listingWindowLift.value = shadedForeground ? strength : 0
   }
 
   setHour(hour: number): number {

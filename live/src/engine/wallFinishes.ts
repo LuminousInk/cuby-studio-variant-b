@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { assetUrl } from './materials'
+import { assetUrl, listingPlaster } from './materials'
 import { DEFAULT_WALL_FINISH, resolveWallFinish, wallFinish, WALL_SURFACES } from '../model/wallFinish'
 import type { PaintableFace, WallFinish, WallPaint } from '../model/wallFinish'
 import type { BuiltHome } from '../builder/buildHome'
@@ -144,7 +144,8 @@ export class WallFinishes {
     const millwork = finish.surface === 'board'
     const burnished = finish.id === 'tadelakt'
     const listingTile = listing && !!finish.tilePattern && finish.tilePattern !== 'terrazzo'
-    const key = `${index}:${textureSize}:${millwork ? floorY : ''}:${Number(listingTile)}`
+    const trowelled = listing && ['plaster', 'limewash'].includes(finish.surface)
+    const key = `${index}:${textureSize}:${millwork ? floorY : ''}:${Number(listingTile)}:${Number(trowelled)}`
     const cached = this.materials.get(key)
     if (cached) return cached
     const surface = WALL_SURFACES.findIndex((value) => value === finish.surface)
@@ -186,6 +187,7 @@ export class WallFinishes {
       metalness: metal ? 1 : 0,
     })
     if (finish.surface === 'mirror') this.projectMirror?.(material)
+    if (trowelled) listingPlaster(material)
     this.materials.set(key, material)
     return material
   }

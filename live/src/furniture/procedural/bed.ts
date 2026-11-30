@@ -215,8 +215,10 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
   const lowerH = platformH - legH - reveal
   const softBase = style === 'slipcover' || p.crown === 'arch'
   const plinthInset = style === 'platform' ? 0.13 : 0.024
-  parts.push(rbox(frameW - plinthInset, lowerH, frameL - plinthInset, softBase ? 0.045 : 0.012, 0, legH + lowerH / 2, 0, matFrame))
-  parts.push(rbox(frameW, reveal, frameL, softBase ? 0.023 : 0.01, 0, platformH - reveal / 2, 0, matFrame))
+  const lowerEdge = softBase ? 0.045 : p.looseEdgeFinish ? 0.004 : 0.012
+  const rimEdge = softBase ? 0.023 : p.looseEdgeFinish ? 0.004 : 0.010
+  parts.push(rbox(frameW - plinthInset, lowerH, frameL - plinthInset, lowerEdge, 0, legH + lowerH / 2, 0, matFrame))
+  parts.push(rbox(frameW, reveal, frameL, rimEdge, 0, platformH - reveal / 2, 0, matFrame))
   // clean surface for the mattress, 1 mm proud of the slab to avoid z-fighting
   parts.push(box(frameW - 0.004, 0.004, frameL - 0.004, 0, platformH + 0.002, 0, matFrame))
 

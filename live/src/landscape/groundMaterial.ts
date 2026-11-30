@@ -138,7 +138,7 @@ type GroundMask = ReturnType<typeof makeGroundMask>
 
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
 export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compact: boolean, coast: Coast | null, sea: number,
-  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>): THREE.MeshStandardMaterial {
+  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, windowContrast?: THREE.Uniform<number>): THREE.MeshStandardMaterial {
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
   const tile = gravel ? 1.6 : 2.2
@@ -161,6 +161,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       uGroundMask: { value: mask.map },
       uGroundSkyDiffuse: groundSkyDiffuse,
       uGroundWindowDetail: windowDetail ?? { value: 0 },
+      uGroundWindowContrast: windowContrast ?? { value: 0 },
       uMaskOrigin: { value: mask.origin },
       uMaskSize: { value: mask.size },
       uStraw: { value: straw },
@@ -206,7 +207,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         vec2 b = vec2(terrainHash(vec2(cell + 1.0, 4.7)), terrainHash(vec2(cell + 1.0, 8.1)));
         return vec4(a, b);
       }
-      uniform float uGroundWindowDetail;
+      uniform float uGroundWindowDetail, uGroundWindowContrast;
       vec3 terrainTile(sampler2D tex, vec2 uv, vec4 phases, float blend, vec2 dx, vec2 dy, float eyeDistance) {
         ${compact ? `if (uGroundWindowDetail < 0.5 || eyeDistance >= 28.0)
           return textureGrad(tex, uv + mix(phases.xy, phases.zw, blend), dx, dy).rgb;` : ''}
@@ -222,6 +223,17 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', '')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= uGroundSkyDiffuse;')
+      .replace('#include <opaque_fragment>', `
+        ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
+          // Blue coastal air lifts distant slopes without removing their silhouette or relief.
+          float haze = smoothstep(25.0, 240.0, eyeDistance) * uSiteDaylight;
+          vec3 horizon = vec3(0.055, 0.079, 0.104);
+          vec3 terrain = outgoingLight * mix(vec3(1.0), vec3(0.61, 0.69, 0.75), uSiteDaylight);
+          // Preserve the darker land below the horizon in the guest-room view.
+          terrain *= 1.0 - 0.43 * uGroundWindowContrast * uSiteDaylight;
+          outgoingLight = mix(terrain, horizon, 0.26 * haze);
+        }` : ''}
+        #include <opaque_fragment>`)
       // The path tracer uses the baked vertex tint. Use the full splat instead in the raster view.
       .replace('#include <color_fragment>', `
         vec2 p = vSite.xz;
@@ -337,6 +349,20 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         float border = smoothstep(0.11, 0.91, max(mask.g, mask.b * 0.77));
         ${terrainRoad ? 'groundColor = mix(groundColor, vec3(0.144, 0.134, 0.128) * (0.91 + 0.18 * wash), road);' : ''}
         float closeDetail = (1.0 - smoothstep(5.0, 21.0, eyeDistance)) * (1.0 - road) * (1.0 - sand) * (1.0 - border);
+        float graniteHeight = 0.0;
+        ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
+          // For this sightline replace the coarse repeating scan with
+          // non-repeating weathered granite and retain the slope normals.
+          float nearYard = closeDetail * (1.0 - smoothstep(0.48, 0.90, slope));
+          vec2 aggregateUv = p * 37.0;
+          float aggregate = (terrainNoise(aggregateUv) - 0.5) *
+            (1.0 - smoothstep(0.32, 1.2, max(fwidth(aggregateUv.x), fwidth(aggregateUv.y))));
+          float mineral = mix(0.83, 1.21, patches) + aggregate * 0.18;
+          vec3 granite = mix(vec3(0.17, 0.15, 0.12), vec3(0.26, 0.24, 0.19), scrub) * mineral;
+          groundColor = mix(groundColor, granite, nearYard * 0.70);
+          graniteHeight = 0.0025 * aggregate * nearYard;
+          closeDetail = 0.0;
+        }` : ''}
         // Each scan supplies both fine albedo contrast and a signed height for surface-gradient normals.
         // The world-space period is 45 cm and the same phase is used by both channels.
         const vec2 detailScale = vec2(1.0, -1.0) / 0.45;
@@ -370,7 +396,9 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         groundColor *= 1.0 + clamp(albedoDetail, -0.43, 0.49) * closeDetail;
         vec3 gravel = vec3(0.0);
         if (border > 0.0) {
-          gravel = textureGrad(uDrainage, p * 1.78, dx * 1.78, dy * 1.78).rgb * mix(0.54, 0.63, mask.b);
+          float gravelScale = 1.78;
+          ${windowDetail ? 'if (uGroundWindowDetail > 0.5) gravelScale = 6.2;' : ''}
+          gravel = textureGrad(uDrainage, p * gravelScale, dx * gravelScale, dy * gravelScale).rgb * mix(0.54, 0.63, mask.b);
           gravel *= mix(vec3(1.0), vec3(0.92, 0.86, 0.73), mask.b);
         }
         float contact = mask.a * 0.54 + smoothstep(0.37, 0.99, mask.g) * 0.12
@@ -382,6 +410,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       #ifdef USE_NORMALMAP_TANGENTSPACE
         vec3 mapN = textureGrad(normalMap, vNormalMapUv + tileOffset, yardDx, yardDy).xyz * 2.0 - 1.0;
         mapN.xy *= normalScale * turf * (1.0 - smoothstep(12.0, 92.0, eyeDistance)) * (1.0 - border);
+        ${windowDetail ? 'if (uGroundWindowDetail > 0.5) mapN.xy *= 0.33;' : ''}
         normal = normalize(tbn * mapN);
       #endif
       float bankDetail = 1.0 - smoothstep(50.0, 115.0, eyeDistance);
@@ -389,6 +418,11 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         + dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail
         + macroDetail * 0.31 * midDetail * (1.0 - turf) * (1.0 - upland)
         + mottle * scrub * (1.0 - turf) * 0.09 * bankDetail;
+      ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
+        float foreground = 1.0 - smoothstep(24.0, 44.0, eyeDistance);
+        height = mix(height, graniteHeight + mottle * 0.010, foreground);
+        normal = normalize(mix(normal, groundNormal, 0.85 * foreground));
+      }` : ''}
       vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
       vec3 bx = cross(sy, groundNormal), by = cross(groundNormal, sx);
       float det = dot(sx, bx) * faceDirection;
@@ -396,7 +430,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       normal = normalize(max(abs(det), 0.00000001) * normal - grad * (1.0 - border));
     `)
   }
-  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}`
+  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}`
   return mat
 }
 

@@ -307,6 +307,8 @@ export class PhotoRenderer {
         if (light === sun || light.intensity <= 0) continue
         if (light instanceof THREE.DirectionalLight || light instanceof THREE.SpotLight || light instanceof THREE.PointLight) {
           const c = light.clone()
+          // The raster shader's signed near radius is local to that renderer.
+          if (c instanceof THREE.PointLight && c.decay < 0) c.decay = 2
           c.matrixAutoUpdate = false
           c.matrix.copy(light.matrixWorld)
           if ('target' in light && 'target' in c) {

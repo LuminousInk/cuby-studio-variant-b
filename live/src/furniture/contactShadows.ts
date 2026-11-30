@@ -8,17 +8,18 @@ export interface FloorFurniture {
   bounds: THREE.Box3
   rug: boolean
   tabletop?: boolean
+  skirt?: boolean
 }
 
 const CELL_SIZE = 0.035
 
 /** Join the low edges of each foot before fitting its contact patch. */
-function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number): THREE.Vector2[][] {
+function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number, cellSize: number): THREE.Vector2[][] {
   const cells = new Map<string, THREE.Vector2>()
   const local = new THREE.Matrix4()
   const a = new THREE.Vector3(), b = new THREE.Vector3()
   const mark = (x: number, z: number) => {
-    const u = Math.floor(x / CELL_SIZE), v = Math.floor(z / CELL_SIZE)
+    const u = Math.floor(x / cellSize), v = Math.floor(z / cellSize)
     const key = `${u},${v}`
     if (!cells.has(key)) cells.set(key, new THREE.Vector2(u, v))
   }
@@ -38,7 +39,7 @@ function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: nu
         mark(a.x, a.z)
         b.fromBufferAttribute(vertices, at(i + (corner + 1) % 3)).applyMatrix4(local)
         if (b.y > bottom) continue
-        const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL_SIZE / 2))
+        const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (cellSize / 2))
         for (let step = 1; step < steps; step++) {
           mark(THREE.MathUtils.lerp(a.x, b.x, step / steps), THREE.MathUtils.lerp(a.z, b.z, step / steps))
         }
@@ -64,17 +65,18 @@ function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: nu
 /** A single batch covers recessed bases, individual feet and the rug pile. */
 export function furnitureContacts(items: FloorFurniture[], withAo: boolean, daylightStrength = 1, listing = false): THREE.Mesh | null {
   const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = [], footprints: number[] = []
-  const meshes = items.filter(({ rug }) => !rug)
+  const extents: number[] = []
+  const meshes = listing ? items : items.filter(({ rug }) => !rug)
   const rugs = items.filter(({ rug }) => rug)
   // A broader penumbra is visible beyond the base of solid sofas and cabinets
   // in rooms lit by a window, where the opaque footprint hides the contact center.
   const daylightPenumbra = daylightStrength > 1
   const footprintPadding = daylightPenumbra ? 0.23 : 0.14
-  const footprintStrength = listing ? 0.56 : daylightPenumbra ? 0.39 : 0.28
+  const footprintStrength = daylightPenumbra ? 0.39 : 0.28
   const worldToRug = new THREE.Matrix4()
   const p = new THREE.Vector3()
 
-  for (const { holder, bounds, tabletop } of meshes) {
+  for (const { holder, bounds, tabletop, rug: isRug, skirt } of meshes) {
     const { min, max } = bounds
     const width = max.x - min.x, depth = max.z - min.z
     if (width < 0.015 || depth < 0.015 || min.y > 0.18) continue
@@ -82,7 +84,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
     const floorY = holder.getWorldPosition(p).y
     const inverse = holder.matrixWorld.clone().invert()
 
-    const patch = (x: number, z: number, hw: number, hd: number, strength: number, angle = 0, segment = 0, footprint = false): void => {
+    const patch = (x: number, z: number, hw: number, hd: number, strength: number, angle = 0, segment = 0, footprint = 0): void => {
       const c = Math.cos(angle), s = Math.sin(angle)
       const corners: V2[] = [[-hw, -hd], [-hw, hd], [hw, hd], [hw, -hd]]
       const polygon = corners.map(([px, pz]): V2 => {
@@ -98,12 +100,13 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
             uvs.push((dx * c + dz * s) / hw, (-dx * s + dz * c) / hd)
             strengths.push(strength)
             capsules.push(segment / hw)
-            footprints.push(Number(footprint))
+            footprints.push(footprint)
+            if (listing) extents.push(hw, hd)
           }
         }
       }
       append(polygon, floorY + 0.0015)
-      if (tabletop) return
+      if (tabletop || isRug) return
       // Project the same contact onto any rug under it, clipped to the top of the pile.
       for (const rug of rugs) {
         if (Math.abs(rug.holder.position.y - floorY) > 0.008 ||
@@ -132,9 +135,21 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
       continue
     }
 
-    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + footprintPadding, depth * 0.5 + footprintPadding, footprintStrength, 0, 0, listing)
-    if (Math.min(width, depth) < 0.13) continue
-    for (const cluster of contactClusters(holder, inverse, min.y + 0.025)) {
+    const midX = (min.x + max.x) / 2, midZ = (min.z + max.z) / 2
+    if (isRug) {
+      patch(midX, midZ, width / 2 + 0.035, depth / 2 + 0.035, 0.63, 0, 0, 1)
+      continue
+    }
+    if (listing) {
+      // Separate the narrow shadow at the skirt from softer occlusion under open furniture.
+      const pad = skirt ? 0.055 : 0.14
+      patch(midX, midZ, width / 2 + pad, depth / 2 + pad, skirt ? 0.91 : 0.29, 0, 0, skirt ? 2 : 0)
+    } else {
+      patch(midX, midZ, width / 2 + footprintPadding, depth / 2 + footprintPadding, footprintStrength)
+      if (Math.min(width, depth) < 0.13) continue
+    }
+    const cellSize = listing ? 0.025 : CELL_SIZE
+    for (const cluster of contactClusters(holder, inverse, min.y + (listing ? 0.018 : 0.025), cellSize)) {
       const center = cluster.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(cluster.length)
       let xx = 0, zz = 0, xz = 0
       for (const point of cluster) {
@@ -149,11 +164,23 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
         along = Math.max(along, Math.abs(dx * c + dz * s))
         across = Math.max(across, Math.abs(-dx * s + dz * c))
       }
-      if (across * CELL_SIZE > 0.18) continue // The footprint already covers broad, solid bases.
+      const x = (center.x + 0.5) * cellSize, z = (center.y + 0.5) * cellSize
+      if (across * cellSize > (listing ? 0.15 : 0.18)) {
+        if (listing && !skirt) {
+          // Fit the actual lower plinth instead of the overhanging tabletop.
+          const rounded = !cluster.some((point) => {
+            const dx = point.x - center.x, dz = point.y - center.y
+            return Math.abs(dx * c + dz * s) > along * 0.79 && Math.abs(-dx * s + dz * c) > across * 0.79
+          })
+          patch(x, z, (along + 0.5) * cellSize + 0.048, (across + 0.5) * cellSize + 0.048, 0.85, angle, 0, rounded ? 5 : 3)
+        }
+        continue
+      }
       const elongated = along > 2 * (across + 0.5)
-      const radius = Math.max(0.044, 1.5 * ((elongated ? across : Math.max(along, across)) + 0.5) * CELL_SIZE)
-      const segment = elongated ? Math.max(0, (along - across) * CELL_SIZE) : 0
-      patch((center.x + 0.5) * CELL_SIZE, (center.y + 0.5) * CELL_SIZE, radius + segment, radius, listing ? 0.55 : 0.36, angle, segment)
+      const support = ((elongated ? across : Math.max(along, across)) + 0.5) * cellSize
+      const radius = listing ? support + 0.050 : Math.max(0.044, 1.5 * support)
+      const segment = elongated ? Math.max(0, (along - across) * cellSize) : 0
+      patch(x, z, radius + segment, radius, listing ? 0.94 : 0.36, angle, segment, listing ? 4 : 0)
     }
   }
 
@@ -164,12 +191,14 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
   geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1))
   geometry.setAttribute('capsule', new THREE.Float32BufferAttribute(capsules, 1))
   geometry.setAttribute('footprint', new THREE.Float32BufferAttribute(footprints, 1))
+  if (listing) geometry.setAttribute('extent', new THREE.Float32BufferAttribute(extents, 2))
   const material = new THREE.ShaderMaterial({
     uniforms: { daylight: new THREE.Uniform(0), daylightStrength: new THREE.Uniform(daylightStrength) },
     vertexShader: `
       attribute float strength;
       attribute float capsule;
       attribute float footprint;
+      ${listing ? 'attribute vec2 extent; varying vec2 shadowExtent;' : ''}
       varying vec2 shadowUv;
       varying float shadowStrength;
       varying float shadowCapsule;
@@ -179,6 +208,7 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
         shadowStrength = strength;
         shadowCapsule = capsule;
         shadowFootprint = footprint;
+        ${listing ? 'shadowExtent = extent;' : ''}
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -189,16 +219,29 @@ export function furnitureContacts(items: FloorFurniture[], withAo: boolean, dayl
       varying float shadowStrength;
       varying float shadowCapsule;
       varying float shadowFootprint;
+      ${listing ? 'varying vec2 shadowExtent;' : ''}
       void main() {
         vec2 shape = abs(shadowUv);
         shape.x = max(0.0, shape.x - shadowCapsule) / (1.0 - shadowCapsule);
         float radius = length(shape);
-        if (shadowFootprint > 0.5) {
-          vec2 corner = shape - vec2(0.74);
-          radius = (length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) + 0.74);
-        }
         float contact = min(0.9, shadowStrength * mix(1.0, 1.13 * daylightStrength, daylight));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.2, 1.0, radius)));
+        float opacity = contact * (1.0 - smoothstep(0.2, 1.0, radius));
+        ${listing ? `
+          if (shadowFootprint > 0.5 && shadowFootprint < 3.5) {
+            float fade = shadowFootprint < 1.5 ? 0.038 : shadowFootprint < 2.5 ? 0.070 : 0.064;
+            // A rounded corner keeps the fades soft in both directions.
+            vec2 edge = clamp((1.0 - shape) * shadowExtent / fade, 0.0, 1.0);
+            opacity = shadowStrength * smoothstep(0.0, 1.0, edge.x) * smoothstep(0.0, 1.0, edge.y);
+          } else if (shadowFootprint > 4.5) {
+            vec2 base = shadowExtent - vec2(0.048);
+            float outside = (length(shape * shadowExtent / base) - 1.0) * min(base.x, base.y);
+            opacity = shadowStrength * (1.0 - smoothstep(-0.020, 0.048, outside));
+          } else if (shadowFootprint > 3.5) {
+            float core = max(0.06, (shadowExtent.y - 0.054) / shadowExtent.y);
+            opacity = shadowStrength * (1.0 - smoothstep(core, 1.0, radius));
+          }
+        ` : ''}
+        gl_FragColor = vec4(0.0, 0.0, 0.0, opacity);
       }
     `,
     // Blend after opaque geometry without triggering n8ao's extra transparency passes.
