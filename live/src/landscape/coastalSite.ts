@@ -65,16 +65,21 @@ export function coastalHeight(coast: Coast, x: number, z: number, natural: numbe
   const shelf = offset < 0 ? 1 - smooth(-offset, 14, 28) : 1 - smooth(offset, 7, 20)
   let height = mix(natural, coast.streetY(u) + 0.06 * (road - v), terrace * shelf)
 
-  // Overlapping coastal ridges fade into the marine haze with the rest of the terrain.
+  // Fold the inland slopes into successive crests, with lower saddles between
+  // them. The front of the site and its access road keep their surveyed grade.
   const r = Math.hypot(u, v)
   const mountainSide = 1 - smooth(v - flank * 0.12, -80, 32)
-  const folded = 0.46 + 0.22 * Math.sin(r * 0.008 - u * 0.004) +
-    0.16 * Math.sin(u * 0.014 + v * 0.009 + coast.phase) +
-    0.095 * Math.sin(u * 0.039 - v * 0.022) + 0.05 * Math.sin(u * 0.064 + v * 0.04)
-  const ridge = smooth(r, 245, 850)
-  const crest = 2.25 * Math.sin(u * 0.103 + v * 0.051) * Math.cos(v * 0.062 - u * 0.029)
-    + 1.35 * Math.sin(u * 0.19 - v * 0.12)
-  height += ridge * mountainSide * (144 * folded + crest)
+  if (r > 245 && mountainSide > 0) {
+    const flankBend = 0.46 * Math.sin(u * 0.006 + coast.phase) + u * 0.0017
+    const folded = 0.38 + 0.22 * Math.cos(13.8 * Math.log(r / 215) + flankBend) +
+      0.13 * Math.sin(u * 0.014 + v * 0.009 + coast.phase) +
+      0.095 * Math.sin(u * 0.039 - v * 0.022) + 0.05 * Math.sin(u * 0.064 + v * 0.04)
+    const ridge = smooth(r, 245, 760)
+    const crest = 2.25 * Math.sin(u * 0.103 + v * 0.051) * Math.cos(v * 0.062 - u * 0.029)
+      + 1.35 * Math.sin(u * 0.19 - v * 0.12)
+    const relief = mix(124, 222, smooth(r, 620, 1750))
+    height += ridge * mountainSide * (relief * folded + crest)
+  }
   // An exposed sandstone face rises off the narrow beach; the rim grades back to the parcel.
   if (v > 23) {
     const start = 14 + 3.3 * Math.sin(u * 0.051 + coast.phase) + 1.7 * Math.sin(u * 0.179)

@@ -387,16 +387,17 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   // --- planting beds
   for (const bed of site.beds ?? []) {
     if (stream && !await stream.pause()) return group
-    const pts = scatterInPoly(bed.poly, bed.density, rnd)
+    const bedDensity = o.forestScale === 1 ? 1.26 : compact ? 1.06 : 1.14
+    const pts = scatterInPoly(bed.poly, bed.density * bedDensity, rnd)
     const plants = new Map<string, Placement[]>()
     for (const [x, z] of pts) {
       // keep foliage out of the walls and off the decks: plants grow at least 45 cm from the house / platforms
       if (!onLot(x, z) || o.clear.some((poly) => nearPoly(x, z, poly, 0.45))) continue
       const kind = bed.plants[Math.floor(rnd() * bed.plants.length)]
-      const pl: Placement = { x, y: o.ground(x, z), z, rot: rnd() * Math.PI * 2, scale: 0.8 + rnd() * 0.45 }
+      const pl: Placement = { x, y: o.ground(x, z), z, rot: rnd() * Math.PI * 2, scale: 0.72 + rnd() * 0.60 }
       if (!o.circulation?.some((poly) => nearPoly(x, z, poly, 0.55)) &&
         !paths.some((poly) => nearPoly(x, z, poly, 0.55))) {
-        bedContacts.push({ ...pl, scale: pl.scale * (kind === 'grassPlume' ? 0.24 : 0.36) })
+        bedContacts.push({ ...pl, scale: pl.scale * (kind === 'grassPlume' ? 0.29 : 0.40) })
       }
       const l = plants.get(kind) ?? []; l.push(pl); plants.set(kind, l)
     }
@@ -699,6 +700,7 @@ function instanceProc(sp: string, list: Placement[], detail: CoastalDetail, cast
     for (const pl of mine) {
       q.setFromAxisAngle(yAxis, pl.rot)
       s.setScalar(pl.scale)
+      if (detail === 'far') s.y *= 1 + 0.17 * Math.sin(pl.rot * 2)
       t.set(pl.x, pl.y, pl.z)
       m4.compose(t, q, s)
       const k = 0.82 + rnd() * 0.28
@@ -746,7 +748,7 @@ function instanceConifers(sp: string, list: Placement[], castShadow: boolean, mu
     let count = 0
     for (const pl of mine) {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pl.rot)
-      s.setScalar(pl.scale)
+      s.set(pl.scale * (1 + 0.12 * Math.cos(pl.rot)), pl.scale * (1 + 0.15 * Math.sin(pl.rot)), pl.scale)
       t.set(pl.x, pl.y, pl.z)
       m4.compose(t, q, s)
       // gentle per-tree hue/value variation: blue-green to yellow-green

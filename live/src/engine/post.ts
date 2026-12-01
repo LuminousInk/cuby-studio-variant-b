@@ -411,7 +411,7 @@ export class Post {
     this.exteriorMeter = q.tier === 'high'
     this.exposure = new ExposureEffect(q.tier !== 'low' && !query.has('exp'))
     this.grade = new LUT3DEffect(this.looks[0])
-    this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.32, offset: 0.32 })
+    this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.19, offset: 0.32 })
     this.weather = q.aerialPerspective ? new SkyWeather() : null
     this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather) : null
     this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial, q.desktop) : null
@@ -641,8 +641,8 @@ export class Post {
 
   private updateBloom(): void {
     if (!this.bloom) return
-    this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(this.laInterior ? 1.0 : 1.45, 0.88, this.practicals)
-    this.bloom.intensity = THREE.MathUtils.lerp(this.laInterior ? 0.12 : 0.16, 0.30, this.practicals)
+    this.bloom.luminanceMaterial.threshold = THREE.MathUtils.lerp(this.laInterior ? 1.0 : 1.30, 0.88, this.practicals)
+    this.bloom.intensity = THREE.MathUtils.lerp(this.laInterior ? 0.12 : 0.14, 0.25, this.practicals)
   }
 
   private updateMeter(): void {
@@ -680,18 +680,19 @@ export class Post {
     if (!this.indoors && sunlight > 0) {
       this.camera.getWorldDirection(this.viewDirection)
       this.sunDirection.subVectors(this.sun.position, this.sun.target.position).normalize()
-      // Haze is strongest looking toward the sun, where shadows in the air read as shafts.
-      forwardScatter = 0.08 + 0.92 * THREE.MathUtils.smoothstep(this.viewDirection.dot(this.sunDirection), 0.15, 0.87)
+      // Only run outdoor shafts near the sun. Off-axis aerial perspective and
+      // the sky's aureole already supply distance haze and direct glare.
+      forwardScatter = THREE.MathUtils.smoothstep(this.viewDirection.dot(this.sunDirection), 0.58, 0.95)
     }
     const density = sunlight * (this.indoors
       ? THREE.MathUtils.lerp(0.002, 0.014, lowSun)
-      : THREE.MathUtils.lerp(0.00035, 0.0022, lowSun) * forwardScatter)
+      : THREE.MathUtils.lerp(0.00020, 0.00115, lowSun) * forwardScatter)
     this.shafts.enabled = !plan && this.sun.intensity > 0 && this.sun.shadow.map !== null && density > 0.0001
     if (!this.shafts.enabled || density === this.shaftStrength) return
     this.shaftStrength = density
     this.shaftColor.copy(this.sun.color).lerp(NEUTRAL_SHAFT_COLOR, 0.28).multiplyScalar(0.66)
     this.shafts.setParams({
-      density, color: this.shaftColor, maxDensity: this.indoors ? 0.11 : 0.025, distanceAttenuation: 2,
+      density, color: this.shaftColor, maxDensity: this.indoors ? 0.11 : 0.007, distanceAttenuation: 2,
       gammaCorrection: false, resolutionScale: 0.33, upsampleQuality: GodraysUpsampleQuality.LOW,
       adaptiveSteps: { stepSize: 0.85, minSteps: 12, maxSteps: 64 },
     })
@@ -719,7 +720,7 @@ export class Post {
       this.ao.configuration.distanceFalloff = active ? (laInterior ? 0.5 : 0.8) : 0.9
       this.ao.configuration.denoiseRadius = active ? 5 : 12
     }
-    if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.32
+    if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.19
     this.accum?.reset()
   }
 

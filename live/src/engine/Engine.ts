@@ -42,7 +42,7 @@ import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
 import { FLOOR_KEY } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
-import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
+import { groundSkyDiffuse, groundValleyHaze, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { loadPalisadesDem } from '../landscape/palisadesDem'
 import { buildVegetation } from '../landscape/vegetation'
@@ -60,6 +60,8 @@ import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
 import type { PhotoCamera, PhotoRenderer } from './photo'
 import { photoProfile } from './photoSettings'
 import type { PhotoSettings, PhotoShot } from './photoSettings'
+import { panoramaStation } from './panoramaStation'
+import type { PanoramaStation } from './panoramaStation'
 import { runSlices } from './sceneWork'
 import type { OpeningProgress, SceneYield } from './sceneWork'
 
@@ -684,6 +686,9 @@ export class Engine {
       this.tour?.update(dt)
       this.nav.update(dt)
       this.terrain?.ocean?.advance(dt)
+      if (!this.comparing && !this.reducedMotion.matches && !(this.post.accum && this.stillFrames > 0)) {
+        this.post.weather?.advance(dt)
+      }
     }
     if (this.exteriorWalls?.step(performance.now())) this.post.accum?.reset()
     if (this.cutaway?.update(this.wallView, this.camera.position, dt, !this.reducedMotion.matches)) this.shadowsDirty = true
@@ -736,7 +741,9 @@ export class Engine {
     if ((!this.comparing || this.comparingRoom) && probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes)
     const plan = this.nav.mode === 'plan'
     const windowView = laInterior && this.exposureRoom?.kind !== 'bath'
-    this.setListingExterior(windowView)
+    // The distant listing plate is composed for brochure stills. Walking up
+    // to a live window should keep the same coastline and sky as the orbit.
+    this.setListingExterior(windowView && this.renderPerspectiveCapture)
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
     const bakedWeight = this.lightmaps?.strength ?? 0
     // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
@@ -749,7 +756,7 @@ export class Engine {
     const floorBounce = laInterior
       ? (0.16 * (1 - bakedWeight) + bathBounce + (this.quality.tier === 'medium' ? 0.22 : 0.09) * bakedWeight) *
         this.skyBrightness + practicalBounce * this.practicals + 0.085 * nightLiving
-      : 0.27 * this.skyBrightness + 0.31 * this.practicals
+      : 0.22 * this.skyBrightness + 0.31 * this.practicals
     if (laInterior) this.interiorTaskLight.intensity = this.taskLightPower * (1 - 0.50 * bakedWeight)
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
@@ -1775,7 +1782,7 @@ export class Engine {
   }
 
   /** Offline photo export uses the same finish selection and lighting layout as the configurator. */
-  async exportStillScene(exterior: ExteriorDesign, interior?: string) {
+  async exportStillScene(exterior: ExteriorDesign = this.exteriorDesign, interior?: string) {
     await this.waitForScene()
     if (interior && this.lib.finishes) await this.setFinishes({ ...this.lib.finishes, interior }, this.upgrades, false)
     this.exteriorDesign = exterior
@@ -1793,6 +1800,20 @@ export class Engine {
         ...(light instanceof THREE.SpotLight ? { target: light.target.position.toArray(), angle: light.angle } : {}),
       })),
     }
+  }
+
+  /** Offline tours share the settled app's default finishes and walkable floor geometry. */
+  async exportPanoramaScene(stations: PanoramaStation[]) {
+    await this.waitForScene()
+    const { spec, home } = this
+    if (!spec || !home) throw new Error('Load a home before exporting its panorama stations')
+    const poses = Object.fromEntries(stations.map((station) => [station.id, {
+      view: panoramaStation(station, spec, home, this.tourObstacles,
+        (x, z, maxY) => this.nav.floorAt(x, z, maxY)),
+      exterior: !!station.platform,
+    }]))
+    this.camera.position.fromArray(Object.values(poses)[0].view.pos)
+    return { ...await this.exportStillScene(), poses, site: spec.site }
   }
 
   /** Sample the settled app tour for a short, edited, offline walkthrough. */
@@ -2032,7 +2053,8 @@ export class Engine {
     // The signed radius selects the denser PCF tent only for the listing sun.
     const guestSun = room && room.id === 'bedroom' && this.sunElevation > 0
     const listingRadius = golden > 0.36 ? -THREE.MathUtils.lerp(4, goldenRadius, golden) : guestSun ? -4.8 : 1.15
-    this.sun.shadow.radius = room ? (laRoom ? listingRadius : 1.8) : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
+    const exteriorRadius = this.quality.tier === 'low' ? 1.15 : this.quality.tier === 'high' ? 3.7 : 3.15
+    this.sun.shadow.radius = room ? (laRoom ? listingRadius : 1.8) : exteriorRadius * (1 + 0.20 * golden)
     if (room) {
       // Crop the receiver region in light space. Preserve the depth of the roof,
       // nearby walls and landscaping that can cast shadows into that region.
@@ -2217,12 +2239,13 @@ export class Engine {
     // diffuse ground contribution at low sun angles to retain the lawn's shadow shape.
     const clouds = this.post.weather?.uniforms.weatherFair.value ?? 0
     const lowSun = 1 - THREE.MathUtils.smoothstep(elevation, 24, 48)
+    groundValleyHaze.value = lowSun * this.daylight
     const cloudFill = clouds * lowSun * this.daylight
-    groundSkyDiffuse.value = qp.has('env') ? 1 : THREE.MathUtils.lerp(1, 0.19, cloudFill)
+    groundSkyDiffuse.value = qp.has('env') ? 1 : THREE.MathUtils.lerp(1, 0.23, cloudFill)
     // The lower hemisphere returns a little moonlit ground bounce to vertical surfaces.
     const nightBounce = 1 - THREE.MathUtils.smoothstep(elevation, -10, -3)
-    this.exteriorBounce.color.set(this.moonActive ? '#213044' : '#f3e6d4')
-    this.exteriorBounce.groundColor.set(this.moonActive ? '#b0bed1' : '#9a7751')
+    this.exteriorBounce.color.set(this.moonActive ? '#213044' : '#e8effa')
+    this.exteriorBounce.groundColor.set(this.moonActive ? '#b0bed1' : '#a58362')
     this.bounceAtHour = this.moonActive
       ? 0.20 * nightBounce
       : THREE.MathUtils.lerp(0.34, 0.07, cloudFill) * peak * Math.max(0, this.atmosphere.sunDirection.y)

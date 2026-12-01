@@ -519,15 +519,26 @@ async function run() {
         await at('360-tour', async () => {
           await press('360° tour');
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
+          const pano = app.locator('.presentation-sphere');
+          const rooms = app.getByRole('group', { name: 'Tour rooms' });
+          const selectedRoom = rooms.locator('[aria-pressed="true"]');
           assert.equal(await app.locator('.presentation-hotspot').count(), 0);
           const stop = app.getByRole('combobox', { name: 'Tour stop', exact: true });
           const second = await stop.locator('option').nth(1).textContent();
           await stop.selectOption({ index: 1 }, { timeout });
           assert.equal(await stop.inputValue(), '1');
-          assert.ok((await app.locator('.presentation-sphere').getAttribute('aria-label')).startsWith(`360 degree panorama of ${second}.`));
+          assert.equal(await selectedRoom.textContent(), second);
+          assert.ok((await pano.getAttribute('aria-label')).startsWith(`360 degree panorama of ${second}.`));
+          await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
+
+          if (phone) await press('Next room');
+          else await pano.press('ArrowRight', { timeout });
+          const nextIndex = 2 % await stop.locator('option').count();
+          assert.equal(await stop.inputValue(), String(nextIndex));
+          assert.equal(await selectedRoom.textContent(), await stop.locator('option').nth(nextIndex).textContent());
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
         });
-        await at('360-explore', async () => { await press('Explore in 3D'); await scene(id); await mode('walk'); });
+        await at('360-explore', async () => { await press('Walk here in 3D'); await scene(id); await mode('walk'); });
       }
       await at('build-cutaway', async () => {
         await closePanels();
