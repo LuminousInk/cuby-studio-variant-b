@@ -69,3 +69,4 @@ borg-sun-1
 borg-editor-1
 borg-render-recipes-1
 desktop-perf-2
+shapespark-parity-1
