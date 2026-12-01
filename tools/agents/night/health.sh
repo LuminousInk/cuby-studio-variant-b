@@ -13,10 +13,10 @@ free_gb=$(df -BG /home | awk 'NR==2{gsub("G","",$4); print $4}')
 echo "== $(date -u +%H:%MZ) load $(cut -d' ' -f1 /proc/loadavg) disk ${free_gb}G mem $(free -m | awk 'NR==2{print $7}')MB"
 if [ "${free_gb:-99}" -lt 6 ]; then rm -rf /tmp/cuby-dist/* /tmp/furniture-raw 2>/dev/null; echo "disk low: cleaned build outputs"; fi
 
-pgrep -f "tools/agents/night/runner.sh" > /dev/null || { rm -f "$N/STOP"; (cd $MAIN && MAX=5 setsid nohup tools/agents/night/runner.sh > /dev/null 2>&1 < /dev/null &); echo "restarted runner"; }
-pgrep -f "tools/agents/night/promote.sh" > /dev/null || { rm -f "$N/STOP-PROMOTE"; (cd $MAIN && setsid nohup tools/agents/night/promote.sh > /dev/null 2>&1 < /dev/null &); echo "restarted promoter"; }
+{ [ -f "$N/runner.pid" ] && kill -0 "$(cat "$N/runner.pid")" 2>/dev/null; } || { rm -f "$N/STOP"; (cd $MAIN; MAX=4 setsid nohup tools/agents/night/runner.sh > /dev/null 2>&1 < /dev/null &); echo "restarted runner"; }
+pgrep -f "tools/agents/night/promote.sh" > /dev/null || { rm -f "$N/STOP-PROMOTE"; (cd $MAIN; setsid nohup tools/agents/night/promote.sh > /dev/null 2>&1 < /dev/null &); echo "restarted promoter"; }
 case "$(state panorama-batch)" in merged|integrating|failed) ;; *)
-  pgrep -f "tools/agents/night/auto-batch.sh" > /dev/null || { (cd $MAIN && setsid nohup tools/agents/night/auto-batch.sh > /dev/null 2>&1 < /dev/null &); echo "started panorama supervisor"; } ;;
+  pgrep -f "tools/agents/night/auto-batch.sh" > /dev/null || { (cd $MAIN; setsid nohup tools/agents/night/auto-batch.sh > /dev/null 2>&1 < /dev/null &); echo "started panorama supervisor"; } ;;
 esac
 
 merged=0
