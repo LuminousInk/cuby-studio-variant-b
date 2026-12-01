@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
+import { INTERIOR_COLORS, COLOR_TARGETS, PAINT_FINISHES, faceColorKey } from '../model/surfaceColor'
+import type { InteriorColorTarget, SurfaceColorEditor } from '../model/surfaceColor'
+import { SurfaceColorControl } from './LuxuryColorWheel'
 import { DEFAULT_WALL_FINISH, WALL_FINISHES, wallRoomKey } from '../model/wallFinish'
 import { baseEstimate, hasPreviewChanges, packageGroups, validUpgrade, type PackageGroup, type Upgrades } from '../model/configuration'
 import { authoredStyle, EMPTY_EXTERIOR, EXTERIOR_SLOT_LABELS, exteriorStyle, exteriorZones } from '../model/exterior'
@@ -25,6 +28,7 @@ interface Props {
   state: AppState
   engine: Engine | null
   ready: boolean
+  colorEditor: SurfaceColorEditor
   graphics: QualityMode
   onGraphics: (mode: QualityMode) => void
   onPerformanceReport: () => void
@@ -58,7 +62,7 @@ interface Props {
 }
 
 export function DesignDrawer({
-  home, state, engine, ready, graphics, onGraphics, onPerformanceReport, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
+  home, state, engine, ready, colorEditor, graphics, onGraphics, onPerformanceReport, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
   onUndoWallPaint, onWallDefault, onChange, onExterior, onUndo, onRedo, canUndo, canRedo,
   onSky, onSunStudy, onLook, onSave, onLoad, onShare, onCompare, onClose,
   loadingStyle, canUndoInterior, canRedoInterior, onUndoInterior, onRedoInterior, onStyleTour,
@@ -66,7 +70,10 @@ export function DesignDrawer({
   const { finishes, upgrades, look, exterior = EMPTY_EXTERIOR } = state
   const lookSelectionId = useId()
   const styled = hasLaInteriors(home)
-  const [screen, setScreen] = useState<'style' | 'exterior' | 'packages' | 'settings' | 'walls' | 'review'>(styled ? 'style' : 'exterior')
+  const [screen, setScreen] = useState<'overview' | 'style' | 'exterior' | 'interior' | 'packages' | 'settings' | 'walls' | 'review'>('overview')
+  const [interiorTarget, setInteriorTarget] = useState<InteriorColorTarget>('walls')
+  const feature = useRef<string>(undefined)
+  const colorTarget = interiorTarget === 'feature' && feature.current ? faceColorKey(feature.current) : interiorTarget
   const [fps, setFps] = useState(0)
   const [idle, setIdle] = useState(false)
   useEffect(() => {
@@ -88,7 +95,7 @@ export function DesignDrawer({
   const groups = packageGroups(home, finishes, upgrades)
   const base = baseEstimate(home)
   const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
-  const canCompare = ready && (hasPreviewChanges(home, finishes, upgrades, exterior) || !!Object.keys(state.variants ?? {}).length
+  const canCompare = ready && (!!Object.keys(state.colors ?? {}).length || hasPreviewChanges(home, finishes, upgrades, exterior) || !!Object.keys(state.variants ?? {}).length
     || Object.keys(state.wallPaint.rooms).length > 0 || Object.keys(state.wallPaint.faces).length > 0)
   const rooms = home.levels.flatMap((level) => level.rooms.map((room) => ({
     key: wallRoomKey(level.id, room.id), name: room.name, level: level.name,
@@ -135,11 +142,11 @@ export function DesignDrawer({
   }
 
   return (
-    <PanelSurface id="design-panel" className={`drawer configurator glass${screen === 'style' ? ' style-screen' : ''}`} label="Home configurator">
+    <PanelSurface id="design-panel" className={`drawer configurator glass${screen === 'style' ? ' style-screen' : ''} config-screen-${screen}`} label="Home configurator">
       <header className="config-head">
         <div>
-          <p>{home.name}</p>
-          <h2 ref={heading} tabIndex={-1}>{screen === 'review' ? 'Your configuration' : screen === 'style' ? 'Interior style' : 'Design your home'}</h2>
+          {screen !== 'overview' && <p>{home.name}</p>}
+          <h2 ref={heading} tabIndex={-1}>{screen === 'review' ? 'Your configuration' : screen === 'style' ? 'Interior style' : 'Design'}</h2>
         </div>
         <button className="config-close" onClick={onClose} aria-label="Close design" data-panel-focus><IconClose /></button>
       </header>
@@ -150,39 +157,56 @@ export function DesignDrawer({
         <div className="config-toolbar">
           <div className="config-tabs" role="group" aria-label="Design controls">
             {styled && <button aria-pressed={screen === 'style'} onClick={() => goTo('style')}>Style</button>}
+            <button aria-pressed={screen === 'interior'} onClick={() => goTo('interior')}>Interior</button>
             <button aria-pressed={screen === 'exterior'} onClick={() => goTo('exterior')}>Exterior</button>
             <button aria-pressed={screen === 'packages'} onClick={() => goTo('packages')}>Packages</button>
             <button aria-pressed={screen === 'settings'} onClick={() => goTo('settings')}>View</button>
             <button aria-pressed={screen === 'walls'} onClick={() => goTo('walls')}>Walls</button>
           </div>
-          {screen !== 'style' && <div className="config-toolbar-actions"><button className="config-compare-btn" disabled={!canCompare}
+          {screen !== 'style' && screen !== 'overview' && <div className="config-toolbar-actions"><button className="config-compare-btn" disabled={!canCompare}
             title={canCompare ? undefined : 'Choose a previewable option to compare'}
             onClick={() => void startCompare()}><span aria-hidden="true" className="config-compare-icon" />Compare</button>
           {screen === 'exterior' && <button className="config-review-btn" onClick={() => goTo('review')}>Review</button>}</div>}
         </div>
       )}
 
-      <div className={screen === 'exterior' ? 'config-body exterior-body' : 'config-body'} ref={body}>
+      {screen !== 'overview' && <div className={screen === 'exterior' ? 'config-body exterior-body' : 'config-body'} ref={body}>
         {screen === 'style' && <StylePicker active={finishes.interior} ready={ready} loading={loadingStyle}
           canUndo={canUndoInterior} canRedo={canRedoInterior} undo={onUndoInterior} redo={onRedoInterior}
           choose={(id) => onChange({ ...finishes, interior: id }, upgrades)} compare={(id) => void startCompare(id)} tour={onStyleTour} />}
-        {screen === 'exterior' && <ExteriorPalette engine={engine} home={home} finishes={finishes} design={exterior}
+        {screen === 'exterior' && <ExteriorPalette engine={engine} home={home} finishes={finishes} design={exterior} colorEditor={colorEditor}
           onDesign={onExterior} onFinish={(next) => onChange(next, upgrades)} undo={onUndo} redo={onRedo} canUndo={canUndo} canRedo={canRedo} />}
+        {screen === 'interior' && <section className="interior-colours" aria-label="Interior colours">
+          <label className="config-paint-target">Interior surface
+            <select aria-label="Interior surface" value={interiorTarget} onChange={(event) => {
+              const target = event.currentTarget.value as InteriorColorTarget
+              if (target === 'feature') feature.current = engine?.featureWall()?.id
+              setInteriorTarget(target)
+            }}>
+              {Object.entries(INTERIOR_COLORS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+          {interiorTarget !== 'feature' || feature.current ? <SurfaceColorControl key={colorTarget} editor={colorEditor} target={colorTarget}
+            wood={interiorTarget === 'cabinetry' || interiorTarget === 'baseboard'} original={{
+              hex: engine?.surfaceColorDefault(colorTarget) ?? '#efebe3',
+              finish: interiorTarget === 'cabinetry' ? 'stain' : 'matte',
+            }} /> : <p>Choose a room with a paintable wall.</p>}
+        </section>}
         {screen === 'walls' && (
           <section className="group wall-settings" aria-labelledby="room-wall-title">
             <h3 className="group-title" id="room-wall-title">Room wall finish</h3>
             {room && <>
               <label>Room
-                <select value={room.key} onChange={(event) => setSelectedRoom(event.currentTarget.value)}>
+                <select aria-label="Room" value={room.key} onChange={(event) => setSelectedRoom(event.currentTarget.value)}>
                   {rooms.map(({ key, name, level }) => (
                     <option key={key} value={key}>{home.levels.length > 1 ? `${name} · ${level}` : name}</option>
                   ))}
                 </select>
               </label>
               <label>Default finish
-                <select disabled={!ready} value={state.wallPaint.rooms[room.key] ?? DEFAULT_WALL_FINISH}
+                <select aria-label="Default finish" disabled={!ready} value={state.wallPaint.rooms[room.key] ?? DEFAULT_WALL_FINISH}
                   onChange={(event) => onWallDefault(room.key, Number(event.currentTarget.value))}>
-                  {WALL_FINISHES.map((finish, index) => <option key={finish.id} value={index}>{
+                  {WALL_FINISHES.map((finish, index) => ({ finish, index })).filter(({ finish, index }) => index === state.wallPaint.rooms[room.key] || (finish.surface !== 'limewash' && finish.surface !== 'venetian')).map(({ finish, index }) => <option key={finish.id} value={index}>{
                     styled && index === DEFAULT_WALL_FINISH ? `Style default · ${laStyleWallDefault(finishes.interior, room.key)}` : finish.label
                   }</option>)}
                 </select>
@@ -274,14 +298,20 @@ export function DesignDrawer({
               {!!Object.keys(exterior.walls ?? {}).length && <li>Painted walls · {Object.keys(exterior.walls ?? {}).length}</li>}
             </ul>
           </details>
+          {!!Object.keys(state.colors ?? {}).length && <details className="config-custom">
+            <summary>Custom surface colours</summary>
+            <ul>{Object.entries(state.colors ?? {}).map(([key, paint]) => paint && <li key={key}>
+              {COLOR_TARGETS[key as keyof typeof COLOR_TARGETS] ?? 'Feature wall'} · {PAINT_FINISHES[paint.finish]} · {paint.hex.toUpperCase()}
+            </li>)}</ul>
+          </details>}
           <p className="config-estimate-note">Planning estimate in USD. Land, permits, taxes and site-specific work are separate.</p>
           {hasSaved && <button className="config-load" onClick={() => setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')}>Restore saved configuration</button>}
         </>}
         <button type="button" className="config-load perf-report-button" disabled={!ready}
           onClick={onPerformanceReport}>Performance report</button>
-      </div>
+      </div>}
 
-      {screen !== 'exterior' && <footer className="config-footer">
+      {screen !== 'exterior' && screen !== 'interior' && screen !== 'overview' && <footer className="config-footer">
         <div className="config-total" aria-live="polite">
           <span>Estimated total</span>
           <strong>{usd.format(total)}</strong>
@@ -298,6 +328,7 @@ export function DesignDrawer({
         </>}
       </footer>}
 
+      {screen === 'overview' && <button className="config-overview-review" type="button" onClick={() => goTo('review')}>Review configuration <IconPrev size={12} /></button>}
       {compare && <Comparison {...compare} onClose={() => setCompare(null)} />}
     </PanelSurface>
   )

@@ -6,6 +6,8 @@ import type { BuiltHome } from '../builder/buildHome'
 import type { ShellLightmaps } from './lightmaps'
 
 type WallMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[]>
+import { faceColorKey } from '../model/surfaceColor'
+
 type MapSet = [THREE.CanvasTexture, THREE.CanvasTexture, THREE.CanvasTexture]
 const cell = 512
 const millworkHeight = 2.8
@@ -105,6 +107,7 @@ export class WallFinishes {
   private readonly maps = new Map<string, MapSet>()
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>()
   private readonly swapped = new Map<WallMesh, { geometry: THREE.BufferGeometry; material: WallMesh['material'] }>()
+  readonly features = new Map<string, THREE.MeshStandardMaterial[]>()
   private atlas: HTMLImageElement | null = null
   private loading: Promise<void> | null = null
   private disposed = false
@@ -202,22 +205,30 @@ export class WallFinishes {
       mesh.material = material
     }
     this.swapped.clear()
+    for (const materials of this.features.values()) for (const material of materials) material.dispose()
+    this.features.clear()
   }
 
-  apply(home: BuiltHome, paint: WallPaint, lightmaps: ShellLightmaps | null, elevations: ReadonlyMap<string, number>, compact = false, listing = false): void {
+  apply(home: BuiltHome, paint: WallPaint, lightmaps: ShellLightmaps | null, elevations: ReadonlyMap<string, number>, compact = false, listing = false, features: ReadonlySet<string> = new Set()): void {
     this.reset()
-    if (!Object.keys(paint.rooms).length && !Object.keys(paint.faces).length) return
+    if (!Object.keys(paint.rooms).length && !Object.keys(paint.faces).length && !features.size) return
     const byFace = new Map([...home.wallFaces].map(([id, face]) => [id, resolveWallFinish(paint, face)]))
+    const featureByIndex = new Map<number, string>()
+    for (const [index, face] of home.wallFaces) {
+      const key = faceColorKey(face.id)
+      if (features.has(key)) featureByIndex.set(index, key)
+    }
     for (const object of home.walls.children) {
       const mesh = object as WallMesh
       const { geometry, material } = mesh
       const faces = geometry.getAttribute('wallFace')
       const index = geometry.index
       if (!faces || !index || Array.isArray(material)) continue
-      const triangles = new Map<number, number[]>()
+      const triangles = new Map<number | string, number[]>()
       for (let i = 0; i < index.count; i += 3) {
         const first = index.getX(i)
-        const finish = byFace.get(faces.getX(first)) ?? DEFAULT_WALL_FINISH
+        const wallIndex = faces.getX(first)
+        const finish = featureByIndex.get(wallIndex) ?? byFace.get(wallIndex) ?? DEFAULT_WALL_FINISH
         let group = triangles.get(finish)
         if (!group) { group = []; triangles.set(finish, group) }
         group.push(first, index.getX(i + 1), index.getX(i + 2))
@@ -239,9 +250,19 @@ export class WallFinishes {
       const elevation = elevations.get(mesh.userData.planLevel) ?? 0
       let start = 0
       for (const [finish, vertices] of triangles) {
-        const source = finish === DEFAULT_WALL_FINISH ? material : this.material(finish, elevation, compact, listing)
-        const target = finish !== DEFAULT_WALL_FINISH && lightmaps && level && material.lightMap
-          ? lightmaps.variant(source, level) : source
+        let target: THREE.MeshStandardMaterial
+        if (typeof finish === 'string') {
+          target = material.clone()
+          target.onBeforeCompile = material.onBeforeCompile
+          target.customProgramCacheKey = material.customProgramCacheKey.bind(material)
+          const items = this.features.get(finish) ?? []
+          items.push(target)
+          this.features.set(finish, items)
+        } else {
+          const source = finish === DEFAULT_WALL_FINISH ? material : this.material(finish, elevation, compact, listing)
+          target = finish !== DEFAULT_WALL_FINISH && lightmaps && level && material.lightMap
+            ? lightmaps.variant(source, level) : source
+        }
         target.clippingPlanes = material.clippingPlanes
         reordered.array.set(vertices, start)
         painted.addGroup(start, vertices.length, materials.length)

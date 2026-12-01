@@ -12,7 +12,13 @@ const option = (name, fallback) => flag(name) ? argv[argv.indexOf('--' + name) +
 const phone = flag('phone');
 const dist = path.resolve(option('dist', 'live/dist'));
 const out = path.resolve(option('out', '/tmp/cuby-shots/qa-journey/' + (phone ? 'phone' : 'desktop')));
-const timeout = 25_000;
+// Exercise the same steps in separate invocations on CPU-limited runners.
+const phase = option('phase', 'all');
+assert.ok(['all', 'interactive', 'viewer', 'workspace', 'photo', 'brochure'].includes(phase), 'Invalid journey phase');
+const viewerSteps = ['all', 'interactive', 'viewer'].includes(phase);
+const workspaceSteps = ['all', 'interactive', 'workspace'].includes(phase);
+const interactive = viewerSteps || workspaceSteps;
+const timeout = Number(option('action-timeout', '25000'));
 const sceneTimeout = 140_000;
 const full = !flag('switches-only');
 const startScene = flag('start-scene');
@@ -20,7 +26,7 @@ const landscapeOnly = flag('landscape-only');
 const landingOnly = flag('landing-only');
 const measureSwitches = !landscapeOnly && !flag('skip-switches');
 const runHomes = option('home', '').split(',').filter(Boolean);
-const downloadTimeout = 100_000;
+const downloadTimeout = Number(option('download-timeout', '100000'));
 const shotTimeout = Number(option('shot-timeout', '30000'));
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
@@ -30,12 +36,13 @@ const [width, height] = option('viewport', '1600x1000').split('x').map(Number);
 async function run() {
   fs.mkdirSync(out, { recursive: true });
   const viewer = await openViewer({
-    dist, phone, view: startScene ? '_' : undefined, q: phone ? 'low' : 'medium',
-    width, height, renderGapMs, collectFrames: true,
+    dist, phone, view: startScene ? '_' : undefined, q: option('quality', phone ? 'low' : 'medium'),
+    width, height, renderGapMs, collectFrames: true, graphics: option('graphics', 'swiftshader'),
+    deviceScaleFactor: Number(option('dpr', phone ? '2' : '1')),
     qs: flag('lightmaps-off') ? 'lightmaps=off' : '',
   });
   const { page, context, origin, log, missing } = viewer;
-  const results = { finished: false, phone, startScene, renderGapMs, tier: phone ? 'low' : 'medium', steps: [], events: [], memory: [], log, missing };
+  const results = { finished: false, phone, phase, startScene, renderGapMs, tier: phone ? 'low' : 'medium', steps: [], events: [], memory: [], log, missing };
   const persist = () => {
     results.consoleErrors = log.filter((line) => line.startsWith('[error]')).length;
     results.pageErrors = log.filter((line) => line.startsWith('[pageerror]')).length;
@@ -43,6 +50,7 @@ async function run() {
   };
 
   try {
+    if (flag('reduced-motion')) await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((origin) => {
       if (location.origin !== origin) return;
       const entries = window.qaEvents = [];
@@ -135,12 +143,14 @@ async function run() {
       }
       row.actionMs = Date.now() - start;
       persist();
-      try {
-        const file = label + '.jpg';
-        await viewer.takeScreenshot(app, path.join(out, file), shotTimeout);
-        row.screenshot = file;
-      } catch (error) {
-        row.screenshotError = String(error).split('\n')[0];
+      if (!flag('no-shots')) {
+        try {
+          const file = label + '.jpg';
+          await viewer.takeScreenshot(app, path.join(out, file), shotTimeout);
+          row.screenshot = file;
+        } catch (error) {
+          row.screenshotError = String(error).split('\n')[0];
+        }
       }
       await drainEvents(label);
       persist();
@@ -173,14 +183,21 @@ async function run() {
       verify?.(fs.readFileSync(saved));
       return saved;
     }
+    const toolMenu = app.locator('#home-tools');
+    const viewList = app.locator('#viewer-views');
     const useTool = async (name) => {
-      if (!await button(name).isVisible() && await button('More home tools').isVisible()) await press('More home tools');
-      await press(name);
+      if (!await toolMenu.isVisible()) await press('More home tools');
+      await press(name, toolMenu);
     };
     const choose = (name) => click(app.getByRole('radio', { name, exact: true }));
-    const chip = (mode) => {
-      const buttons = app.locator('.view-scroll button');
-      return mode === 'orbit' ? buttons.last() : buttons.first();
+    const showViews = async () => {
+      if (!await viewList.isVisible()) await useTool('Views');
+    };
+    const namedView = (mode) => viewList.locator('button[data-view-mode="' + mode + '"]').first();
+    const verifyQuietViewer = async () => {
+      assert.equal(await app.locator('.bottom > :not(.dock), .view-scroll, .hotspot-layer, .hotspot-card, #home-details').count(), 0);
+      assert.equal(await app.locator('.dock button').count(), 4);
+      assert.equal(await button('Views').isVisible(), false);
     };
     const keepOpen = async (label) => {
       const control = button(label);
@@ -188,7 +205,7 @@ async function run() {
     };
     const closePanels = async () => {
       for (const name of ['Exit guided tour', 'Close photo panel', 'Close editor', 'Close gallery', 'Close photo tour',
-        'Close collection', 'Close design', 'Close home tools']) await keepOpen(name);
+        'Close collection', 'Close design', 'Close views', 'Close home tools']) await keepOpen(name);
       if (await app.locator('#time-panel').isVisible()) await press('Time of day');
       await keepOpen('Done');
     };
@@ -229,7 +246,7 @@ async function run() {
     for (let i = 1; measureSwitches && i <= homes.length; i++) {
       const next = homes[i % homes.length];
       await step('switch-' + i + '-' + next, async () => {
-        await press('Next home');
+        await useTool('Next home');
         await scene(next);
         await snapshot(i);
       });
@@ -246,9 +263,10 @@ async function run() {
       });
     }
 
-    if (phone && (full || landscapeOnly)) {
+    if (phone && ((full && interactive) || landscapeOnly)) {
       await page.setViewportSize({ width: 844, height: 390 });
       await step('phone-landscape-dock', async () => {
+        await choose('Walk in');
         const lines = await app.getByRole('radio', { name: 'Walk in', exact: true }).locator('span:not(.selection)').evaluate((label) => {
           const range = new Range();
           range.selectNodeContents(label);
@@ -290,13 +308,14 @@ async function run() {
     const drawer = app.locator('.configurator');
     const stage = app.locator('canvas.stage');
     const inactive = (scope) => scope.locator('button[aria-pressed="false"]').first();
-    const changeExterior = async (section, group) => {
-      await press(section, app.getByRole('group', { name: 'Exterior finish area' }));
-      const choice = inactive(group ? app.getByRole('group', { name: group, exact: true }) : app.locator('.exterior-materials'));
-      await click(choice);
+    const changeExterior = async (target) => {
+      await press('Surface colours', drawer);
+      await app.getByLabel('Exterior surface', { exact: true }).selectOption(target);
+      await press('Earth', drawer);
+      await press('Clay', drawer);
     };
     const addChair = async () => {
-      await press('Edit interior');
+      await useTool('Edit interior');
       await app.getByRole('searchbox', { name: 'Search furniture' }).fill('armchair', { timeout });
       const tile = app.locator('.catalog-tile').first();
       await visible(tile);
@@ -307,20 +326,33 @@ async function run() {
     const furniture = () => app.evaluate(() => window.engine.spec.furniture.map(({ id, x, z, rot, p }) => ({ id, x, z, rot, p })));
     const furnitureChanged = (before) => wait((before) =>
       JSON.stringify(window.engine.spec.furniture.map(({ id, x, z, rot, p }) => ({ id, x, z, rot, p }))) !== before, before);
-    const placeFurniture = async () => {
+    const placeFurniture = async (moving = false) => {
       const box = await stage.boundingBox();
       const before = JSON.stringify(await furniture());
-      const points = await app.evaluate(() => {
+      const points = await app.evaluate((moving) => {
         const e = window.engine;
-        return e.home.rooms.filter((room) => room.level === e.planLevelId).flatMap((room) => {
-          const [x, z] = room.center;
-          return [[x, z], ...room.poly.map(([a, b]) => [x * .65 + a * .35, z * .65 + b * .35])]
-            .flatMap(([x, z]) => {
-              const p = e.project({ x, y: room.floorY + .02, z });
-              return p ? [[.5 + p.x * .5, .5 - p.y * .5]] : [];
-            });
+        const items = e.spec.furniture;
+        const movingPiece = moving ? items.at(-1) : null;
+        const distanceToEdge = (x, z, [ax, az], [bx, bz]) => {
+          const dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / Math.max(.0001, dx * dx + dz * dz)));
+          return Math.hypot(x - ax - t * dx, z - az - t * dz);
+        };
+        const candidates = e.home.rooms.filter((room) => room.level === e.planLevelId).flatMap((room) => {
+          const [cx, cz] = room.center;
+          const targets = [[cx, cz], ...room.poly.flatMap(([x, z]) => [.3, .55, .75].map((t) =>
+            [cx + (x - cx) * t, cz + (z - cz) * t]))];
+          return targets.flatMap(([x, z]) => {
+            if (movingPiece && Math.hypot(x - movingPiece.x, z - movingPiece.z) < 1.5) return [];
+            const walls = Math.min(...room.poly.map((point, i) => distanceToEdge(x, z, point, room.poly[(i + 1) % room.poly.length])));
+            const furniture = Math.min(...items.filter((item) => item !== movingPiece && (!item.level || item.level === room.level))
+              .map((item) => Math.hypot(x - item.x, z - item.z)));
+            const p = e.project({ x, y: room.floorY + .02, z });
+            return p ? [{ point: [.5 + p.x * .5, .5 - p.y * .5], clearance: Math.min(walls, furniture * .7) }] : [];
+          });
         });
-      });
+        return candidates.sort((a, b) => b.clearance - a.clearance).map(({ point }) => point);
+      }, moving);
       // Project actual floors to viewport coordinates, then place using pointer input.
       for (const [x, y] of points.slice(0, 24)) {
         const position = { x: box.width * x, y: box.height * y };
@@ -333,15 +365,15 @@ async function run() {
       await hidden(app.locator('.buy-armed'), 7000);
       await furnitureChanged(before);
     };
-    const pickStyle = () => click(inactive(app.locator('#options-interior')));
-    const openPackages = async () => {
+    const pickStyle = () => click(inactive(app.locator('.style-card-list')));
+    const openStyle = async () => {
       await press('Design');
-      await press('Packages', drawer);
-      await visible(app.locator('#options-interior'));
+      await press('Style', drawer);
+      await visible(app.locator('.style-card-list'));
     };
     for (const id of runHomes.length ? runHomes : homes) {
       const at = (name, action) => step(id + '-' + name, action);
-      await at('collection', async () => {
+      if (interactive || await currentHome() !== id) await at('collection', async () => {
         await closePanels();
         await press('All homes');
         const collection = app.locator('#collection');
@@ -351,79 +383,125 @@ async function run() {
         await click(collection.locator('.home-card').nth(homes.indexOf(id)));
         await scene(id);
       });
-      await at('exterior', async () => { await choose('Exterior'); await mode('orbit'); await click(chip('orbit')); });
-      await at('walk', async () => { await choose('Walk in'); await mode('walk'); await click(chip('walk')); });
-      await at('plan', async () => { await choose('Plan'); await mode('plan'); });
-      await at('design-primary', async () => {
-        await choose('Exterior');
-        await mode('orbit');
-        await press('Design');
-        await click(inactive(app.locator('.exterior-materials')));
-      });
-      await at('design-secondary', () => changeExterior('Secondary style'));
-      await at('design-roof', () => changeExterior('Roof', 'Roof'));
-      await at('design-trim', () => changeExterior('Trim/Frames', 'Trim & posts'));
-      await at('design-accent', () => changeExterior('Accent', 'Entry door'));
-      await at('eyedropper', async () => {
-        await press('Primary style');
-        await press('Eyedropper');
-        const box = await stage.boundingBox();
-        for (const [x, y] of [[.48, .45], [.42, .5], [.56, .45], [.37, .55], [.58, .57]]) {
-          const point = [box.x + box.width * x, Math.max(0, box.y) + box.height * y * (phone ? .75 : 1)];
-          if (!await app.evaluate(([x, y]) => document.elementFromPoint(x, y)?.matches('canvas.stage'), point)) continue;
-          await drag([point]);
-          if ((await app.locator('.exterior-announcement').textContent()).includes('picked')) break;
-        }
-        assert.match(await app.locator('.exterior-announcement').textContent(), /picked/i);
-        await press('Paint', app.getByRole('group', { name: 'Wall tools' }));
-      });
       let paintedRoom;
-      await at('textured-walls', async () => {
+      const chooseTexturedRoom = async () => {
         await press('Walls', drawer);
         paintedRoom = await app.getByLabel('Room', { exact: true }).inputValue();
-        const finish = app.getByLabel('Default finish');
+        const finish = app.getByLabel('Default finish', { exact: true });
         await finish.selectOption({ label: 'Grasscloth' }, { timeout });
         await finish.selectOption({ label: 'Fluted walnut' }, { timeout });
         await press('Close design');
-        await choose('Walk in');
-        await mode('walk');
-      });
-      if (id === 'la-rebuild') {
-        await at('interior-style', async () => {
-          await openPackages();
-          await pickStyle();
-          await press('Close design');
+      };
+      if (viewerSteps) {
+        await at('exterior', async () => { await choose('Exterior'); await mode('orbit'); await verifyQuietViewer(); await showViews(); await click(namedView('orbit')); });
+        await at('walk', async () => { await choose('Walk in'); await mode('walk'); await verifyQuietViewer(); await showViews(); await click(namedView('walk')); });
+        await at('plan', async () => {
+          await choose('Plan');
+          await mode('plan');
+          await verifyQuietViewer();
+          assert.equal(await app.locator('.plan-labels').count(), 0);
+          await useTool('Room labels');
+          await visible(app.locator('.plan-labels'));
+        });
+        await at('present', async () => {
+          await useTool('Present');
+          await visible(button('Exit Present'));
+          await press('Exit Present');
+        });
+        await at('design-primary', async () => {
+          await choose('Exterior');
+          await mode('orbit');
+          await press('Design');
+          await press('Exterior', drawer);
+          await press('Cladding materials', drawer);
+          await click(inactive(app.locator('.exterior-materials')));
+        });
+        await at('design-secondary', async () => {
+          await press('Secondary cladding', drawer);
+          await click(inactive(app.locator('.exterior-materials')));
+        });
+        await at('design-roof', () => changeExterior('roof'));
+        await at('design-trim', () => changeExterior('trim'));
+        await at('design-accent', () => changeExterior('doors'));
+        await at('eyedropper', async () => {
+          await press('Cladding materials', drawer);
+          await press('Primary cladding', drawer);
+          await press('Eyedropper');
+          await app.evaluate(() => window.engine.nav.jumpTo(window.engine.spec.views.find(({ mode }) => mode === 'orbit'), { immediate: true }));
+          const point = await app.evaluate(() => {
+            const engine = window.engine;
+            const { left, top, right, bottom } = engine.canvas.getBoundingClientRect();
+            for (let y = Math.max(0, top) + 12; y < Math.min(innerHeight, bottom); y += 14) {
+              for (let x = Math.max(0, left) + 12; x < Math.min(innerWidth, right); x += 14) {
+                if (document.elementFromPoint(x, y) === engine.canvas && engine.pickExteriorWall(x, y)) return [x, y];
+              }
+            }
+            return null;
+          });
+          assert.ok(point, 'An exterior wall must be exposed while the picker is open');
+          await drag([point]);
+          await wait(() => document.querySelector('.exterior-announcement')?.textContent.includes('picked'));
+          assert.match(await app.locator('.exterior-announcement').textContent(), /picked/i);
+          await press('Paint', app.getByRole('group', { name: 'Wall tools' }));
+        });
+        await at('textured-walls', async () => {
+          await chooseTexturedRoom();
+          await choose('Walk in');
+          await mode('walk');
+        });
+        if (id === 'la-rebuild') {
+          await at('interior-style', async () => {
+            await openStyle();
+            await pickStyle();
+            await press('Close design');
+          });
+        }
+        await at('time-night', async () => { await closePanels(); await press('Time of day'); await press('Night'); });
+        await at('time-day', async () => {
+          await press('Midday');
+          await app.getByRole('slider', { name: 'Time of day' }).press('ArrowRight', { timeout });
+          await press('Time of day');
+        });
+        await at('guided-tour', async () => {
+          await showViews();
+          await press('Play guided tour', viewList);
+          await visible(app.getByRole('region', { name: 'Guided tour' }));
+          await press('Pause', app.locator('.tour-card'));
+          await press('Skip', app.locator('.tour-card'));
+        });
+        await at('guided-tour-exit', () => press('Exit guided tour'));
+      }
+      if (phase === 'all' || phase === 'photo') {
+        await at('photo-render', async () => {
+          await useTool('Ray-traced photo');
+          await app.getByLabel('Resolution').selectOption({ index: 0 }, { timeout });
+          await press('Render shot');
+          await wait(() => Number(document.querySelector('.photo-meter')?.value) >= 1 || !!document.querySelector('.photo-review'),
+            null, sceneTimeout);
+        });
+        await at('photo-save', async () => {
+          const name = await button('Save PNG').isVisible() ? 'Save PNG' : 'Save preview';
+          await download(id + '.png', () => press(name), (buf) => assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a'));
+          await press('Close photo panel');
         });
       }
-      await at('time-night', async () => { await closePanels(); await press('Time of day'); await press('Night'); });
-      await at('time-day', async () => {
-        await press('Midday');
-        await app.getByRole('slider', { name: 'Time of day' }).press('ArrowRight', { timeout });
-        await press('Time of day');
-      });
-      await at('guided-tour', async () => {
-        await press('Play guided tour');
-        await visible(app.getByRole('region', { name: 'Guided tour' }));
-        await press('Pause', app.locator('.tour-card'));
-        await press('Skip', app.locator('.tour-card'));
-      });
-      await at('guided-tour-exit', () => press('Exit guided tour'));
-      await at('photo-render', async () => {
-        await useTool('Ray-traced photo');
-        await app.getByLabel('Resolution').selectOption({ index: 0 }, { timeout });
-        await press('Render shot');
-        await wait(() => Number(document.querySelector('.photo-meter')?.value) >= 1 || !!document.querySelector('.photo-review'),
-          null, sceneTimeout);
-      });
-      await at('photo-save', async () => {
-        const name = await button('Save PNG').isVisible() ? 'Save PNG' : 'Save preview';
-        await download(id + '.png', () => press(name), (buf) => assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a'));
-        await press('Close photo panel');
-      });
-      await at('brochure', async () => {
-        await closePanels();
-        await download(id + '.pdf', () => useTool('Download the brochure'),
-          (buf) => assert.equal(buf.toString('ascii', 0, 5), '%PDF-'));
+      if (phase === 'all' || phase === 'brochure') {
+        if (phase === 'brochure') await at('brochure-colour', async () => {
+          await press('Design');
+          await press('Exterior', drawer);
+          await changeExterior('roof');
+          await press('Close design');
+        });
+        await at('brochure', async () => {
+          await closePanels();
+          await download(id + '.pdf', () => useTool('Download the brochure'),
+            (buf) => assert.equal(buf.toString('ascii', 0, 5), '%PDF-'));
+        });
+      }
+      if (!workspaceSteps) continue;
+      if (!viewerSteps) await at('configure-textured-room', async () => {
+        await press('Design');
+        await chooseTexturedRoom();
       });
       await at('gallery-filter', async () => {
         await useTool('Render gallery');
@@ -441,10 +519,10 @@ async function run() {
         await at('360-tour', async () => {
           await press('360° tour');
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
-          const pano = app.locator('.presentation-sphere');
-          const hotspot = app.locator('.presentation-hotspot');
-          for (let i = 0; i < 48 && !await hotspot.isVisible(); i++) await pano.press('ArrowRight', { timeout });
-          await click(hotspot);
+          assert.equal(await app.locator('.presentation-hotspot').count(), 0);
+          const stop = app.getByRole('group', { name: 'Tour stops' }).getByRole('button').nth(1);
+          await click(stop);
+          assert.equal(await stop.getAttribute('aria-pressed'), 'true');
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
         });
         await at('360-explore', async () => { await press('Explore in 3D'); await scene(id); await mode('walk'); });
@@ -453,12 +531,12 @@ async function run() {
         await closePanels();
         await choose('Exterior');
         await mode('orbit');
-        await press('Cutaway');
-        await press('Walls down');
-        await press('Cutaway');
+        await useTool('Cutaway');
+        await useTool('Walls down');
+        await useTool('Cutaway');
       });
       await at('buy-place', addChair);
-      await at('buy-move', async () => { await press('Move furniture'); await placeFurniture(); });
+      await at('buy-move', async () => { await press('Move furniture'); await placeFurniture(true); });
       await at('buy-rotate', async () => {
         const before = JSON.stringify(await furniture());
         await press('Rotate right 45 degrees');
@@ -490,7 +568,7 @@ async function run() {
             await addChair();
             await press('Done', app.locator('.buy-tray'));
             const before = (await furniture()).at(-1).id;
-            await openPackages();
+            await openStyle();
             await pickStyle();
             await press(label);
             await wait(({ before, keep }) => window.engine.spec.furniture.some(({ id }) => id === before) === keep,
@@ -503,7 +581,8 @@ async function run() {
       await at('save-and-share', async () => {
         await closePanels();
         await press('Design');
-        await press('Review', drawer);
+        if (await button('Review configuration', drawer).isVisible()) await press('Review configuration', drawer);
+        else await press('Review', drawer);
         await press('Save', drawer);
         await press('Share', drawer);
         shared = await app.getByRole('textbox', { name: 'Configuration link' }).inputValue();

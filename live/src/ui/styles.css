@@ -51,7 +51,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   box-shadow: var(--glass-shadow);
 }
 
-.top .glass, .card, .views, .dock, .plan-level, .room-label, .hint-chip, .timecard, .tools-sheet, .toast, .drawer.configurator {
+.top .glass, .dock, .room-label, .hint-chip, .timecard, .tools-sheet, .toast, .drawer.configurator {
   --glass: linear-gradient(145deg, rgba(30, 30, 30, 0.58), rgba(20, 20, 20, 0.62));
   --glass-blur: blur(20px) saturate(55%) brightness(0.65);
   --glass-border: rgba(255, 255, 255, 0.15);
@@ -105,46 +105,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .credits-content ul { padding-left: 20px; }
 .credits-content li + li { margin-top: 8px; }
 .credits-content a { color: inherit; text-underline-offset: 3px; }
-.card-more .link + .link { margin-left: 16px; }
-
-/* ------------------------------------------------------------------ facts card */
-.card { position: absolute; left: 12px; top: calc(var(--safe-t) + 56px); width: 300px; padding: 14px 16px 13px; z-index: 4; }
-.card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
-.card-heading .act { flex: none; }
-.card-kicker { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
-.card-title { margin: 6px 0 10px; font-size: 21px; line-height: 1.05; font-weight: 600; letter-spacing: -0.01em; }
-.facts { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted);
-  border-top: 1px solid var(--line); padding-top: 10px; }
-.facts > span { white-space: nowrap; }
-.facts > span + span::before { content: '·'; margin-inline: 6px; }
-.facts b { color: var(--text); font-weight: 600; }
-.card-more { margin-top: 12px; font-size: 13.5px; line-height: 1.5; font-weight: 400; color: var(--text-dim); }
-.card-more p { margin: 0 0 8px; }
-.card-more ul { margin: 0 0 10px; padding-left: 18px; }
-.link { color: var(--text); letter-spacing: 0.08em; font-size: 13px; }
-
-/* ------------------------------------------------------------------ bottom: views + dock */
+/* ------------------------------------------------------------------ bottom dock */
 .bottom { position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--safe-b); display: flex; flex-direction: column; align-items: center; gap: 10px;
   max-width: calc(100vw - 24px); z-index: 4; pointer-events: none; }
 .bottom > * { pointer-events: auto; }
-.views { align-self: center; width: max-content; max-width: min(760px, calc(100vw - 24px)); border-radius: 999px; }
-.view-scroll { --fade-start: #000; --fade-end: #000; display: flex; justify-content: safe center; gap: 3px; overflow-x: auto;
-  padding: 4px; border-radius: inherit; scrollbar-width: none; }
-.view-scroll:is([data-scroll-start], [data-scroll-end]) {
-  --edge-fade: linear-gradient(90deg, var(--fade-start), #000 28px, #000 calc(100% - 28px), var(--fade-end));
-  -webkit-mask-image: var(--edge-fade); mask-image: var(--edge-fade); }
-.view-scroll[data-scroll-start] { --fade-start: transparent; }
-.view-scroll[data-scroll-end] { --fade-end: transparent; }
-.view-scroll::-webkit-scrollbar { display: none; }
-.mode-plan .views { display: none; }
-.plan-level { align-self: center; max-width: 100%; min-height: 36px; padding: 0 12px; border-radius: 999px;
-  color: var(--text); color-scheme: dark; font: inherit; font-size: 12px; }
-.chip { flex: none; display: flex; align-items: center; height: 34px; padding: 0 13px; border-radius: 999px; font-size: 12px;
-  letter-spacing: 0.025em; color: var(--text); white-space: nowrap; }
-.chip:hover { background-color: rgba(255, 255, 255, 0.10); }
-.chip:focus-visible { outline-offset: -2px; }
-.chip[aria-pressed=true] { color: #111; }
-.chip[aria-pressed=true]:focus-visible { outline-color: #111; }
 .dock { display: flex; align-items: center; gap: 4px; padding: 5px; }
 .modes { display: flex; gap: 3px; }
 .modes button, .design-btn { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 10px;
@@ -152,12 +116,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .modes button svg, .design-btn svg { flex: none; }
 .modes button:hover, .design-btn:hover { background-color: rgba(255, 255, 255, 0.10); }
 .design-btn[aria-expanded=true] { background: var(--glass-strong); }
-:is(.chip, .modes button, .filters button, .tod-chips button) { position: relative; isolation: isolate; }
+:is(.filters button, .tod-chips button) { position: relative; isolation: isolate; }
 .selection { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background: var(--glass-strong); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.31); }
-.views .selection { background: rgba(255, 255, 255, 0.9); box-shadow: none; }
-.dock .selection { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.56); }
-.dock-sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
 
 /* ------------------------------------------------------------------ walk HUD */
 .room-label { position: absolute; top: calc(var(--safe-t) + 66px); left: 0; right: 0; margin-inline: auto;
@@ -179,7 +140,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 /* ------------------------------------------------------------------ time of day */
 /* invisible layer under the top bar: a tap anywhere outside the card closes it */
 .scrim { position: absolute; left: 0; right: 0; top: calc(var(--safe-t) + 56px); bottom: 0; z-index: 7; }
-/* the card floats above the whole bottom cluster (chips + dock) */
+/* Keep the time controls clear of the dock. */
 .timecard { position: absolute; left: 0; right: 0; margin-inline: auto; bottom: calc(var(--safe-b) + 112px); width: min(420px, calc(100vw - 24px));
   max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 174px); overflow-y: auto; overscroll-behavior: contain;
   padding: 14px 18px 13px; z-index: 8; }
@@ -239,7 +200,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .stage[data-photo-preview] { pointer-events: none; }
 .photo-review { position: absolute; inset: 0; width: 100%; height: 100%; }
 .viewer-ui:has(> .photo-review) > .stage { display: none; }
-.viewer-ui:has(> :is(.stage[data-photo-preview], .photo-review)) > :is(.top, .card, .bottom, .room-label, .joystick, .hint) { visibility: hidden; }
+.viewer-ui:has(> :is(.stage[data-photo-preview], .photo-review)) > :is(.top, .bottom, .room-label, .joystick, .hint) { visibility: hidden; }
 .viewer-ui:has(> :is(.stage[data-photo-preview], .photo-review)) > .plan-labels { display: none; }
 .photo .drawer-head { flex-shrink: 0; }
 .photo-body { padding: 16px 18px 18px; overflow-y: auto; font-size: 13.5px; line-height: 1.5; font-weight: 400; }
@@ -367,20 +328,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .mobile-actions { display: flex; padding: 1px; }
   .mobile-actions .act { width: 44px; height: 44px; }
   .tools-sheet { bottom: 0; width: 100%; border-radius: 18px 18px 0 0; padding-bottom: calc(var(--safe-b) + 6px); }
-  .card { left: 8px; right: 8px; width: auto; top: calc(var(--safe-t) + 56px); bottom: auto; padding: 10px 14px; }
-  .card-title { font-size: 17px; margin: 3px 0 6px; }
-  .facts { padding-top: 6px; font-size: 11px; }
   .bottom { left: 8px; right: 8px; transform: none; max-width: none; align-items: stretch; gap: 5px; }
-  .views { width: auto; max-width: 100%; align-self: stretch; }
-  .plan-level { min-height: 44px; }
-  .view-scroll { padding: 1px 8px; scroll-padding-inline: 8px; scroll-snap-type: x proximity; }
-  .chip { height: 30px; scroll-snap-align: start; }
   .dock { --dock-gap: 4px; --dock-cell-padding: 4px; gap: var(--dock-gap); padding: 3px; }
   /* The group accounts for two internal gaps and the padding of three cells. */
   .modes { flex: 3 1 calc(2 * var(--dock-gap) + 6 * var(--dock-cell-padding)); gap: var(--dock-gap); }
-  .modes button, .design-btn, .dock .tour-launch { flex: 1 1 0; flex-direction: column; gap: 3px; height: 44px; padding: 0 var(--dock-cell-padding);
+  .modes button, .design-btn { flex: 1 1 0; flex-direction: column; gap: 3px; height: 44px; padding: 0 var(--dock-cell-padding);
     min-height: 44px; font-size: 11px; justify-content: center; white-space: nowrap; }
-  .dock-sep { display: none; }
   .app[data-sheet='open'] .bottom { visibility: hidden; }
   .drawer, .photo { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 64vh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .stage[data-photo-preview] { height: 58%; }
@@ -418,7 +371,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .mode-edit { --editor-width: clamp(380px, 54vw, 880px); }
 .mode-edit .stage { left: calc(var(--editor-width) + 24px); width: calc(100% - var(--editor-width) - 24px); }
 .mode-edit .bottom { left: calc(var(--editor-width) + 28px); right: 8px; transform: none; align-items: center; }
-.mode-edit :is(.card, .views) { display: none; }
 .mode-edit .plan-labels { left: calc(var(--editor-width) + 24px); }
 .mode-edit .top .edit-btn { background: var(--glass-strong); }
 .editor { background: linear-gradient(145deg, #324149de, #1b242bea 58%, #222d33ed); }
@@ -480,9 +432,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; }
 .tour-launch:hover { background: rgba(255, 255, 255, 0.31); }
 .tour-launch:disabled { opacity: 0.5; cursor: default; }
-.dock .tour-launch { background: transparent; text-transform: none; letter-spacing: 0.025em; }
-.dock .tour-launch:hover { background-color: rgba(255, 255, 255, 0.10); }
-.mode-edit .dock .tour-launch { display: none; }
 .touring .viewer-ui > :not(.stage) { display: none; }
 .touring .stage { cursor: default; }
 .tour-card { position: absolute; left: 50%; bottom: var(--safe-b); transform: translateX(-50%);
@@ -494,8 +443,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .tour-progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.22); }
 .tour-progress::-webkit-progress-value { background: #fff; }
 .tour-progress::-moz-progress-bar { background: #fff; }
-.tour-caption h2 { margin: 12px 0 2px; font-size: clamp(19px, 4vw, 25px); line-height: 1.05; font-weight: 600; }
-.tour-caption p { margin: 5px 0 10px; font-size: 14px; line-height: 1.35; color: #eef0ef; }
 .tour-controls { display: flex; align-items: center; gap: 6px; }
 .tour-controls button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px;
   min-width: 44px; min-height: 44px; border-radius: 8px; font-size: 13px; color: white;
@@ -742,25 +689,18 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
 }
 
 /* 3D furniture workspace */
-.wall-view-bar {
-  position: absolute; top: calc(var(--safe-t) + 57px); left: 50%; translate: -50% 0;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  max-width: calc(100% - 16px); z-index: 5;
-}
-.wall-view-tabs, .wall-view-level, .buy-launch, .buy-tray, .buy-item, .buy-placement, .buy-style-confirm {
+.buy-tray, .buy-item, .buy-placement, .buy-style-confirm {
   --glass: linear-gradient(145deg, #202a31d9, #131b22e6);
   --glass-blur: blur(20px) saturate(95%);
   --glass-border: #ecf7ff35;
   --glass-shadow: inset 0 1px 0 #ffffff28, 0 10px 32px #080c1240;
 }
 .wall-view-tabs { display: flex; gap: 3px; padding: 3px; flex: none; border-radius: 999px; }
-.wall-view-tabs button, .wall-view-level, .buy-launch {
+.wall-view-tabs button {
   min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12px; white-space: nowrap;
 }
 .wall-view-tabs button[aria-pressed=true] { background: #f2f6f4; color: #182328; }
-.wall-view-level { align-self: stretch; color: var(--text); color-scheme: dark; font-family: inherit; }
-.buy-launch { background: #f2f6f4; color: #172328; font-weight: 650; }
-.app[data-buying] :is(.bottom, .card, .hint) { display: none; }
+.app[data-buying] :is(.bottom, .hint) { display: none; }
 .app[data-buying] .stage { cursor: crosshair; }
 .app[data-buying] .stage:active { cursor: grabbing; }
 
@@ -820,9 +760,7 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
 .buy-style-confirm button:last-child { background: #f2f6f4; color: #182328; }
 
 @media (max-width: 680px) {
-  .wall-view-bar { top: calc(var(--safe-t) + 53px); width: max-content; flex-wrap: wrap; }
-  .wall-view-tabs button, .wall-view-level, .buy-launch { min-height: 44px; padding: 0 9px; font-size: 11px; }
-  .app[data-buying] .wall-view-level { min-height: 48px; }
+  .wall-view-tabs button { min-height: 44px; padding: 0 9px; font-size: 11px; }
   .buy-tray { width: calc(100% - 12px); padding: 0 8px 9px; bottom: max(6px, var(--safe-b)); }
   .buy-tray-head { gap: 4px; }
   .buy-tray-head button, .buy-item-actions button, .buy-armed button { min-width: 40px; min-height: 44px; }

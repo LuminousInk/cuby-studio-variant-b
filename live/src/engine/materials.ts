@@ -950,6 +950,10 @@ export class MaterialLibrary {
   private backsplash: THREE.MeshStandardMaterial | null = null
   private kitchenMaterials: Record<'cabinet' | 'counter' | 'tile', THREE.MeshStandardMaterial> | null = null
 
+  get paintCabinets(): THREE.MeshStandardMaterial[] {
+    return this.kitchenMaterials ? [this.m.cabinet, this.kitchenMaterials.cabinet] : [this.m.cabinet]
+  }
+
   get kitchenCounter(): THREE.MeshStandardMaterial { return this.kitchenMaterials?.counter ?? this.m.counter }
 
   /** the material set handed to furniture generators */
