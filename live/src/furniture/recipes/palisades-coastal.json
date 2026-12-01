@@ -1,0 +1,322 @@
+{
+  "style": "palisades-coastal",
+  "palette": [
+    { "name": "Limewash plaster wall", "hex": "#f4f1e8" },
+    { "name": "Warm white ceiling", "hex": "#fcfbf7" },
+    { "name": "Whitewashed oak floor", "hex": "#e8ddc4" },
+    { "name": "Sand linen / boucle", "hex": "#e9e0cf" },
+    { "name": "Sea fog blue-grey", "hex": "#a3b1ad" },
+    { "name": "Kelp sage", "hex": "#6b7a68" },
+    { "name": "Unlacquered brass", "hex": "#ab8a4d" }
+  ],
+  "materials": [
+    "Troweled limewash and clay plaster",
+    "Whitewashed and natural white oak",
+    "Honed travertine",
+    "Linen slipcovers",
+    "Boucle upholstery",
+    "Woven cane",
+    "Caramel leather",
+    "Unlacquered brass",
+    "Blackened steel",
+    "Teak (outdoor)",
+    "Sand-toned zellige and limestone tile"
+  ],
+  "avoid": [
+    "Nautical kitsch: rope, anchors, navy stripes",
+    "Glossy all-white sheen and pure paper-white surfaces",
+    "Cool white (>3500 K) or single-source lighting",
+    "Undersized rug floating under the coffee table",
+    "Small art hung too high",
+    "Matching furniture sets",
+    "Saturated primary blues",
+    "Clutter of tiny mismatched props"
+  ],
+  "rooms": {
+    "living": {
+      "pieces": [
+        { "type": "sofa", "count": 1, "size_cm": [244, 102, 74], "finish": "oat linen slipcover, seat 43 cm", "placement": "facing the view or fireplace, front feet on the rug" },
+        { "type": "model:lounge_chair", "count": 1, "size_cm": [81, 81, 72], "finish": "ivory boucle", "placement": "90 degrees to the sofa, closing a U" },
+        { "type": "armchair", "count": 1, "size_cm": [76, 81, 72], "finish": "caramel leather, cane frame", "placement": "opposite the lounge chair in the U" },
+        { "type": "coffeeTable", "count": 1, "size_cm": [107, 61, 40], "finish": "honed travertine", "placement": "centre of the U, 36-46 cm from the sofa front" },
+        { "type": "rug", "count": 1, "size_cm": [274, 366, 2], "finish": "sand wool, flat weave", "placement": "front feet of all seating on it" },
+        { "type": "mediaConsole", "count": 1, "size_cm": [213, 45, 55], "finish": "whitewashed oak", "placement": "focal wall, tonal art or TV above" },
+        { "type": "floorLamp", "count": 1, "size_cm": [40, 40, 165], "finish": "unlacquered brass with linen shade", "placement": "beside the sofa end" },
+        { "type": "tableLamp", "count": 1, "size_cm": [35, 35, 55], "finish": "sand ceramic base, linen shade", "placement": "on the media console or side table" },
+        { "type": "plantPot", "count": 1, "size_cm": [80, 80, 200], "finish": "raw clay pot, olive tree", "placement": "bright corner clear of the sightline" },
+        { "type": "art", "count": 1, "size_cm": [160, 6, 100], "finish": "tonal abstract, oak frame", "placement": "above the sofa, centre 145-152 cm" }
+      ],
+      "rules": [
+        "One clear focal point: the view, the fireplace or the art wall",
+        "Coffee table 36-46 cm (14-18 in) from the sofa",
+        "Rug 9x12 ft so front feet of all seating sit on it",
+        "Keep 76-91 cm (30-36 in) walkways around the conversation group",
+        "Float the group off the walls; keep the ocean sightline clear",
+        "Two wood tones maximum"
+      ],
+      "lighting": [
+        "Ambient dimmable recessed or flush mount at 2700 K",
+        "Task floor and table lamps at the seating",
+        "Accent picture light or blackened-steel sconce on the art",
+        "No single overhead source; layer all three"
+      ],
+      "styling": [
+        "Stacked art books, one sculptural vase with eucalyptus, a linen throw",
+        "Props few, matte, low-saturation",
+        "A coral or driftwood object as the one coastal reference"
+      ],
+      "art": [
+        "Large tonal abstract, centre 57-60 in (145-152 cm) off the floor",
+        "Width about two-thirds of the sofa"
+      ]
+    },
+    "dining": {
+      "pieces": [
+        { "type": "diningTable", "count": 1, "size_cm": [213, 102, 76], "finish": "whitewashed oak, trestle or plinth base", "placement": "centred with 91 cm pull-out clearance to walls" },
+        { "type": "diningChair", "count": 6, "size_cm": [48, 52, 84], "finish": "cane back, woven leather seat, seat 46-48 cm", "placement": "three per long side, fully on the rug" },
+        { "type": "pendant", "count": 1, "size_cm": [55, 55, 45], "finish": "plaster globe or aged brass", "placement": "bottom 76-91 cm above the tabletop" },
+        { "type": "dresser", "count": 1, "size_cm": [183, 45, 80], "finish": "travertine and oak sideboard", "placement": "empty wall, art or round mirror above" },
+        { "type": "rug", "count": 1, "size_cm": [274, 366, 2], "finish": "sand flat-weave wool", "placement": "chairs fully on it with pull-out room" }
+      ],
+      "rules": [
+        "Pendant bottom 30-36 in (76-91 cm) above the table top",
+        "Fixture width about 1/2 to 2/3 of the table width",
+        "91 cm (36 in) chair pull-out clearance",
+        "Chairs entirely on the rug; 8x10 or 9x12 ft for six seats"
+      ],
+      "lighting": [
+        "Decorative pendant plus ambient fill",
+        "Dim-to-warm 2700 K for evening",
+        "Candlelight at dusk"
+      ],
+      "styling": [
+        "Low ceramic centrepiece with driftwood branches",
+        "Linen runner",
+        "Tabletop minimal"
+      ],
+      "art": [
+        "Framed tonal print or round brass mirror above the sideboard",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "kitchen": {
+      "pieces": [
+        { "type": "kitchenRun", "count": 1, "size_cm": [360, 62, 91], "finish": "whitewashed oak, plaster hood", "placement": "perimeter wall" },
+        { "type": "fridge", "count": 1, "size_cm": [90, 68, 200], "finish": "panel-ready in oak", "placement": "end of the run, 38 cm landing beside" },
+        { "type": "island", "count": 1, "size_cm": [244, 107, 91], "finish": "honed travertine waterfall top, oak base", "placement": "centred, parallel to the run" },
+        { "type": "barStool", "count": 3, "size_cm": [38, 38, 64], "finish": "oak, leather seat, seat 61-66 cm", "placement": "island overhang, 15 cm gap between" },
+        { "type": "pendant", "count": 2, "size_cm": [40, 40, 35], "finish": "brass dome", "placement": "76-91 cm above the island, 76 cm apart" }
+      ],
+      "rules": [
+        "Work aisle 107 cm (42 in) one cook, 122 cm (48 in) two",
+        "Island-to-wall walkway at least 91 cm (36 in)",
+        "Sink landing 61 cm plus 46 cm; fridge landing 38 cm",
+        "Pendants 30-36 in (76-91 cm) above the counter",
+        "Nothing decorative on the counters but a bowl of lemons, a board, one crock"
+      ],
+      "lighting": [
+        "Under-cabinet task strip",
+        "Brass pendant accent over the island",
+        "Ambient recessed at 2700-3000 K"
+      ],
+      "styling": [
+        "Travertine counters, zellige or limestone splash, brass faucet",
+        "Bowl of lemons, wood board, one ceramic crock",
+        "Open shelf with a few objects only"
+      ],
+      "art": [
+        "Small framed print or none; shelf objects over art here"
+      ]
+    },
+    "primary": {
+      "pieces": [
+        { "type": "bed", "count": 1, "size_cm": [193, 203, 90], "finish": "king, low oat-linen upholstered headboard, layered white and oat bedding", "placement": "centred on the feature wall" },
+        { "type": "nightstand", "count": 2, "size_cm": [66, 45, 66], "finish": "whitewashed oak", "placement": "one per side, top level with the mattress" },
+        { "type": "dresser", "count": 1, "size_cm": [183, 48, 82], "finish": "whitewashed oak, six drawers", "placement": "opposite or adjacent wall" },
+        { "type": "bench", "count": 1, "size_cm": [130, 42, 46], "finish": "ivory boucle", "placement": "foot of the bed" },
+        { "type": "rug", "count": 1, "size_cm": [274, 366, 2], "finish": "sand wool", "placement": "46-61 cm beyond the bed on three sides" },
+        { "type": "art", "count": 1, "size_cm": [150, 6, 90], "finish": "calm tonal abstract, oak frame", "placement": "above the bed, centre 145-152 cm" }
+      ],
+      "rules": [
+        "Nightstand tops level with or just below the mattress top",
+        "61 cm (24 in) circulation each side of the bed",
+        "Rug extends 18-24 in (46-61 cm) past the bed",
+        "Bed centred on the feature wall",
+        "Two wood tones maximum"
+      ],
+      "lighting": [
+        "Bedside sconces 71-76 cm (28-30 in) above the mattress, or matching table lamps",
+        "Dimmable warm ambient",
+        "Blackout curtains plus a sheer layer for ocean light"
+      ],
+      "styling": [
+        "Layered white and oat linen bedding",
+        "Stacked books and a small vase per nightstand",
+        "Quiet, uncluttered surfaces"
+      ],
+      "art": [
+        "One large calm work or a quiet pair above the bed",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "bedroom": {
+      "pieces": [
+        { "type": "bed", "count": 1, "size_cm": [152, 203, 90], "finish": "queen, oat linen headboard, white bedding", "placement": "against the wall" },
+        { "type": "nightstand", "count": 1, "size_cm": [51, 40, 61], "finish": "whitewashed oak", "placement": "beside the bed" },
+        { "type": "desk", "count": 1, "size_cm": [122, 55, 76], "finish": "slim oak writing desk", "placement": "under the window" },
+        { "type": "rug", "count": 1, "size_cm": [244, 305, 2], "finish": "sand wool", "placement": "front feet on the rug" }
+      ],
+      "rules": [
+        "Keep 61 cm (24 in) walkways",
+        "Rug under front feet",
+        "One wall left bare",
+        "Scale furniture down without crowding"
+      ],
+      "lighting": [
+        "Sconce or table lamp per side",
+        "Warm 2700 K dimmable ambient"
+      ],
+      "styling": [
+        "Quieter palette than the primary",
+        "Folded throw, a single potted plant",
+        "Nothing else"
+      ],
+      "art": [
+        "One framed muted coastal print",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "bath": {
+      "pieces": [
+        { "type": "vanity", "count": 1, "size_cm": [152, 56, 88], "finish": "honed travertine, arch mirror, brass fittings", "placement": "main wall" },
+        { "type": "tub", "count": 1, "size_cm": [170, 80, 58], "finish": "freestanding stone or teak-clad soaking tub", "placement": "under the window or free wall" },
+        { "type": "shower", "count": 1, "size_cm": [122, 91, 210], "finish": "limestone or zellige", "placement": "corner, walk-in" },
+        { "type": "toilet", "count": 1, "size_cm": [38, 70, 76], "finish": "white", "placement": "away from the tub, 61 cm clear front" }
+      ],
+      "rules": [
+        "Sconces flank the mirror at 152-178 cm (60-70 in)",
+        "61 cm (24 in) clear in front of fixtures",
+        "Shower door swing clear of the tub",
+        "Damp-rated warm fixtures"
+      ],
+      "lighting": [
+        "Mirror sconces as task",
+        "Recessed ambient",
+        "Warm 2700 K, damp-rated"
+      ],
+      "styling": [
+        "Rolled white towels on a tray",
+        "One small plant",
+        "Counters bare"
+      ],
+      "art": [
+        "One small print away from direct water",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "office": {
+      "pieces": [
+        { "type": "desk", "count": 1, "size_cm": [152, 66, 75], "finish": "whitewashed oak writing desk", "placement": "floated 30-46 cm from the wall facing the view" },
+        { "type": "armchair", "count": 1, "size_cm": [70, 70, 74], "finish": "boucle or caramel leather desk chair", "placement": "at the desk" },
+        { "type": "model:lounge_chair", "count": 1, "size_cm": [81, 81, 72], "finish": "sand linen", "placement": "reading corner with the floor lamp" },
+        { "type": "shelving", "count": 1, "size_cm": [183, 33, 210], "finish": "whitewashed oak open shelves", "placement": "side wall" },
+        { "type": "floorLamp", "count": 1, "size_cm": [40, 40, 160], "finish": "brass task lamp", "placement": "beside the desk or reading chair" },
+        { "type": "rug", "count": 1, "size_cm": [244, 305, 2], "finish": "sand wool", "placement": "under desk and chair" }
+      ],
+      "rules": [
+        "Desk floated 30-46 cm (12-18 in) from the wall",
+        "Window to the side to avoid glare",
+        "91 cm (36 in) circulation behind the chair",
+        "Limewash or grasscloth feature wall behind the desk"
+      ],
+      "lighting": [
+        "Task desk lamp at 2700-3000 K",
+        "Ambient ceiling",
+        "Accent on the shelves"
+      ],
+      "styling": [
+        "Books grouped with objects on the shelves",
+        "A coral or stone sculpture, one plant",
+        "Framed print above the desk"
+      ],
+      "art": [
+        "One tonal abstract above the desk",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "entry": {
+      "pieces": [
+        { "type": "bench", "count": 1, "size_cm": [152, 40, 46], "finish": "whitewashed oak", "placement": "entry wall with blackened-steel hooks above at 152 cm" },
+        { "type": "dresser", "count": 1, "size_cm": [122, 38, 80], "finish": "slim travertine or oak console", "placement": "opposite or beside the bench" },
+        { "type": "rug", "count": 1, "size_cm": [76, 305, 2], "finish": "sand flat-weave runner", "placement": "centred on the path, lying flat" },
+        { "type": "plantPot", "count": 1, "size_cm": [40, 40, 130], "finish": "olive branches in a raw clay pot", "placement": "on the console" }
+      ],
+      "rules": [
+        "91 cm (36 in) clear path",
+        "Bench seat about 46 cm (18 in) high",
+        "Hooks at 152 cm (60 in)",
+        "Runner lies flat, no bunching"
+      ],
+      "lighting": [
+        "Small plaster pendant or flush mount, warm",
+        "Accent sconce over the mirror"
+      ],
+      "styling": [
+        "Ceramic bowl for keys, one vase with olive branches",
+        "Keep it spare"
+      ],
+      "art": [
+        "Round mirror above the console",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "terrace": {
+      "pieces": [
+        { "type": "outdoorSofa", "count": 1, "size_cm": [213, 90, 75], "finish": "teak frame, sand performance linen", "placement": "facing the view" },
+        { "type": "outdoorChair", "count": 2, "size_cm": [75, 78, 75], "finish": "teak and linen", "placement": "at 90 degrees, conversation U" },
+        { "type": "outdoorCoffeeTable", "count": 1, "size_cm": [122, 61, 38], "finish": "teak or travertine top", "placement": "centre of the U" },
+        { "type": "diningSet", "count": 1, "size_cm": [213, 102, 76], "finish": "teak table for six", "placement": "separate dining zone" },
+        { "type": "planterUrn", "count": 3, "size_cm": [60, 60, 95], "finish": "olive trees and beach grasses", "placement": "corners and zone edges" }
+      ],
+      "rules": [
+        "Mirror the indoor conversation U",
+        "Leave 91 cm (36 in) circulation",
+        "Separate dining and lounge zones",
+        "Weatherproof materials only"
+      ],
+      "lighting": [
+        "String or bollard accents",
+        "Path lights",
+        "Low-glare 2200-2700 K"
+      ],
+      "styling": [
+        "Weatherproof linen textiles in sand and fog tones",
+        "Lanterns",
+        "Drought-tolerant planting; fire bowl if available"
+      ],
+      "art": [
+        "No interior art outdoors; sculptural planters and lanterns instead"
+      ]
+    }
+  },
+  "sources": [
+    { "title": "Sophie Goineau adds wave-like timber ceiling to Malibu beach house (Dezeen)", "url": "https://www.dezeen.com/2024/07/13/sophie-goineau-adds-wave-like-timber-ceiling-to-malibu-beach-house/", "took": "Partitions removed so ocean light reaches every space; black seating and slatted wood on pale floors." },
+    { "title": "Kelly Wearstler's Malibu Surf Shack (Dezeen)", "url": "https://www.dezeen.com/2021/07/27/malibu-surf-shack-kelly-wearstler-rustic-raw-decor/", "took": "Rustic and raw layering in a 1950s cottage: wood cladding, shoji references, collected objects." },
+    { "title": "Kelly Wearstler designs relaxed and beachy Santa Monica Proper hotel (Dezeen)", "url": "https://www.dezeen.com/2020/03/07/santa-monica-proper-kelly-wearstler-california/", "took": "Vintage-sourced, plant-layered lobby that behaves like one big living room." },
+    { "title": "The Surfrider hotel in Malibu receives refresh from Matthew Goodwin (Dezeen)", "url": "https://www.dezeen.com/2018/06/02/the-surfrider-hotel-malibu-receives-refresh-matthew-goodwin/", "took": "White surfaces, pale wood, beige upholstery, custom teak beds, textured rugs, wicker shades." },
+    { "title": "Ome Dezin and Lumens outfit renovated Los Angeles residence (Dezeen)", "url": "https://www.dezeen.com/2026/08/15/ome-dezin-lumens-renovated-los-angeles-residence/", "took": "Warmth - sheepskins, iconic lighting, saved limestone - layered over a white-washed shell." },
+    { "title": "Nobu Ryokan Malibu, Studio PCH and Montalba Architects (Dezeen)", "url": "https://www.dezeen.com/2017/05/09/nobu-ryokan-malibu-japanese-influenced-oceanside-hotel-california/", "took": "Teak, bronze and limestone; sand-coloured walls, tatami quiet, hand-crafted soaking tubs." },
+    { "title": "Maison Lune gallery in Venice, California (Dezeen)", "url": "https://www.dezeen.com/2022/12/18/maison-lune-gallery-venice-california/", "took": "Warm neutral collector's house: limestone floors, skylights, artisan shelving, terraces." },
+    { "title": "Ome Dezin restores 1960s A Quincy Jones residence in Brentwood (Dezeen)", "url": "https://www.dezeen.com/2024/01/13/ome-dezin-12221-benmore-a-quincy-jones-house-renovation-california/", "took": "Recurring white oak and travertine; muted tonal rooms that defer to the garden view." },
+    { "title": "OWIU creates tranquil environment in mid-century LA home (Dezeen)", "url": "https://www.dezeen.com/2022/06/13/owiu-mid-century-palmero-house-los-angeles/", "took": "Tan stucco, Venetian plaster, light oak floors; earthy neutrals chosen to quiet the mind." },
+    { "title": "A Serene, Well-Balanced House for a Violinist and a Physician (Byrdesign, Remodelista)", "url": "https://www.remodelista.com/posts/byrdesign-california-remodel-musician-palos-verdes-estates/", "took": "Arches framing room-to-room views, custom limewash walls, black pendant against pale plaster." },
+    { "title": "Kelly Wearstler Revamps an Eccentric Home in Bel Air (Architectural Digest)", "url": "https://www.architecturaldigest.com/gallery/kelly-wearstler-bel-air-los-angeles-home-slideshow", "took": "Brass, antiqued mirror and sculptural lights - the glamorous end of the coastal spectrum." },
+    { "title": "NKBA Kitchen Planning Guidelines (National Kitchen & Bath Association)", "url": "https://media.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf", "took": "Work aisle 42 in one cook / 48 in two; walkway 36 in; sink landing 24+18 in; fridge landing 15 in." },
+    { "title": "Standard Furniture Dimensions (Homenish)", "url": "https://www.homenish.com/standard-furniture-dimensions/", "took": "Three-seat sofa 68-80 in wide, total depth about 36 in, seat 17 in; dining chair seat 18-20 in." },
+    { "title": "Living Room Rug Guide (Ruggable)", "url": "https://ruggable.com/pages/living-room-guide", "took": "8x10 or 9x12 ft rug covering sofa front legs, coffee table and adjacent seating." },
+    { "title": "Dining Room Rug Guide (Ruggable)", "url": "https://ruggable.com/pages/dining-room-guide", "took": "Chairs fully on the rug with pull-out room; 8x10 or 9x12 ft for six to eight seats." },
+    { "title": "Common Lighting Measurements (Lightology)", "url": "https://www.lightology.com/index.php?module=how_to&sub=common-lighting-measurements", "took": "Pendant 30-36 in above island or table; bedside sconce 28-30 in above mattress; vanity lights 60-70 in." },
+    { "title": "How to Hang Art (Studio McGee)", "url": "https://studio-mcgee.com/read/how-to-hang-art", "took": "Centre of art about 60 in off the floor (classic 57 in); a few inches above furniture; width about two-thirds of the furniture below." },
+    { "title": "Expert Advice: Warm LED Light Bulbs (Remodelista / Ravenhill Studio)", "url": "https://www.remodelista.com/posts/best-led-light-bulbs-expert-advice-ravenhill-studio/", "took": "2700 K warm white for living areas; dim-to-warm bulbs where mood matters." }
+  ]
+}
