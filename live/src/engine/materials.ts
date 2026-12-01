@@ -1,3 +1,4 @@
+import { recipePalette } from '../furniture/recipePackages'
 import { LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
 import { authoredZone, exteriorStyle } from '../model/exterior'
 import type { Upgrades } from '../model/configuration'
@@ -10,13 +11,8 @@ import { decodeOnWorker } from './assetDecodeClient'
 // Builder geometry carries UVs in METRES, so every texture gets repeat = 1 / tileSize(m).
 // ---------------------------------------------------------------------------------------------
 
-export type TexKey =
-  | 'cedar' | 'oak_floor' | 'light_oak_floor' | 'walnut_veneer' | 'white_oak_veneer' | 'ash_veneer' | 'deck'
-  | 'cedar_siding' | 'board_siding' | 'stucco_exterior' | 'stone_veneer' | 'board_concrete'
-  | 'pebbles' | 'river_pebbles' | 'forest_ground' | 'mud_leaves' | 'stone_path' | 'concrete' | 'plaster'
-  | 'travertine' | 'travertine_warm' | 'marble' | 'glazed_tile' | 'fabric_weave' | 'linen' | 'jute' | 'grass' | 'leather' | 'boucle_detail'
-  | 'wool_weave' | 'saddle_leather' | 'cotton_percale'
-  | 'desert_ground' | 'sandy_gravel' | 'gravel_light' | 'bark'
+import type { InteriorPalette, TexKey } from './finishTypes'
+export type { InteriorPalette, TexKey } from './finishTypes'
 
 /** real-world size (m) covered by one texture tile */
 export const TEX_TILE: Record<TexKey, number> = {
@@ -537,29 +533,6 @@ export const DOOR_FINISHES: Record<string, { label: string; color: string; wood?
   'cedar': { label: 'Cedar', color: '#efcda2', wood: 'cedar' },
 }
 
-export interface InteriorPalette {
-  label: string
-  floor: TexKey
-  floorTint?: string
-  floorAlbedo?: { color: string; tile: number; grain: number; roughness: number }
-  wall: string
-  ceiling: string
-  cabinet: TexKey | null
-  cabinetTint: string
-  counter: TexKey
-  counterTint: string
-  tile: TexKey
-  tileTint: string
-  fabric: string
-  fabricAccent: string
-  metal: string
-  rug: string
-  leather?: string
-  wood?: { tex: TexKey; tint: string; albedo?: string }
-  linen?: string
-  ceramic?: string
-  lampShade?: string
-}
 export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
   'light-oak': {
     label: 'Light Oak & Limestone', floor: 'light_oak_floor', floorTint: '#ffffff', wall: '#efebe3', ceiling: '#f4f2ed',
@@ -584,7 +557,7 @@ export const INTERIOR_PALETTES: Record<string, InteriorPalette> = {
 }
 
 export const interiorPalette = (id: string): InteriorPalette =>
-  LA_REBUILD_STYLES.find((style) => style.id === id)?.palette ?? INTERIOR_PALETTES[id] ?? INTERIOR_PALETTES['light-oak']
+  LA_REBUILD_STYLES.find((style) => style.id === id)?.palette ?? recipePalette(id) ?? INTERIOR_PALETTES[id] ?? INTERIOR_PALETTES['light-oak']
 
 export const FRAME_COLORS: Record<FrameColor, string> = { black: '#121314', bronze: '#3a2f27', white: '#ecebe6', wood: '#8a6a4a' }
 
@@ -1055,7 +1028,7 @@ export class MaterialLibrary {
       cabinet.color.set(dark ? '#ffffff' : upgrades.kitchen === 'natural' ? '#cba476' : kitchen.cabinetTint)
       finishCounter(counter, dark ? 'concrete' : kitchen.counter, !!palette.floorAlbedo, 0.45)
       counter.color.set(dark ? '#57534e' : kitchen.counterTint)
-      const style = LA_REBUILD_STYLES.some(({ id }) => id === f.interior)
+      const style = LA_REBUILD_STYLES.some(({ id }) => id === f.interior) || !!recipePalette(f.interior)
       finishStone(tile, style && !dark ? kitchen.tile : 'glazed_tile', style && !dark, 0.38, 0.68)
       tile.color.set(dark ? '#68625b' : kitchen.tileTint)
     }
@@ -1126,6 +1099,7 @@ export class MaterialLibrary {
     const m = this.m
     const floor = p.floorAlbedo
     const style = LA_REBUILD_STYLES.some(({ id }) => id === key)
+    const coordinated = style || !!recipePalette(key)
     if (style !== this.listingFloor) {
       this.listingFloor = style
       m.floorWood.needsUpdate = true
@@ -1137,7 +1111,7 @@ export class MaterialLibrary {
       }
       for (const material of millwork) setListingFinish(material, style ? listingMillwork : undefined)
     }
-    if (style) this.prepareInteriorFixtures()
+    if (coordinated) this.prepareInteriorFixtures()
     swapTex(m.floorWood, p.floor, 0, floor?.tile)
     this.resetFloorGrain()
     m.floorWood.color.set(p.floorTint ?? '#ffffff')
@@ -1160,15 +1134,15 @@ export class MaterialLibrary {
     m.wallInt.normalScale.setScalar(style ? 0.44 : 0.25)
     m.ceiling.color.set(p.ceiling)
     m.ceiling.normalScale.setScalar(style ? 0.24 : 0.15)
-    m.baseboard.color.set(p.wall).multiplyScalar(0.98)
-    finishCabinet(m.cabinet, p.cabinet, style)
+    m.baseboard.color.set(p.trim ?? p.wall).multiplyScalar(p.trim ? 1 : 0.98)
+    finishCabinet(m.cabinet, p.cabinet, coordinated)
     m.cabinet.color.set(p.cabinetTint)
     m.counter.color.set(p.counterTint)
-    finishCounter(m.counter, p.counter, style, 0.51)
-    finishStone(m.tile, p.tile, style, 1, 1)
+    finishCounter(m.counter, p.counter, coordinated, 0.51)
+    finishStone(m.tile, p.tile, coordinated, 1, 1)
     m.tile.color.set(p.tileTint)
-    finishStone(m.floorTile, style ? p.tile : 'travertine', style, 0.55, 0.75)
-    m.floorTile.color.set(style ? p.tileTint : '#ffffff')
+    finishStone(m.floorTile, coordinated ? p.tile : 'travertine', coordinated, 0.55, 0.75)
+    m.floorTile.color.set(coordinated ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
     m.fabric.color.set(p.fabric)
     swapTex(m.fabric, style ? key === 'california-modern' || key === 'coastal' ? 'linen' : 'wool_weave' : 'fabric_weave',

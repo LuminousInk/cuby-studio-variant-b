@@ -18,7 +18,7 @@ assert.ok(['all', 'interactive', 'viewer', 'workspace', 'photo', 'brochure'].inc
 const viewerSteps = ['all', 'interactive', 'viewer'].includes(phase);
 const workspaceSteps = ['all', 'interactive', 'workspace'].includes(phase);
 const interactive = viewerSteps || workspaceSteps;
-const timeout = Number(option('action-timeout', '25000'));
+const timeout = Number(option('action-timeout', option('step-timeout', '25000')));
 const sceneTimeout = 140_000;
 const full = !flag('switches-only');
 const startScene = flag('start-scene');
@@ -28,6 +28,7 @@ const measureSwitches = !landscapeOnly && !flag('skip-switches');
 const runHomes = option('home', '').split(',').filter(Boolean);
 const downloadTimeout = Number(option('download-timeout', '100000'));
 const shotTimeout = Number(option('shot-timeout', '30000'));
+const captureShots = !flag('no-shots');
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
 const renderGapMs = Number(option('render-gap-ms', '0'));
@@ -143,7 +144,7 @@ async function run() {
       }
       row.actionMs = Date.now() - start;
       persist();
-      if (!flag('no-shots')) {
+      if (captureShots) {
         try {
           const file = label + '.jpg';
           await viewer.takeScreenshot(app, path.join(out, file), shotTimeout);
@@ -449,13 +450,13 @@ async function run() {
           await choose('Walk in');
           await mode('walk');
         });
-        if (id === 'la-rebuild') {
-          await at('interior-style', async () => {
-            await openStyle();
-            await pickStyle();
-            await press('Close design');
-          });
-        }
+        await at('interior-style', async () => {
+          const before = await app.evaluate(() => window.engine.spec.finishes.interior);
+          await openStyle();
+          await pickStyle();
+          await wait((before) => window.engine.spec.finishes.interior !== before, before, sceneTimeout);
+          await press('Close design');
+        });
         await at('time-night', async () => { await closePanels(); await press('Time of day'); await press('Night'); });
         await at('time-day', async () => {
           await press('Midday');

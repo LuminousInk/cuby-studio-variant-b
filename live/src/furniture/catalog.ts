@@ -9,7 +9,7 @@ import type { GroundFn } from '../landscape/terrain'
 import type { FurnMats, Generator, Params } from './kit'
 import { box, generateFurniture, mergeByMaterial, num } from './kit'
 import type { Quality } from '../engine/quality'
-import { loadModelLod } from '../engine/models'
+import { loadModel, loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
 import { centroid, pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
@@ -17,6 +17,9 @@ import { localPoint, snapAll, snapToWall, type LocalBox } from './snap'
 import { makeDiningSet, pendantShadeDepth } from './procedural/dining'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
+import { stagingKit } from './interiorPackages'
+import { ASSET_MODELS, packedAsset, packedBounds, type AssetModel } from './assetCatalog'
+import modelCredits from './modelCredits.json'
 import { clearPlantCorners, dressRooms, tuckStools } from './staging'
 import type { StageEntry } from './staging'
 import type { LoadProp } from './stagingProps'
@@ -58,13 +61,27 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'floorLamp', label: 'Floor lamp', group: 'Decor' }, { type: 'tableLamp', label: 'Table lamp', group: 'Decor' }, { type: 'pendant', label: 'Pendant', group: 'Decor' },
 ]
 
+const groupsByRoom: Record<string, CatalogEntry['group']> = {
+  living: 'Living', dining: 'Dining', primary: 'Bedroom', bedroom: 'Bedroom',
+  office: 'Office', kitchen: 'Kitchen', bath: 'Bath', terrace: 'Outdoor', garden: 'Outdoor',
+}
+for (const [type, entries] of Object.entries(ASSET_MODELS)) {
+  for (const asset of entries) {
+    if (!asset.lod50) continue
+    const credit = modelCredits[asset.key as keyof typeof modelCredits]
+    const group = type.startsWith('outdoor') || asset.key.startsWith('od_') ? 'Outdoor' :
+      CATALOG.find((entry) => entry.type === type)?.group ?? groupsByRoom[asset.rooms?.[0] ?? ''] ?? 'Decor'
+    CATALOG.push({ type, label: credit.title, group, p: { model: asset.key } })
+  }
+}
+
 export function catalogItem(entry: CatalogEntry, at: V2, level: string, id: string): FurnitureItem {
   const p: NonNullable<FurnitureItem['p']> = {}
   for (const [key, value] of Object.entries(entry.p ?? {})) if (value !== undefined) p[key] = value
   if (entry.type === 'sofa') p.wallSnap = true
   return {
     id, type: entry.type, x: at[0], z: at[1], rot: 0, level,
-    ...(entry.type === 'pendant' ? { y: 'ceiling' } : {}),
+    ...(['pendant', 'chandelier'].includes(entry.type) ? { y: 'ceiling' } : {}),
     ...(Object.keys(p).length ? { p } : {}),
   }
 }
@@ -93,6 +110,11 @@ const finishKinds = Object.keys(finishKeys) as FinishKind[]
 
 // The scanned materials use their own UVs. Map the known furniture surfaces by model and material.
 const scannedFinishes: Record<string, Record<string, FinishKind>> = {
+  se_sofa_deep_linen: { Clean_Chrome_Matte: 'metal', Material_2145965798: 'fabric' },
+  se_sofa_curved_boucle: { MRS_Sofa: 'fabric' },
+  se_sofa_saddle_leather: { Couchpillow_mat: 'fabric', Couchfeet_mat: 'wood', CouchFabric_mat: 'fabric' },
+  se_sofa_compact: { 'Scene_-_Root': 'fabric' },
+  se_sectional_chaise: { COU0001_Couch: 'fabric' },
   sofa_linen: { '1003': 'fabric', '1004': 'fabric', '1005': 'fabric', '1006': 'fabric', '1002': 'fabric' },
   sofa_beige: { Material_2145965798: 'fabric', Clean_Chrome_Matte: 'metal' },
   modern_arm_chair_01: { modern_arm_chair_01_pillow: 'fabric', modern_arm_chair_01_legs: 'wood' },
@@ -114,6 +136,23 @@ const scannedFinishes: Record<string, Record<string, FinishKind>> = {
 // These authored scans use the palette's shared materials on mobile. Their geometry is
 // retained while the wood, upholstery and hardware can batch with the rest of the room.
 const mobileScanMaterials: Partial<Record<string, Record<string, keyof FurnMats>>> = {
+  tb_nightstand_oak_taper: { 'back.001__0': 'wood', framelegs: 'wood', Drawer: 'wood' },
+  tb_nightstand_walnut_open: { 'Nigthstand_-_JLRIN': 'woodDark' },
+  tb_dresser_light_wood: { lambert1: 'wood' },
+  tb_dresser_smoked_wood: { WoodQuarteredRecchiuti001_3K: 'woodDark' },
+  tb_dining_oak_taper: { material: 'wood', Metal_1: 'blackMetal', Metal: 'blackMetal' },
+  tb_dining_oak_round: { material: 'wood', '.001': 'wood' },
+  tb_dining_round_pedestal: { 'Matriau.001': 'wood' },
+  se_stool_counter_leather: { fabric: 'leather', wood: 'wood', metal: 'blackMetal' },
+  se_stool_ocher_counter: { Sedalo_LP: 'fabricAccent', Metal_LP: 'blackMetal', Nogice_LP: 'wood' },
+  se_dining_wishbone: { '01_-_Default': 'wood', '02_-_Default': 'rattan' },
+  se_dining_sculpted_oak: { Material: 'woodDark' },
+  dc_floor_tripod: { Finish: 'brass', 'cloth:linen': 'lampShade' },
+  dc_floor_tubular: { Finish: 'blackMetal' },
+  dc_floor_paper: { Finish: 'blackMetal', 'cloth:linen': 'paper' },
+  dc_table_ceramic: { 'surface:ceramic': 'ceramic', Finish: 'brass', 'cloth:linen': 'lampShade' },
+  dc_table_brass: { Finish: 'brass' },
+  dc_table_rattan: { Finish: 'blackMetal', 'cloth:rattan': 'rattan' },
   sofa_linen: { '1001': 'stainless', '1002': 'fabric', '1003': 'fabric', '1004': 'fabric', '1005': 'fabric', '1006': 'fabric' },
   modern_arm_chair_01: { modern_arm_chair_01_legs: 'wood' },
   dining_table_trestle: {
@@ -238,7 +277,7 @@ export async function placeFurniture(
     configurableKitchen?: boolean
     renderer?: THREE.WebGLRenderer
     tier?: Quality['tier']
-    stream?: { pause: () => Promise<boolean>; active: () => boolean }
+    stream?: { pause: () => Promise<boolean>; active: () => boolean; focus?: V2 }
     onFloorFurniture?: (items: FloorFurniture[]) => void
     onFurnitureBounds?: (holder: THREE.Group, bounds: THREE.Box3) => void
   } = {},
@@ -253,7 +292,8 @@ export async function placeFurniture(
   const movable = new Map(spec.levels.map(({ id }) => [id, new THREE.Group()]))
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
-  const bakedRugs = splitFixtures && hasLaInteriors(spec)
+  const kit = stagingKit(spec)
+  const bakedRugs = splitFixtures && hasLaInteriors(spec) && !kit
   const create = (it: FurnitureItem) => {
     const mats = it.type === 'kitchenRun' || it.type === 'fridge' || it.type === 'island' ? kitchen : it.type === 'vanity' ? wet : m
     const tier = splitFixtures && BAKED_FIXTURES.has(it.type) ? 'medium' : opts.bakeOnly ? 'low' : opts.tier
@@ -263,13 +303,29 @@ export async function placeFurniture(
       : item, mats, tier)
   }
   const stream = opts.stream
-  const objects: ReturnType<typeof create>[] = []
-  const batchSize = stream ? 8 : Math.max(1, items.length)
-  for (let i = 0; i < items.length; i += batchSize) {
-    if (stream && !await stream.pause()) return root
-    objects.push(...items.slice(i, i + batchSize).map(create))
-  }
-  const objs = await Promise.all(objects)
+  const levelOf = (it: FurnitureItem) => spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
+  const roomOf = (it: FurnitureItem) => home.rooms.find((room) => room.level === levelOf(it).id && pointInPoly(it.x, it.z, room.poly))
+  let objs: Awaited<ReturnType<typeof create>>[]
+  if (stream) {
+    // Requests are issued a room at a time. Prioritize the opening or occupied
+    // room and place the complete batch only while the request is still current.
+    objs = new Array(items.length)
+    const rooms = new Map<ReturnType<typeof roomOf>, number[]>()
+    items.forEach((item, index) => {
+      const room = roomOf(item)
+      const group = rooms.get(room)
+      if (group) group.push(index)
+      else rooms.set(room, [index])
+    })
+    const focus = stream.focus
+    const distance = (room: ReturnType<typeof roomOf>) => room && focus
+      ? Math.hypot(room.center[0] - focus[0], room.center[1] - focus[1]) : room ? 0 : Infinity
+    const ordered = [...rooms].sort(([a], [b]) => distance(a) - distance(b))
+    for (const [, indices] of ordered) {
+      if (!await stream.pause()) return root
+      await Promise.all(indices.map(async (index) => { objs[index] = await create(items[index]) }))
+    }
+  } else objs = await Promise.all(items.map(create))
   if (stream && !await stream.pause()) return root
   const bounds = objs.map((object) => object ? new THREE.Box3().setFromObject(object) : null)
   const boxes = new Map<FurnitureItem, LocalBox | null>()
@@ -277,7 +333,6 @@ export async function placeFurniture(
     const b = bounds[i]
     boxes.set(it, b && !b.isEmpty() ? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z } : null)
   })
-  const levelOf = (it: FurnitureItem) => spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
   const floorFurniture: FloorFurniture[] = []
   const final = snapAll(items, (it) => normalizeLevel(levelOf(it)), (it) => boxes.get(it) ?? null)
   const fixtureChildCounts = splitFixtures ? objs.map((object) => object?.children.length ?? 0) : []
@@ -286,26 +341,26 @@ export async function placeFurniture(
       const object = objs[i], box = bounds[i]
       if (item.imported || !object || !box || box.isEmpty()) return []
       const level = levelOf(item).id
-      const room = home.rooms.find((r) => r.level === level && pointInPoly(item.x, item.z, r.poly))
+      const room = roomOf(item)
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
     if (!opts.bakeOnly) clearPlantCorners(staged, spec.levels.map(normalizeLevel))
-    const compactProps = opts.tier === 'low' && hasLaInteriors(spec)
+    const compactProps = opts.tier === 'low' && !!kit
     let bedsideLamp: ReturnType<typeof makeObject> | undefined
     if (!opts.bakeOnly) await dressRooms(staged, m, kitchen, (prop) => {
       if ((stream && !stream.active()) || (compactProps && (SIMPLE_STAGING_PROPS.has(prop) || prop === 'kettle'))) return Promise.resolve(null)
-      return loadStagingModel(prop, opts.tier)
+      return loadStagingModel(prop, opts.tier, prop === 'vase' ? kit?.pieces.vase : undefined)
     },
       async () => {
-        bedsideLamp ??= makeObject({ id: 'staging:bedside-lamp', type: 'tableLamp', x: 0, z: 0 }, m, opts.tier)
+        bedsideLamp ??= makeObject({ id: 'staging:bedside-lamp', type: 'tableLamp', x: 0, z: 0, p: kit ? { model: kit.pieces.tableLamp, colorTemperature: kit.temperature } : undefined }, m, opts.tier)
         return (await bedsideLamp)?.clone(true) ?? null
       }, (item) => num(item.p ?? {}, 'staging', hashId(`${spec.id}:${item.id}`) % 4),
-      hasLaInteriors(spec) && spec.finishes.interior === 'warm-minimal-organic')
+      kit?.id === 'desert-modern' || spec.finishes.interior === 'warm-minimal-organic')
     if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
-  const fixtureLights: { id: string; type: string; level: string; position: THREE.Vector3 }[] = []
+  const fixtureLights: { id: string; type: string; level: string; position: THREE.Vector3; temperature?: number }[] = []
   final.forEach((it, i) => {
     const object = objs[i]
     if (!object) return
@@ -315,7 +370,7 @@ export async function placeFurniture(
     object.traverse((node) => {
       const source = node.userData.lightSource as [number, number, number] | undefined
       if (source) fixtureLights.push({ id: it.id, type: node === object ? it.type : 'tableLamp', level,
-        position: node.localToWorld(new THREE.Vector3(...source)) })
+        position: node.localToWorld(new THREE.Vector3(...source)), temperature: num(it.p ?? {}, 'colorTemperature', kit?.temperature ?? 2700) })
     })
     const rug = bakedRugs && it.type === 'rug'
     if (splitFixtures && (BAKED_FIXTURES.has(it.type) || rug)) {
@@ -429,17 +484,10 @@ export async function placeFurniture(
 
 // ---------------------------------------------------------------------------------------------
 // Objaverse, Poly Haven and Khronos models stand in for the procedural pieces they match.
-// The procedural item still defines the footprint: the model is turned to face +z and fitted into the procedural
-// bounding box, so layouts, wall snapping and the layout lint mean exactly the same thing with either. ?procedural
-// switches the models off.
+// Legacy scans fit the procedural footprint. Pack assets use manifest dimensions,
+// with the same attachment convention for placement, snapping, lint and plan editing.
+// ?procedural switches the scans off.
 // ---------------------------------------------------------------------------------------------
-interface AssetModel {
-  key: string
-  studio?: boolean
-  explicit?: boolean
-  front?: '+z' | '-z' | '+x' | '-x'
-}
-const ASSET_MODELS = (Object.values(import.meta.glob('./assetModels.json', { eager: true, import: 'default' }))[0] ?? {}) as Record<string, AssetModel[]>
 const assetsOn = typeof location === 'undefined' || !new URLSearchParams(location.search).has('procedural')
 export function furnitureScan(it: FurnitureItem): AssetModel | undefined {
   const options = ASSET_MODELS[it.type]
@@ -450,13 +498,13 @@ export function furnitureScan(it: FurnitureItem): AssetModel | undefined {
   switch (it.type) {
     case 'sofa':
       if (p.material === 'leather' || p.woodFinish || ['track', 'platform', 'midcentury', 'cloud'].includes(String(p.style))) return
-      return options[num(p, 'len', 2.4) >= 2.55 ? 1 : 0]
+      return options.filter(({ explicit }) => !explicit)[num(p, 'len', 2.4) >= 2.55 ? 1 : 0]
     case 'armchair':
       if (p.style === 'track' || p.material === 'leather') return
       break
     case 'bed':
       if (p.size === 'twin' || p.throw === false || (p.style !== 'wood' && (p.fabricFinish || p.woodFinish))) return
-      return options[p.style === 'wood' ? 1 : 0]
+      return options.filter(({ explicit }) => !explicit)[p.style === 'wood' ? 1 : 0]
     case 'coffeeTable':
       if (p.style === 'plinth' || p.shape === 'rect' || p.material === 'stone' || p.material === 'walnut') return
       break
@@ -502,12 +550,12 @@ function hashId(id: string): number { let h = 0; for (let i = 0; i < id.length; 
 
 const compactStagePlants = new WeakMap<THREE.Group, THREE.Group>()
 const SIMPLE_STAGING_PROPS = new Set(['book', 'vase', 'bowl', 'board'])
-async function loadStagingModel(prop: Parameters<LoadProp>[0], tier?: Quality['tier']): ReturnType<LoadProp> {
+async function loadStagingModel(prop: Parameters<LoadProp>[0], tier?: Quality['tier'], model?: string): ReturnType<LoadProp> {
   const type = `staging${prop[0].toUpperCase()}${prop.slice(1)}`
-  const asset = assetsOn ? ASSET_MODELS[type]?.[0] : undefined
+  const asset = assetsOn ? model ? packedAsset(prop, model) : ASSET_MODELS[type]?.[0] : undefined
   if (!asset) return null
   try {
-    const source = await loadModelLod(asset.key, tier === 'low' ? 15 : undefined)
+    const source = await (asset.lod50 && (tier === 'low' || tier === 'medium') ? loadModel(asset.key + '-lod50') : loadModelLod(asset.key, tier === 'low' ? 15 : undefined))
     if (prop !== 'plant' || tier !== 'low') return source.clone(true)
     // The tabletop plant's pot, soil and leaves share a material. Instance the assembled scan.
     let compact = compactStagePlants.get(source)
@@ -540,7 +588,7 @@ function loungeLeather(model: THREE.Object3D): void {
   })
 }
 
-function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Object3D, type: string, asset: AssetModel): THREE.Object3D {
+function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Object3D | null, type: string, asset: AssetModel, target?: THREE.Box3): THREE.Object3D | null {
   const turn = new THREE.Group()
   turn.add(model)
   turn.rotation.y = FRONT_TURN[asset.front ?? '+z']
@@ -550,7 +598,7 @@ function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Obj
     mb = new THREE.Box3().setFromObject(turn)
     fittedBounds.set(source, mb)
   }
-  const pb = new THREE.Box3().setFromObject(proc)
+  const pb = target ?? (proc ? new THREE.Box3().setFromObject(proc) : new THREE.Box3())
   if (mb.isEmpty() || pb.isEmpty()) return proc
   const ms = mb.getSize(new THREE.Vector3()), ps = pb.getSize(new THREE.Vector3())
   const out = new THREE.Group()
@@ -571,7 +619,7 @@ function fitModel(source: THREE.Object3D, model: THREE.Object3D, proc: THREE.Obj
   const wrap = new THREE.Group()
   wrap.name = asset.key
   wrap.add(out)
-  wrap.userData = { ...proc.userData, asset: true }
+  wrap.userData = { ...proc?.userData, asset: true }
   wrap.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true } })
   return wrap
 }
@@ -615,20 +663,31 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
     } catch { return null }
   }
   const p = it.type === 'art' ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`) } : it.p ?? {}
-  if (it.type === 'diningSet' && assetsOn) {
+  if (it.type === 'diningSet' && assetsOn && !packedBounds(it.type, p)) {
     const [table, chair] = await Promise.all([
-      makeObject({ ...it, type: 'diningTable' }, m, tier),
-      makeObject({ ...it, type: 'diningChair' }, m, tier),
+      makeObject({ ...it, type: 'diningTable', p: p.tableModel ? {
+        ...p, model: p.tableModel, modelWidth: num(p, 'len', 2.2), modelDepth: num(p, 'wid', 0.95), modelHeight: num(p, 'h', 0.75),
+      } : p }, m, tier),
+      makeObject({ ...it, type: 'diningChair', p: p.chairModel ? {
+        ...p, model: p.chairModel, modelWidth: 0.47, modelDepth: 0.50,
+      } : p }, m, tier),
     ])
     return makeDiningSet(p, m, { table, chair })
   }
   const mats = furnitureMaterials(it, m)
-  const proc = makeItem(it.type, p, mats, tier)
   const pick = furnitureScan(it)
-  if (!proc || !pick) return proc
+  const targetBox = pick?.lod50 ? packedBounds(it.type, p) : undefined
+  const procedural = () => makeItem(it.type === 'sectional' && pick?.lod50 ? 'sofa' : it.type, p, mats, tier)
+  const proc = targetBox ? null : procedural()
+  if (!pick || (!proc && !targetBox)) return proc
   try {
+    const compact = tier === 'low' || tier === 'medium'
+    const edited = p.fabricFinish || p.woodFinish || p.metalFinish
+    const shared = compact && p.model === pick.key && (!pick.lod50 || !edited) ? mobileScanMaterials[pick.key] : undefined
+    const sharedNames = shared && Object.keys(shared).filter((name) => mats[shared[name]])
     // The compact tripod scan lost most of its thin legs during simplification.
-    const source = await loadModelLod(pick.key, pick.key === 'floor_lamp_tripod' ? undefined : lod)
+    const source = await (pick.lod50 && compact
+      ? loadModel(pick.key + '-lod50', sharedNames) : loadModelLod(pick.key, pick.key === 'floor_lamp_tripod' ? undefined : lod))
     const model = source.clone(true)
     const surfaces = scannedFinishes[pick.key]
     const oakBedParts: [string, THREE.Material][] = pick.key === 'bed_oak_linen' ? [
@@ -638,7 +697,6 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
       ['pCube42143475_', mats.wood], ['polySurface285047_', mats.linen],
     ] : []
     const upholstery = mats.fabric
-    const shared = (tier === 'low' || tier === 'medium') && p.model === pick.key ? mobileScanMaterials[pick.key] : undefined
     model.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
       const bedPart = oakBedParts.find(([prefix]) => node.name.startsWith(prefix))
@@ -659,13 +717,20 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
           }
           return finish
         }
-        if (kind === 'fabric' && (it.type === 'sofa' || pick.key === 'modern_arm_chair_01') && material instanceof THREE.MeshStandardMaterial
+        if (kind === 'fabric' && (!pick.lod50 || p.fabricFinish) && (it.type === 'sofa' || it.type === 'sectional' || pick.key === 'modern_arm_chair_01') && material instanceof THREE.MeshStandardMaterial
           && upholstery instanceof THREE.MeshStandardMaterial) return sofaFinish(material, upholstery)
         return kind ? itemMaterial(material, kind, p[`${kind}Finish`], true) : material
       }
       node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material)
     })
-    const fitted = fitModel(source, model, proc, it.type, pick)
+    const target = targetBox && new THREE.Box3(new THREE.Vector3(...targetBox.min), new THREE.Vector3(...targetBox.max))
+    const fitted = fitModel(source, model, proc, it.type, pick, target)
+    if (!fitted) return proc ?? procedural()
+    if (it.type === 'rug' && targetBox) {
+      const { min, max } = targetBox
+      fitted.userData.rugOutline = [[min[0], min[2]], [max[0], min[2]], [max[0], max[2]], [min[0], max[2]]]
+      fitted.traverse((object) => { object.castShadow = false })
+    }
     if (it.type === 'floorLamp' || it.type === 'tableLamp') {
       const bulb = new THREE.Box3()
       fitted.updateMatrixWorld(true)
@@ -675,10 +740,11 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
         }
       })
       if (!bulb.isEmpty()) fitted.userData.lightSource = bulb.getCenter(new THREE.Vector3()).toArray()
+      else if (target) fitted.userData.lightSource = [0, target.max.y * (it.type === 'floorLamp' ? 0.86 : 0.76), 0]
     }
-    if (fitted !== proc) proc.traverse((node) => { if (node instanceof THREE.Mesh) node.geometry.dispose() })
+    if (fitted !== proc) proc?.traverse((node) => { if (node instanceof THREE.Mesh) node.geometry.dispose() })
     return fitted
-  } catch { return proc }
+  } catch { return proc ?? procedural() }
 }
 
 /** one item, snapped on its own (editor drops); whole layouts go through placeFurniture */
@@ -726,7 +792,7 @@ export function resolvePendant(it: FurnitureItem, spec: HomeSpec): FurnitureItem
   const params = { ...p, dia }
   const shade = pendantShadeDepth(params)
   const bottom = table
-    ? (typeof table.y === 'number' ? table.y : floor) + (island ? 0.91 : num(table.p ?? {}, 'h', 0.75)) + 0.82
+    ? (typeof table.y === 'number' ? table.y : floor) + (island ? 0.91 : num(table.p ?? {}, 'h', 0.75)) + num(p, 'clearance', 0.82)
     : Math.max(floor + 2.06, ceiling - num(p, 'drop', 0.9) - shade)
   return { ...it, p: { ...params, drop: Math.max(0.045, ceiling - bottom - shade) } }
 }

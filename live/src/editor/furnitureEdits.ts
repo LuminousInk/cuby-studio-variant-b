@@ -1,4 +1,5 @@
-import { laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { hasRegisteredPackage, packageSpec } from '../furniture/interiorPackages'
+import { hasLaInteriors, laStyledFurniture } from '../model/homes/laRebuildStyles'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 
 type Params = NonNullable<FurnitureItem['p']>
@@ -68,8 +69,10 @@ export function withFurnitureEdits(home: HomeSpec, edits: FurnitureEdits | undef
 }
 
 export function switchFurnitureStyle(home: HomeSpec, interior: string, keep: boolean): HomeSpec {
-  const base = laStyledFurniture(interior)
-  const edits = keep ? diffFurniture(laStyledFurniture(home.finishes.interior), home.furniture) : undefined
+  const legacyListing = hasLaInteriors(home) && !hasRegisteredPackage(home)
+  const furniture = (id: string) => legacyListing ? laStyledFurniture(id) : packageSpec(home, id).furniture
+  const base = furniture(interior)
+  const edits = keep ? diffFurniture(furniture(home.finishes.interior), home.furniture) : undefined
   return { ...home, finishes: { ...home.finishes, interior }, furniture: applyFurnitureEdits(base, edits) }
 }
 

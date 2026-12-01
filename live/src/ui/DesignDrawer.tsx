@@ -15,7 +15,9 @@ import { PanelSurface, Selection } from './motion'
 import { SkyControl } from './parts'
 import { ExteriorPalette } from './ExteriorPalette'
 import { StylePicker } from './StylePicker'
-import { hasLaInteriors, laInteriorStyle, laStyleWallDefault } from '../model/homes/laRebuildStyles'
+import { hasInteriorPackages } from '../furniture/interiorPackages'
+import { interiorPalette } from '../engine/materials'
+import { hasLaInteriors, laStyleWallDefault } from '../model/homes/laRebuildStyles'
 import type { SkyMode } from '../engine/weather'
 import { finishLabel, finishSwatch, type AppState } from './state'
 import './configurator.css'
@@ -69,7 +71,7 @@ export function DesignDrawer({
 }: Props) {
   const { finishes, upgrades, look, exterior = EMPTY_EXTERIOR } = state
   const lookSelectionId = useId()
-  const styled = hasLaInteriors(home)
+  const styled = hasInteriorPackages(home)
   const [screen, setScreen] = useState<'overview' | 'style' | 'exterior' | 'interior' | 'packages' | 'settings' | 'walls' | 'review'>('overview')
   const [interiorTarget, setInteriorTarget] = useState<InteriorColorTarget>('walls')
   const feature = useRef<string>(undefined)
@@ -128,7 +130,7 @@ export function DesignDrawer({
 
   async function startCompare(other?: string) {
     const labels: [string, string] | undefined = styled
-      ? [laInteriorStyle(other ?? home.finishes.interior).palette.label, laInteriorStyle(finishes.interior).palette.label] : undefined
+      ? [interiorPalette(other ?? home.finishes.interior).label, interiorPalette(finishes.interior).label] : undefined
     setCompare({ labels })
     try { setCompare({ stills: await onCompare(other), labels }) }
     catch { setCompare({ error: true, labels }) }
@@ -171,7 +173,7 @@ export function DesignDrawer({
       )}
 
       {screen !== 'overview' && <div className={screen === 'exterior' ? 'config-body exterior-body' : 'config-body'} ref={body}>
-        {screen === 'style' && <StylePicker active={finishes.interior} ready={ready} loading={loadingStyle}
+        {screen === 'style' && <StylePicker home={home} active={finishes.interior} ready={ready} loading={loadingStyle}
           canUndo={canUndoInterior} canRedo={canRedoInterior} undo={onUndoInterior} redo={onRedoInterior}
           choose={(id) => onChange({ ...finishes, interior: id }, upgrades)} compare={(id) => void startCompare(id)} tour={onStyleTour} />}
         {screen === 'exterior' && <ExteriorPalette engine={engine} home={home} finishes={finishes} design={exterior} colorEditor={colorEditor}
@@ -207,7 +209,7 @@ export function DesignDrawer({
                 <select aria-label="Default finish" disabled={!ready} value={state.wallPaint.rooms[room.key] ?? DEFAULT_WALL_FINISH}
                   onChange={(event) => onWallDefault(room.key, Number(event.currentTarget.value))}>
                   {WALL_FINISHES.map((finish, index) => ({ finish, index })).filter(({ finish, index }) => index === state.wallPaint.rooms[room.key] || (finish.surface !== 'limewash' && finish.surface !== 'venetian')).map(({ finish, index }) => <option key={finish.id} value={index}>{
-                    styled && index === DEFAULT_WALL_FINISH ? `Style default · ${laStyleWallDefault(finishes.interior, room.key)}` : finish.label
+                    hasLaInteriors(home) && index === DEFAULT_WALL_FINISH ? `Style default · ${laStyleWallDefault(finishes.interior, room.key)}` : finish.label
                   }</option>)}
                 </select>
               </label>

@@ -20,11 +20,15 @@ export type P = [number, number]
 const f2 = (v: number) => v.toFixed(2)
 
 // ---- item classes (exported for the layout solver, src/layout) --------------------------------------------
-export const WALL_ITEMS = new Set(['art', 'mirror', 'towelRail'])
-export const SURFACE_ITEMS = new Set(['tableLamp', 'vase', 'books'])
+export const WALL_ITEMS = new Set(['art', 'mirror', 'towelRail', 'wallSconce'])
+export const SURFACE_ITEMS = new Set([
+  'tableLamp', 'vase', 'books', 'barTray', 'bowl', 'candle', 'candleholder', 'ceramic', 'cookbook', 'cookware',
+  'cuttingBoard', 'diningCenterpiece', 'espressoMachine', 'fruitBowl', 'herbs', 'kettle', 'magazine', 'oliveOil',
+  'pitcher', 'plate', 'saltPepper', 'standMixer', 'toaster', 'tray', 'wineBottle', 'wineGlass',
+])
 export const NON_BLOCKING = new Set(['rug', 'curtain', 'downlight'])
 /** items whose front (local +z) must be reachable */
-export const FRONT_ACCESS = new Set(['desk', 'dresser', 'wardrobe', 'vanity', 'toilet', 'kitchenRun', 'island', 'shelving', 'mediaConsole', 'fireplace', 'sofa', 'armchair', 'tub', 'shower', 'bench'])
+export const FRONT_ACCESS = new Set(['desk', 'dresser', 'wardrobe', 'vanity', 'toilet', 'kitchenRun', 'island', 'shelving', 'mediaConsole', 'fireplace', 'sofa', 'sectional', 'armchair', 'tub', 'shower', 'bench'])
 /** pairs that may overlap in plan (chairs tucked under tables, stools under counters) */
 export const MAY_OVERLAP: [string, string][] = [['diningChair', 'diningTable'], ['diningChair', 'desk'], ['barStool', 'island'], ['barStool', 'kitchenRun'], ['bench', 'diningTable']]
 export const mayOverlap = (a: string, b: string): boolean => MAY_OVERLAP.some(([x, y]) => (x === a && y === b) || (x === b && y === a))

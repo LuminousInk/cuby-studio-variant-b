@@ -2,7 +2,9 @@ import { readSurfaceColors, type SurfaceColors } from '../model/surfaceColor'
 import { isProjectionMode, type ProjectionMode } from '../nav/projections'
 import { homeOptions, type HomeOptions } from '../model/options'
 import { readFloorFinishes, type FloorFinishes } from '../model/surfaceFinish'
-import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from '../model/homes/laRebuildStyles'
+import { hasLaInteriors, LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
+import { canonicalInterior, hasInteriorPackages } from '../furniture/interiorPackages'
+import { RECIPE_PACKAGE_IDS } from '../furniture/recipePackages'
 import { normalizeSpec } from '../builder/normalize'
 import { authoredZone, exteriorStyle, wallKey } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
@@ -47,7 +49,7 @@ export const OPTIONS: Record<keyof Finishes, string[]> = {
   trim: Object.keys(TRIM_FINISHES),
   frames: Object.keys(FRAME_COLORS),
   door: Object.keys(DOOR_FINISHES),
-  interior: [...Object.keys(INTERIOR_PALETTES), ...LA_REBUILD_STYLES.map(({ id }) => id)],
+  interior: [...Object.keys(INTERIOR_PALETTES), ...Array.from({ length: 5 }, (_, i) => LA_REBUILD_STYLES[i]?.id ?? ''), ...RECIPE_PACKAGE_IDS],
 }
 
 /** Legacy code and optional look and sky, followed by packages in fixed category order. */
@@ -95,8 +97,10 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     const v = OPTIONS[k][parseInt(d, 36)]
     if (v) (finishes as Record<string, string>)[k] = v
   })
-  if (hasLaInteriors(home)) finishes.interior = laInteriorStyle(finishes.interior).id
-  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) finishes.interior = home.finishes.interior
+  if (hasLaInteriors(home)) finishes.interior = canonicalInterior(home, finishes.interior)
+  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) {
+    finishes.interior = hasInteriorPackages(home) ? canonicalInterior(home, finishes.interior) : home.finishes.interior
+  }
   const look = LOOKS.find((value) => value.toLowerCase() === lookId) ?? 'Natural'
   const sky = SKY_MODES.find((_, i) => String(i) === skyId) ?? DEFAULT_SKY
   const fields = packages.split('.')
@@ -238,8 +242,10 @@ export function decodeQueryState(search: string, homes: HomeSpec[]): AppState | 
     const value = requested[key]
     if (typeof value === 'string' && OPTIONS[key].includes(value)) Object.assign(finishes, { [key]: value })
   }
-  if (hasLaInteriors(home)) finishes.interior = laInteriorStyle(finishes.interior).id
-  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) finishes.interior = home.finishes.interior
+  if (hasLaInteriors(home)) finishes.interior = canonicalInterior(home, finishes.interior)
+  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) {
+    finishes.interior = hasInteriorPackages(home) ? canonicalInterior(home, finishes.interior) : home.finishes.interior
+  }
   const choice = readObject(params.get('options'))
   const variants = homeOptions(home, choice)
   const packageValues = choice.upgrades && typeof choice.upgrades === 'object' ? choice.upgrades as Record<string, unknown> : {}

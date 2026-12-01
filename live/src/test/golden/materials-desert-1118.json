@@ -7,7 +7,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ebe3d7",
+   "color": "f3ede2",
    "emissive": "000000",
    "roughness": 0.6,
    "metalness": 0,
@@ -239,7 +239,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "9b7b4c",
+   "color": "2d2a26",
    "emissive": "000000",
    "roughness": 0.52,
    "metalness": 1,
@@ -280,7 +280,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d9bd9e",
+   "color": "d5b38a",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -299,14 +299,14 @@
    "map": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "srgb",
     "wrap": [
      1000,
@@ -316,14 +316,14 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "",
     "wrap": [
      1000,
@@ -333,14 +333,14 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "",
     "wrap": [
      1000,
@@ -350,14 +350,14 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "",
     "wrap": [
      1000,
@@ -372,7 +372,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f1ece4",
+   "color": "f3ede2",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -604,9 +604,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "f5e5cd",
    "emissive": "000000",
-   "roughness": 0.51,
+   "roughness": 1,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -617,8 +617,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.55,
-    0.55
+    0.75,
+    0.75
    ],
    "map": {
     "src": "Texture:0",
@@ -640,8 +640,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -657,8 +657,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -812,7 +812,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ddd2c2",
+   "color": "ece2d0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -904,7 +904,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "8c5a3c",
+   "color": "b56a48",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -1204,9 +1204,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "e2c09c",
    "emissive": "000000",
-   "roughness": 0.75,
+   "roughness": 1,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -1217,8 +1217,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.55,
-    0.55
+    0.75,
+    0.75
    ],
    "map": {
     "src": "Texture:0",
@@ -1240,8 +1240,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -1257,8 +1257,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -1296,12 +1296,12 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d6d5d1",
+   "color": "ffffff",
    "emissive": "000000",
    "sheenColor": "000000",
    "specularColor": "fff2e0",
    "attenuationColor": "ffffff",
-   "roughness": 0.57,
+   "roughness": 0.67,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -1320,14 +1320,14 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.35,
-    0.35
+    0.9,
+    0.9
    ],
    "map": {
     "src": "Texture:0",
     "repeat": [
-     0.5,
-     0.5
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -1343,8 +1343,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.5,
-     0.5
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -1360,8 +1360,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.5,
-     0.5
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -1377,8 +1377,8 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     0.5,
-     0.5
+     0.625,
+     0.625
     ],
     "offset": [
      0,
@@ -1858,7 +1858,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f6f3ee",
+   "color": "ece2d0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -1950,7 +1950,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f6f4ef",
+   "color": "eee6d6",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -2826,7 +2826,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "c7b398",
+   "color": "c6ae91",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -3010,9 +3010,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ddd2c2",
+   "color": "ece2d0",
    "emissive": "000000",
-   "sheenColor": "ddd2c2",
+   "sheenColor": "ece2d0",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.9,
@@ -3506,7 +3506,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d9bd9e",
+   "color": "d5b38a",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -3782,7 +3782,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "e2c09c",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -3795,8 +3795,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    1,
-    1
+    0.75,
+    0.75
    ],
    "map": {
     "src": "Texture:0",
@@ -3818,8 +3818,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -3835,8 +3835,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -3898,7 +3898,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ede5d9",
+   "color": "e6d6bd",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4200,7 +4200,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "9b7b4c",
+   "color": "2d2a26",
    "emissive": "000000",
    "roughness": 0.52,
    "metalness": 1,
@@ -4241,7 +4241,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "d9bd9e",
+   "color": "d5b38a",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4260,14 +4260,14 @@
    "map": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "srgb",
     "wrap": [
      1000,
@@ -4277,14 +4277,14 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "",
     "wrap": [
      1000,
@@ -4294,14 +4294,14 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
     "cs": "",
     "wrap": [
      1000,
@@ -4311,14 +4311,123 @@
    "aoMap": {
     "src": "Texture:0",
     "repeat": [
-     0.8333,
-     0.8333
+     1.1628,
+     1.1628
     ],
     "offset": [
      0,
      0
     ],
-    "rot": 1.5708,
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   }
+  },
+  "cane": {
+   "type": "MeshStandardMaterial",
+   "side": 0,
+   "transparent": false,
+   "opacity": 1,
+   "alphaTest": 0.34,
+   "custom": true,
+   "color": "cbaa75",
+   "emissive": "000000",
+   "roughness": 0.94,
+   "metalness": 0,
+   "envMapIntensity": 0.32,
+   "emissiveIntensity": 1,
+   "aoMapIntensity": 0.8,
+   "polygonOffsetFactor": 0,
+   "flatShading": false,
+   "vertexColors": false,
+   "polygonOffset": false,
+   "depthWrite": true,
+   "normalScale": [
+    0.92,
+    0.92
+   ],
+   "map": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "srgb",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "normalMap": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "roughnessMap": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "aoMap": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "alphaMap": {
+    "src": "CanvasTexture:128",
+    "repeat": [
+     26.3158,
+     26.3158
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
     "cs": "",
     "wrap": [
      1000,
@@ -4381,9 +4490,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "f5e5cd",
    "emissive": "000000",
-   "roughness": 0.51,
+   "roughness": 1,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -4394,8 +4503,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.55,
-    0.55
+    0.75,
+    0.75
    ],
    "map": {
     "src": "Texture:0",
@@ -4417,8 +4526,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -4434,8 +4543,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -4473,7 +4582,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ddd2c2",
+   "color": "ece2d0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4565,7 +4674,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "8c5a3c",
+   "color": "b56a48",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -4941,7 +5050,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f6f3ee",
+   "color": "ece2d0",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5033,7 +5142,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "f6f4ef",
+   "color": "eee6d6",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5142,6 +5251,156 @@
     1
    ]
   },
+  "paper": {
+   "type": "MeshStandardMaterial",
+   "side": 2,
+   "transparent": false,
+   "opacity": 1,
+   "alphaTest": 0,
+   "custom": true,
+   "color": "fff5e2",
+   "emissive": "ffddb0",
+   "roughness": 0.93,
+   "metalness": 0,
+   "envMapIntensity": 1,
+   "emissiveIntensity": 0.12,
+   "aoMapIntensity": 1,
+   "polygonOffsetFactor": 0,
+   "flatShading": false,
+   "vertexColors": false,
+   "polygonOffset": false,
+   "depthWrite": true,
+   "normalScale": [
+    1,
+    1
+   ],
+   "map": {
+    "src": "CanvasTexture:256",
+    "repeat": [
+     3.125,
+     3.125
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "srgb",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "emissiveMap": {
+    "src": "CanvasTexture:256",
+    "repeat": [
+     3.125,
+     3.125
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "srgb",
+    "wrap": [
+     1000,
+     1000
+    ]
+   }
+  },
+  "plaster": {
+   "type": "MeshStandardMaterial",
+   "side": 0,
+   "transparent": false,
+   "opacity": 1,
+   "alphaTest": 0,
+   "custom": true,
+   "color": "ffffff",
+   "emissive": "000000",
+   "roughness": 0.96,
+   "metalness": 0,
+   "envMapIntensity": 1,
+   "emissiveIntensity": 1,
+   "aoMapIntensity": 0.14,
+   "polygonOffsetFactor": 0,
+   "flatShading": false,
+   "vertexColors": false,
+   "polygonOffset": false,
+   "depthWrite": true,
+   "normalScale": [
+    0.42,
+    0.42
+   ],
+   "map": {
+    "src": "Texture:0",
+    "repeat": [
+     1.3333,
+     1.3333
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "srgb",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "normalMap": {
+    "src": "Texture:0",
+    "repeat": [
+     1.3333,
+     1.3333
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "roughnessMap": {
+    "src": "Texture:0",
+    "repeat": [
+     1.3333,
+     1.3333
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "aoMap": {
+    "src": "Texture:0",
+    "repeat": [
+     1.3333,
+     1.3333
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   }
+  },
   "porcelain": {
    "type": "MeshStandardMaterial",
    "side": 0,
@@ -5166,6 +5425,98 @@
     1
    ]
   },
+  "rattan": {
+   "type": "MeshStandardMaterial",
+   "side": 0,
+   "transparent": false,
+   "opacity": 1,
+   "alphaTest": 0,
+   "custom": true,
+   "color": "c8a46f",
+   "emissive": "000000",
+   "roughness": 0.94,
+   "metalness": 0,
+   "envMapIntensity": 0.32,
+   "emissiveIntensity": 1,
+   "aoMapIntensity": 0.8,
+   "polygonOffsetFactor": 0,
+   "flatShading": false,
+   "vertexColors": false,
+   "polygonOffset": false,
+   "depthWrite": true,
+   "normalScale": [
+    0.92,
+    0.92
+   ],
+   "map": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "srgb",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "normalMap": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "roughnessMap": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   },
+   "aoMap": {
+    "src": "Texture:0",
+    "repeat": [
+     4.7619,
+     4.7619
+    ],
+    "offset": [
+     0,
+     0
+    ],
+    "rot": 0,
+    "cs": "",
+    "wrap": [
+     1000,
+     1000
+    ]
+   }
+  },
   "rug": {
    "type": "MeshStandardMaterial",
    "side": 0,
@@ -5173,7 +5524,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "c7b398",
+   "color": "c6ae91",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5265,9 +5616,9 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ddd2c2",
+   "color": "ece2d0",
    "emissive": "000000",
-   "sheenColor": "ddd2c2",
+   "sheenColor": "ece2d0",
    "specularColor": "ffffff",
    "attenuationColor": "ffffff",
    "roughness": 0.9,
@@ -5501,7 +5852,7 @@
    "opacity": 1,
    "alphaTest": 0,
    "custom": true,
-   "color": "ffffff",
+   "color": "e2c09c",
    "emissive": "000000",
    "roughness": 1,
    "metalness": 0,
@@ -5514,8 +5865,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    1,
-    1
+    0.75,
+    0.75
    ],
    "map": {
     "src": "Texture:0",
@@ -5537,8 +5888,8 @@
    "normalMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,
@@ -5554,8 +5905,8 @@
    "roughnessMap": {
     "src": "Texture:0",
     "repeat": [
-     0.625,
-     0.625
+     1.8519,
+     1.8519
     ],
     "offset": [
      0,

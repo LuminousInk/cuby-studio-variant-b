@@ -1,3 +1,4 @@
+import { RECIPE_PACKAGE_IDS } from '../furniture/recipePackages'
 import { readHotspots, readHotspotView } from './hotspots'
 // ArchLang-compatible plan subset. Syntax and diagnostic categories follow
 // ChanMeng666/archlang (MIT, 1756dc3). This parser is implemented for Cuby Studio.
@@ -265,7 +266,7 @@ class Reader {
       const inOrder = Array.from(resolved)
       for (const [i, L] of inOrder.entries()) resolved[originalOrder[i] as number] = L
     }
-    const finish = checkEnum(meta.interior, ['light-oak', 'walnut', 'ash', 'clay-oak'])
+    const finish = checkEnum(meta.interior, ['light-oak', 'walnut', 'ash', 'clay-oak', ...RECIPE_PACKAGE_IDS])
     const home = planHome(id, name, resolved, { ...PLAN_FINISHES, interior: finish ?? PLAN_FINISHES.interior })
     if (meta.interior !== undefined && !finish) this.warn(root.line, 'W_STYLE', 'Unknown interior palette. Light Oak & Limestone was applied.')
     if (Array.isArray(meta.roofs)) {

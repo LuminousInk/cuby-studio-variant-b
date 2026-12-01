@@ -14,7 +14,7 @@ import { readHotspots } from '../model/hotspots'
 import { IconClose, IconEdit } from '../ui/icons'
 import { PlanCanvas, type DrawingAction, type Selection, type Tool } from './PlanCanvas'
 import { furnitureBounds } from './furnitureBounds'
-import { FurnitureCatalog } from './FurnitureCatalog'
+import { catalogEntryKey, FurnitureCatalog } from './FurnitureCatalog'
 import { ArchPlanInput } from './ArchPlanInput'
 import { furnishRooms } from '../layout/furnish'
 import { ModelFurnitureControls } from './ModelFurnitureControls'
@@ -717,7 +717,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     if (sel.kind === 'furniture') {
       const f = (spec.furniture ?? []).find((x) => x.id === sel.id)
       if (!f) return null
-      const len = typeof f.p?.len === 'number' ? f.p.len : null
+      const modelWidth = typeof f.p?.modelWidth === 'number' ? f.p.modelWidth : null
+      const len = modelWidth ?? (typeof f.p?.len === 'number' ? f.p.len : null)
       return (
         <div className="ed-props">
           <div className="ed-piece-heading">
@@ -749,9 +750,11 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             <button onClick={() => { const r = addFurniture(spec, { ...f, x: f.x + 0.5, z: f.z + 0.5 }); apply(r.spec); setSel({ kind: 'furniture', id: r.id }) }}>Duplicate</button>
             <button className="danger" onClick={del}>Delete</button>
           </div>
-          {len !== null && <Row label="Length"><Range min={0.8} max={8} step={0.1} value={len} onChange={(v) => apply(updateFurniture(spec, f.id, { p: { len: v } }))} unit="m" /></Row>}
+          {len !== null && <Row label="Length"><Range min={0.8} max={8} step={0.1} value={len} onChange={(v) => apply(updateFurniture(spec, f.id, { p: modelWidth === null ? { len: v } : { len: v, modelWidth: v } }))} unit="m" /></Row>}
           {f.type === 'bed' && (
-            <Row label="Size"><select value={(f.p?.size as string) ?? 'queen'} onChange={(e) => apply(updateFurniture(spec, f.id, { p: { size: e.target.value } }))}><option>twin</option><option>queen</option><option>king</option></select></Row>
+            <Row label="Size"><select value={(f.p?.size as string) ?? 'queen'} onChange={(e) => apply(updateFurniture(spec, f.id, { p: modelWidth === null ? { size: e.target.value } : {
+              size: e.target.value, modelWidth: e.target.value === 'king' ? 2.09 : e.target.value === 'twin' ? 1.16 : 1.76,
+            } }))}><option>twin</option><option>queen</option><option>king</option></select></Row>
           )}
         </div>
       )
@@ -937,7 +940,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           <p className="ed-hint">{L.name} · elevation {L.elevation.toFixed(2)} m · clear height {L.ceiling.toFixed(2)} m</p>
         </div>}
         {tab === 'furniture' && (sel?.kind === 'furniture' ? inspector : <FurnitureCatalog
-          library={engine.lib} armed={activeEntry?.type ?? null} onPoint={catalogPoint} onCancel={() => setGhost(null)}
+          library={engine.lib} armed={activeEntry ? catalogEntryKey(activeEntry) : null} onPoint={catalogPoint} onCancel={() => setGhost(null)}
           onArm={(entry) => { setArmed(entry); setGhost(null); setTool('furniture') }} />)}
         {tab === 'roof' && (
           <div className="ed-draft-inspector">

@@ -138,3 +138,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+## Coastal terrain
+
+- **USGS 3DEP, public domain.** The USGS National Map elevation service supplied the generic Pacific Palisades reference window processed by `tools/terrain/build-dem.py` into `live/public/assets/terrain/palisades-dem.bin`. [USGS 3DEP data and terms](https://data.usgs.gov/datacatalog/data/USGS%3A3a81321b-c153-416f-98b7-cc8e5f0e17c3)
+- **BlenderGIS**, GPL-3.0, reference commit `2add45f`. Idea only. The generic DEM backdrop was implemented from Esri's public ImageServer API documentation. [BlenderGIS reference](https://github.com/domlysz/BlenderGIS/tree/2add45f) · [Esri exportImage API](https://developers.arcgis.com/rest/services-reference/enterprise/export-image/)

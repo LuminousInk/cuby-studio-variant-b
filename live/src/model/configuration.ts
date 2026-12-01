@@ -1,4 +1,4 @@
-import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from './homes/laRebuildStyles'
+import { canonicalInterior, hasInteriorPackages, interiorPackages } from '../furniture/interiorPackages'
 import type { Finishes, HomeSpec, SolarSpec } from './spec'
 import type { ExteriorDesign } from './exterior'
 
@@ -43,9 +43,9 @@ export const OPTIONAL_SOLAR: Record<string, { roof: string; array: SolarSpec }> 
 
 export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgrades): PackageGroup[] {
   const areaPrice = (rate: number) => Math.round(home.facts.sqft * rate / 50) * 50
-  const styled = hasLaInteriors(home)
-  const interiorId = styled ? laInteriorStyle(finishes.interior).id : finishes.interior
-  const interior = styled ? LA_REBUILD_STYLES.map(({ id, palette, description }) => ({
+  const styled = hasInteriorPackages(home)
+  const interiorId = styled ? canonicalInterior(home, finishes.interior) : finishes.interior
+  const interior = styled ? interiorPackages(home).map(({ id, palette, description }) => ({
     id, name: palette.label, description, delta: 0,
     swatch: `linear-gradient(135deg,${palette.wall} 0 33%,${palette.cabinetTint} 33% 66%,${palette.fabricAccent} 66%)`,
   })) : [
@@ -78,7 +78,7 @@ export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgr
   }
 
   const groups: PackageGroup[] = [
-    { key: 'interior', name: styled ? 'Interior style' : 'Interior palette', options: interior, selected: interior.find((option) => option.id === interiorId) ?? interior[0] },
+    { key: 'interior', name: styled ? 'Interior design' : 'Interior palette', options: interior, selected: interior.find((option) => option.id === interiorId) ?? interior[0] },
     group('flooring', 'Flooring', [
       { id: 'standard', name: 'Palette flooring', description: 'Wood flooring coordinated with your interior palette.', delta: 0, swatch: '#c3a786' },
       { id: 'honey', name: 'Honey oak', description: 'Golden oak in rooms specified with wood floors.', delta: areaPrice(5.25), swatch: '#b08452' },
