@@ -43,6 +43,9 @@ const schemes = {
     details: 'A flat-woven rug, warm brass lamps and restrained ceramics frame the seating group.',
     pendant: 'cone', temperature: 2700, styling: 0,
     pieces: {
+      sideTable: 'tb_side_marble_bronze', sideboard: 'tb_sideboard_walnut_slats', consoleTable: 'tb_console_steel_oak',
+      barCart: 'tb_bar_cart_brass', outdoorDining: 'od_teak_dining_four',
+      gardenBench: 'od_modern_garden_bench', outdoorLoungeSet: 'od_rope_conversation_set', outdoorRug: 'od_woven_terrace_rug',
       sofa: 'se_sofa_deep_linen', armchair: 'se_chair_boucle_swivel', coffeeTable: 'tb_coffee_travertine',
       rug: 'dc_rug_flat_8x10', art: 'dc_art_earth', curtain: 'dc_curtain_flax', floorLamp: 'dc_floor_tripod',
       tableLamp: 'dc_table_ceramic', plantPot: 'dc_olive_plant', vase: 'dc_ceramic_vase_02',
@@ -61,6 +64,9 @@ const schemes = {
     details: 'A walnut inlay table, ivory pile rug and blackened task lamp give the living room a heavier, warmer finish.',
     pendant: 'dome', temperature: 2600, styling: 2,
     pieces: {
+      sideTable: 'tb_side_marble_bronze', sideboard: 'tb_sideboard_walnut_slats', consoleTable: 'tb_console_walnut_rail',
+      barCart: 'tb_bar_cart_brass', outdoorDining: 'od_metal_dining_four',
+      gardenBench: 'od_modern_garden_bench', outdoorLoungeSet: 'od_rope_conversation_set', outdoorRug: 'od_woven_terrace_rug',
       sofa: 'se_sofa_saddle_leather', armchair: 'se_chair_olive_oak', coffeeTable: 'tb_coffee_walnut_inlay',
       rug: 'dc_rug_shag_8x10', art: 'dc_art_ridge', curtain: 'dc_curtain_flax', floorLamp: 'dc_floor_tubular',
       tableLamp: 'dc_table_brass', plantPot: 'dc_snake_plant', vase: 'dc_ceramic_vase_04',
@@ -79,6 +85,9 @@ const schemes = {
     details: 'A low oak platform table, oat flatweave, paper lantern and desert botanicals keep the living room grounded.',
     pendant: 'bell', temperature: 2700, styling: 1,
     pieces: {
+      sideTable: 'tb_side_marble_bronze', sideboard: 'tb_sideboard_cane_ebonized', consoleTable: 'tb_console_steel_oak',
+      barCart: 'tb_bar_cart_brass', outdoorDining: 'od_metal_dining_four',
+      gardenBench: 'od_modern_garden_bench', outdoorLoungeSet: 'od_rope_conversation_set', outdoorRug: 'od_desert_flatweave',
       sofa: 'se_sofa_compact', armchair: 'se_chair_boucle_swivel', coffeeTable: 'tb_coffee_oak_platform',
       rug: 'dc_rug_flat_9x12', art: 'dc_art_mesa', curtain: 'dc_curtain_flax', floorLamp: 'dc_floor_paper',
       tableLamp: 'dc_table_brass', plantPot: 'dc_snake_parson', vase: 'dc_ceramic_vase_02',
@@ -97,6 +106,9 @@ const schemes = {
     details: 'A turned-wood table, clay medallion rug and linen-shaded tripod lamp add texture to the seating group.',
     pendant: 'bell', temperature: 2650, styling: 3,
     pieces: {
+      sideTable: 'tb_side_open_oak', sideboard: 'tb_sideboard_walnut_slats', consoleTable: 'tb_console_walnut_rail',
+      barCart: 'tb_bar_cart_brass', outdoorDining: 'od_farmhouse_picnic',
+      gardenBench: 'od_modern_garden_bench', outdoorLoungeSet: 'od_rope_conversation_set', outdoorRug: 'od_woven_terrace_rug',
       sofa: 'se_sectional_chaise', armchair: 'se_chair_olive_oak', coffeeTable: 'tb_coffee_turned_wood',
       rug: 'dc_rug_persian_8x10', art: 'dc_art_field', curtain: 'dc_curtain_flax', floorLamp: 'dc_floor_tripod',
       tableLamp: 'dc_table_ceramic', plantPot: 'dc_pampas_plant', vase: 'dc_antique_ceramic_vase_01',
@@ -115,6 +127,9 @@ const schemes = {
     details: 'A rattan oval table, fog-striped rug, ivory sheers and soft paper lighting reflect the coastal palette.',
     pendant: 'globe', temperature: 2750, styling: 1,
     pieces: {
+      sideTable: 'tb_side_open_oak', sideboard: 'tb_sideboard_cane_ebonized', consoleTable: 'tb_console_steel_oak',
+      barCart: 'tb_bar_cart_brass', outdoorDining: 'od_teak_dining_four',
+      gardenBench: 'od_modern_garden_bench', outdoorLoungeSet: 'od_rope_conversation_set', outdoorRug: 'od_woven_terrace_rug',
       sofa: 'se_sofa_curved_boucle', armchair: 'se_chair_linen_sling', coffeeTable: 'tb_coffee_rattan_oval',
       rug: 'dc_rug_stripe_9x12', art: 'dc_art_tide', curtain: 'dc_curtain_sheer', floorLamp: 'dc_floor_paper',
       tableLamp: 'dc_table_rattan', plantPot: 'dc_fiddle_plant', vase: 'dc_ceramic_vase_02',

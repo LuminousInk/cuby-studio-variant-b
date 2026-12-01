@@ -140,6 +140,13 @@ const scannedFinishes: Record<string, Record<string, FinishKind>> = {
 // These authored scans use the palette's shared materials on mobile. Their geometry is
 // retained while the wood, upholstery and hardware can batch with the rest of the room.
 const mobileScanMaterials: Partial<Record<string, Record<string, keyof FurnMats>>> = {
+  se_chair_boucle_swivel: { metal_Leg: 'blackMetal', leather_white: 'fabric' },
+  se_chair_olive_oak: { WoodFineDark004_3K: 'woodDark', FabricUpholsteryMossPlainWeave001_1K: 'fabricAccent' },
+  dc_olive_plant: { 'surface:ceramic': 'ceramic', 'surface:stone': 'soil', 'surface:oak': 'woodDark', Finish: 'leaf' },
+  tb_side_marble_bronze: { '3D_Ash_-_Painted': 'woodDark', 'Bronze_-_Patina': 'brass', 'Granite_-_Blue_Pearl': 'counter', 'Rubber_-_Hard': 'blackMetal' },
+  tb_side_open_oak: { side_table_01: 'wood' },
+  tb_sideboard_walnut_slats: { modern_wooden_cabinet: 'woodDark' },
+  tb_console_walnut_rail: { Nogal_Horizontal: 'woodDark', Nogal_Vertical: 'woodDark' },
   tb_nightstand_oak_taper: { 'back.001__0': 'wood', framelegs: 'wood', Drawer: 'wood' },
   tb_nightstand_walnut_open: { 'Nigthstand_-_JLRIN': 'woodDark' },
   tb_dresser_light_wood: { lambert1: 'wood' },
@@ -432,7 +439,7 @@ export async function placeFurniture(
       const skirt = ((it.type === 'sofa' || it.type === 'sectional') && it.p?.style !== 'midcentury') ||
         (it.type === 'bed' && it.p?.base !== 'tapered')
       floorFurniture.push({ id: it.id, holder, bounds: box, floor: tabletop ? undefined : floor, tabletop,
-        surfaces: contactSurfaces.get(level)!, rug: it.type === 'rug', skirt, rugOutline: object.userData.rugOutline,
+        surfaces: contactSurfaces.get(level)!, rug: it.type === 'rug' || it.type === 'outdoorRug', skirt, rugOutline: object.userData.rugOutline,
         baked: !!opts.lightmaps && (BAKED_FIXTURES.has(it.type) || it.type === 'rug'), bakedPile: rug })
     }
     holder.traverse((node) => {
@@ -487,7 +494,7 @@ export async function placeFurniture(
       const inside = home.rooms.some((r) => (!transparent || r.level === level) && pointInPoly(p.x, p.z, r.poly))
       const cluster = inside ? 'inside' : outdoorCell(p)
       return transparent ? `${level}/${cluster}` : cluster
-    }, { ...batchOptions, keepPartBounds: true })
+    }, { ...batchOptions, keepPartBounds: true, mergeSharedFinishes: true })
     for (const mesh of [...batched.children]) root.add(mesh)
   } else {
     for (const [level, group] of movable) {

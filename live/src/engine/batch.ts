@@ -88,7 +88,13 @@ export function cabinetAt(hit: THREE.Intersection): string | undefined {
   return hit.object.userData.cabinetItem ?? cabinetRanges.get(hit.object)?.find(({ end }) => index < end)?.item
 }
 
-interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer; keepPartBounds?: boolean }
+interface BatchOptions {
+  decodeAssets?: boolean
+  renderer?: THREE.WebGLRenderer
+  keepPartBounds?: boolean
+  /** Merge palette-mapped pieces by material, including repeated primitives of one model. */
+  mergeSharedFinishes?: boolean
+}
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
 type DrawRange = { start: number; count: number }
 type BatchPart = { bounds: THREE.Box3; start: number; end: number }
@@ -287,7 +293,7 @@ export function batchByCluster(
     if (merge) {
       mergeables.push(entry)
       const mat = mesh.material as THREE.Material
-      if (options.renderer && !mat.transparent) {
+      if (options.renderer && !mat.transparent && !(options.mergeSharedFinishes && mesh.userData.sharedFinish)) {
         const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}:${mesh.receiveShadow}`
         const entries = repeated.get(key) ?? []
         entries.push(entry)
