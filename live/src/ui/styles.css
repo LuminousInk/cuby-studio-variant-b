@@ -865,3 +865,30 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
 }
 .architecture-export button:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.10); }
 .architecture-export button:disabled { opacity: 0.55; cursor: default; }
+.perf-report {
+  position: absolute;
+  z-index: 35;
+  left: 14px;
+  bottom: 82px;
+  width: min(320px, calc(100% - 28px));
+  max-height: calc(100% - 146px);
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: white;
+  font-size: 12px;
+}
+.perf-report header, .perf-report footer, .perf-report dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.perf-report h2 { margin: 0; font-size: 15px; }
+.perf-report h3 { margin: 10px 0 4px; font-size: 12px; }
+.perf-report dl { display: grid; gap: 3px; margin: 6px 0; }
+.perf-report dt { flex-shrink: 0; }
+.perf-report dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.perf-report footer { margin-top: 10px; }
+.perf-report footer button { width: auto; padding: 0 10px; }
+.perf-report-button { margin-top: 16px; }
