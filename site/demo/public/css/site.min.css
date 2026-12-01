@@ -9,3 +9,16 @@
 .nav__row{gap:clamp(14px,3vw,36px)}
 .foot__col a.foot__studio{display:inline-flex;padding-block:0;margin-bottom:6px;min-height:36px}
 @media (max-width:420px){.nav__studio{padding:0 12px;gap:6px;min-height:34px;font-size:0.75rem}.nav__studio svg{width:14px;height:14px}}
+
+/* Anchored details in the steel assembly viewer. */
+.steel3d__labels .steel3d__pin{position:absolute;inset:auto;left:var(--x);top:var(--y);width:max-content;height:auto;max-width:calc(100% - 24px);display:grid;align-items:center;padding:0 0 0 17px;translate:0 -50%;text-align:left}
+.steel3d__labels .steel3d__pin.is-left{padding:0 17px 0 0;translate:-100% -50%;justify-items:end}
+.steel3d__labels .steel3d__pin::before{content:none}
+.steel3d__labels .steel3d__pin i{width:7px;height:7px;left:-3.5px;top:50%;margin:-3.5px 0 0;box-shadow:0 0 0 2px rgb(251 118 42 / .22)}
+.steel3d__labels .steel3d__pin.is-left i{right:-3.5px;left:auto}
+.steel3d__labels .steel3d__pin i::after{content:none}
+.steel3d__labels .steel3d__pin b{position:static;translate:none;padding:4px 6px;font-size:.57rem;white-space:nowrap;background:rgb(9 13 17 / .84)}
+.steel3d__labels .steel3d__pin span{width:clamp(8.6rem,22vw,12.5rem);left:15px;right:auto;top:calc(100% + 7px);bottom:auto}
+.steel3d__labels .steel3d__pin.is-left span{left:auto;right:15px}
+.steel3d__labels .steel3d__pin.pin--up span{top:auto;bottom:calc(100% + 7px)}
+@media (prefers-reduced-motion:reduce){.steel__fig.is-3d>.steel3d--static{display:block!important}.steel3d--static canvas{cursor:default}}
