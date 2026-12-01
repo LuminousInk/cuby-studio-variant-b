@@ -1008,14 +1008,17 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
         const perspective = perspectiveKeys[event.code as keyof typeof perspectiveKeys]
-        if (perspective) goMode(perspective)
-        if (perspective) event.preventDefault()
+        // Shift+W enters Walk from the other modes and sprints once in Walk.
+        if (perspective && (event.code !== 'KeyW' || selectedMode !== 'walk')) {
+          goMode(perspective)
+          event.preventDefault()
+        }
         return
       }
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, goMode])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, goMode, selectedMode])
 
   function saveConfiguration(): boolean {
     try {
