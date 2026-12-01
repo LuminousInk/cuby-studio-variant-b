@@ -49,9 +49,12 @@ function frameMember(gb: GeoBuilder, F: OFrame, cx: number, cy: number, cz: numb
   gb.profile('frame', c.clone().addScaledVector(axis, -halfLength), c.clone().addScaledVector(axis, halfLength), across, F.z, section)
 }
 
-function glassPane(gb: GeoBuilder, F: OFrame, x0: number, x1: number, y0: number, y1: number, z: number): void {
+export type GlazingPane = readonly [lowerLeft: THREE.Vector3, lowerRight: THREE.Vector3, upperLeft: THREE.Vector3]
+
+function glassPane(gb: GeoBuilder, F: OFrame, x0: number, x1: number, y0: number, y1: number, z: number, panes?: GlazingPane[]): void {
   const a = P(F, x0, y0, z), b = P(F, x1, y0, z)
   const c = P(F, x1, y1, z), d = P(F, x0, y1, z)
+  panes?.push([a, b, d])
   // Keep the front face on the site side regardless of the authored direction of the wall.
   if (-F.x.z * F.z.x + F.x.x * F.z.z >= 0) {
     gb.quad('glass', a, b, c, d, [x0, y0, x1, y0, x1, y1, x0, y1])
@@ -60,7 +63,7 @@ function glassPane(gb: GeoBuilder, F: OFrame, x0: number, x1: number, y0: number
   }
 }
 
-export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev: number, exterior: boolean): void {
+export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev: number, exterior: boolean, glazing?: GlazingPane[]): void {
   const F = oframe(f, op, elev)
   const w = op.width, y0 = op.sill, y1 = op.head, h = y1 - y0
   const hw = w / 2
@@ -103,7 +106,7 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
         frame(cx, py0 + bottomRail / 2, zt, pw, bottomRail, 0.04)
         frame(cx - pw / 2 + pfw / 2, (py0 + bottomRail + py1 - pfw) / 2, zt, pfw, py1 - pfw - py0 - bottomRail, 0.04)
         frame(cx + pw / 2 - pfw / 2, (py0 + bottomRail + py1 - pfw) / 2, zt, pfw, py1 - pfw - py0 - bottomRail, 0.04)
-        glassPane(gb, F, cx - pw / 2 + pfw, cx + pw / 2 - pfw, py0 + bottomRail, py1 - pfw, zt)
+        glassPane(gb, F, cx - pw / 2 + pfw, cx + pw / 2 - pfw, py0 + bottomRail, py1 - pfw, zt, glazing)
         // pull handle on the inner panel edge
         const hx = i % 2 === 0 ? cx + pw / 2 - pfw - 0.02 : cx - pw / 2 + pfw + 0.02
         member(gb, 'blackMetal', F, hx, y0 + 1.0, zt - 0.035, 0.018, 0.32, 0.02)
@@ -124,9 +127,9 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
         const gx0 = -innerW / 2 + innerW * i / panes + (i > 0 ? 0.0225 : 0)
         const gx1 = -innerW / 2 + innerW * (i + 1) / panes - (i < panes - 1 ? 0.0225 : 0)
         if (ySplit > 0) {
-          glassPane(gb, F, gx0, gx1, y0 + fw, ySplit - 0.0225, zc)
-          glassPane(gb, F, gx0, gx1, ySplit + 0.0225, y1 - fw, zc)
-        } else glassPane(gb, F, gx0, gx1, y0 + fw, y1 - fw, zc)
+          glassPane(gb, F, gx0, gx1, y0 + fw, ySplit - 0.0225, zc, glazing)
+          glassPane(gb, F, gx0, gx1, ySplit + 0.0225, y1 - fw, zc, glazing)
+        } else glassPane(gb, F, gx0, gx1, y0 + fw, y1 - fw, zc, glazing)
       }
       if (exterior && y0 > 0.05) {
         // Sloped sill flashing with a folded drip edge, and an interior stool.
@@ -166,7 +169,7 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
         for (const y of [base + rail / 2, base + lh - rail / 2]) {
           frame(0, y, zc, lw - stile * 2, rail, 0.055)
         }
-        glassPane(gb, F, -lw / 2 + stile, lw / 2 - stile, base + rail, base + lh - rail, zc)
+        glassPane(gb, F, -lw / 2 + stile, lw / 2 - stile, base + rail, base + lh - rail, zc, glazing)
       } else if (lw < 0.60 || lh < 0.9) {
         member(gb, 'door', F, 0, y0 + lh / 2 + 0.01, zc, lw, lh, 0.05)
       } else {
@@ -178,7 +181,7 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
         leaf(xe, lw / 2, base, top)
         leaf(xb, xe, base, botGlass)
         leaf(xb, xe, topGlass, top)
-        glassPane(gb, F, xb, xe, botGlass, topGlass, zc)
+        glassPane(gb, F, xb, xe, botGlass, topGlass, zc, glazing)
       }
       const bx = lw / 2 - 0.12
       member(gb, 'blackMetal', F, bx, y0 + 1.05, zc + 0.075, 0.03, 0.9, 0.03)
@@ -224,7 +227,7 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
       const x = -panelW / 2 + i * step
       const lo = Math.max(-panelW / 2, x - stile / 2), hi = Math.min(panelW / 2, x + stile / 2)
       panel((lo + hi) / 2, (rowBottom + rowTop) / 2, hi - lo, rowTop - rowBottom - rail * 2)
-      if (i < count) glassPane(gb, F, hi, x + step - stile / 2, rowBottom + rail, rowTop - rail, zc - 0.02)
+      if (i < count) glassPane(gb, F, hi, x + step - stile / 2, rowBottom + rail, rowTop - rail, zc - 0.02, glazing)
     }
   }
 }

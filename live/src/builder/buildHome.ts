@@ -6,7 +6,7 @@ import { wallRoomKey } from '../model/wallFinish'
 import type { PaintableFace } from '../model/wallFinish'
 import { GeoBuilder, centroid, pointInPoly, signedArea, v3 } from './geo'
 import { buildWall, wallFrames, type WallFrame } from './walls'
-import { buildOpening, buildSconce } from './openings'
+import { buildOpening, buildSconce, type GlazingPane } from './openings'
 import { buildRoof } from './roofs'
 import { buildPlatform, buildStair, buildStairRail } from './platforms'
 import { buildCeiling, buildFlatCeilingUnder, buildFloor, roomPoly } from './rooms'
@@ -69,6 +69,7 @@ export interface BuiltHome {
   sconces: { pos: THREE.Vector3; dir: THREE.Vector3 }[]
   glazedOpenings: { pos: THREE.Vector3; dir: THREE.Vector3; width: number }[]
   daylightOpenings: { id: string; level: string; pos: THREE.Vector3; inward: THREE.Vector3; width: number; height: number }[]
+  windowGlazing: { id: string; level: string; room: string | null; outward: THREE.Vector3; panes: GlazingPane[] }[]
   dispose: () => void
 }
 
@@ -91,6 +92,7 @@ export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groun
   const sconces: BuiltHome['sconces'] = []
   const glazedOpenings: BuiltHome['glazedOpenings'] = []
   const daylightOpenings: BuiltHome['daylightOpenings'] = []
+  const windowGlazing: BuiltHome['windowGlazing'] = []
   const skirt = 0.14
   const receivers: { level: string; walls: GeoBuilder; floors: GeoBuilder; ceilings: GeoBuilder }[] = []
 
@@ -116,7 +118,7 @@ export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groun
     const wallSides: WallSide[] = []
     const paintRooms = level.rooms.map((room) => {
       const poly = roomPoly(level, room)
-      return { key: wallRoomKey(level.id, room.id), poly, area: Math.abs(signedArea(poly)) }
+      return { id: room.id, key: wallRoomKey(level.id, room.id), poly, area: Math.abs(signedArea(poly)) }
     }).sort((a, b) => a.area - b.area)
     for (const [wallIndex, f] of frames.entries()) {
       yield
@@ -144,7 +146,18 @@ export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groun
         wallSides.push({ index, ends: side === 'left' ? f.left : f.right, outward: [sign * f.nl[0], sign * f.nl[1]] })
         return index
       } })
-      for (const op of f.wall.openings ?? []) buildOpening(gbWalls, f, op, level.elevation, f.exterior && !op.interior)
+      for (const op of f.wall.openings ?? []) {
+        const exterior = f.exterior && !op.interior
+        const panes: GlazingPane[] | undefined = exterior ? [] : undefined
+        buildOpening(gbWalls, f, op, level.elevation, exterior, panes)
+        if (!panes?.length || !f.nOut) continue
+        const [nx, nz] = f.nOut
+        const inset = f.t / 2 + 0.06
+        const x = f.a[0] + f.dir[0] * op.at - nx * inset
+        const z = f.a[1] + f.dir[1] * op.at - nz * inset
+        const room = paintRooms.find(({ poly }) => pointInPoly(x, z, poly))
+        windowGlazing.push({ id: op.id, level: level.id, room: room?.id ?? null, outward: v3(nx, 0, nz), panes })
+      }
       // colliders: solid centreline pieces between doors / full-height openings
       let segs: [number, number][] = [[0, f.len]]
       for (const op of f.wall.openings ?? []) {
@@ -337,7 +350,7 @@ export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groun
   const bounds = new THREE.Box3().setFromObject(root)
   if (bounds.isEmpty()) bounds.setFromPoints([new THREE.Vector3(0, spec.levels[0].elevation, 0)])
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
-  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, wallFaces, rooms, wallFrames: cutawayFrames, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
+  return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, wallFaces, rooms, wallFrames: cutawayFrames, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, windowGlazing, dispose }
 }
 
 function pointIn(x: number, z: number, poly: V2[]): boolean {

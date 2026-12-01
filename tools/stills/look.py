@@ -1,8 +1,5 @@
 """Offline lighting and material translation for Cuby's existing glTF scene."""
-import json
 import math
-import os
-import random
 from io import BytesIO
 from pathlib import Path
 import struct
@@ -63,113 +60,13 @@ def window_exposure(scene, openings, stops):
         scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
 
 
-def sky_image(preset, azimuth, evening=False):
-    key = 'dusk' if preset == 'dusk' else 'day'
-    if evening:
-        key = 'evening'
-        source_sky = bpy.data.images.load(os.environ['CUBY_CYCLES_EVENING_SKY'])
-        w, h = source_sky.size
-        pixels = np.empty(w * h * 4, dtype=np.float32)
-        source_sky.pixels.foreach_get(pixels)
-        rgb = pixels.reshape(h, w, 4)[::-1, :, :3].copy()
-        lum = rgb[:h // 2] @ (0.2126, 0.7152, 0.0722)
-        source = (np.unravel_index(lum.argmax(), lum.shape)[1] + 0.5) / w
-        bpy.data.images.remove(source_sky)
-    else:
-        # pack.mjs stores lossless Radiance RGBE in two halves of one image.
-        path = ASSETS / 'hdri' / key
-        info = json.loads(path.with_suffix('.json').read_text())
-        w, h = info['width'], info['height']
-        with Image.open(path.with_suffix('.webp')) as image:
-            packed = np.asarray(image.convert('RGB'))
-        exponent = packed[:, w:, 0].astype(np.int32)
-        rgb = packed[:, :w].astype(np.float32) * np.ldexp((exponent != 0).astype(np.float32), exponent - 136)[..., None]
-        source = info['sunTheta'] / math.tau + 0.5
-    # Keep an independent, correctly exposed shadow-casting sun. Clip hotspots
-    # in the map before computing its illumination and retain the cloud shapes.
-    upper = rgb[:h // 2]
-    reference = max(0.001, float(np.median(np.max(upper, axis=2))))
-    rgb /= reference
-    rgb /= np.maximum(1, rgb.max(axis=2, keepdims=True) / 3.5)
-    # Blender's environment longitude runs in the opposite direction to the
-    # three.js capture. Orient the brightest part of the sky toward the key.
-    destination = 0.5 - (math.pi / 2 - azimuth) / math.tau
-    rgb = np.roll(rgb, round((destination - source) * w), axis=1)
-    rgba = np.ones((h, w, 4), dtype=np.float32)
-    rgba[..., :3] = rgb[::-1]
-    sky = bpy.data.images.new(f'Poly Haven {key}', w, h, float_buffer=True)
-    sky.pixels.foreach_set(rgba.ravel())
-    return sky
-
-
 def lighting(scene, meta, shot):
+    from atmosphere import atmosphere
+
     preset = shot['light']
     interior = shot['kind'] == 'interior'
-    evening = shot.get('sky') == 'evening'
     azimuth = math.radians(shot.get('sunAzimuth', meta['azimuth']))
-    elevation = math.radians({'golden': 14, 'day': 34, 'dusk': -5}[preset])
-    direction = xyz((math.sin(azimuth) * math.cos(elevation), math.sin(elevation), math.cos(azimuth) * math.cos(elevation)))
-    world = bpy.data.worlds.new('Photographic environment')
-    scene.world = world
-    nodes, links = world.node_tree.nodes, world.node_tree.links
-    hdri = nodes.new('ShaderNodeTexEnvironment')
-    hdri.image = sky_image(preset, azimuth, evening)
-    color = nodes.new('ShaderNodeMixRGB')
-    color.blend_type = 'MULTIPLY'
-    color.inputs[0].default_value = 1
-    color.inputs[2].default_value = {
-        'golden': (0.99, 0.98, 1.05, 1), 'day': (0.94, 1, 1.13, 1), 'dusk': (0.50, 0.70, 1.0, 1),
-    }[preset]
-    links.new(hdri.outputs['Color'], color.inputs[1])
-
-    background = nodes['Background']
-    rays = nodes.new('ShaderNodeLightPath')
-    gain = nodes.new('ShaderNodeMixRGB')
-    fill, visible = {'golden': (0.58, 0.69), 'day': (0.67, 0.81), 'dusk': (0.30, 0.38)}[preset]
-    if evening:
-        fill, visible = 0.54, 0.71
-    if interior:
-        fill *= 1.40
-        visible *= 0.48
-    gain.inputs[1].default_value = (fill, fill, fill, 1)
-    gain.inputs[2].default_value = (visible, visible, visible, 1)
-    links.new(rays.outputs['Is Camera Ray'], gain.inputs[0])
-    links.new(gain.outputs[0], background.inputs['Strength'])
-    links.new(color.outputs[0], background.inputs['Color'])
-
-    if preset != 'dusk':
-        sun = light(scene, 'Solar key', 'SUN')
-        sun.rotation_euler = (-direction).to_track_quat('-Z', 'Y').to_euler()
-        sun.data.energy = 2.5 if preset == 'golden' else 3.0
-        sun.data.angle = math.radians(0.85 if preset == 'golden' else 2.6)
-        sun.data.color = (1.0, 0.77, 0.53) if preset == 'golden' else (1.0, 0.93, 0.84)
-        if evening:
-            sun.data.energy = 3.3
-            sun.data.angle = math.radians(1.15)
-            sun.data.color = (1.0, 0.71, 0.46)
-        # The world disk and the direct-light angle are independent, so its
-        # soft shoulder survives AgX without turning the surrounding sky white.
-        if not interior:
-            tex = nodes.new('ShaderNodeTexCoord')
-            axis = nodes.new('ShaderNodeVectorMath')
-            axis.operation = 'DOT_PRODUCT'
-            axis.inputs[1].default_value = direction
-            links.new(tex.outputs['Generated'], axis.inputs[0])
-            disk = nodes.new('ShaderNodeMapRange')
-            disk.interpolation_type = 'SMOOTHERSTEP'
-            disk.inputs['From Min'].default_value = math.cos(math.radians(0.42))
-            disk.inputs['From Max'].default_value = math.cos(math.radians(0.23))
-            links.new(axis.outputs['Value'], disk.inputs['Value'])
-            mask = nodes.new('ShaderNodeMath')
-            mask.operation = 'MULTIPLY'
-            links.new(disk.outputs[0], mask.inputs[0])
-            links.new(rays.outputs['Is Camera Ray'], mask.inputs[1])
-            add = nodes.new('ShaderNodeMixRGB')
-            add.blend_type = 'ADD'
-            add.inputs[2].default_value = (10.0, 6.5, 3.0, 1)
-            links.new(mask.outputs[0], add.inputs[0])
-            links.new(color.outputs[0], add.inputs[1])
-            links.new(add.outputs[0], background.inputs['Color'])
+    solar_direction = atmosphere(scene, shot, azimuth)
 
     if interior:
         for opening in meta['openings']:
@@ -187,16 +84,16 @@ def lighting(scene, meta, shot):
                 fill.data.shape = 'RECTANGLE'
                 fill.data.size = opening['width'] * 0.85
                 fill.data.size_y = opening['height'] * 0.85
-                fill.data.energy = min(105, opening['width'] * opening['height'] * 15)
+                fill.data.energy = min(55, opening['width'] * opening['height'] * 7)
                 fill.data.color = (1.0, 0.89, 0.74) if preset == 'golden' else (0.89, 0.94, 1.0)
         if preset != 'dusk':
-            window_exposure(scene, meta['openings'], -1.15)
-    if preset == 'dusk' or evening:
+            window_exposure(scene, meta['openings'], -0.72)
+    if preset == 'dusk' or interior:
         for lamp in meta['lamps']:
             spot = 'target' in lamp
             obj = light(scene, 'Practical', 'SPOT' if spot else 'POINT', lamp['position'])
             obj.data.color = lamp['color']
-            obj.data.energy = lamp['intensity'] * (5 if evening else 15)
+            obj.data.energy = lamp['intensity'] * (15 if preset == 'dusk' else 3)
             obj.data.shadow_soft_size = 0.085 if spot else 0.18
             if spot:
                 obj.data.spot_size = lamp['angle'] * 2
@@ -217,6 +114,8 @@ def lighting(scene, meta, shot):
             spill.data.size = min(0.95, opening['width'] * 0.4)
             spill.data.energy = min(54, opening['width'] * 27)
             spill.data.color = (1.0, 0.77, 0.56)
+
+    return solar_direction
 
 
 def texture(name, channel=0):
@@ -315,64 +214,13 @@ def ground_material(is_desert):
     return mat
 
 
-def scatter_groundcover(scene, pose, is_desert):
-    """Extend the existing scanned tufts across natural foreground only."""
-    sources = {}
-    for obj in scene.objects:
-        if obj.type != 'MESH':
-            continue
-        node = obj
-        while node:
-            name = node.name.lower()
-            if name.startswith(('scatter:grass_clump_', 'grassplumes')):
-                sources.setdefault(name.split('.')[0], obj)
-                break
-            node = node.parent
-    if not sources:
-        return 0
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    camera = xyz(pose['position'])
-    forward = xyz(pose['target']) - camera
-    forward.z = 0
-    forward.normalize()
-    right = forward.cross(Vector((0, 0, 1)))
-    rng = random.Random(174)
-    instances = []
-    prototypes = list(sources.items())
-    for _ in range(320 if is_desert else 420):
-        depth = 1.9 + rng.random() ** 1.08 * 24
-        across = (rng.random() - 0.5) * depth * 1.6
-        # Bare channels weave between clumps with high density at the edges.
-        patch = math.sin(across * 0.91 + depth * 0.56) + math.sin(depth * 1.7 - across * 0.34)
-        if patch < rng.uniform(-0.7, 0.75) or (abs(across) < depth * 0.15 and rng.random() < 0.67):
-            continue
-        point = camera + forward * depth + right * across
-        hit, point, normal, _, obj, _ = scene.ray_cast(depsgraph, Vector((point.x, point.y, 26)), Vector((0, 0, -1)), distance=80)
-        if not hit or not obj.name.lower().startswith(('terrain', 'coastal terrain', 'coastal slopes')) or normal.z < 0.65:
-            continue
-        key, source = rng.choice(prototypes)
-        if len(prototypes) > 1 and key.startswith('grassplumes') and rng.random() > 0.24:
-            continue
-        height = rng.uniform(0.10, 0.32) if is_desert else rng.uniform(0.14, 0.42)
-        scale = height / max(source.dimensions.z, 0.06)
-        instance = bpy.data.objects.new('Foreground grass', source.data)
-        instance.location = point - Vector((0, 0, 0.025))
-        instance.rotation_euler = source.matrix_world.to_euler()
-        instance.rotation_euler.z += rng.uniform(-math.pi, math.pi)
-        instance.scale = source.matrix_world.to_scale() * scale
-        instances.append(instance)
-    for instance in instances:
-        scene.collection.objects.link(instance)
-    return len(instances)
-
-
 def apply_materials(scene, is_desert, preset):
     terrain = ground_material(is_desert)
     for obj in scene.objects:
         name = obj.name.lower()
         if obj.type != 'MESH':
             continue
-        if name.startswith(('terrain', 'coastal terrain', 'coastal slopes')):
+        if name.split('.')[0] in ('terrain', 'coastal terrain', 'coastal slopes'):
             obj.data.materials.clear()
             obj.data.materials.append(terrain)
             # Sub-centimetre profile relief keeps the silhouette of close terrain
@@ -394,11 +242,11 @@ def apply_materials(scene, is_desert, preset):
         output = next((node for node in nodes if node.type == 'OUTPUT_MATERIAL'), None)
         if not shader or not output:
             continue
-        name = mat.name.lower()
+        name = mat.name.lower().removeprefix('inside|')
         if shader.inputs['Transmission Weight'].default_value > 0.6 and 'fabric' not in name:
             thin_glass(nodes, links, output.inputs['Surface'], shader)
         elif shader.inputs['Alpha'].is_linked and any(word in name for word in (
-                'leaf', 'leave', 'foliage', 'grass', 'coastal:', 'canopy', 'forest', 'billboard', 'rosemary', 'lavender')):
+                'leaf', 'leave', 'foliage', 'grass', 'coastal:', 'canopy', 'forest', 'billboard', 'rosemary', 'lavender', 'shrub', 'rooibos', 'didelta', 'othonna', 'needles')):
             foliage(nodes, links, output.inputs['Surface'], shader, 'billboard' in name or 'forest' in name)
         elif name.startswith(('wallint', 'stucco', 'limewash', 'ceiling', 'batten', 'siding', 'exterior:')):
             pos = nodes.new('ShaderNodeNewGeometry').outputs['Position']
