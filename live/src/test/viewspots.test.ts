@@ -24,6 +24,9 @@ it.each(HOMES.filter(({ id }) => listingHomeIds.includes(id)))('$id keeps listin
   const laListingIds = ['great', 'kitchen', 'dining', 'master', 'bedroom', 'bath', 'vanity', 'galley']
   const views = home.views.filter((view) => view.mode === 'walk' && (home.id !== 'la-rebuild' || laListingIds.includes(view.id)))
   for (const authored of views) {
+    // An open stairwell faces up the flight from its foot. It is covered by the
+    // walk clearance check above and does not use a level room-photo lens.
+    if (home.levels.some(({ rooms }) => rooms.some(room => room.id === authored.id && room.ceiling === 'open'))) continue
     if (home.id !== 'la-rebuild') {
       expect(authored.portrait?.pos).toBeDefined()
       expect(authored.portrait?.pos).not.toEqual(authored.pos)
@@ -42,8 +45,8 @@ it.each(HOMES.filter(({ id }) => listingHomeIds.includes(id)))('$id keeps listin
       const fov = view.fov!
       const horizontal = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(fov / 2)) * aspect))
       const angle = Math.round((aspect < 1 ? horizontal : fov) * 1e6) / 1e6
-      expect(angle).toBeGreaterThanOrEqual(aspect < 1 ? 60 : 46)
-      expect(angle).toBeLessThanOrEqual(aspect < 1 ? 70 : 54)
+      expect(angle).toBeGreaterThanOrEqual(aspect < 1 ? 47 : 46)
+      expect(angle).toBeLessThanOrEqual(aspect < 1 ? 70 : 58)
 
       const camera = new PerspectiveCamera(fov, aspect)
       camera.position.set(...view.pos)

@@ -88,6 +88,10 @@ export function clearModelCache(): void {
   cache.clear()
   packedFiles.clear()
   modelImages.clear()
+  archiveFiles.clear()
+  archiveModels.clear()
+  archiveAbort.abort()
+  archiveAbort = new AbortController()
 }
 
 type ModelLod = 5 | 15 | 50
@@ -112,26 +116,46 @@ export function loadModelLod(key: string, level?: ModelLod): Promise<THREE.Group
   return loadScene(key, best).catch(() => loadModel(key))
 }
 
-const modelArchives: Record<string, string> = import.meta.env.CUBY_MODEL_ARCHIVES ?? {}
-const archiveRequests = new Map<string, Promise<Record<string, PackedModel>>>()
+type ArchiveRecord = [archive: string, offset: number, bytes: number]
+const modelArchives: Record<string, ArchiveRecord> = import.meta.env.CUBY_MODEL_ARCHIVES ?? {}
+const archiveFiles = new Map<string, Promise<Blob>>()
+const archiveModels = new Map<string, Promise<PackedModel>>()
+let archiveAbort = new AbortController()
+
+function loadArchiveModel(name: string, [archive, offset, bytes]: ArchiveRecord): Promise<PackedModel> {
+  const model = archiveModels.get(name)
+  if (model) return model
+  let file = archiveFiles.get(archive)
+  if (!file) {
+    const path = assetUrl(`models/${archive}`)
+    const timeout = AbortSignal.timeout(LOAD_TIMEOUT_MS)
+    const signal = AbortSignal.any?.([archiveAbort.signal, timeout]) ?? timeout
+    file = fetch(path, { signal }).then((response) => {
+      if (!response.ok) throw new Error(`Model archive ${path} returned ${response.status}`)
+      return response.blob()
+    }).catch((error) => {
+      if (archiveFiles.get(archive) === file) archiveFiles.delete(archive)
+      throw error
+    })
+    archiveFiles.set(archive, file)
+  }
+  // The build supplies the byte ranges. Keep the backing Blob for later rooms,
+  // and deserialize only requested records without materializing the archive text.
+  const record = file.then((blob) => {
+    if (offset + bytes > blob.size) throw new Error(`Model ${name} is missing from ${archive}`)
+    return new Response(blob.slice(offset, offset + bytes)).json() as Promise<PackedModel>
+  }).catch((error) => {
+    if (archiveModels.get(name) === record) archiveModels.delete(name)
+    throw error
+  })
+  archiveModels.set(name, record)
+  return record
+}
 
 async function fetchModelDocument(url: string): Promise<PackedModel> {
   const name = url.split('/').at(-1)!
   const archive = modelArchives[name]
-  if (archive) {
-    const path = assetUrl(`models/${archive}`)
-    let request = archiveRequests.get(path)
-    if (!request) {
-      request = fetch(path, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) }).then((response) => {
-        if (!response.ok) throw new Error(`Model archive ${path} returned ${response.status}`)
-        return response.json()
-      }).finally(() => { archiveRequests.delete(path) })
-      archiveRequests.set(path, request)
-    }
-    const model = (await request)[name]
-    if (!model) throw new Error(`Model ${name} missing from ${path}`)
-    return model
-  }
+  if (archive) return loadArchiveModel(name, archive)
   const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
   if (!response.ok) throw new Error(`Model ${url} returned ${response.status}`)
   return response.json()

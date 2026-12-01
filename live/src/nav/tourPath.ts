@@ -17,6 +17,7 @@ export interface TourPose {
   yaw: number
   pitch: number
   fov: number
+  lensShift?: number
   mode: 'orbit' | 'walk'
 }
 
@@ -58,7 +59,8 @@ function poseAt(position: Vector3, target: Vector3, fov: number, mode: TourPose[
 }
 
 function fromView(view: ViewSpec): TourPose {
-  return poseAt(new Vector3(...view.pos), new Vector3(...view.target), view.fov ?? 50, view.mode === 'walk' ? 'walk' : 'orbit')
+  const pose = poseAt(new Vector3(...view.pos), new Vector3(...view.target), view.fov ?? 50, view.mode === 'walk' ? 'walk' : 'orbit')
+  return { ...pose, lensShift: view.lensShift }
 }
 
 function segmentDistanceSq(x: number, z: number, a: V2, b: V2): number {
@@ -276,6 +278,7 @@ function shot(title: string, caption: string, from: TourPose, end: TourPose, opt
       else pose.position.lerpVectors(from.position, end.position, k)
       pose.mode = end.mode
       pose.fov = MathUtils.lerp(from.fov, end.fov, k)
+      pose.lensShift = MathUtils.lerp(from.lensShift ?? 0, end.lensShift ?? 0, k)
       pose.yaw = angle(from.yaw, end.yaw, k)
       pose.pitch = MathUtils.lerp(from.pitch, end.pitch, k)
       if (opts.aim) {
@@ -352,11 +355,16 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     const eyes = fallback.route(a, b)
     return eyes && { points: eyes, clear: fallback.clear }
   }
-  const roomPose = (view: ViewSpec | undefined) => {
-    if (!view || Math.abs(view.pos[1] - walk.y) > 0.45) return null
-    const aim = new Vector3(...view.target)
-    const p = place(new Vector3(...view.pos))
-    return p ? poseAt(p, aim, fit(view).fov ?? 62, 'walk') : null
+  const roomPose = (view: ViewSpec | undefined): TourPose | null => {
+    if (!view) return null
+    const fitted = fit(view)
+    if (Math.abs(fitted.pos[1] - walk.y) > 0.45) return null
+    const p = place(new Vector3(...fitted.pos))
+    if (!p) return null
+    // Route at the common walking height and preserve the station's pitch.
+    const aim = new Vector3(...fitted.target)
+    aim.y += p.y - fitted.pos[1]
+    return { ...poseAt(p, aim, fitted.fov ?? 62, 'walk'), lensShift: fitted.lensShift }
   }
   const great = roomPose(greatView)
   if (!great) return null
@@ -421,7 +429,7 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
   shots.push(greatShot)
   const kitchenView = pick('kitchen')
   const kitchen = roomPose(kitchenView)
-  if (kitchen && kitchenView) {
+  if (kitchen && kitchenView && !kitchenView.portrait) {
     const island = spec.furniture?.filter((item) => item.type === 'island')
       .sort((a, b) => Math.hypot(a.x - kitchenView.target[0], a.z - kitchenView.target[2]) -
         Math.hypot(b.x - kitchenView.target[0], b.z - kitchenView.target[2]))[0]
@@ -441,7 +449,8 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     shots.push(walkShot('Dining', 'A four-seat table between the kitchen and the hearth.', lounge, dining))
     lounge = dining
   }
-  const deckView = pick('deckwalk')
+  const authoredDeck = pick('deckwalk')
+  const deckView = authoredDeck && fit(authoredDeck)
   const deckPortal = portals.filter((portal) => portal.opening.kind === 'slider' && findDeck(outside(portal, 0.75)))
     .sort((a, b) => {
       const rank = (p: Portal) => deckView
@@ -457,7 +466,8 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
     const { eye: p, aim } = deckView && authored && findDeck(authored)
       ? { eye: authored, aim: new Vector3(...deckView.target) }
       : deckFrame(platforms, outside(deckPortal, 1.25), rooms, MathUtils.degToRad(spec.site.slope?.toward ?? 0))
-    deck = poseAt(p, aim, fit({ ...terraceView, mode: 'walk', fov: deckView?.fov ?? 62 }).fov ?? 62, 'walk')
+    deck = { ...poseAt(p, aim, deckView?.fov ?? fit({ ...terraceView, mode: 'walk', fov: 62 }).fov ?? 62, 'walk'),
+      lensShift: deckView?.lensShift }
     const shift = new Vector3(Math.cos(deck.yaw), 0, -Math.sin(deck.yaw)).multiplyScalar(0.68)
     const platform = findDeck(p)
     deckFrom = deck
@@ -466,7 +476,7 @@ export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: Gro
       for (const side of [-1, 1]) {
         const start = p.clone().addScaledVector(shift, side)
         if (!lineClear(start, p, onDeck)) continue
-        deckFrom = poseAt(start, aim, deck.fov, 'walk')
+        deckFrom = { ...poseAt(start, aim, deck.fov, 'walk'), lensShift: deck.lensShift }
         break
       }
     }
