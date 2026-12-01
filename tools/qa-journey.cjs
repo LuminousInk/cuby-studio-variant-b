@@ -442,12 +442,15 @@ async function run() {
           await press('360° tour');
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
           const pano = app.locator('.presentation-sphere');
-          const hotspot = app.locator('.presentation-hotspot');
-          for (let i = 0; i < 48 && !await hotspot.isVisible(); i++) await pano.press('ArrowRight', { timeout });
-          await click(hotspot);
+          const rooms = app.getByRole('group', { name: 'Tour rooms' });
+          const initial = await rooms.locator('[aria-pressed="true"]').textContent();
+          if (phone) await press('Next room');
+          else await pano.press('ArrowRight', { timeout });
+          assert.notEqual(await rooms.locator('[aria-pressed="true"]').textContent(), initial);
+          assert.equal(await app.locator('.presentation-hotspot').count(), 0);
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
         });
-        await at('360-explore', async () => { await press('Explore in 3D'); await scene(id); await mode('walk'); });
+        await at('360-explore', async () => { await press('Walk here in 3D'); await scene(id); await mode('walk'); });
       }
       await at('build-cutaway', async () => {
         await closePanels();

@@ -4,11 +4,12 @@ import { presentationHomes, viewFromPose, viewPose } from './presentationData'
 import type { ViewSpec } from '../model/spec'
 
 describe('presentation viewpoints', () => {
-  it('gives every shipped home an exterior render and two distinct interior tour stops', () => {
+  it('gives every shipped home an exterior render and distinct walkable photo tour stops', () => {
     expect(presentationHomes.map(({ id }) => id)).toEqual(HOMES.map(({ id }) => id))
     for (const { shots, stops } of presentationHomes) {
       expect(shots.some(({ category }) => category === 'Exteriors')).toBe(true)
-      expect(new Set(stops.map(({ view }) => view.id)).size).toBe(2)
+      expect(stops.length).toBeGreaterThan(0)
+      expect(new Set(stops.map(({ view }) => view.id)).size).toBe(stops.length)
       expect(stops.every(({ view }) => view.mode === 'walk')).toBe(true)
     }
   })

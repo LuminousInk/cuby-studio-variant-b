@@ -57,6 +57,8 @@ import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
 import type { PhotoCamera, PhotoRenderer } from './photo'
 import { photoProfile } from './photoSettings'
 import type { PhotoSettings, PhotoShot } from './photoSettings'
+import { panoramaStation } from './panoramaStation'
+import type { PanoramaStation } from './panoramaStation'
 import { runSlices } from './sceneWork'
 import type { OpeningProgress, SceneYield } from './sceneWork'
 
@@ -1763,7 +1765,7 @@ export class Engine {
   }
 
   /** Offline photo export uses the same finish selection and lighting layout as the configurator. */
-  async exportStillScene(exterior: ExteriorDesign, interior?: string) {
+  async exportStillScene(exterior: ExteriorDesign = this.exteriorDesign, interior?: string) {
     await this.waitForScene()
     if (interior && this.lib.finishes) await this.setFinishes({ ...this.lib.finishes, interior }, this.upgrades, false)
     this.exteriorDesign = exterior
@@ -1781,6 +1783,20 @@ export class Engine {
         ...(light instanceof THREE.SpotLight ? { target: light.target.position.toArray(), angle: light.angle } : {}),
       })),
     }
+  }
+
+  /** Offline tours share the settled app's default finishes and walkable floor geometry. */
+  async exportPanoramaScene(stations: PanoramaStation[]) {
+    await this.waitForScene()
+    const { spec, home } = this
+    if (!spec || !home) throw new Error('Load a home before exporting its panorama stations')
+    const poses = Object.fromEntries(stations.map((station) => [station.id, {
+      view: panoramaStation(station, spec, home, this.tourObstacles,
+        (x, z, maxY) => this.nav.floorAt(x, z, maxY)),
+      exterior: !!station.platform,
+    }]))
+    this.camera.position.fromArray(Object.values(poses)[0].view.pos)
+    return { ...await this.exportStillScene(), poses, site: spec.site }
   }
 
   /** Sample the settled app tour for a short, edited, offline walkthrough. */
