@@ -207,6 +207,7 @@ export class Navigator {
   private lastTap: { x: number; y: number; time: number } | null = null
   private room: RoomInfo | null = null
   private readonly raycaster = new THREE.Raycaster()
+  private pickCamera?: THREE.OrthographicCamera
   private readonly camera: THREE.PerspectiveCamera
   private readonly el: HTMLElement
   private readonly ground: () => GroundFn
@@ -580,7 +581,15 @@ export class Navigator {
     c.touches.two = plan ? ACTION.TOUCH_DOLLY_SCREEN_PAN as typeof c.touches.two
       : this.furnitureGestures ? ACTION.TOUCH_DOLLY_ROTATE : ACTION.TOUCH_DOLLY_TRUCK
     c.touches.three = ACTION.NONE
-    c.enabled = mode !== 'walk' && !this.walkFlight
+    c.enabled = !this.pickCamera && mode !== 'walk' && !this.walkFlight
+  }
+
+  setProjectionCamera(camera?: THREE.OrthographicCamera): void {
+    this.pickCamera = camera
+    this.ptrs.clear()
+    this.keys.clear()
+    this.lastTap = null
+    this.configureControls(this.mode)
   }
 
   setMode(m: NavMode): void {
@@ -841,11 +850,11 @@ export class Navigator {
   }
 
   private onDown = (e: PointerEvent): void => {
-    if (this.walkFlight || this.tourActive) return
+    if ((!this.pickCamera && this.walkFlight) || this.tourActive) return
     if (this.ptrs.size === 0) this.orbitDragged = false
     this.el.setPointerCapture?.(e.pointerId)
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false })
-    if (this.mode === 'orbit' && e.pointerType === 'mouse') {
+    if (!this.pickCamera && this.mode === 'orbit' && e.pointerType === 'mouse') {
       this.controls.mouseButtons.left = e.shiftKey ? ACTION.TRUCK : ACTION.ROTATE
     }
     if (this.ptrs.size > 1) {
@@ -867,6 +876,7 @@ export class Navigator {
     p.x = e.clientX; p.y = e.clientY
     const dragged = Math.hypot(p.x - p.sx, p.y - p.sy) > 7
     if (dragged) p.moved = true
+    if (this.pickCamera) return
     if (this.mode === 'orbit') {
       if (dragged && !this.orbitDragged) {
         this.orbitDragged = true
@@ -909,8 +919,8 @@ export class Navigator {
     if (!p) return
     if (e.type === 'pointerup' && e.button === 0 && !p.moved && this.ptrs.size === 0) {
       const duration = e.timeStamp - p.t
-      const painted = this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
-      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && duration < 350) {
+      const painted = !this.pickCamera && this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
+      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && !this.pickCamera && duration < 350) {
         this.onTap(e.clientX, e.clientY)
         return
       }
@@ -919,7 +929,7 @@ export class Navigator {
   }
 
   private onWheel = (e: WheelEvent): void => {
-    if (this.tourActive) return
+    if (this.tourActive || this.pickCamera) return
     this.onInvalidate?.()
     if (this.mode === 'orbit' && e.deltaY !== 0) this.onGesture?.('zoom')
     if (this.mode !== 'walk' || this.walkFlight) return
@@ -931,7 +941,7 @@ export class Navigator {
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.type === 'keyup') { this.keys.delete(e.code); return }
-    if (this.tourActive || e.defaultPrevented || this.el.closest('[inert]')) return
+    if (this.tourActive || this.pickCamera || e.defaultPrevented || this.el.closest('[inert]')) return
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return
     this.keys.add(e.code)
     if (this.moving) this.onInvalidate?.()
@@ -940,22 +950,28 @@ export class Navigator {
   private onContextMenu = (e: Event): void => { e.preventDefault() }
 
   /** raycast the scene under a screen point */
-  pick(cx: number, cy: number, furniture: THREE.Object3D | null = null): THREE.Intersection | null {
+  pick(cx: number, cy: number, furniture: THREE.Object3D | null = null, foreground?: THREE.Object3D, far = 400): THREE.Intersection | null {
     const r = this.el.getBoundingClientRect()
-    this.camera.updateMatrixWorld()
+    if (!r.width || !r.height || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return null
+    const camera = this.pickCamera ?? this.camera
+    camera.updateMatrixWorld()
     this.ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1)
-    this.raycaster.setFromCamera(this.ndc, this.camera)
-    this.raycaster.far = 400
+    this.raycaster.setFromCamera(this.ndc, camera)
+    this.raycaster.far = far
     this.raycaster.firstHitOnly = false
     const hits = this.pickHits
     hits.length = 0
-    this.raycaster.intersectObjects(furniture ? [...this.pickables, furniture] : this.pickables, true, hits)
+    let objects = this.pickCamera ? this.pickables.slice(0, 1) : this.pickables
+    if (furniture) objects = [...objects, furniture]
+    if (foreground?.visible) objects = [...objects, foreground]
+    this.raycaster.intersectObjects(objects, true, hits)
     for (const h of hits) {
       const o = h.object as THREE.Mesh
       if (!o.isMesh || o === this.marker) continue
       if (o.userData.matKey === 'glass' || (furniture && o.userData.rasterOnly) || !isVisible(o)) continue
       const material = Array.isArray(o.material) ? o.material[h.face?.materialIndex ?? 0] : o.material
-      if (this.mode === 'plan' && material?.clippingPlanes?.some((plane) => plane.distanceToPoint(h.point) < 0)) continue
+      if (foreground && material?.transparent && !material.depthWrite) continue
+      if (material?.clippingPlanes?.some((plane) => plane.distanceToPoint(h.point) < 0)) continue
       return h
     }
     return null

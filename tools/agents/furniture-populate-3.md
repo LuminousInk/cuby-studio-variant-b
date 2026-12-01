@@ -37,6 +37,9 @@ Owner's goal: "Bigggg furniture upgrade ... somewhat mirror professionally desig
 6. CREDITS. The in-app credits panel lists every new model (title, author, licence, link).
 
 ## Constraints
+- Partition with ui-luxury-1 (a UI redesign running in parallel): it owns styles.css, configurator.css, explore.css, luxury.css, App.tsx chrome, DesignDrawer,
+  ExteriorPalette, SurfaceMaterials and Hotspots. You own StylePicker.tsx logic, the staging and the furniture data; put any new package-picker CSS in a NEW file
+  ui/style-packages.css that uses the CSS tokens from ui/luxury.css once it has merged (re-sync main before you finish and adopt them).
 - Artifact only: no network at runtime, no WASM, no deploys, no pushes. Public build must not contain LA Rebuild data. Never modify the Variant A checkout.
 - Do not touch desktop-perf-2 files (groundMaterial, post, quality) or the Showcase/hotspot UI beyond trivial imports.
 

@@ -78,6 +78,16 @@ function mergedMesh(geo: THREE.BufferGeometry, mat: THREE.Material, cluster: str
  * Merge static meshes under `root` into one mesh per (cluster, material).
  * `clusterOf` receives the source mesh and its world bounding-box centre (a reused vector).
  */
+const cabinetRanges = new WeakMap<THREE.Object3D, { end: number; item: string }[]>()
+const cabinetInstances = new WeakMap<THREE.Object3D, (string | undefined)[]>()
+
+export function cabinetAt(hit: THREE.Intersection): string | undefined {
+  if (hit.instanceId !== undefined) return cabinetInstances.get(hit.object)?.[hit.instanceId]
+  if (hit.faceIndex == null) return
+  const index = hit.faceIndex * 3
+  return hit.object.userData.cabinetItem ?? cabinetRanges.get(hit.object)?.find(({ end }) => index < end)?.item
+}
+
 interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer; keepPartBounds?: boolean }
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
 type DrawRange = { start: number; count: number }
@@ -303,6 +313,7 @@ export function batchByCluster(
         instanced.add(entry)
       })
       const level = planLevel(mesh)
+      if (mesh.userData.cabinetItem) cabinetInstances.set(batch, entries.map((entry) => entry.mesh.userData.cabinetItem))
       if (entries.every((entry) => planLevel(entry.mesh) === level)) {
         if (level !== undefined) batch.userData.planLevel = level
       } else {
@@ -318,6 +329,7 @@ export function batchByCluster(
     name: string; mat: THREE.Material; cast: boolean; receive: boolean;
     levels: Map<string | undefined, THREE.BufferGeometry[]>;
   }>()
+  const cabinetOwners = new WeakMap<THREE.BufferGeometry, string>()
   const box = new THREE.Box3()
   const centre = new THREE.Vector3()
   for (const entry of mergeables) {
@@ -332,6 +344,7 @@ export function batchByCluster(
     const decoded = options.decodeAssets ? floatGeometry(g) : g
     const needsExtraAttributes = mat instanceof THREE.MeshStandardMaterial && (mat.vertexColors || !!mat.map?.channel)
     const prepared = prepare(decoded, rel.copy(rootInv).multiply(world), (!!options.decodeAssets && !mesh.userData.sharedFinish) || needsExtraAttributes)
+    if (mesh.userData.cabinetItem) cabinetOwners.set(prepared, mesh.userData.cabinetItem)
     const layout = Object.keys(prepared.attributes).sort().map((k) => k + prepared.attributes[k].itemSize).join(',')
     const key = `${name}|${mat.id}|${cast}|${receive}|${layout}`
     let cluster = clusters.get(key)
@@ -350,6 +363,10 @@ export function batchByCluster(
     const merged = geometries.length > 1 ? mergeGeometries(geometries, false) : null
     if (merged) {
       const mesh = mergedMesh(merged, mat, name, cast, receive)
+      if (geometries.some((geo) => cabinetOwners.has(geo))) {
+        let end = 0
+        cabinetRanges.set(mesh, geometries.map((geo) => ({ end: end += geo.index!.count, item: cabinetOwners.get(geo)! })))
+      }
       if (options.keepPartBounds) {
         let start = 0
         const parts = geometries.map((geometry) => {
@@ -381,6 +398,7 @@ export function batchByCluster(
         for (const geo of parts) {
           const mesh = mergedMesh(geo, mat, name, cast, receive)
           if (level !== undefined) mesh.userData.planLevel = level
+          if (cabinetOwners.has(geo)) mesh.userData.cabinetItem = cabinetOwners.get(geo)
           out.add(mesh)
         }
       }

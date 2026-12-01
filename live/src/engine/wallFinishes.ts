@@ -138,6 +138,8 @@ export class WallFinishes {
     }
   }
 
+  preview(index: number): THREE.MeshStandardMaterial { return this.material(index, 0, true, false) }
+
   private material(index: number, floorY: number, compact: boolean, listing: boolean): THREE.MeshStandardMaterial {
     const finish = wallFinish(index)
     const textureSize = compact ? cell / 2 : finish.tilePattern ? cell * 2 : cell

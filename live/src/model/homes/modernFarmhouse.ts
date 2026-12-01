@@ -1,3 +1,4 @@
+import { standardVariants } from '../options'
 import { listingView } from './listingView'
 import type { HomeSpec, OpeningSpec, V2, WallSpec } from '../spec'
 
@@ -234,6 +235,17 @@ export const modernFarmhouse: HomeSpec = {
     { id: 'porch-planter', type: 'planterUrn', x: -4.65, z: 0.91, p: { h: 0.91, seed: 3 } },
     { id: 'entry-planter1', type: 'planterUrn', x: -2.69, z: 3.82, p: { h: 0.95, seed: 4 } },
     { id: 'entry-planter2', type: 'planterUrn', x: 2.69, z: 3.82, p: { h: 0.95, seed: 5 } },
+  ],
+  variants: standardVariants(
+    { label: 'Sage board & batten', slot: 'primary', finish: 'batten:sage' },
+    { standard: 'Steep gable', alternate: 'Low gable', changes: { 'main-gable': { ridge: floor + 5.05 } } },
+    ['kitchen-island', 'kitchen-stool1', 'kitchen-stool2', 'kitchen-stool3', 'kitchen-light1', 'kitchen-light2', 'kitchen-light3'],
+  ),
+  hotspots: [
+    { id: 'covered-porch', level: 'main', position: [-7.2, 1.5, 2.63], kind: 'view', view: 'porch',
+      title: 'Covered front porch', body: 'The deep front porch has an ipe deck beneath a shed roof.' },
+    { id: 'vaulted-foyer', level: 'main', room: 'foyer', position: [0, 2.0, 3.04], kind: 'info',
+      title: 'Vaulted foyer', body: 'The entry opens to a wood-finished vaulted foyer that leads into the central great room.' },
   ],
   views: [
     { id: 'hero', name: 'Golden Hour', mode: 'orbit', pos: [-11.6, 3.35, 26.7], target: [0.9, 2.5, -2.6], fov: 38, fitHouseInPortrait: true },

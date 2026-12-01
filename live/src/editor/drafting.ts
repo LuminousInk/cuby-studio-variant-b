@@ -66,7 +66,11 @@ export function moveLevel(spec: HomeSpec, id: string, direction: -1 | 1): HomeSp
     if (!p.level || !shifts.has(p.level)) return p
     return { ...p, top: p.top + shifts.get(p.level)! }
   })
-  return { ...spec, levels, furniture, platforms }
+  const hotspots = spec.hotspots?.map((spot) => {
+    const shift = shifts.get(spot.level) ?? 0
+    return shift ? { ...spot, position: [spot.position[0], spot.position[1] + shift, spot.position[2]] as typeof spot.position } : spot
+  })
+  return { ...spec, levels, furniture, platforms, hotspots }
 }
 
 export function setDimension(spec: HomeSpec, levelId: string, dimension: PlanDimension | null, index?: number): HomeSpec {

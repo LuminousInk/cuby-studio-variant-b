@@ -1,3 +1,4 @@
+import { standardVariants } from '../options'
 import { listingView } from './listingView'
 import type { FurnitureItem, HomeSpec, V2 } from '../spec'
 
@@ -631,6 +632,17 @@ export const aspen: HomeSpec = {
     { id: 'dl-suite6', kind: 'downlight', pos: [3.9, L + 2.35, 9.0], interior: true },
     { id: 'dl-patio', kind: 'downlight', pos: [-3.78, -0.41, 9.0] },
     { id: 'dl-entry', kind: 'downlight', pos: [1.02, 4.4, -9.8] },
+  ],
+  variants: standardVariants(
+    { label: 'Charred timber', slot: 'secondary', finish: 'charred:carbon' },
+    { standard: 'Membrane', alternate: 'Gravel', changes: { 'roof-great-w': { flatSurface: 'gravel' }, 'roof-great-e': { flatSurface: 'gravel' } } },
+    ['island', 'stool1', 'stool2', 'stool3', 'stool4'],
+  ),
+  hotspots: [
+    { id: 'canyon-deck', level: 'main', position: [-2.7, 1.3, 10.3], kind: 'view', view: 'deckwalk',
+      title: 'Deck above the canyon', body: 'The deck extends the main living level outdoors above the lower guest suites.' },
+    { id: 'great-room-slider', level: 'main', room: 'great', position: [0.02, 1.65, 3.25], kind: 'view', view: 'great',
+      title: 'Great-room slider', body: 'A five metre sliding door opens from the cedar great room onto the deck.' },
   ],
   views: [
     { id: 'hero', name: 'Walk-out', mode: 'orbit', pos: [-13, 0.05, 36], target: [-4.2, 0.45, 4.2], fov: 47, fitHouseInPortrait: true },

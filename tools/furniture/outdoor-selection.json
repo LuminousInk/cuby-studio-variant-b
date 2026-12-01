@@ -1,0 +1,1469 @@
+[
+  {
+    "key": "od_teak_sand_sofa",
+    "file": "sketchfab/sf_sofa.glb",
+    "type": "outdoorSofa",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.1,
+    "depth": 0.91,
+    "height": 0.81,
+    "rotation": 0,
+    "res": 640,
+    "cap": 22000,
+    "quality": 75,
+    "credit": {
+      "title": "Outdoor sofa",
+      "author": "_simone.rizzi",
+      "license": "CC BY 4.0",
+      "uid": "f761658fafcc42a78fd42912ef9f57e9",
+      "source": "https://sketchfab.com/3d-models/outdoor-sofa-f761658fafcc42a78fd42912ef9f57e9"
+    },
+    "notes": "Slatted teak-look frame and sand canvas cushions. Source recolored and remapped for the coastal conversation area.",
+    "remove": "^Object_(10|14)$",
+    "materials": [
+      {
+        "match": "Linen_reguar\\.",
+        "tint": [
+          0.74,
+          0.65,
+          0.52
+        ],
+        "maps": "linen",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "tile": [
+          2,
+          2
+        ],
+        "textile": true,
+        "metalness": 0,
+        "roughness": 1
+      },
+      {
+        "match": "^Linen_reguar$",
+        "tint": [
+          0.58,
+          0.51,
+          0.39
+        ],
+        "maps": "linen",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "tile": [
+          2,
+          2
+        ],
+        "textile": true,
+        "metalness": 0,
+        "roughness": 1
+      },
+      {
+        "match": "spruce",
+        "tint": [
+          0.65,
+          0.53,
+          0.39
+        ],
+        "maps": "deck",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.45,
+        "tile": [
+          1,
+          1
+        ],
+        "metalness": 0,
+        "roughness": 1
+      }
+    ]
+  },
+  {
+    "key": "od_wool_lounge_sofa",
+    "file": "sketchfab/sf_lounge_set.glb",
+    "type": "outdoorSofa",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.96,
+    "depth": 0.82,
+    "height": 0.8,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Lounge Set",
+      "author": "Que3D",
+      "license": "CC BY 4.0",
+      "uid": "6a6c0f882e0e444c9d95dee1b0cadda1",
+      "source": "https://sketchfab.com/3d-models/lounge-set-6a6c0f882e0e444c9d95dee1b0cadda1"
+    },
+    "notes": "Dark timber frame with slate wool-look performance upholstery for a sheltered mountain terrace. Sofa extracted and reupholstered.",
+    "keep": "^LoungeSofa_",
+    "materials": [
+      {
+        "match": "FabricStriped",
+        "tint": [
+          0.47,
+          0.49,
+          0.48
+        ],
+        "maps": "fabric_weave",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "tile": [
+          2,
+          2
+        ],
+        "textile": true,
+        "metalness": 0,
+        "roughness": 1
+      },
+      {
+        "match": "LeatherWeave",
+        "textile": true,
+        "roughness": 0.96
+      }
+    ]
+  },
+  {
+    "key": "od_sand_sectional",
+    "file": "sketchfab/sf_resort.glb",
+    "type": "outdoorSectional",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 3.5,
+    "depth": 2.72,
+    "height": 0.77,
+    "rotation": -90,
+    "res": 384,
+    "cap": 15000,
+    "quality": 75,
+    "credit": {
+      "title": "chill lounge",
+      "author": "CioJay",
+      "license": "CC BY 4.0",
+      "uid": "e7df19fcd05b4ea695f75832e15a3feb",
+      "source": "https://sketchfab.com/3d-models/chill-lounge-e7df19fcd05b4ea695f75832e15a3feb"
+    },
+    "notes": "Low U-shaped sectional with sand upholstery, olive scatter cushions and broad timber backs. Source accessories removed and finishes remapped.",
+    "remove": "^Object_(20|26|40|42|44|46)$",
+    "materials": [
+      {
+        "match": "Material\\.00[1-5]|Material\\.01[01]",
+        "tint": [
+          0.76,
+          0.67,
+          0.52
+        ],
+        "maps": "deck",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.45,
+        "tile": [
+          1,
+          1
+        ],
+        "metalness": 0,
+        "roughness": 1
+      },
+      {
+        "match": "Material\\.00[6-9]|Material\\.012",
+        "tint": [
+          0.83,
+          0.74,
+          0.58
+        ],
+        "maps": "linen",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "tile": [
+          2,
+          2
+        ],
+        "textile": true,
+        "metalness": 0,
+        "roughness": 1
+      },
+      {
+        "match": "Material\\.01[3789]",
+        "tint": [
+          0.4,
+          0.46,
+          0.28
+        ],
+        "maps": "fabric_weave",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "tile": [
+          2,
+          2
+        ],
+        "textile": true,
+        "metalness": 0,
+        "roughness": 1
+      }
+    ]
+  },
+  {
+    "key": "od_painted_settee",
+    "file": "poly/painted_wooden_sofa/painted_wooden_sofa.gltf",
+    "type": "outdoorSofa",
+    "styles": [
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.94,
+    "depth": 0.64,
+    "height": 1.02,
+    "rotation": 0,
+    "res": 512,
+    "cap": 6500,
+    "quality": 75,
+    "credit": {
+      "title": "Painted Wooden Sofa",
+      "author": "Kirill Sannikov",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/painted_wooden_sofa",
+      "uid": "painted_wooden_sofa"
+    },
+    "notes": "Weathered blue painted high-back settee with a fitted seat cushion for a covered farmhouse porch."
+  },
+  {
+    "key": "od_timber_lounge_chair",
+    "file": "sketchfab/sf_lounge_set.glb",
+    "type": "outdoorChair",
+    "styles": [
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.78,
+    "depth": 0.82,
+    "height": 0.77,
+    "rotation": 45,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Lounge Set",
+      "author": "Que3D",
+      "license": "CC BY 4.0",
+      "uid": "6a6c0f882e0e444c9d95dee1b0cadda1",
+      "source": "https://sketchfab.com/3d-models/lounge-set-6a6c0f882e0e444c9d95dee1b0cadda1"
+    },
+    "notes": "Cushioned timber lounge chair with a slate woven seat. Isolated, squared to the placement axes and reupholstered as a replacement for f_outdoorChair.",
+    "keep": "^LoungeChair_(?!\\.)",
+    "materials": [
+      {
+        "match": "FabricStriped",
+        "tint": [
+          0.47,
+          0.49,
+          0.48
+        ],
+        "maps": "fabric_weave",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "tile": [
+          2,
+          2
+        ],
+        "textile": true,
+        "metalness": 0,
+        "roughness": 1
+      },
+      {
+        "match": "LeatherWeave",
+        "textile": true,
+        "roughness": 0.96
+      }
+    ]
+  },
+  {
+    "key": "od_rope_conversation_set",
+    "file": "vinish/rope-lounge-set.glb",
+    "type": "outdoorLoungeSet",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.38,
+    "depth": 1.33,
+    "height": 0.855,
+    "rotation": 0,
+    "res": 384,
+    "cap": 8000,
+    "quality": 75,
+    "credit": {
+      "title": "Rope Lounge Set",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#rope-lounge-set",
+      "uid": "outdoor-furniture/rope-lounge-set"
+    },
+    "notes": "Two low charcoal chairs with open rope sides, muted desert cushions and a teak table. Cushion palette adjusted.",
+    "materials": [
+      {
+        "match": "Canvas_",
+        "textile": true
+      },
+      {
+        "match": "Canvas_Terracotta",
+        "tint": [
+          0.41,
+          0.22,
+          0.12
+        ]
+      },
+      {
+        "match": "Canvas_Grey",
+        "tint": [
+          0.51,
+          0.51,
+          0.46
+        ]
+      },
+      {
+        "match": "Rope_Grey",
+        "textile": true,
+        "roughness": 0.96
+      },
+      {
+        "match": "^(Alu_Anthracite|Steel_Black)$",
+        "metalness": 0.08,
+        "roughness": 0.6
+      }
+    ]
+  },
+  {
+    "key": "od_weathered_adirondack",
+    "file": "sketchfab/sf_adi2.glb",
+    "type": "outdoorChair",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.77,
+    "depth": 0.9,
+    "height": 0.95,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Adirondack Chair",
+      "author": "MoralesRandy",
+      "license": "CC BY 4.0",
+      "uid": "e7ee61ce3f8448d39983edb5455c93c8",
+      "source": "https://sketchfab.com/3d-models/adirondack-chair-e7ee61ce3f8448d39983edb5455c93c8"
+    },
+    "notes": "Fan-back Adirondack with weathered timber. Its low raked seat suits a fire pit or quiet garden edge."
+  },
+  {
+    "key": "od_teak_dining_four",
+    "file": "vinish/patio-dining-set.glb",
+    "type": "diningSet",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.2,
+    "depth": 1.64,
+    "height": 0.884,
+    "rotation": 90,
+    "res": 448,
+    "cap": 9800,
+    "quality": 75,
+    "credit": {
+      "title": "Patio Dining Set",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#patio-dining-set",
+      "uid": "outdoor-furniture/patio-dining-set"
+    },
+    "notes": "Four-seat teak and charcoal dining group with pale canvas. Footprint includes chair backs. Rotated to put the long table axis along X.",
+    "materials": [
+      {
+        "match": "Canvas_",
+        "textile": true
+      },
+      {
+        "match": "^(Alu_Anthracite|Steel_Black)$",
+        "metalness": 0.08,
+        "roughness": 0.6
+      }
+    ]
+  },
+  {
+    "key": "od_metal_dining_four",
+    "file": "sketchfab/sf_dining.glb",
+    "type": "diningSet",
+    "styles": [
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.3,
+    "depth": 1.83,
+    "height": 0.94,
+    "rotation": 90,
+    "res": 448,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "External Metal Table and Chairs",
+      "author": "Francesco Coldesina",
+      "license": "CC BY 4.0",
+      "uid": "76d6011abc8848c89f080df54ed4d0f8",
+      "source": "https://sketchfab.com/3d-models/external-metal-table-and-chairs-76d6011abc8848c89f080df54ed4d0f8"
+    },
+    "notes": "Slate-look top and narrow metal chairs with dark green backs. Footprint includes all four chairs.",
+    "materials": [
+      {
+        "match": "Sedia",
+        "tint": [
+          0.72,
+          0.76,
+          0.7
+        ]
+      },
+      {
+        "match": "Table",
+        "normalStrength": 0.66
+      }
+    ],
+    "lockBorder": true
+  },
+  {
+    "key": "od_farmhouse_picnic",
+    "file": "vinish/picnic-table.glb",
+    "type": "diningSet",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.8,
+    "depth": 1.52,
+    "height": 0.777,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Picnic Table",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/garden#picnic-table",
+      "uid": "garden/picnic-table"
+    },
+    "notes": "Weathered plank picnic table with attached benches for an informal garden dining zone."
+  },
+  {
+    "key": "od_stone_coffee_table",
+    "file": "poly/coffee_table_round_01/coffee_table_round_01.gltf",
+    "type": "outdoorCoffeeTable",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.12,
+    "depth": 1.12,
+    "height": 0.39,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Coffee Table Round 01",
+      "author": "Ulan Cabanilla",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/coffee_table_round_01",
+      "uid": "coffee_table_round_01"
+    },
+    "notes": "Low round stone top and swept black base for the terrace conversation group."
+  },
+  {
+    "key": "od_teak_sun_lounger",
+    "file": "vinish/sun-lounger.glb",
+    "type": "sunLounger",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.764,
+    "depth": 1.96,
+    "height": 0.881,
+    "rotation": 0,
+    "res": 448,
+    "cap": 8500,
+    "quality": 75,
+    "credit": {
+      "title": "Sun Lounger",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#sun-lounger",
+      "uid": "outdoor-furniture/sun-lounger"
+    },
+    "notes": "Wheeled teak lounger with a full-length sand canvas cushion. The front is the foot end.",
+    "materials": [
+      {
+        "match": "Canvas_",
+        "textile": true
+      }
+    ]
+  },
+  {
+    "key": "od_pool_lounger_throw",
+    "file": "sketchfab/sf_pool2.glb",
+    "type": "sunLounger",
+    "styles": [
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.87,
+    "depth": 1.94,
+    "height": 0.96,
+    "rotation": 0,
+    "res": 384,
+    "cap": 8200,
+    "quality": 75,
+    "credit": {
+      "title": "pool lounge chair with throw-garden",
+      "author": "House Doctor",
+      "license": "CC BY 4.0",
+      "uid": "0f1e65af8c914b4ab61a6293bc841522",
+      "source": "https://sketchfab.com/3d-models/pool-lounge-chair-with-throw-garden-0f1e65af8c914b4ab61a6293bc841522"
+    },
+    "notes": "Curved timber arms, pale mattress and a draped gray throw for a pool terrace. The front is the foot end.",
+    "materials": [
+      {
+        "match": "^Mat_[124]$",
+        "textile": true,
+        "maps": "fabric_weave",
+        "replaceArm": true,
+        "normalStrength": 0.42,
+        "tile": [
+          5,
+          5
+        ]
+      }
+    ]
+  },
+  {
+    "key": "od_woven_hanging_chair",
+    "file": "vinish/hanging-egg-chair.glb",
+    "type": "hangingChair",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1,
+    "depth": 1.087,
+    "height": 2.129,
+    "rotation": 0,
+    "res": 384,
+    "cap": 11500,
+    "quality": 75,
+    "credit": {
+      "title": "Hanging Egg Chair",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#hanging-egg-chair",
+      "uid": "outdoor-furniture/hanging-egg-chair"
+    },
+    "notes": "Freestanding low-sheen rattan egg chair with ecru cushions and charcoal stand. Teal accent shifted to muted sage.",
+    "materials": [
+      {
+        "match": "Canvas_",
+        "textile": true
+      },
+      {
+        "match": "Canvas_Teal",
+        "tint": [
+          0.28,
+          0.33,
+          0.24
+        ]
+      },
+      {
+        "match": "Rattan",
+        "maps": "fabric_weave",
+        "replaceArm": true,
+        "normalStrength": 0.32,
+        "tile": [
+          3,
+          3
+        ]
+      },
+      {
+        "match": "^(Alu_Anthracite|Steel_Black)$",
+        "metalness": 0.08,
+        "roughness": 0.6
+      }
+    ]
+  },
+  {
+    "key": "od_teak_canopy_daybed",
+    "file": "vinish/canopy-daybed.glb",
+    "type": "daybed",
+    "styles": [
+      "palisades-coastal",
+      "desert-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2,
+    "depth": 1.56,
+    "height": 2.21,
+    "rotation": 0,
+    "res": 384,
+    "cap": 9000,
+    "quality": 75,
+    "credit": {
+      "title": "Canopy Daybed",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#canopy-daybed",
+      "uid": "outdoor-furniture/canopy-daybed"
+    },
+    "notes": "Teak and woven skirt with cream drapes and sand upholstery. Teal pillows shifted to fog green.",
+    "materials": [
+      {
+        "match": "Canvas_",
+        "textile": true
+      },
+      {
+        "match": "Canvas_Teal",
+        "tint": [
+          0.34,
+          0.4,
+          0.32
+        ]
+      },
+      {
+        "match": "Rattan|Rope",
+        "maps": "fabric_weave",
+        "replaceArm": true,
+        "normalStrength": 0.32,
+        "tile": [
+          3,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "key": "od_canvas_hammock",
+    "file": "sketchfab/sf_hammock1.glb",
+    "type": "hammock",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 3.05,
+    "depth": 1.23,
+    "height": 2.25,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Hammock with blanket",
+      "author": "Sophie",
+      "license": "CC BY 4.0",
+      "uid": "38a7af907e2c4d0bb824aaf5b205547a",
+      "source": "https://sketchfab.com/3d-models/hammock-with-blanket-38a7af907e2c4d0bb824aaf5b205547a"
+    },
+    "notes": "Neutral canvas hammock with draped blanket and two hanging ropes. Place the rope tips at supported attachment points.",
+    "materials": [
+      {
+        "match": "Hammock|Blanket",
+        "textile": true,
+        "metalness": 0,
+        "roughness": 0.96,
+        "maps": "fabric_weave",
+        "normalStrength": 0.35,
+        "tile": [
+          3,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "key": "od_sand_cantilever_umbrella",
+    "file": "vinish/cantilever-parasol.glb",
+    "type": "outdoorUmbrella",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 3.583,
+    "depth": 3.001,
+    "height": 3.01,
+    "rotation": 0,
+    "res": 384,
+    "cap": 7200,
+    "quality": 75,
+    "credit": {
+      "title": "Cantilever Parasol",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#cantilever-parasol",
+      "uid": "outdoor-furniture/cantilever-parasol"
+    },
+    "notes": "Square sand canopy on an offset charcoal mast and weighted base. Footprint includes the base and full shade projection.",
+    "materials": [
+      {
+        "match": "Canvas_",
+        "textile": true
+      },
+      {
+        "match": "^(Alu_Anthracite|Steel_Black)$",
+        "metalness": 0.08,
+        "roughness": 0.6
+      }
+    ]
+  },
+  {
+    "key": "od_oyster_market_umbrella",
+    "file": "sketchfab/sf_parasol2.glb",
+    "type": "outdoorUmbrella",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.96,
+    "depth": 2.96,
+    "height": 2.78,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "White outdoor Umbrella",
+      "author": "Ngo.Phuoc.Truong",
+      "license": "CC BY 4.0",
+      "uid": "d6c9705a4f8e421ea473196ab9910088",
+      "source": "https://sketchfab.com/3d-models/white-outdoor-umbrella-d6c9705a4f8e421ea473196ab9910088"
+    },
+    "notes": "Compact center-pole market shade with a soft oyster canopy and round base.",
+    "materials": [
+      {
+        "match": "Patio_Umbrella",
+        "tint": [
+          0.81,
+          0.76,
+          0.67
+        ],
+        "roughness": 0.78
+      }
+    ]
+  },
+  {
+    "key": "od_stone_fire_ring",
+    "file": "poly/stone_fire_pit/stone_fire_pit.gltf",
+    "type": "stoneFirePit",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.448,
+    "depth": 1.433,
+    "height": 0.388,
+    "rotation": 0,
+    "res": 640,
+    "cap": 6000,
+    "quality": 75,
+    "credit": {
+      "title": "Stone Fire Pit",
+      "author": "Sebastian Platen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/stone_fire_pit",
+      "uid": "stone_fire_pit"
+    },
+    "notes": "Weathered irregular stone, ash and soot for a mountain or garden fire circle. Set the basin’s low edge into the ground."
+  },
+  {
+    "key": "od_cast_fire_table",
+    "file": "vinish/fire-pit-table.glb",
+    "type": "firePitTable",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.12,
+    "depth": 0.787,
+    "height": 0.44,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Fire Pit Table",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/outdoor-furniture#fire-pit-table",
+      "uid": "outdoor-furniture/fire-pit-table"
+    },
+    "notes": "Rectangular cast-concrete table with recessed lava rock and a dark metal burner recess. Removed stylized flame and windscreen geometry.",
+    "dropPrimitives": "^Flame$|^Glass$",
+    "materials": [
+      {
+        "match": "Concrete",
+        "tint": [
+          0.85,
+          0.8,
+          0.7
+        ]
+      },
+      {
+        "match": "Steel_Black",
+        "metalness": 0.18,
+        "roughness": 0.64
+      }
+    ]
+  },
+  {
+    "key": "od_woven_terrace_rug",
+    "file": "vinish/woven-jute-rug.glb",
+    "type": "outdoorRug",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.4,
+    "depth": 1.54,
+    "height": 0.013,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Woven Jute Rug",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/rugs-and-carpets#woven-jute-rug",
+      "uid": "rugs-and-carpets/woven-jute-rug"
+    },
+    "notes": "Thin bound mat with a faded straw weave. Read as an outdoor synthetic weave on a sheltered terrace.",
+    "materials": [
+      {
+        "match": "^Jute$",
+        "tint": [
+          0.7,
+          0.67,
+          0.6
+        ],
+        "textile": true,
+        "maps": "jute",
+        "replaceColor": true,
+        "replaceArm": true,
+        "tile": [
+          3,
+          3
+        ],
+        "normalStrength": 0.45
+      }
+    ]
+  },
+  {
+    "key": "od_desert_flatweave",
+    "file": "vinish/flatweave-diamond-rug.glb",
+    "type": "outdoorRug",
+    "styles": [
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.2,
+    "depth": 1.54,
+    "height": 0.005,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Flatweave Diamond Rug",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/rugs-and-carpets#flatweave-diamond-rug",
+      "uid": "rugs-and-carpets/flatweave-diamond-rug"
+    },
+    "notes": "Bound flatweave with a geometric stripe for a shaded desert or farmhouse seating area.",
+    "materials": [
+      {
+        "match": "^Kilim$",
+        "textile": true,
+        "maps": "fabric_weave",
+        "replaceArm": true,
+        "tile": [
+          5,
+          5
+        ],
+        "normalStrength": 0.42
+      }
+    ]
+  },
+  {
+    "key": "od_terracotta_urn",
+    "file": "poly/planter_pot_clay/planter_pot_clay.gltf",
+    "type": "planterUrn",
+    "styles": [
+      "desert-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.63,
+    "depth": 0.62,
+    "height": 0.52,
+    "rotation": 0,
+    "res": 384,
+    "cap": 6000,
+    "quality": 75,
+    "credit": {
+      "title": "Planter Pot Clay",
+      "author": "Amal Kumar",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/planter_pot_clay",
+      "uid": "planter_pot_clay"
+    },
+    "notes": "Empty weathered terracotta vessel for separately placed agave, olive or grasses. The modeled inside and rim remain visible."
+  },
+  {
+    "key": "od_timber_trough",
+    "file": "poly/planter_box_02/planter_box_02.gltf",
+    "type": "planterUrn",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.25,
+    "depth": 0.47,
+    "height": 0.45,
+    "rotation": 0,
+    "res": 320,
+    "cap": 6500,
+    "quality": 75,
+    "credit": {
+      "title": "Planter Box 02",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/planter_box_02",
+      "uid": "planter_box_02"
+    },
+    "notes": "Open aged timber trough suited to grasses or spruce topiary. Preserve the visible inner walls for placement on a terrace."
+  },
+  {
+    "key": "od_aloe_cachepot",
+    "file": "poly/potted_plant_04/potted_plant_04.gltf",
+    "type": "planterUrn",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.34,
+    "depth": 0.38,
+    "height": 0.54,
+    "rotation": 0,
+    "res": 384,
+    "cap": 5000,
+    "quality": 75,
+    "credit": {
+      "title": "Potted Plant 04",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/potted_plant_04",
+      "uid": "potted_plant_04"
+    },
+    "notes": "Compact white cachepot and aloe for dry terrace planting, with a visible gravel top dressing."
+  },
+  {
+    "key": "od_wood_candle_lantern",
+    "file": "poly/wooden_lantern_01/wooden_lantern_01.gltf",
+    "type": "outdoorLantern",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.22,
+    "depth": 0.235,
+    "height": 0.53,
+    "rotation": 0,
+    "res": 320,
+    "cap": 5500,
+    "quality": 75,
+    "credit": {
+      "title": "Wooden Lantern 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_lantern_01",
+      "uid": "wooden_lantern_01"
+    },
+    "notes": "Wood-framed terrace lantern with dark glazing and wire handle. Intended for tabletop or ground placement."
+  },
+  {
+    "key": "od_edison_festoon",
+    "file": "vinish/edison-bulb-string-lights.glb",
+    "type": "outdoorStringLights",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.82,
+    "depth": 0.064,
+    "height": 0.573,
+    "rotation": 0,
+    "res": 384,
+    "cap": 6000,
+    "quality": 75,
+    "credit": {
+      "title": "Edison Bulb String Lights",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/string-lights#edison-bulb-string-lights",
+      "uid": "string-lights/edison-bulb-string-lights"
+    },
+    "notes": "Dark cable and amber Edison lamps. Place the highest end hooks at the mounting elevation using the model height. Use scene lights for illumination.",
+    "dropPrimitives": "^Filament$"
+  },
+  {
+    "key": "od_closed_gas_grill",
+    "file": "sketchfab/sf_grill1.glb",
+    "type": "outdoorGrill",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.63,
+    "depth": 0.69,
+    "height": 1.125,
+    "rotation": 0,
+    "res": 512,
+    "cap": 9800,
+    "quality": 75,
+    "credit": {
+      "title": "Royal Gourmet 3 Grill",
+      "author": "Kless",
+      "license": "CC BY 4.0",
+      "uid": "8fec0a56b946473dbe4b9fd7918c91fe",
+      "source": "https://sketchfab.com/3d-models/royal-gourmet-3-grill-8fec0a56b946473dbe4b9fd7918c91fe"
+    },
+    "notes": "Dual-lid stainless cart with side shelves and storage. Brand badge mesh removed.",
+    "dropPrimitives": "Royal_Gourmet_logo"
+  },
+  {
+    "key": "od_stone_grill_island",
+    "file": "sketchfab/sf_kitchen2.glb",
+    "type": "outdoorKitchen",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 2.62,
+    "depth": 1.28,
+    "height": 1.21,
+    "rotation": 0,
+    "res": 512,
+    "cap": 12500,
+    "quality": 75,
+    "credit": {
+      "title": "OUTDOOR KITCHEN",
+      "author": "Polycor Natural Stone",
+      "license": "CC BY 4.0",
+      "uid": "24dbd167923a49ac825370d6dbbdd2ce",
+      "source": "https://sketchfab.com/3d-models/outdoor-kitchen-24dbd167923a49ac825370d6dbbdd2ce"
+    },
+    "notes": "Built-in stainless grill and storage doors set into a masonry island. Reprojected the stone cladding and preserved the counter silhouette across both tiers.",
+    "dropPrimitives": "^edge_",
+    "materials": [
+      {
+        "match": "^auto$",
+        "maps": "stone_veneer",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.48,
+        "project": 55,
+        "roughness": 1,
+        "tint": [
+          0.72,
+          0.71,
+          0.66
+        ]
+      },
+      {
+        "match": "^Metal_Aluminum|^Color_004_1$",
+        "metalness": 0.68,
+        "roughness": 0.43
+      },
+      {
+        "match": "^WoodburyGray",
+        "maps": "travertine_warm",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.38,
+        "project": 40,
+        "roughness": 1,
+        "tint": [
+          0.82,
+          0.81,
+          0.76
+        ]
+      }
+    ],
+    "lockBorder": true,
+    "preserveMaterial": "^WoodburyGray"
+  },
+  {
+    "key": "od_pool_towel",
+    "file": "sketchfab/sf_towel.glb",
+    "type": "poolTowel",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 0.54,
+    "depth": 0.88,
+    "height": 0.054,
+    "rotation": 0,
+    "res": 256,
+    "cap": 5000,
+    "quality": 75,
+    "credit": {
+      "title": "Folded Towel",
+      "author": "Nicothin",
+      "license": "CC BY 4.0",
+      "uid": "c5f9e72edf7d4b5eaa2ec9b95c3b099d",
+      "source": "https://sketchfab.com/3d-models/folded-towel-c5f9e72edf7d4b5eaa2ec9b95c3b099d"
+    },
+    "notes": "Folded pool towel with a muted blue terry finish for a lounger or towel bench. Replaced the source grid pattern with a woven surface.",
+    "materials": [
+      {
+        "match": "Material",
+        "textile": true,
+        "maps": "fabric_weave",
+        "replaceArm": true,
+        "tile": [
+          3,
+          3
+        ],
+        "normalStrength": 0.52,
+        "replaceColor": true,
+        "tint": [
+          0.5,
+          0.62,
+          0.7
+        ]
+      }
+    ]
+  },
+  {
+    "key": "od_modern_garden_bench",
+    "file": "sketchfab/sf_bench1.glb",
+    "type": "gardenBench",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.3,
+    "depth": 0.56,
+    "height": 0.454,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Modern Bench 1",
+      "author": "Elasta Kristya",
+      "license": "CC BY 4.0",
+      "uid": "caa4515e36444e4c8c100296463e83c1",
+      "source": "https://sketchfab.com/3d-models/modern-bench-1-caa4515e36444e4c8c100296463e83c1"
+    },
+    "notes": "Backless bench with pale slats over a continuous brushed metal frame. Remapped the slats with a warm, fine-grain wood finish.",
+    "materials": [
+      {
+        "match": "Stainless",
+        "metalness": 0.7,
+        "roughness": 0.58
+      },
+      {
+        "match": "^Wood$",
+        "tint": [
+          0.68,
+          0.59,
+          0.48
+        ],
+        "maps": "white_oak_veneer",
+        "replaceColor": true,
+        "replaceArm": true,
+        "normalStrength": 0.37,
+        "tile": [
+          1,
+          1
+        ],
+        "metalness": 0,
+        "roughness": 1
+      }
+    ]
+  },
+  {
+    "key": "od_slatted_garden_bench",
+    "file": "vinish/park-bench.glb",
+    "type": "gardenBench",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.8,
+    "depth": 0.743,
+    "height": 0.882,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Park Bench",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/garden#park-bench",
+      "uid": "garden/park-bench"
+    },
+    "notes": "Weathered hardwood slats over dark cast metal. Distinct high-backed option for garden paths."
+  },
+  {
+    "key": "od_timber_pergola",
+    "file": "vinish/timber-pergola.glb",
+    "type": "pergola",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 4.4,
+    "depth": 3.9,
+    "height": 2.66,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Timber Pergola",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/gazebos-and-pergolas#timber-pergola",
+      "uid": "gazebos-and-pergolas/timber-pergola"
+    },
+    "notes": "Weathered timber cross beams over four posts. The shallow concrete footings mark the ground contact points."
+  },
+  {
+    "key": "od_louvered_pergola",
+    "file": "vinish/louvered-aluminium-pergola.glb",
+    "type": "pergola",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 4.22,
+    "depth": 3.22,
+    "height": 2.72,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "Louvered Aluminium Pergola",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/gazebos-and-pergolas#louvered-aluminium-pergola",
+      "uid": "gazebos-and-pergolas/louvered-aluminium-pergola"
+    },
+    "notes": "Charcoal aluminium louvers and restrained fabric screen for modern terraces.",
+    "materials": [
+      {
+        "match": "^Alu_",
+        "metalness": 0.12,
+        "roughness": 0.58
+      },
+      {
+        "match": "Fabric_Beige",
+        "textile": true,
+        "maps": "linen",
+        "replaceArm": true,
+        "project": 0.5,
+        "normalStrength": 0.35
+      }
+    ]
+  },
+  {
+    "key": "od_garden_trellis",
+    "file": "sketchfab/sf_trellis.glb",
+    "type": "trellis",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "terrace",
+      "garden"
+    ],
+    "width": 1.39,
+    "depth": 0.38,
+    "height": 2.4,
+    "rotation": 0,
+    "res": 384,
+    "cap": 14000,
+    "quality": 75,
+    "credit": {
+      "title": "CC0 - Rose Arch",
+      "author": "plaggy",
+      "license": "CC BY 4.0",
+      "uid": "5578bdc83ed743feb5f7c775197f5fbe",
+      "source": "https://sketchfab.com/3d-models/cc0-rose-arch-5578bdc83ed743feb5f7c775197f5fbe"
+    },
+    "notes": "Slender dark steel arch for planting at a garden path. Supply vines as a separate planting layer."
+  }
+]
