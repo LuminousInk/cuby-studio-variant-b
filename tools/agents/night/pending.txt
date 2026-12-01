@@ -16,3 +16,4 @@ threejs-adopt-1: phone-budget-1
 ui-revert-1:
 interior-fill-1:
 landing-mobile-1: ui-revert-1
+interior-fill-2: interior-fill-1

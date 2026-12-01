@@ -92,7 +92,14 @@ export function cabinetAt(hit: THREE.Intersection): string | undefined {
   return hit.object.userData.cabinetItem ?? cabinetRanges.get(hit.object)?.find(({ end }) => index < end)?.item
 }
 
-interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer; keepPartBounds?: boolean; phoneLod?: boolean }
+interface BatchOptions {
+  decodeAssets?: boolean
+  renderer?: THREE.WebGLRenderer
+  keepPartBounds?: boolean
+  phoneLod?: boolean
+  /** Merge palette-mapped pieces by material unless they can use a phone LOD as instances. */
+  mergeSharedFinishes?: boolean
+}
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
 type DrawRange = { start: number; count: number }
 type BatchPart = { bounds: THREE.Box3; start: number; end: number }
@@ -402,7 +409,9 @@ export function batchByCluster(
     if (merge) {
       mergeables.push(entry)
       const mat = mesh.material as THREE.Material
-      if (options.renderer && !mat.transparent) {
+      const mergeSharedFinish = options.mergeSharedFinishes && mesh.userData.sharedFinish
+      const hasPhoneLod = options.phoneLod && furnitureLod.has(mesh.geometry)
+      if (options.renderer && !mat.transparent && (!mergeSharedFinish || hasPhoneLod)) {
         const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}:${mesh.receiveShadow}`
         const entries = repeated.get(key) ?? []
         entries.push(entry)

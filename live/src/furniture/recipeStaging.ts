@@ -30,7 +30,7 @@ function measurement(lines: readonly string[], pattern: RegExp, fallback: number
 
 function choose(item: FurnitureItem, kit: RecipePackage, home: HomeSpec): [string, string] {
   const type = item.type === 'model:lounge_chair' ? 'armchair' : item.type
-  let key = kit.pieces[type]
+  let key = kit.pieces[item.p?.outdoor && type === 'diningSet' ? 'outdoorDining' : type]
   if (type === 'sofa' && kit.id === 'desert-modern' && home.id === 'desert-1118') key = 'se_sofa_curved_boucle'
   if (key === 'se_sectional_chaise' && (home.id !== 'modern-farmhouse' || number(item.p?.len, 2.4) < 2.5)) key = 'se_sofa_compact'
   if (type === 'sectional' || key === 'se_sectional_chaise') return ['sectional', 'se_sectional_chaise']
@@ -110,7 +110,7 @@ function scaledItem(item: FurnitureItem, type: string, key: string, room: Recipe
   // The authored clearance envelope caps the model. Keep round tables round and preserve
   // the model's aspect ratio wherever the plan permits it.
   const scale = Math.min(1, maxW / w, maxD / d)
-  const fillsEnvelope = type === 'rug' || type === 'curtain' || type === 'bed' || type === 'sectional' || type === 'nightstand'
+  const fillsEnvelope = type === 'rug' || type === 'outdoorRug' || type === 'curtain' || type === 'bed' || type === 'sectional' || type === 'nightstand'
   const width = fillsEnvelope || type === 'sofa' && maxW < 2.35 ? maxW : w * scale
   const depth = fillsEnvelope ? maxD : type === 'sofa' ? Math.min(maxD, Math.max(0.86, d * scale)) : d * scale
   delete p.procedural
@@ -147,7 +147,7 @@ export function stageRecipe(home: HomeSpec, kit: RecipePackage, inventory = home
         p.modelDepth = 0.65
       }
     }
-    if (type === 'diningSet') {
+    if (type === 'diningSet' && !p.model) {
       p.tableModel = kit.pieces.diningTable
       p.chairModel = kit.pieces.diningChair
     }

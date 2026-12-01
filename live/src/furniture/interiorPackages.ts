@@ -1,6 +1,7 @@
 import type { HomeSpec } from '../model/spec'
 import { hasLaInteriors, LA_DEFAULT_STYLE, LA_REBUILD_STYLES, laInteriorStyle, laStyledFurniture } from '../model/homes/laRebuildStyles'
 import { RECIPE_PACKAGES, recipePackageId, recipesForHome, type RecipeId, type RecipePackage } from './recipePackages'
+import { RECIPE_LAYOUTS } from './recipeLayouts'
 import { stageRecipe } from './recipeStaging'
 
 const homes = new Map<string, HomeSpec>()
@@ -64,7 +65,11 @@ export function packageSpec(home: HomeSpec, id: string): HomeSpec {
   if (cached) return cached
   const listing = hasLaInteriors(home)
   const kit = listing ? privatePackage(interior) : stagingKit(home, interior)!
-  const furniture = stageRecipe(base, kit, listing ? laStyledFurniture(interior) : base.furniture)
+  // Keep the architectural inventory used for baked lighting. The staging plan
+  // can adjust a piece by its existing ID or append a new one.
+  const placements = [...(base.furniture ?? []), ...(RECIPE_LAYOUTS[base.id] ?? [])]
+  const inventory = listing ? laStyledFurniture(interior) : [...new Map(placements.map((item) => [item.id, item])).values()]
+  const furniture = stageRecipe(base, kit, inventory)
   const staged = { ...base, furniture, finishes: { ...base.finishes, interior } }
   choices.set(interior, staged)
   return staged

@@ -1170,7 +1170,8 @@ export function App() {
   ] satisfies HomeTool[]).filter(({ panel }) => !state.viewOnly || !panel || panel === 'views' || panel === 'gallery' || panel === 'photo-tour')
   const timeButton = (
     <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day" aria-description="Includes the Sun study">
-      {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
+      {state.hour < 6 || state.hour > 20.75 ? <IconMoon size={18} /> : <IconSun size={18} />}
+      <span>Time</span>
     </button>
   )
   const planLevel = (view: 'cutaway' | 'plan') => <select aria-label={view === 'cutaway' ? 'Cutaway level' : 'Live plan level'} value={plan.levelId} onChange={(event) => {

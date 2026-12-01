@@ -188,6 +188,16 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
       children.push(basket)
       break
     }
+    case 'sideTable':
+      await stackBooks(0.20, 0.145, [[0, 0]], 1)
+      break
+    case 'sideboard':
+    case 'consoleTable': {
+      const x = size.x * 0.27
+      await put('tray', [0.25, 0.026, 0.155], [[x, 0], [0, 0]])
+      await put('vase', [0.12, 0.25, 0.12], [[-x, 0], [0, 0]])
+      break
+    }
     case 'nightstand':
       await stackBooks(Math.min(0.2, size.x * 0.58), 0.105, [[0, size.z * 0.29], [-size.x * 0.16, size.z * 0.29], [0, size.z * 0.22]], size.x < 0.38 ? 1 : 2)
       break
@@ -275,7 +285,7 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
   }
 }
 
-const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'nightstand', 'desk'])
+const SURFACES = new Set(['coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'nightstand', 'desk', 'sideTable', 'sideboard', 'consoleTable'])
 
 /** Support-local dressing follows authored furniture through wall snapping, layout and editor changes. */
 export async function dressRooms(entries: StageEntry[], m: FurnMats, kitchen: FurnMats, load: LoadProp,

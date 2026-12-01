@@ -28,7 +28,7 @@
 .ed-draft-controls input {
   flex: 1 1 115px;
   width: 115px;
-  background: #10191e80;
+  background: var(--panel);
 }
 
 .ed-draft-controls :is(button, input):disabled,
@@ -37,7 +37,7 @@
 }
 
 .ed-draft-controls input[aria-invalid=true] { border-color: #ff9c87; }
-.ed-draft-controls option { background: #26333b; color: white; }
+.ed-draft-controls option { background: var(--panel); color: var(--text); }
 .ed-draft-inspector :is(button, input:not([type=range]), select) { min-height: 44px; }
 .ed-draft-inspector button { min-width: 44px; }
 .ed-draft-inspector .ed-buttons { flex-wrap: wrap; }
@@ -50,10 +50,10 @@
   max-width: 65%;
   transform: translateX(-50%);
   padding: 6px 10px;
-  border: 1px solid #edcc9066;
+  border: 1px solid var(--glass-border);
   border-radius: 9px;
-  background: #27343bf2;
-  color: #ffe3b2;
+  background: var(--panel);
+  color: var(--text);
   font-size: 12px;
   text-align: center;
   pointer-events: none;
