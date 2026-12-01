@@ -18,6 +18,9 @@ import type { ItemBounds } from '../model/lint'
 import { emptyWallPaint } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
 import { interiorPalette, INTERIOR_PALETTES, INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
+import { Firelight } from './firelight'
+import type { Hearth } from '../furniture/hearths'
+import { tvScreenMaterial } from '../furniture/screens'
 import { RoomProbes } from './probes'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { LightmapData, ShellLightmaps } from './lightmaps'
@@ -183,6 +186,7 @@ export class Engine {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
+  private readonly firelight = new Firelight()
   private readonly interiorTaskLight = new THREE.SpotLight('#fff2dd', 0, 5.5, 1.05, 0.55, 2)
   private taskLightPower = 0
   private readonly nightFill = new THREE.AmbientLight('#a5bad7', 0)
@@ -358,6 +362,7 @@ export class Engine {
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
     if (this.quality.tier !== 'low') this.probes?.projectRoomReflections(this.lib.m.floorWood)
     this.probes?.projectRoomReflections(this.lib.m.mirror)
+    this.probes?.projectRoomReflections(tvScreenMaterial(this.lib.m.mirror))
     this.wallFinishes = new WallFinishes(Math.min(this.quality.aniso, deviceAniso),
       (material) => this.probes?.projectRoomReflections(material))
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
@@ -387,14 +392,21 @@ export class Engine {
     canvas.addEventListener('webglcontextlost', this.onContextLost)
     canvas.addEventListener('webglcontextrestored', this.onContextRestored)
     this.timer.connect(document)
+    document.addEventListener('visibilitychange', this.onFireVisibility)
     this.timer.reset()
     this.requestFrame()
   }
 
   private contextLost = false
+  private onFireVisibility = (): void => {
+    if (document.hidden) this.firelight.halt()
+    else this.invalidate()
+  }
+
   private onContextLost = (e: Event): void => {
     e.preventDefault()
     this.contextLost = true
+    this.firelight.halt()
     this.governor.reset()
     this.performanceReport.clearGpu()
     this.openingFrameDrawn = false
@@ -559,6 +571,7 @@ export class Engine {
     const lightingPending = this.queuedHour || !this.scrubbing && this.hourChangedAt || this.atmosphere.fading || this.probes?.fading
     const probesPending = this.pendingRoomProbe()
     const animating = this.frameMoving || this.nav.moving || this.tour?.playing || lightingPending
+      || this.firelight.active && !this.reducedMotion.matches
       || this.shadowsDirty || this.renderer.shadowMap.needsUpdate || probesPending
       || this.lightmapBlend !== Number(this.lightmapLayoutMatches) || !this.exposureSettled || this.exteriorWalls?.animating
     const accumulating = this.post.accum?.enabled
@@ -762,9 +775,10 @@ export class Engine {
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
+    const roomReflection = interiorWalk && !!this.exposureRoom && (!laInterior || windowView)
     const reflectionGain = this.quality.tier === 'low' ? 0.74 : this.quality.tier === 'medium' ? 0.91 : 1.08
-    this.windowEnvironment.setInterior(windowView, windowView ? probes?.occupiedReflection ?? null : null,
-      reflectionGain * this.practicals)
+    this.windowEnvironment.setInterior(roomReflection, roomReflection ? probes?.occupiedReflection ?? null : null,
+      reflectionGain * (laInterior ? this.practicals : THREE.MathUtils.lerp(0.14, 1, this.practicals)))
     this.lightmaps?.setListingBounce(laInterior && !isBath ? this.skyBrightness : 0, goldenBounce)
     const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
     this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
@@ -783,16 +797,21 @@ export class Engine {
     }
     this.post.exposure.exposure = this.exposureNow
     this.exposureSettled = Math.abs(this.exposureNow - target) < Math.max(0.001, target * 0.006)
-    if (!touring && !this.comparing) this.jitter(lowListing)
+    const animateFire = !this.reducedMotion.matches && !this.comparing && !this.capturing
+    this.camera.updateMatrixWorld()
+    this.firelight.update(this.camera, dt, this.daylight, !plan && !document.hidden && !this.cutaway?.group.visible, animateFire)
+    const movingFire = this.firelight.active && animateFire
+    if (!touring && !this.comparing) this.jitter(lowListing, movingFire)
     else this.frameMoving = touring
     if (this.quality.desktop && this.quality.tier !== 'low') {
-      this.post.setAccumulationEnabled(!touring && !this.comparing && this.stillFrames >= 3)
+      this.post.setAccumulationEnabled(!movingFire && !touring && !this.comparing && this.stillFrames >= 3)
     }
     if (this.quality.tier === 'low') {
-      const refining = lowListing && this.stillFrames >= 3 && !touring && !this.comparing
+      const refining = !movingFire && lowListing && this.stillFrames >= 3 && !touring && !this.comparing
       this.post.setLowRefinement(refining)
       this.post.setAccumulationEnabled(refining)
     }
+    if (movingFire && !this.quality.desktop) this.post.setAccumulationEnabled(false)
     // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
     const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
     const hiddenExterior = culler && laInterior && this.bathFacesAwayFromDoor()
@@ -835,7 +854,7 @@ export class Engine {
 
   private captureRoomProbe(probes: RoomProbes): void {
     const currentPending = probes.currentPending
-    const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights].filter((o): o is THREE.Object3D => !!o)
+    const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights, this.firelight.group].filter((o): o is THREE.Object3D => !!o)
     if (this.spec && hasLaInteriors(this.spec)) {
       for (const name of ['atmosphere', 'stars']) {
         const sky = this.scene.getObjectByName(name)
@@ -874,10 +893,9 @@ export class Engine {
    * While the camera holds still, offset the projection by a sub-pixel Halton(2,3) step each frame so the
    * accumulation pass (post.ts) supersamples the view; any camera or lens change drops straight back to plain frames.
    */
-  private jitter(lowListing: boolean): void {
+  private jitter(lowListing: boolean, movingFire: boolean): void {
     const acc = this.post.accum
     const cam = this.camera
-    cam.updateMatrixWorld()
     const view = cam.view?.enabled ? cam.view : null
     const lens = `${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.near}|${cam.far}|${view?.offsetX ?? 0}|${view?.offsetY ?? 0}`
     const a = cam.matrixWorld.elements, b = this.stillAt.elements
@@ -900,7 +918,7 @@ export class Engine {
     if (this.stillFrames < 3) { acc?.reset(); return } // let damping settle before averaging
     if (!this.capturing && !this.scrubbing && (this.quality.desktop ? (this.dprScale < 1 || this.quality.tier === 'medium') : this.quality.tier !== 'high' && window.devicePixelRatio > this.quality.maxDpr) &&
       this.nav.mode !== 'plan' && performance.now() - this.stillSince >= 350) this.setStillResolution(true)
-    if (!acc || !this.quality.desktop && !acc.enabled && !lowListing) return
+    if (!acc || movingFire || !this.quality.desktop && !acc.enabled && !lowListing) return
     // shear the projection by a sub-pixel step (the TAA way) rather than setViewOffset, which other passes read
     const i = (this.stillFrames % 16) + 1
     const size = this.renderer.getDrawingBufferSize(JITTER_SIZE)
@@ -1861,8 +1879,8 @@ export class Engine {
     }
     this.probes.useNeutralDaylight(la, la ? (this.quality.tier === 'high' ? 512 : 256) * this.probeScale : 0, this.quality.desktop && this.nav.mode !== 'walk')
     const interior = INTERIOR_MATS.map((k) => this.lib.m[k])
-    if (la) interior.push(this.lib.m.mirror)
-    this.lib.m.mirror.roughness = la ? 0 : 0.02
+    interior.push(this.lib.m.mirror, tvScreenMaterial(this.lib.m.mirror))
+    this.lib.m.mirror.roughness = la ? 0.025 : 0.075
     this.prepareVanityLighting(la)
     const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? []), ...this.wallFinishes.activeMaterials()]
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
@@ -1905,7 +1923,7 @@ export class Engine {
   private setRoomWindows(room: BuiltHome['rooms'][number] | undefined): void {
     const spec = this.spec
     const taskLight = this.interiorTaskLight
-    if (room && spec && hasLaInteriors(spec)) {
+    if (room) {
       const bounds = new THREE.Box3()
       for (const [x, z] of room.poly) bounds.expandByPoint(new THREE.Vector3(x, room.floorY, z))
       bounds.max.y += room.kind === 'living' ? 4.3 : 2.6
@@ -2054,7 +2072,9 @@ export class Engine {
     const guestSun = room && room.id === 'bedroom' && this.sunElevation > 0
     const listingRadius = golden > 0.36 ? -THREE.MathUtils.lerp(4, goldenRadius, golden) : guestSun ? -4.8 : 1.15
     const exteriorRadius = this.quality.tier === 'low' ? 1.15 : this.quality.tier === 'high' ? 3.7 : 3.15
-    this.sun.shadow.radius = room ? (laRoom ? listingRadius : 1.8) : exteriorRadius * (1 + 0.20 * golden)
+    // A wider low-angle kernel softens the floor patch edges from tall glazing.
+    const interiorRadius = THREE.MathUtils.lerp(1.8, this.quality.tier === 'low' ? 3.9 : 5.4, golden)
+    this.sun.shadow.radius = room ? (laRoom ? listingRadius : interiorRadius) : exteriorRadius * (1 + 0.20 * golden)
     if (room) {
       // Crop the receiver region in light space. Preserve the depth of the roof,
       // nearby walls and landscaping that can cast shadows into that region.
@@ -2290,6 +2310,7 @@ export class Engine {
       this.landscapeLights = null
     }
     this.interiorLights.clear()
+    this.firelight.setHearths([], [])
     this.lightsOn = false
     this.roomLights = []
     this.sconceLights = []
@@ -2311,6 +2332,15 @@ export class Engine {
     const tier = this.quality.tier
     this.landscapeLights ??= new LandscapeLights(spec, this.ground, tier)
     this.interiorLights.add(this.landscapeLights)
+    const hearths = this.furnitureRoot?.userData.hearths as Hearth[] | undefined
+    if (hearths?.length) {
+      const occluders: THREE.Mesh[] = []
+      home.root.traverse((object) => {
+        if (object instanceof THREE.Mesh && !Array.isArray(object.material) && !object.material.transparent) occluders.push(object)
+      })
+      this.firelight.setHearths(hearths, occluders)
+      this.interiorLights.add(this.firelight.group)
+    }
     if (spec.furniture?.some((item) => item.type === 'hotTub')) {
       this.spaWater = hotTubWater(this.lib.m.porcelain)
       this.spaWater.emissive.set('#56d9cd')
@@ -3202,6 +3232,7 @@ export class Engine {
     try {
       const windowLightsVisible = this.windowLights.visible
       this.windowLights.visible = false
+      this.firelight.halt()
       try { photo.build() } finally { this.windowLights.visible = windowLightsVisible }
       this.renderer.setPixelRatio(1)
       this.renderer.setSize(width, height, false)
@@ -3235,6 +3266,7 @@ export class Engine {
     this.loadToken++
     cancelAnimationFrame(this.raf)
     this.timer.dispose()
+    document.removeEventListener('visibilitychange', this.onFireVisibility)
     this.governor.reset()
     this.performanceReport.setEnabled(false)
     window.removeEventListener('resize', this.resize)
@@ -3242,6 +3274,7 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.stopPhoto()
     this.clearWorld()
+    this.firelight.dispose()
     this.nav.dispose()
     this.probes?.dispose()
     for (const shade of this.vanityShades.values()) shade.dispose()

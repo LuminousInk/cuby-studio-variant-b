@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { canvasTex } from '../../engine/materials'
 import { bool, box, cushion, cyl, lathe, metreUV, mergeByMaterial, num, rbox, str, tinted, tube } from '../kit'
 import type { FurnMats, Params, Part } from '../kit'
 
@@ -65,19 +64,6 @@ function fillBooks(x0: number, x1: number, yTop: number, z: number, dep: number,
       x = cx + (bw / 2) * Math.cos(a) + (bh / 2) * Math.sin(a) + 0.03 + rng() * 0.12
     }
   }
-}
-
-/** a row of thin flame blades (single triangles, random heights) rising from a burner bed */
-function flameRow(cx: number, z: number, y0: number, halfLen: number, count: number, hMin: number, hMax: number, halfW: number, rng: () => number, mat: THREE.Material): Part {
-  const pos: number[] = []
-  for (let i = 0; i < count; i++) {
-    const x = cx - halfLen + (2 * halfLen * i) / Math.max(1, count - 1) + (rng() - 0.5) * 0.03
-    const hh = hMin + rng() * (hMax - hMin)
-    pos.push(x - halfW, y0, z, x + halfW, y0, z, x + (rng() - 0.5) * 0.008, y0 + hh, z)
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  return { geo: metreUV(g), mat }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -434,39 +420,9 @@ export function makeShelving(p: Params, m: FurnMats): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 6) Linear modern fireplace wall: stone surround, recessed firebox with pebbles and a
-//    two-row flame strip, thin hearth ledge
+// 6) Linear modern fireplace wall with a recessed firebox and a thin hearth ledge.
+// Animation is attached after placement so the fixture remains a static bake receiver.
 // ---------------------------------------------------------------------------------------------
-const emberMaterials = new WeakMap<THREE.MeshStandardMaterial, THREE.MeshBasicMaterial>()
-
-function eveningEmbers(glow: THREE.Material): THREE.MeshBasicMaterial | undefined {
-  if (!(glow instanceof THREE.MeshStandardMaterial)) return
-  let material = emberMaterials.get(glow)
-  if (material) return material
-  const map = canvasTex(256, 64, (ctx) => {
-    const random = mulberry32(409)
-    for (let i = 0; i < 22; i++) {
-      const x = 8 + i * 11 + random() * 6, y = 35 + random() * 20
-      const r = 5 + random() * 12
-      const light = ctx.createRadialGradient(x, y, 0, x, y, r)
-      light.addColorStop(0, '#ffd4a2c4')
-      light.addColorStop(0.35, '#ff90328c')
-      light.addColorStop(1, '#df4e1400')
-      ctx.fillStyle = light
-      ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
-    }
-  })
-  material = new THREE.MeshBasicMaterial({ map, opacity: 0, blending: THREE.AdditiveBlending,
-    transparent: true, depthWrite: false, toneMapped: false, name: 'fireplace embers' })
-  const embers = material
-  // The other practicals already follow the time-of-day slider through this shared light material.
-  embers.onBeforeRender = () => {
-    embers.opacity = THREE.MathUtils.smoothstep(glow.emissiveIntensity, 0.125, 0.98) * 0.84
-  }
-  emberMaterials.set(glow, embers)
-  return embers
-}
-
 export function makeFireplace(p: Params, m: FurnMats): THREE.Group {
   const w = num(p, 'len', 2.4)
   const h = num(p, 'h', 2.6)
@@ -518,21 +474,7 @@ export function makeFireplace(p: Params, m: FurnMats): THREE.Group {
     parts.push(ball(0.008 + rng() * 0.006, bx, py + (rng() - 0.5) * 0.003, bz, pebble, 6))
   }
 
-  // burner tray plus two rows of flame blades
   const burnerZ = -0.02
   parts.push(rbox(fw - 0.3, 0.014, 0.05, 0.003, 0, fy + 0.012, burnerZ, m.blackMetal))
-  const embers = p.enclosedBurner ? eveningEmbers(m.glow) : undefined
-  if (embers) {
-    const geo = new THREE.PlaneGeometry(fw - 0.25, 0.119).translate(0, fy + 0.074, burnerZ)
-    parts.push({ geo, mat: embers })
-  } else if (!p.enclosedBurner) {
-    parts.push(flameRow(0, burnerZ + 0.012, fy + 0.018, (fw - 0.34) / 2, 34, 0.025, 0.065, 0.012, rng, m.glow))
-    parts.push(flameRow(0, burnerZ - 0.006, fy + 0.018, (fw - 0.36) / 2, 26, 0.016, 0.04, 0.01, rng, m.glow))
-  }
-
-  const fireplace = mergeByMaterial(parts, 'fireplace')
-  if (embers) for (const child of fireplace.children) {
-    if (child instanceof THREE.Mesh && child.material === embers) child.castShadow = child.receiveShadow = false
-  }
-  return fireplace
+  return mergeByMaterial(parts, 'fireplace')
 }

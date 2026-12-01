@@ -17,6 +17,8 @@ import { localPoint, snapAll, snapToWall, type LocalBox } from './snap'
 import { makeDiningSet, pendantShadeDepth } from './procedural/dining'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
+import { placedHearth, type Hearth } from './hearths'
+import { mapPackedScreen, tvScreenMaterial } from './screens'
 import { stagingKit } from './interiorPackages'
 import { ASSET_MODELS, packedAsset, packedBounds, type AssetModel } from './assetCatalog'
 import modelCredits from './modelCredits.json'
@@ -361,12 +363,18 @@ export async function placeFurniture(
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
   const fixtureLights: { id: string; type: string; level: string; position: THREE.Vector3; temperature?: number }[] = []
+  const hearths: Hearth[] = []
   final.forEach((it, i) => {
     const object = objs[i]
     if (!object) return
     const holder = placeObject(it, object, spec, home, ground, kitchen.cabinet)
     const level = levelOf(it).id
     holder.updateMatrixWorld(true)
+    const objectBounds = bounds[i]
+    if (!opts.bakeOnly && objectBounds && !objectBounds.isEmpty()) {
+      const hearth = placedHearth(it, object, objectBounds)
+      if (hearth) hearths.push(hearth)
+    }
     object.traverse((node) => {
       const source = node.userData.lightSource as [number, number, number] | undefined
       if (source) fixtureLights.push({ id: it.id, type: node === object ? it.type : 'tableLamp', level,
@@ -410,6 +418,7 @@ export async function placeFurniture(
       })
     })
   })
+  root.userData.hearths = hearths
   root.userData.fixtureLights = fixtureLights
   opts.onFloorFurniture?.(floorFurniture)
   // Move staged props after contact shadows are built so the atlas batches retain the original fixture geometry.
@@ -493,7 +502,7 @@ export function furnitureScan(it: FurnitureItem): AssetModel | undefined {
   const options = ASSET_MODELS[it.type]
   if (!assetsOn || !options?.length) return
   const p = it.p ?? {}
-  if (p.procedural) return
+  if (p.procedural || it.type === 'tv' && (p.tvFrame || p.tvArt)) return
   if (typeof p.model === 'string') return options.find((option) => option.key === p.model)
   switch (it.type) {
     case 'sofa':
@@ -543,6 +552,30 @@ function sofaFinish(source: THREE.MeshStandardMaterial, fabric: THREE.MeshStanda
   const finish = source.clone()
   finish.color = fabric.color
   variants.set(fabric, finish)
+  return finish
+}
+
+const scannedTextiles = new WeakMap<THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial>()
+
+/** Preserve the scan maps while tuning the response of saddle leather and woven linen. */
+function scannedTextile(source: THREE.MeshStandardMaterial, leather: boolean): THREE.MeshPhysicalMaterial {
+  let finish = scannedTextiles.get(source)
+  if (finish) return finish
+  finish = new THREE.MeshPhysicalMaterial()
+  copyPhysicalFinish(source, finish)
+  finish.color = source.color
+  if (leather) {
+    finish.roughness = Math.min(source.roughness, 0.63)
+    finish.clearcoat = 0.26
+    finish.clearcoatRoughness = 0.38
+    finish.clearcoatNormalMap = source.normalMap
+    finish.clearcoatNormalScale.setScalar(0.16)
+  } else {
+    finish.sheen = 0.24
+    finish.sheenRoughness = 0.70
+    finish.sheenColor.copy(source.color)
+  }
+  scannedTextiles.set(source, finish)
   return finish
 }
 
@@ -662,7 +695,9 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
       return model
     } catch { return null }
   }
-  const p = it.type === 'art' ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`) } : it.p ?? {}
+  const p = it.type === 'art'
+    ? { ...it.p, seed: hashId(`${it.id}:${it.p?.seed ?? ''}`), generatedArt: it.p?.print === undefined }
+    : it.p ?? {}
   if (it.type === 'diningSet' && assetsOn && !packedBounds(it.type, p)) {
     const [table, chair] = await Promise.all([
       makeObject({ ...it, type: 'diningTable', p: p.tableModel ? {
@@ -702,6 +737,11 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
       const bedPart = oakBedParts.find(([prefix]) => node.name.startsWith(prefix))
       if (bedPart) { node.material = bedPart[1]; return }
       const finish = (material: THREE.Material) => {
+        if (pick.key === 'dc_tv_flat_65' && material instanceof THREE.MeshStandardMaterial
+          && Math.abs(material.roughness - 0.13) < 0.001) {
+          mapPackedScreen(node.geometry)
+          return tvScreenMaterial(mats.mirror)
+        }
         const slot = shared?.[material.name]
         if (slot && mats[slot]) {
           node.userData.sharedFinish = !Array.isArray(node.material)
@@ -719,6 +759,10 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
         }
         if (kind === 'fabric' && (!pick.lod50 || p.fabricFinish) && (it.type === 'sofa' || it.type === 'sectional' || pick.key === 'modern_arm_chair_01') && material instanceof THREE.MeshStandardMaterial
           && upholstery instanceof THREE.MeshStandardMaterial) return sofaFinish(material, upholstery)
+        if (material instanceof THREE.MeshStandardMaterial && !edited) {
+          if (pick.key === 'se_sofa_saddle_leather' && material.name === 'CouchFabric_mat') return scannedTextile(material, true)
+          if (pick.key === 'se_sofa_deep_linen' && material.name === 'Material_2145965798') return scannedTextile(material, false)
+        }
         return kind ? itemMaterial(material, kind, p[`${kind}Finish`], true) : material
       }
       node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material)
@@ -726,6 +770,12 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
     const target = targetBox && new THREE.Box3(new THREE.Vector3(...targetBox.min), new THREE.Vector3(...targetBox.max))
     const fitted = fitModel(source, model, proc, it.type, pick, target)
     if (!fitted) return proc ?? procedural()
+    if (fitted !== proc && it.type === 'art' && typeof p.lean === 'number' && p.lean > 0) {
+      const height = new THREE.Box3().setFromObject(fitted).max.y
+      const angle = THREE.MathUtils.degToRad(Math.min(p.lean, 12))
+      fitted.rotation.x = -angle
+      fitted.position.z += height * Math.sin(angle)
+    }
     if (it.type === 'rug' && targetBox) {
       const { min, max } = targetBox
       fitted.userData.rugOutline = [[min[0], min[2]], [max[0], min[2]], [max[0], max[2]], [min[0], max[2]]]

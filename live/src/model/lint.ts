@@ -285,6 +285,7 @@ function lintWallItem(p: { it: FurnitureItem; b: ItemBounds; y0: number; y1: num
     const up = Math.min(v1, o.head + 0.15) - Math.max(v0, o.sill - 0.08)
     if (along > 0 && up > 0) out.push({ rule: 'covers-opening', level: L, item: p.it.id, wall: X.w.id, msg: `${where(p)} covers ${o.kind} '${o.id}' on wall '${X.w.id}' (opening spans ${f2(o.at - o.width / 2)}–${f2(o.at + o.width / 2)} m along the wall, the art ${f2(s0)}–${f2(s1)}); move it to a solid stretch of wall` })
   }
+  if (p.it.type === 'art' && p.it.p?.lean && Math.abs(v0) <= 0.035) return
   const faceSide = Math.sign(fwd[0] * X.n[0] + fwd[1] * X.n[1])
   const room = level.rooms.find((r) => inPoly(p.it.x + fwd[0] * 0.3, p.it.z + fwd[1] * 0.3, r.poly.map((id) => level.corners[id] as P)))
   const ceiling = room?.ceilingHeight ?? level.ceiling
