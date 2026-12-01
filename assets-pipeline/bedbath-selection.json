@@ -1,0 +1,407 @@
+[
+  {
+    "key": "bb_oak_platform_queen",
+    "input": "bed_oak_old.glb",
+    "type": "bed",
+    "styles": ["california-modern", "modern-farmhouse"],
+    "rooms": ["primary", "bedroom"],
+    "front": "+z",
+    "credit": {"title": "Queen-bed", "author": "lugher3d.com", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/queen-bed-39d113d5868d473caf71e928d1d313a6", "uid": "39d113d5868d473caf71e928d1d313a6"},
+    "notes": "Queen oak platform. Refinished and reduced from the current oak-bed source. Full draped linen, two shams and two smaller pillows. +Z points to the foot.",
+    "budget": 45000,
+    "textureSize": 1024,
+    "yaw": -90,
+    "target": [1.83, 1.05, 2.21],
+    "split": {"queen_bed[57]_": "Accent pillow", "polySurface285047_": "Mattress ticking"},
+    "edits": {
+      "Curtins1": {"name": "Ivory linen duvet", "finish": "linen", "color": "e8dfd0"},
+      "fabric_brown_dark": {"name": "Natural flax shams", "finish": "linen", "color": "d6cebe"},
+      "Accent pillow": {"name": "Mushroom cushions", "finish": "linen", "color": "a3907d"},
+      "Mattress ticking": {"name": "Unbleached fitted sheet", "finish": "linen", "color": "e6e0d4"},
+      "fabric_brown": {"name": "White oak platform", "finish": "oak", "color": "af8f68"}
+    }
+  },
+  {
+    "key": "bb_walnut_king",
+    "input": "bed_messy.glb",
+    "type": "bed",
+    "styles": ["mountain-modern"],
+    "rooms": ["primary", "bedroom"],
+    "front": "+z",
+    "credit": {"title": "Messy bed 2.0 (with wall mounted backboard)", "author": "thethieme", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/messy-bed-20-with-wall-mounted-backboard-a2b2645701c94fa49e65661806219c6b", "uid": "a2b2645701c94fa49e65661806219c6b"},
+    "notes": "King with an integrated walnut-stained headboard and layered charcoal and slate bed linen. Detached bedside shelves were removed. +Z points to the foot.",
+    "budget": 45000,
+    "textureSize": 1024,
+    "target": [2.27, 1.12, 2.36],
+    "remove": ["^Nordli_Shelves"],
+    "edits": {
+      "Nordli_Frame": {"name": "Smoked walnut", "color": "ebdece", "finish": "oak"},
+      "Nordli_Fabrics": {"name": "Slate and charcoal linens", "sheen": true, "color": "efe6dc"}
+    }
+  },
+  {
+    "key": "bb_sand_upholstered_queen",
+    "input": "bed_innerscene.glb",
+    "type": "bed",
+    "styles": ["desert-modern"],
+    "rooms": ["primary", "bedroom"],
+    "front": "+z",
+    "credit": {"title": "Queen bed with bedding - Original Interior Furnishing", "author": "Innerscene Corp", "license": "CC0", "source": "https://www.innerscene.com/tools/library/3d-parts/queen-bed-with-bedding-original-interior-furnishing-ea3bae95", "uid": "queen-bed-with-bedding-original-interior-furnishing-ea3bae95"},
+    "notes": "Queen with a woven sand headboard, timber rails, two piped pillows and a biscuit quilt with a rolled fold and loose hems. Hidden support slats were removed. +Z points to the foot.",
+    "budget": 45000,
+    "textureSize": 1024,
+    "target": [1.72, 1.16, 2.19],
+    "remove": ["^Timber mattress support slat", "^Longitudinal slat"],
+    "edits": {
+      "Original teal upholstery": {"name": "Sand woven headboard", "finish": "linen", "color": "bda487", "replaceColor": true},
+      "Original blue_fabric upholstery": {"name": "Biscuit quilt", "finish": "linen", "color": "d7bd9f", "replaceColor": true},
+      "Original cream upholstery": {"name": "Cotton mattress", "finish": "linen", "color": "e8e1d7"},
+      "Original linen upholstery": {"name": "Unbleached pillowcases", "finish": "linen", "color": "e9ddc9", "replaceColor": true},
+      "Original walnut grain": {"name": "Warm oak rails", "finish": "oak", "color": "d9bd98"}
+    },
+    "drape": "Quilted closed duvet"
+  },
+  {
+    "key": "bb_coastal_linen_king",
+    "input": "bed_king.glb",
+    "type": "bed",
+    "styles": ["palisades-coastal"],
+    "rooms": ["primary", "bedroom"],
+    "front": "+z",
+    "credit": {"title": "King size bed 3d model", "author": "all3dfree", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/king-size-bed-3d-model-53acd9ae99e34bf69aea420121bc5b24", "uid": "53acd9ae99e34bf69aea420121bc5b24"},
+    "notes": "King with flax upholstery, pale oak underpinning and a loosely folded stone-blue coverlet. The room accessories and adjacent end tables were removed. +Z points to the foot.",
+    "budget": 45000,
+    "textureSize": 1024,
+    "target": [2.14, 1.01, 2.28],
+    "remove": ["^Object_(4|7|10|13|55|58)$"],
+    "split": {"^Object_52$": "Headboard cloth", "^Object_37$": "Draped throw"},
+    "edits": {
+      "13_-_Default": {"name": "Limewashed oak base", "finish": "oak", "color": "c9ad88"},
+      "Headboard cloth": {"name": "Natural flax headboard", "finish": "linen", "color": "c5b6a4"},
+      "Draped throw": {"name": "Mineral blue bed throw", "finish": "linen", "color": "88969a"},
+      "12_-_Default": {"name": "Ivory linen coverlet", "finish": "linen", "color": "e5ded1"},
+      "455678": {"name": "Oatmeal fitted bedding", "finish": "linen", "color": "dbd0bf"},
+      "material": {"name": "Chalk bolster pillows", "finish": "linen", "color": "eee5d8"}
+    }
+  },
+  {
+    "key": "bb_painted_twin",
+    "input": "bed_messy_original.glb",
+    "type": "bed",
+    "styles": ["modern-farmhouse", "palisades-coastal"],
+    "rooms": ["bedroom"],
+    "front": "+z",
+    "credit": {"title": "Messy Bed", "author": "thethieme", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/messy-bed-b49dc1778b0b430cabdbad327d6e2e0d", "uid": "b49dc1778b0b430cabdbad327d6e2e0d"},
+    "notes": "Twin with a painted frame, relaxed linen duvet and two unbleached pillows. Refinished the striped source bedding and separated the quilt layers. +Z points to the foot.",
+    "budget": 45000,
+    "textureSize": 1024,
+    "target": [1.13, 0.94, 2.12],
+    "edits": {
+      "BedFrame": {"name": "Warm painted frame", "color": "ded8cb", "finish": "oak", "replaceColor": true},
+      "Matress": {"name": "Natural mattress ticking", "finish": "linen", "color": "e4dace", "replaceColor": true},
+      "Pillow_1": {"name": "Chalk cotton pillow", "finish": "linen", "color": "ede6d9", "replaceColor": true},
+      "Pillow_2": {"name": "Oatmeal cotton pillow", "finish": "linen", "color": "d9cbb9", "replaceColor": true},
+      "Sheet": {"name": "Natural linen sheet", "finish": "linen", "color": "bdad99", "replaceColor": true},
+      "Duvet": {"name": "Warm grey linen duvet", "finish": "linen", "color": "d5c9b9", "replaceColor": true, "replaceNormal": true}
+    },
+    "nodeOffsets": {"15": [0, -0.28, 0]}
+  },
+  {
+    "key": "bb_linen_end_bench",
+    "input": "bench.glb",
+    "type": "bench",
+    "styles": ["california-modern", "palisades-coastal"],
+    "rooms": ["primary", "bedroom"],
+    "front": "+z",
+    "credit": {"title": "Michael Amini  MALIBU CREST Bench", "author": "Charles Neal", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/michael-amini-malibu-crest-bench-14e958fe6d104a02864433899d3079b2", "uid": "14e958fe6d104a02864433899d3079b2"},
+    "notes": "Tailored foot-of-bed bench with two end rolls, flax upholstery and a toned-down bronze base. Good at the foot of a king or queen.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "target": [1.43, 0.49, 0.48],
+    "edits": {
+      "velvet_2_s_f": {"name": "Flax bench upholstery", "finish": "linen", "color": "ddcec0", "replaceColor": true},
+      "Material_2145970781": {"name": "Aged bronze", "color": "8d7658", "roughness": 0.31, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_folded_knit_throw",
+    "input": "knitted_throw.glb",
+    "type": "throw",
+    "styles": ["mountain-modern", "modern-farmhouse", "palisades-coastal"],
+    "rooms": ["primary", "bedroom"],
+    "front": "+z",
+    "credit": {"title": "Knitted Throw", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/pillows-and-blankets", "uid": "knitted-throw"},
+    "notes": "Folded oatmeal knit with self fringe for a bench or low chair.",
+    "budget": 6000,
+    "textureSize": 512,
+    "edits": {
+      "Knit_Cream": {"name": "Oatmeal knit", "finish": "linen", "sheen": true}
+    }
+  },
+  {
+    "key": "bb_oval_soaking_tub",
+    "input": "tub_angelo.glb",
+    "type": "tub",
+    "styles": ["california-modern", "desert-modern", "palisades-coastal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Angelo Freestanding Bath", "author": "tissinouk", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/angelo-freestanding-bath-dcd691724f6b4d29a6d16def24d14e6e", "uid": "dcd691724f6b4d29a6d16def24d14e6e"},
+    "notes": "Freestanding oval double-ended soaking tub with a thin warm-white shell and discrete nickel hardware. Long side faces +Z.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "target": [1.7, 0.57, 0.8],
+    "edits": {
+      "Ceramic_Glossy": {"name": "Warm white porcelain", "color": "f4f1e8", "roughness": 0.27, "metallic": 0},
+      "Chrome_Polished": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_alcove_tub",
+    "input": "bathtub.glb",
+    "type": "tub",
+    "styles": ["modern-farmhouse", "mountain-modern"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Bathtub", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/bathroom", "uid": "bathtub"},
+    "notes": "Solid apron, sloped back and deck-mounted chrome hardware for an alcove or built-in installation. Long apron faces +Z.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "edits": {
+      "Acrylic": {"name": "Warm white acrylic", "color": "f3eee5", "roughness": 0.26, "metallic": 0},
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_sage_double_vanity",
+    "input": "double_sink_vanity.glb",
+    "type": "vanity",
+    "styles": ["modern-farmhouse", "palisades-coastal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Double Sink Vanity", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/bathroom-fixtures", "uid": "double-sink-vanity"},
+    "notes": "Furniture-style double vanity with mineral sage Shaker fronts, honed marble, two basins and subdued brass hardware.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "edits": {
+      "Paint_Sage": {"name": "Mineral sage cabinetry", "color": "a0aa98", "roughness": 0.56, "metallic": 0},
+      "Marble": {"name": "Honed marble", "finish": "stone", "color": "e9dfd1"},
+      "Brass": {"name": "Muted brushed brass", "color": "cfb584", "roughness": 0.26, "metallic": 1},
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    },
+    "preserve": ["Honed marble"]
+  },
+  {
+    "key": "bb_rift_oak_single_vanity",
+    "input": "vanity_basin.glb",
+    "type": "vanity",
+    "styles": ["california-modern", "desert-modern"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Vanity Unit with Basin", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/bathroom", "uid": "vanity-basin"},
+    "notes": "Compact furniture-style single vanity with rift oak fronts, two pulls and an integrated basin. Fits secondary baths.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "edits": {
+      "Oak": {"name": "White oak drawer fronts", "finish": "oak", "color": "f3e6d7"},
+      "Gloss_White": {"name": "Warm grey painted cabinet", "color": "ddd7cc", "roughness": 0.53, "metallic": 0},
+      "Ceramic": {"name": "Warm white porcelain", "color": "f4f1e8", "roughness": 0.27, "metallic": 0},
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_walnut_floating_vanity",
+    "input": "vanity_tim.glb",
+    "type": "vanity",
+    "styles": ["mountain-modern", "desert-modern"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Sink and vanity", "author": "Timothy Ahene", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/sink-and-vanity-6e20541ed8f543b28d2e71aef79b7b5e", "uid": "6e20541ed8f543b28d2e71aef79b7b5e"},
+    "notes": "Floating single vanity with an open shelf, asymmetric vessel and walnut casework. Upper mirror, handle and cabinet removed. Mount the bottom at about 0.36 m.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "target": [1.19, 0.59, 0.59],
+    "removeAbove": 0,
+    "edits": {
+      "Glass_and_cabinet": {"name": "Smoked counter insert", "opaque": true, "roughness": 0.42},
+      "Sink": {"name": "White vessel basin"}
+    }
+  },
+  {
+    "key": "bb_wall_basin",
+    "input": "wall_mounted_basin.glb",
+    "type": "basin",
+    "styles": ["california-modern", "modern-farmhouse"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Wall Mounted Basin", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/bathroom-fixtures", "uid": "wall-mounted-basin"},
+    "notes": "Compact porcelain basin with exposed trap. Integrated taps. Mount with the basin rim around 0.84 m.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "strip": ["Towel_White"],
+    "edits": {
+      "Ceramic": {"name": "Warm white porcelain", "color": "f4f1e8", "roughness": 0.27, "metallic": 0},
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_single_lever_faucet",
+    "input": "faucet.glb",
+    "type": "faucet",
+    "styles": ["universal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Faucet", "author": "3DDomino", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/faucet-afab4f1d45a34ca3be17466850b05559", "uid": "afab4f1d45a34ca3be17466850b05559"},
+    "notes": "Deck-mounted brushed nickel mixer. +Z is the outlet direction. Tiny coloured temperature inserts were removed.",
+    "budget": 6000,
+    "textureSize": 512,
+    "yaw": 90,
+    "target": [0.07, 0.149, 0.124],
+    "strip": ["Hard_Shiny_Plastic_Blue", "Hard_Shiny_Plastic_Red"],
+    "edits": {
+      "Steel_Rougher_1": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1},
+      "Steel_Rougher": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_close_coupled_toilet",
+    "input": "toilet.glb",
+    "type": "toilet",
+    "styles": ["universal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Toilet", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/bathroom", "uid": "toilet"},
+    "notes": "Closed-lid vitreous ceramic toilet with soft radiused edges and a dual-flush button.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "edits": {
+      "Ceramic": {"name": "Warm white porcelain", "color": "f4f1e8", "roughness": 0.27, "metallic": 0},
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_steel_corner_screen",
+    "input": "screen.glb",
+    "type": "shower",
+    "styles": ["mountain-modern", "modern-farmhouse", "desert-modern"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Dream Line French Corner Shower Enclosure", "author": "allenbranch", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/dream-line-french-corner-shower-enclosure-c48c05b0877a4ebf89ca92615519640c", "uid": "c48c05b0877a4ebf89ca92615519640c"},
+    "notes": "Clear transmissive corner screen with dark steel mullions. Place over an existing shower floor or tray with the grid arranged to face the approach.",
+    "budget": 15000,
+    "textureSize": 1024,
+    "remove": ["^Mesh9_M_0010_Snow", "^Mesh9_M_0042_Sienna"],
+    "edits": {
+      "Translucent_Glass_Blue_1": {"name": "Tempered glass", "glass": true},
+      "Blacktop_New": {"name": "Powder coated steel", "color": "34332f", "roughness": 0.47, "metallic": 0.28},
+      "M_0131_Silver": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_rain_shower_head",
+    "input": "shower_set.glb",
+    "type": "showerHead",
+    "styles": ["universal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Grohe G-27541000", "author": "trendforward", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/grohe-g-27541000-c2ab5b5ab1c142baa4eeedf4e4608888", "uid": "c2ab5b5ab1c142baa4eeedf4e4608888"},
+    "notes": "Circular satin nickel rain head with perforated face. Ceiling-mounted with the spray face down.",
+    "budget": 6000,
+    "textureSize": 512,
+    "target": [0.25, 0.074, 0.25],
+    "edits": {
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_brass_round_mirror",
+    "input": "round_wall_mirror.glb",
+    "type": "mirror",
+    "styles": ["california-modern", "modern-farmhouse", "palisades-coastal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Round Wall Mirror", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/mirrors", "uid": "round-wall-mirror"},
+    "notes": "Fine brushed brass round frame for a wall above either basin. +Z is the mirror face.",
+    "budget": 6000,
+    "textureSize": 512,
+    "edits": {
+      "Brass": {"name": "Muted brushed brass", "color": "cfb584", "roughness": 0.26, "metallic": 1},
+      "Mirror": {"name": "Silvered mirror glass", "color": "dce1df", "roughness": 0.055, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_graphite_bath_mirror",
+    "input": "led_bathroom_mirror.glb",
+    "type": "mirror",
+    "styles": ["mountain-modern", "desert-modern"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "LED Bathroom Mirror", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/mirrors", "uid": "led-bathroom-mirror"},
+    "notes": "Thin radiused graphite bathroom mirror with a pale diffuser detail. +Z is the mirror face.",
+    "budget": 6000,
+    "textureSize": 512,
+    "edits": {
+      "LED": {"name": "White diffuser", "color": "e9dfcb", "roughness": 0.44, "metallic": 0},
+      "Mirror": {"name": "Silvered mirror glass", "color": "d9dfde", "roughness": 0.055, "metallic": 1}
+    }
+  },
+  {
+    "key": "bb_nickel_towel_rail",
+    "input": "towel_rail.glb",
+    "type": "towelRail",
+    "styles": ["mountain-modern", "california-modern", "modern-farmhouse"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Heated Towel Rail", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/bathroom", "uid": "towel-rail"},
+    "notes": "Wall-mounted brushed nickel ladder rail and warm flax draped towel. Mount the bottom around 0.24 m.",
+    "budget": 6000,
+    "textureSize": 512,
+    "edits": {
+      "Chrome": {"name": "Brushed nickel", "color": "d7d5d0", "roughness": 0.25, "metallic": 1},
+      "Towel": {"name": "Flax towel", "finish": "linen", "color": "b9ac96", "replaceColor": true}
+    }
+  },
+  {
+    "key": "bb_folded_cotton_towel",
+    "input": "towel.glb",
+    "type": "towel",
+    "styles": ["universal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Folded Towel", "author": "Nicothin", "license": "CC BY 4.0", "source": "https://sketchfab.com/3d-models/folded-towel-c5f9e72edf7d4b5eaa2ec9b95c3b099d", "uid": "c5f9e72edf7d4b5eaa2ec9b95c3b099d"},
+    "notes": "Folded warm-ivory textile with a curved sewn hem. For the vanity, stool or hamper top.",
+    "budget": 6000,
+    "textureSize": 512,
+    "target": [0.31, 0.035, 0.44],
+    "edits": {
+      "Material.001": {"name": "Ivory folded towel", "finish": "linen", "color": "e0d4c0", "replaceColor": true, "lit": true}
+    }
+  },
+  {
+    "key": "bb_willow_laundry_hamper",
+    "input": "wicker_laundry_hamper.glb",
+    "type": "laundryBasket",
+    "styles": ["modern-farmhouse", "palisades-coastal", "california-modern"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Wicker Laundry Hamper", "author": "vinish.dev", "license": "CC BY 4.0", "source": "https://vinish.dev/free-3d-models/baskets-and-storage-boxes", "uid": "wicker-laundry-hamper"},
+    "notes": "Tall lidded wicker hamper with rounded rim and loop handles. Sized for a standing position beside a vanity.",
+    "budget": 6000,
+    "textureSize": 512,
+    "edits": {
+      "Wicker": {"name": "Natural rattan weave", "color": "e8dbc7"},
+      "Wicker_Dark": {"name": "Rattan inside weave", "color": "dfcdb0"}
+    }
+  },
+  {
+    "key": "bb_whitewashed_bath_stool",
+    "input": "wooden_stool_01/wooden_stool_01_1k.gltf",
+    "type": "bathStool",
+    "styles": ["mountain-modern", "modern-farmhouse", "palisades-coastal"],
+    "rooms": ["bath"],
+    "front": "+z",
+    "credit": {"title": "Wooden Stool 01", "author": "Kuutti Siitonen", "license": "CC0", "source": "https://polyhaven.com/a/wooden_stool_01", "uid": "wooden_stool_01"},
+    "notes": "Weathered three-leg timber stool with a pale seat and real wood grain. Fits next to a tub or beneath a towel.",
+    "budget": 6000,
+    "textureSize": 512
+  }
+]
