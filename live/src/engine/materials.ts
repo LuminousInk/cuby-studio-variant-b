@@ -58,7 +58,10 @@ export async function textureSetImage(key: string, channel: TextureChannel, base
         if (part) entries.set(channel, part)
       }
       return entries
-    }).catch((error) => { texturePacks.delete(url); throw error })
+    }).catch((error) => {
+      if (texturePacks.get(url) === pack) texturePacks.delete(url)
+      throw error
+    })
     texturePacks.set(url, pack)
   }
   const image = (await pack).get(channel)
@@ -105,6 +108,7 @@ export function texturesPending(): number { return loading }
 class TextureFile {
   private full: Promise<void> | null = null
   private image: HTMLImageElement | null = null
+  private generation = 0
   private readonly textures = new Map<THREE.Texture, ((texture: THREE.Texture) => void) | undefined>()
   constructor(readonly path: string, readonly url: string) {}
 
@@ -129,11 +133,13 @@ class TextureFile {
 
   async preview(encoded: string): Promise<boolean> {
     if (this.full) { await this.full; return false }
+    const generation = this.generation
     try {
       // CSP permits data: as an image source. ImageLoader never fetches the URI.
       const image = await images.loadAsync('data:image/webp;base64,' + encoded)
-      if (!this.full) this.publish(image)
-      return !this.full
+      if (generation !== this.generation || this.full) return false
+      this.publish(image)
+      return true
     } catch {
       return false
     }
@@ -141,20 +147,45 @@ class TextureFile {
 
   load(encoded?: string): Promise<void> {
     if (!this.full) {
+      const generation = this.generation
       loading++
       const fromFile = () => loadTextureImage(this.path, this.url)
       const image = encoded ? images.loadAsync('data:image/webp;base64,' + encoded).catch(fromFile) : fromFile()
-      this.full = image.then((image) => this.publish(image)).catch(() => {
-        this.full = null
+      this.full = image.then((image) => {
+        if (generation === this.generation) this.publish(image)
+      }).catch(() => {
+        if (generation === this.generation) this.full = null
       }).finally(() => { loading-- })
     }
     return this.full
+  }
+
+  unload(): void {
+    this.generation++
+    this.full = null
+    this.image = null
+    for (const texture of this.textures.keys()) {
+      texture.dispose()
+      texture.image = null
+      texture.mipmaps = []
+    }
   }
 }
 
 type TexturePreviews = Record<string, string | { full: string }>
 
-/** Each scene requests only files referenced by its meshes. Texture objects and full images survive home switches. */
+/** Keep the samplers bound to reusable materials, and release decoded scene images. */
+export function unloadSceneTextures(): void {
+  for (const file of files.values()) file.unload()
+  texturePacks.clear()
+}
+
+export function meshMaterialTextures(material: THREE.Material): THREE.Texture[] {
+  return [...Object.values(material), ...(materialDependencies.get(material) ?? [])]
+    .filter((value): value is THREE.Texture => value?.isTexture === true)
+}
+
+/** Each scene requests only files referenced by its meshes. */
 export class SceneTextures {
   private readonly initial = new Map<TextureFile, Promise<void>>()
   private readonly upgrades = new Set<TextureFile>()
@@ -182,8 +213,8 @@ export class SceneTextures {
   private materialFiles(materials: Iterable<THREE.Material>): Set<TextureFile> {
     const used = new Set<TextureFile>()
     for (const material of materials) {
-      for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
-        const file = value?.isTexture ? textureFiles.get(value) : undefined
+      for (const value of meshMaterialTextures(material)) {
+        const file = textureFiles.get(value)
         if (file) used.add(file)
       }
     }
@@ -210,8 +241,8 @@ export class SceneTextures {
       const mesh = node as THREE.Mesh
       if (!mesh.isMesh) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
-          if (value?.isTexture && value.image && !value.isRenderTargetTexture) maps.add(value)
+        for (const value of meshMaterialTextures(material)) {
+          if (value.image && !value.isRenderTargetTexture) maps.add(value)
         }
       }
     })
@@ -229,7 +260,7 @@ export class SceneTextures {
         if (this.signal.aborted) return
         const preview = previews[file.path]
         if (typeof preview === 'string' && await file.preview(preview)) this.upgrades.add(file)
-        else await file.load(typeof preview === 'object' ? preview.full : undefined)
+        else if (!this.signal.aborted) await file.load(typeof preview === 'object' ? preview.full : undefined)
       })
       this.initial.set(file, work)
     }

@@ -35,19 +35,22 @@ export class LaBackplate {
     uLaBackplateGrade: new THREE.Uniform(new THREE.Vector3()),
   }
   private request?: Promise<void>
-  private disposed = false
 
   prepare(): Promise<void> {
-    return this.request ??= new THREE.TextureLoader().loadAsync(assetUrl('hdri/la-window.webp')).then((texture) => {
-      if (this.disposed) { texture.dispose(); return }
+    if (this.request) return this.request
+    const request = new THREE.TextureLoader().loadAsync(assetUrl('hdri/la-window.webp')).then((texture) => {
+      if (this.request !== request) { texture.dispose(); return }
       texture.colorSpace = THREE.SRGBColorSpace
       texture.wrapS = THREE.RepeatWrapping
       texture.anisotropy = 2
       this.uniforms.uLaBackplate.value = texture
     }).catch((error: unknown) => {
-      this.request = undefined
-      console.warn('LA window panorama unavailable', error)
+      if (this.request === request) {
+        this.request = undefined
+        console.warn('LA window panorama unavailable', error)
+      }
     })
+    return this.request = request
   }
 
   setView(interior: boolean): boolean {
@@ -65,8 +68,10 @@ export class LaBackplate {
     )
   }
 
-  dispose(): void {
-    this.disposed = true
+  clear(): void {
+    this.request = undefined
     this.uniforms.uLaBackplate.value?.dispose()
+    this.uniforms.uLaBackplate.value = null
+    this.uniforms.uLaBackplateOn.value = false
   }
 }

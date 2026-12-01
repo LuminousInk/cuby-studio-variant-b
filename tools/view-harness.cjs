@@ -6,12 +6,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 async function openViewer({
   dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
-  offline = false, customHome, renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
+  offline = false, headless = offline, customHome, renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
 }) {
   // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
   // to keep frame presentation and screenshot capture responsive under load.
   const browser = await chromium.launch({
-    headless: offline,
+    headless,
     args: ['--ignore-gpu-blocklist', ...(graphics === 'mesa' ? ['--use-gl=angle', '--use-angle=gl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
       '--disable-gpu-watchdog', '--disable-gpu-compositing',
       ...(offline ? ['--disable-background-networking', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND'] : [])],
