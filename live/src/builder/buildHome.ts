@@ -335,6 +335,7 @@ export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groun
   const walkables: THREE.Mesh[] = []
   base.traverse((o) => { if ((o as THREE.Mesh).isMesh) walkables.push(o as THREE.Mesh) })
   const bounds = new THREE.Box3().setFromObject(root)
+  if (bounds.isEmpty()) bounds.setFromPoints([new THREE.Vector3(0, spec.levels[0].elevation, 0)])
   const dispose = () => root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose() })
   return { root, walls, roofs, ceilings, base, colliders, walkables, lightmapMeshes, wallFaces, rooms, wallFrames: cutawayFrames, bounds, footprint, foundationContacts, sconces, glazedOpenings, daylightOpenings, dispose }
 }

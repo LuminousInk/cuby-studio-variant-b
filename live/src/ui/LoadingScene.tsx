@@ -8,10 +8,11 @@ import { fade, handoff } from './motion'
 export const homePoster = (id: string) => `./assets/thumbs/${id}.webp`
 export const posterLayout = (id: string) => `home-poster-${id}`
 
-export function LoadingScene({ home, progress, transitioning }: {
+export function LoadingScene({ home, progress, transitioning, instant }: {
   home: HomeSpec
   progress: { p: number; label: string }
   transitioning: boolean
+  instant?: boolean
 }) {
   const reduced = useReducedMotion()
   const present = useIsPresent()
@@ -21,7 +22,7 @@ export function LoadingScene({ home, progress, transitioning }: {
   const percent = Math.round(value * 100)
   return (
     <motion.div className="loading" initial={false} animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: reduced ? { duration: 0 } : { ...fade, duration: 0.42 } }}>
+      exit={{ opacity: 0, transition: reduced || instant ? { duration: 0 } : { ...fade, duration: 0.42 } }}>
       <motion.div className="poster-matte" initial={transitioning && !reduced ? { opacity: 0 } : false}
         animate={{ opacity: 1 }} transition={handoff}>
         {hasPoster && <img src={homePoster(home.id)} alt="" draggable={false} />}

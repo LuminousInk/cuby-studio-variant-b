@@ -63,6 +63,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .top { position: absolute; top: var(--safe-t); left: 12px; right: 12px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px;
   align-items: start; pointer-events: none; z-index: 5; }
 .top > * { pointer-events: auto; }
+.embed-close { position: absolute; z-index: 32; top: var(--safe-t); left: 12px; width: 44px; height: 44px;
+  display: grid; place-items: center; background: #212c2af2; }
+.app[data-embed] .top .brand { margin-left: 50px; }
+.new-build-title, .new-build-edit { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; }
+.new-build-edit { justify-self: end; }
+.new-build-edit[aria-expanded=true] { visibility: hidden; }
 .brand { justify-self: start; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px 0 11px; }
 .brand-word { font-family: 'Chakra Petch', system-ui, sans-serif; font-weight: 600; letter-spacing: 0.32em; font-size: 14px; }
 .switcher { display: flex; align-items: stretch; height: 52px; padding: 4px; gap: 2px; }
@@ -346,6 +352,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 /* ------------------------------------------------------------------ phones */
 @media (max-width: 760px) {
   .top { grid-template-columns: auto minmax(0, 1fr) auto; left: 8px; right: 8px; gap: 6px; }
+  .embed-close { left: 8px; }
   .brand { height: 48px; width: 44px; justify-content: center; padding: 0; }
   .brand-word { display: none; }
   .switcher { height: 48px; padding: 3px; min-width: 0; }
@@ -653,6 +660,12 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
   gap: 6px;
 }
 .ed-drawing-bar { padding: 2px 12px 6px; flex: none; }
+.ed-coach { flex: none; position: relative; margin: 0 8px 8px; padding: 9px 48px 9px 11px; background: #142f2c;
+  border: 1px solid #77a99980; border-radius: 10px; color: #eff9f4; font-size: 13px; }
+.ed-coach ol { margin: 4px 0 0; padding-left: 19px; line-height: 1.45; }
+.ed-coach button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; }
+.ed-drawing-bar .ed-save-draft { margin-left: auto; min-height: 40px; background: #d9eadf; color: #142822; font-weight: 700; }
+.ed-body[data-tracing-outline] { flex-basis: 100px; }
 .ed-drawing-bar button, .ed-drawing-upload, .ed-drawing-actions button, .ed-drawing-title button {
   padding: 0 9px;
   min-height: 34px;
