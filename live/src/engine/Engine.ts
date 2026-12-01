@@ -42,6 +42,7 @@ import { FLOOR_KEY } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
 import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
+import { loadPalisadesDem } from '../landscape/palisadesDem'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
 import { itemMaterial, placeFurniture } from '../furniture/catalog'
@@ -1002,6 +1003,7 @@ export class Engine {
     const builtIn = !isCustomHome(spec.id)
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', signal)
     const manifestRequest = this.requestLightmapManifest(spec, signal)
+    const demRequest = loadPalisadesDem(spec.site)
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
@@ -1029,7 +1031,9 @@ export class Engine {
     progress(0.32, 'Preparing the landscape')
     const backplate = hasLaInteriors(spec) ? this.laBackplate : undefined
     const cacheGround = this.quality.desktop && this.quality.tier !== 'high'
-    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround] as const
+    const dem = await demRequest
+    if (!active()) return
+    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
     if (!terrain || !active()) return
     this.terrain = terrain

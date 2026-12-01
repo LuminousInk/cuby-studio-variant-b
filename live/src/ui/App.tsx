@@ -41,6 +41,10 @@ import { artifactConfiguration, artifactPage, ShareLinks, websiteLink } from './
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { ViewerHotspots } from './Hotspots'
+
+// Owner request (v53): no floating "i" dots or info cards, and no Views box above the dock. Interim switches until the chrome redesign replaces them.
+const SHOW_HOTSPOTS = false
+const SHOW_VIEWS_BOX = false
 import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { DEFAULT_STUDY } from '../sun/study'
@@ -1148,7 +1152,7 @@ export function App() {
           }}>
             <canvas ref={canvasRef} className="stage" inert={modalToolsOpen} data-landing-cover={landingOpen ? '' : undefined} />
             {ready && !hideUi && !viewerCovered && !touring && !presenting && !state.viewOnly && !panel && !paintActive && !buy && engineRef.current &&
-              !!(designSpec ?? home).hotspots?.length && <ViewerHotspots key={home.id} engine={engineRef.current}
+              SHOW_HOTSPOTS && !!(designSpec ?? home).hotspots?.length && <ViewerHotspots key={home.id} engine={engineRef.current}
                 hotspots={(designSpec ?? home).hotspots!} views={(designSpec ?? home).views} onView={flyToView} />}
             {!newBuild && buildAvailable && <div className="wall-view-bar">
               <div className="wall-view-tabs glass" role="group" aria-label="Wall view">
@@ -1258,7 +1262,7 @@ export function App() {
                   <p>{eyedropper ? 'Tap a wall to pick up its finish.' : 'Tap a wall to paint. Press and hold to paint the room.'}</p>
                 </section>
               )}
-              <div className="views glass" aria-label="Views">
+              <div className="views glass" aria-label="Views" style={SHOW_VIEWS_BOX ? undefined : { display: 'none' }}>
                 <div className="view-bar-actions">
                   <label className="named-view-select"><span>Views</span>
                     <select aria-label="Named views" value={state.viewId ?? ''} onChange={(event) => {
