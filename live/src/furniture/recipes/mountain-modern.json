@@ -1,0 +1,317 @@
+{
+  "style": "mountain-modern",
+  "palette": [
+    { "name": "Honey pine wall", "hex": "#d9b98c" },
+    { "name": "Warm plaster / limewash", "hex": "#ede4d4" },
+    { "name": "Reclaimed oak floor", "hex": "#a9805b" },
+    { "name": "Oat boucle / wool", "hex": "#e8ddc8" },
+    { "name": "Forest green accent", "hex": "#3f4d3a" },
+    { "name": "Rust / terracotta", "hex": "#a35c40" },
+    { "name": "Hammered copper / brass", "hex": "#a5764b" }
+  ],
+  "materials": [
+    "Knotty pine paneling",
+    "Reclaimed and hand-hewn wood",
+    "Cerused oak and walnut",
+    "Honed soapstone and lava stone",
+    "Marble counters",
+    "Hammered copper",
+    "Aged and brushed brass",
+    "Blackened steel",
+    "Wool, boucle and linen upholstery",
+    "Cognac leather",
+    "Buffalo-check and kilim-style wool textiles",
+    "Zellige and terra-cotta tile",
+    "Limewash and plaster walls"
+  ],
+  "avoid": [
+    "Cool white (>3500 K) or flat single-source lighting",
+    "Log-cabin kitsch: antler everything, bear motifs, taxidermy cliches",
+    "More than one competing light wood without a dark anchor",
+    "Undersized rug floating under the coffee table",
+    "Small art hung too high",
+    "Glossy plastic-looking sheen",
+    "Matching furniture sets from one catalog",
+    "All furniture shoved flat against the walls"
+  ],
+  "rooms": {
+    "living": {
+      "pieces": [
+        { "type": "sofa", "count": 1, "size_cm": [249, 107, 79], "finish": "oat wool boucle, deep seat, wood legs", "placement": "facing the fireplace, floated off the glass" },
+        { "type": "armchair", "count": 2, "size_cm": [81, 81, 74], "finish": "leather or boucle, swivel or lounge", "placement": "flanking the sofa, turned toward the view windows" },
+        { "type": "coffeeTable", "count": 1, "size_cm": [112, 61, 41], "finish": "reclaimed oak or travertine", "placement": "centre of the U, 36-46 cm from sofa front" },
+        { "type": "fireplace", "count": 1, "size_cm": [183, 46, 250], "finish": "hammered copper or stone surround", "placement": "focal wall between windows" },
+        { "type": "rug", "count": 1, "size_cm": [274, 366, 2], "finish": "wool, oat with kilim border", "placement": "front feet of all seating on the rug" },
+        { "type": "floorLamp", "count": 1, "size_cm": [45, 45, 160], "finish": "blackened steel, linen shade", "placement": "beside a reading chair" },
+        { "type": "plantPot", "count": 1, "size_cm": [70, 70, 180], "finish": "spruce or pine in a basket planter", "placement": "bright corner by the window wall" }
+      ],
+      "rules": [
+        "One focal point: copper or stone fireplace, else the mountain view",
+        "Coffee table 36-46 cm (14-18 in) from the sofa",
+        "Rug large enough that front feet of seating sit on it",
+        "Keep 76-91 cm (30-36 in) walkway behind seating",
+        "Vary seat heights a little; every seat reaches a surface"
+      ],
+      "lighting": [
+        "Ambient recessed downlights on dimmers",
+        "Task floor and table lamps beside seats at 2700 K",
+        "Accent sconce or picture light on carved trim or art",
+        "No single overhead source; layer all three"
+      ],
+      "styling": [
+        "Sheepskin on a lounge chair, chunky wool and buffalo-check throws",
+        "Sculptural branches, stacked art books, brass candlesticks",
+        "Props few, matte, low-saturation"
+      ],
+      "art": [
+        "Landscape painting or vintage ski posters above",
+        "Centre 57-60 in (145-152 cm) off the floor",
+        "Width about two-thirds of the sofa"
+      ]
+    },
+    "dining": {
+      "pieces": [
+        { "type": "diningTable", "count": 1, "size_cm": [244, 107, 76], "finish": "reclaimed oak, trestle base", "placement": "centred, 91 cm clear to walls" },
+        { "type": "diningChair", "count": 8, "size_cm": [50, 55, 90], "finish": "mixed oak-frame chairs, leather or wool seats", "placement": "three per long side, heads at the ends, fully on the rug" },
+        { "type": "pendant", "count": 1, "size_cm": [86, 86, 46], "finish": "oversized plaster or aged brass", "placement": "centred 76-91 cm above the table" },
+        { "type": "dresser", "count": 1, "size_cm": [183, 48, 84], "finish": "carved wood hutch sideboard", "placement": "empty wall, art or mirror above" },
+        { "type": "rug", "count": 1, "size_cm": [274, 366, 2], "finish": "flat-weave wool, oat and rust", "placement": "chairs fully on rug with pull-out room" }
+      ],
+      "rules": [
+        "Pendant bottom 30-36 in (76-91 cm) above table top",
+        "Fixture width about 1/2 to 2/3 of table width",
+        "91 cm (36 in) chair pull-out clearance",
+        "Chairs entirely on the rug",
+        "Rug 8x10 or 9x12 ft for six to eight seats"
+      ],
+      "lighting": [
+        "Oversized decorative pendant as the accent",
+        "Dim-to-warm 2700 K bulb",
+        "Candlelight at dusk"
+      ],
+      "styling": [
+        "Wool or kilim runner, low ceramic bowl of branches",
+        "Brass candlesticks for apres-ski mood",
+        "Tabletop bare between meals"
+      ],
+      "art": [
+        "Art or mirror above the sideboard",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "kitchen": {
+      "pieces": [
+        { "type": "kitchenRun", "count": 1, "size_cm": [360, 64, 92], "finish": "pine or aubergine-painted cabinets, plaster hood", "placement": "perimeter wall" },
+        { "type": "fridge", "count": 1, "size_cm": [91, 69, 203], "finish": "panel-ready", "placement": "end of run" },
+        { "type": "island", "count": 1, "size_cm": [274, 107, 92], "finish": "wood base, honed soapstone or lava-stone top", "placement": "centred, parallel to run" },
+        { "type": "barStool", "count": 3, "size_cm": [40, 40, 66], "finish": "wood seat, leather or boucle", "placement": "island overhang, 30-38 cm apart" },
+        { "type": "pendant", "count": 3, "size_cm": [36, 36, 35], "finish": "aged brass or blackened steel dome", "placement": "30-36 in above island, ~30 in apart" }
+      ],
+      "rules": [
+        "Work aisle 107 cm (42 in) one cook, 122 cm (48 in) two",
+        "Island-to-wall walkway at least 91 cm (36 in)",
+        "24 in landing beside sink, 15 in beside fridge",
+        "Under-cabinet task light at front of cabinet",
+        "Avoid direct downlights on glossy counters"
+      ],
+      "lighting": [
+        "Under-cabinet task strip",
+        "Pendants over the island, 76-91 cm above counter",
+        "Ambient recessed at 2700-3000 K"
+      ],
+      "styling": [
+        "Bowl of lemons, wood board, ceramic crock",
+        "Open shelves or bar cabinet with a few objects",
+        "No clutter on the honed stone"
+      ],
+      "art": [
+        "Small framed botanical or none; keep kitchen functional",
+        "Shelf decor over art here"
+      ]
+    },
+    "primary": {
+      "pieces": [
+        { "type": "bed", "count": 1, "size_cm": [193, 203, 122], "finish": "king, tall wood or upholstered headboard, oat wool bedding", "placement": "centred on the feature wall" },
+        { "type": "nightstand", "count": 2, "size_cm": [66, 45, 66], "finish": "reclaimed oak, one drawer", "placement": "one per side, top level with mattress" },
+        { "type": "dresser", "count": 1, "size_cm": [168, 50, 84], "finish": "antique-style carved chest", "placement": "opposite or adjacent wall" },
+        { "type": "bench", "count": 1, "size_cm": [137, 41, 46], "finish": "leather or wool upholstered", "placement": "foot of the bed" },
+        { "type": "rug", "count": 1, "size_cm": [274, 366, 2], "finish": "wool, oat with rust border", "placement": "18-24 in beyond bed on three sides" }
+      ],
+      "rules": [
+        "Nightstand top level with or just below mattress top",
+        "61-76 cm (24-30 in) circulation each side of bed",
+        "Rug extends 46-61 cm (18-24 in) past the bed",
+        "One wood tone beyond the floor",
+        "Bed centred on the feature wall"
+      ],
+      "lighting": [
+        "Bedside lamps or sconces at ~147-157 cm (58-62 in)",
+        "Dimmable ambient",
+        "Blackout drapes plus a sheer layer"
+      ],
+      "styling": [
+        "Wool boucle bedding in oat, buffalo-check throw",
+        "Stacked books and a small vase per nightstand",
+        "Quiet, uncluttered surfaces"
+      ],
+      "art": [
+        "Calm landscape or a pair above the bed",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "bedroom": {
+      "pieces": [
+        { "type": "bed", "count": 1, "size_cm": [137, 191, 100], "finish": "full bed, wood headboard, kantha-style quilt", "placement": "against the wall or built-in bunks" },
+        { "type": "nightstand", "count": 2, "size_cm": [51, 40, 61], "finish": "oak", "placement": "beside each bunk or bed side" },
+        { "type": "dresser", "count": 1, "size_cm": [107, 45, 76], "finish": "small pine chest", "placement": "adjacent wall" },
+        { "type": "rug", "count": 1, "size_cm": [183, 274, 2], "finish": "wool, kilim pattern", "placement": "front feet on rug" }
+      ],
+      "rules": [
+        "Keep 61 cm (24 in) walkways",
+        "Rug under front feet",
+        "Sconce or lamp per bunk for reading",
+        "Hooks and a bench for guest gear"
+      ],
+      "lighting": [
+        "Wall sconce or table lamp per side",
+        "Warm 2700 K ambient"
+      ],
+      "styling": [
+        "Kilim throw, one framed botanical print",
+        "Folded quilt and a single plant",
+        "Keep it uncluttered"
+      ],
+      "art": [
+        "One quiet framed print",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "bath": {
+      "pieces": [
+        { "type": "vanity", "count": 1, "size_cm": [152, 56, 88], "finish": "oak or antique chest form, stone top, arch mirror", "placement": "main wall" },
+        { "type": "tub", "count": 1, "size_cm": [168, 81, 60], "finish": "freestanding stone or acrylic", "placement": "under window or free wall" },
+        { "type": "shower", "count": 1, "size_cm": [122, 91, 210], "finish": "zellige or terra-cotta tile, brass frame", "placement": "corner, walk-in" },
+        { "type": "toilet", "count": 1, "size_cm": [38, 71, 77], "finish": "white", "placement": "away from tub, 61 cm clear front" }
+      ],
+      "rules": [
+        "Sconces either side of mirror at ~152-168 cm (60-66 in)",
+        "61 cm (24 in) clear in front of fixtures",
+        "Shower door swing clear",
+        "Damp-rated warm fixtures"
+      ],
+      "lighting": [
+        "Mirror sconces as task",
+        "Recessed ambient",
+        "Warm 2700 K, damp-rated"
+      ],
+      "styling": [
+        "Rolled snow-white towels, a tray, eucalyptus",
+        "Keep counters bare"
+      ],
+      "art": [
+        "One small print away from direct water",
+        "Centre ~57-60 in (145-152 cm)"
+      ]
+    },
+    "office": {
+      "pieces": [
+        { "type": "desk", "count": 1, "size_cm": [152, 71, 75], "finish": "reclaimed oak writing desk", "placement": "floated 30-46 cm from wall facing the view" },
+        { "type": "armchair", "count": 1, "size_cm": [71, 71, 88], "finish": "leather desk chair, wood frame", "placement": "at the desk" },
+        { "type": "shelving", "count": 1, "size_cm": [183, 33, 213], "finish": "pine or oak open shelves", "placement": "side wall" },
+        { "type": "floorLamp", "count": 1, "size_cm": [40, 40, 160], "finish": "blackened steel task lamp", "placement": "beside desk or lounge chair" },
+        { "type": "rug", "count": 1, "size_cm": [183, 274, 2], "finish": "wool, oat", "placement": "under desk and chair" }
+      ],
+      "rules": [
+        "Desk floated 30-46 cm (12-18 in) from wall",
+        "Window to the side to avoid glare",
+        "91 cm (36 in) circulation behind chair",
+        "Wood-panelled or plaster wall behind the desk"
+      ],
+      "lighting": [
+        "Task desk or floor lamp at 2700-3000 K",
+        "Ambient ceiling",
+        "Accent on shelves"
+      ],
+      "styling": [
+        "Collected books and objects in groups",
+        "Brass desk accessories, one plant",
+        "Vintage ski print or landscape"
+      ],
+      "art": [
+        "Framed landscape above the desk",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "entry": {
+      "pieces": [
+        { "type": "bench", "count": 1, "size_cm": [152, 41, 46], "finish": "reclaimed oak, hooks above", "placement": "entry wall, boot tray beneath" },
+        { "type": "dresser", "count": 1, "size_cm": [122, 38, 81], "finish": "slim pine console", "placement": "opposite or beside bench" },
+        { "type": "rug", "count": 1, "size_cm": [76, 305, 2], "finish": "flat-weave runner, kilim stripe", "placement": "centred on the path" },
+        { "type": "plantPot", "count": 1, "size_cm": [40, 40, 130], "finish": "pine branches in a vase", "placement": "on the console" }
+      ],
+      "rules": [
+        "91 cm (36 in) clear path",
+        "Bench seat ~46 cm (18 in) high",
+        "Hooks at ~152-168 cm (60-66 in)",
+        "Runner lies flat, no bunching"
+      ],
+      "lighting": [
+        "Flush mount or small lantern pendant, warm",
+        "Accent sconce over the mirror"
+      ],
+      "styling": [
+        "Kilim over the console, ceramic bowl for keys",
+        "One vase with branches; keep it spare"
+      ],
+      "art": [
+        "Round mirror or small print above console",
+        "Centre 57-60 in (145-152 cm)"
+      ]
+    },
+    "terrace": {
+      "pieces": [
+        { "type": "outdoorSofa", "count": 1, "size_cm": [213, 91, 76], "finish": "teak frame, performance wool-look fabric", "placement": "facing the mountain view" },
+        { "type": "outdoorChair", "count": 2, "size_cm": [76, 79, 76], "finish": "powder-coated black steel, wool-look cushions", "placement": "at 90 degrees, conversation U" },
+        { "type": "outdoorCoffeeTable", "count": 1, "size_cm": [122, 61, 38], "finish": "stone or teak top", "placement": "centre of the U" },
+        { "type": "diningSet", "count": 1, "size_cm": [213, 107, 76], "finish": "teak table, 6 chairs", "placement": "separate dining zone" },
+        { "type": "planterUrn", "count": 3, "size_cm": [61, 61, 92], "finish": "spruce topiary and grasses", "placement": "corners and zone edges" }
+      ],
+      "rules": [
+        "Mirror the indoor conversation U",
+        "Leave 91 cm (36 in) circulation",
+        "Separate lounge and dining zones",
+        "Fire pit or hot tub as the focal point"
+      ],
+      "lighting": [
+        "String lights or bollards",
+        "Path lights",
+        "Low-glare 2200-2700 K, lanterns on the table"
+      ],
+      "styling": [
+        "Wool blankets in buffalo check, sheepskins",
+        "Snow-ready cushions, lanterns",
+        "Sculptural planters instead of art"
+      ],
+      "art": [
+        "No interior art outdoors; planters and fire glow as focal points"
+      ]
+    }
+  },
+  "sources": [
+    { "title": "Reath Design Took a Chilly Aspen Retreat and Gave It Much-Needed Warmth (Frances Merrill / Reath Design, Architectural Digest)", "url": "https://www.architecturaldigest.com/story/frances-merrill-reath-design-aspen-ski-house", "took": "Knotty-pine walls and ceiling, hammered-copper fireplace jacket, deep-green kitchen tile, carved-wood trim, Fortuny entry pendant." },
+    { "title": "A Sierra Retreat That Lets the Landscape Do the Talking (Heather Peterson, Architectural Digest)", "url": "https://www.architecturaldigest.com/story/heather-peterson-soda-springs-california-home-tour", "took": "Retail-sourced layered look: deep sofas on a shaggy wool rug, boucle stools, paper pendant, bold saffron and olive against pine." },
+    { "title": "Tour a Colorado New Build With the Feeling of a Century-Old Home (Heidi Caillier, Architectural Digest)", "url": "https://www.architecturaldigest.com/story/heidi-caillier-colorado-new-build-with-the-feeling-of-a-century-old-home", "took": "Reclaimed beams and limestone, aubergine kitchen with marble and walnut counters, buffalo-check drapes, oversized pendants, patina everywhere." },
+    { "title": "Inside a Big Sky Home That Asks, Are We in Chamonix? North Carolina? The Adirondacks? (Palmer Weiss, Architectural Digest)", "url": "https://www.architecturaldigest.com/story/palmer-weiss-yellowstone-club-montana", "took": "Chevron wood floors, enameled lava-stone island, ceruse coffee table, wool sofa, bunk room with privacy curtains, threaded color." },
+    { "title": "Tour a Deer Valley Home Where Skiing Happens Right Outside the Front Door (SVK Interior Design, Architectural Digest)", "url": "https://www.architecturaldigest.com/story/tour-a-deer-valley-home-where-skiing-happens-right-outside-the-front-door", "took": "Dark walnut plus oak plus pine made to coexist, soapstone counters, aged-brass fireplace and hood, furniture floated toward ski-hill windows." },
+    { "title": "Bricault Design shapes house to share a language with the surrounding peaks (Bricault Design, Dezeen)", "url": "https://www.dezeen.com/2026/05/12/whistler-hideaway-bricault-design-vancouver-cabin/", "took": "Slate and copper exterior, Douglas fir soffits, warm hardwood interiors, built-in millwork, deep cantilevered window seat aimed at the forest." },
+    { "title": "Stoneford Cottage (Studio McGee)", "url": "https://studio-mcgee.com/projects/stoneford-cottage", "took": "Layered pattern and character over a neutral base: slipcovers, mixed woods, cozy throws for the mass-market mountain-cottage composition." },
+    { "title": "Required Reading: Cabins: The New Style (Remodelista)", "url": "https://www.remodelista.com/posts/required-reading-cabins-the-new-style/", "took": "New cabin style survey: raw wood, dark accents, sculptural lighting, restrained modern rustic layering over log-cabin kitsch." },
+    { "title": "Expert Advice: Warm LED Light Bulbs (Ravenhill Studio, Remodelista)", "url": "https://www.remodelista.com/posts/best-led-light-bulbs-expert-advice-ravenhill-studio/", "took": "2700 K warm white for living areas; dim-to-warm bulbs where mood matters." },
+    { "title": "NKBA Kitchen Planning Guidelines (National Kitchen & Bath Association)", "url": "https://media.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf", "took": "Work aisle 42 in one cook / 48 in multi-cook; walkway 36 in; landing clearances." },
+    { "title": "Standard Furniture Dimensions (Homenish)", "url": "https://www.homenish.com/standard-furniture-dimensions/", "took": "Sofa about 36 in deep with seat 15-20 in high; dining chair seat 18-20 in; bar stool seat 30 in." },
+    { "title": "Living Room Rug Guide (Ruggable)", "url": "https://ruggable.com/pages/living-room-guide", "took": "8x10 or 9x12 ft rug with sofa front or all legs plus coffee table on the rug." },
+    { "title": "Dining Room Rug Guide (Ruggable)", "url": "https://ruggable.com/pages/dining-room-guide", "took": "Chairs entirely on the rug with room to pull out; 8x10 or 9x12 ft for six to eight seats." },
+    { "title": "Common Lighting Measurements (Lightology)", "url": "https://www.lightology.com/index.php?module=how_to&sub=common-lighting-measurements", "took": "Island pendants 30-36 in above the counter about 30 in apart; linear fixture 6 in shorter than the island per side." },
+    { "title": "How to Hang Art (Studio McGee)", "url": "https://studio-mcgee.com/read/how-to-hang-art", "took": "Art centre about 60 in off the floor (classic 57 in); art about two-thirds of the furniture width, 4-6 in above it." }
+  ]
+}
