@@ -1,4 +1,5 @@
 export type SceneYield = () => Promise<number>
+export type OpeningProgress = (phase: 'data' | 'assets' | 'scene' | 'shaders', pct: number) => void
 
 export function finishSlices<T>(work: Generator<void, T>): T {
   let step = work.next()

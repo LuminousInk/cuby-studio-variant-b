@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuby Studio preload test</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #24221d; color: #fffaf0; font: 18px system-ui; }
+  button { padding: 12px; font: inherit; }
+</style>
+<main>
+  <h1 id="result">Preloaded test scene</h1>
+  <p id="state">Paused</p>
+  <button type="button" id="close">Back to Cuby Studio</button>
+</main>
+<script>
+  const query = new URLSearchParams(location.search)
+  const home = query.get('home') || 'woodland-modern'
+  const send = message => parent.postMessage({ source: 'cuby-studio', ...message }, location.origin)
+  const close = () => send({ type: 'close' })
+  const result = document.getElementById('result')
+  const state = document.getElementById('state')
+  const stages = ['data', 'data', 'assets', 'assets', 'assets', 'scene', 'scene', 'shaders', 'shaders', 'shaders']
+  const fail = query.has('fail')
+  stages.forEach((phase, i) => {
+    setTimeout(() => {
+      if (fail && i >= 4) {
+        if (i === 4) send({ type: 'error', message: 'Intentional test boot failure' })
+        return
+      }
+      send({ type: 'progress', phase, pct: (i + 1) * 10 })
+      if (i === stages.length - 1) send({ type: 'ready', home })
+    }, 240 * (i + 1))
+  })
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== parent || event.data?.source !== 'cuby-site') return
+    const { type, home } = event.data
+    if (type === 'hide') state.textContent = 'Paused'
+    if (type === 'reveal') state.textContent = 'Visible'
+    if (type === 'switch-home') result.textContent = home
+    if (type === 'start-new') result.textContent = 'Blank build'
+  })
+  document.getElementById('close').addEventListener('click', close)
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') close() })
+</script>
+</html>

@@ -55,6 +55,7 @@ interface Props {
   onDelete: () => void
   onRotate: (degrees: number) => void
   showTools: boolean
+  highlightGrid?: boolean
   roof: boolean
   drawing?: DrawingUnderlay
   drawingAction: DrawingAction | null
@@ -464,7 +465,7 @@ export function PlanCanvas(props: Props) {
 
   const ghosts = props.roomPreview.map((item) => ({ item, box: bounds(item), warning: false }))
   if (props.catalogPreview) ghosts.push(props.catalogPreview)
-  const scene = { spec: displayed, level: L, rooms, items, ghosts, frames,
+  const scene = { spec: displayed, level: L, rooms, items, ghosts, frames, highlightGrid: props.highlightGrid,
     dimensions: props.showTools && !props.roomPreview.length ? dimensions : [], wallIds, selection, hover, view: camera, ...size,
     chain: chain?.point ?? null, end, opening: placement, collision, roof: props.roof,
     drawing, drawingAction, drawingPoints, drawingHover, site }

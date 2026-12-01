@@ -8,9 +8,10 @@
 # (run it with NODE_USE_ENV_PROXY=1 in this container).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-OUT="${1:?usage: build-demo.sh <out-dir>}"
+OUT="$(realpath -m -- "${1:?usage: build-demo.sh <out-dir>}")"
 TMP="$(mktemp -d)"
 rm -rf "$OUT"; mkdir -p "$OUT"; cp -a "$ROOT/site/demo/." "$OUT/"
+rm -rf "$OUT/public/studio/_test"
 cd "$ROOT/live"
 CUBY_PUBLIC=1 npx vite build --outDir "$TMP/public" --emptyOutDir > "$TMP/public.log" 2>&1 || { tail -20 "$TMP/public.log"; exit 1; }
 npx vite build --outDir "$TMP/full" --emptyOutDir > "$TMP/full.log" 2>&1 || { tail -20 "$TMP/full.log"; exit 1; }
@@ -19,6 +20,7 @@ rm -f "$TMP/public/assets/presentation/la-rebuild-"* "$TMP/public/assets/landing
       "$TMP/public/assets/thumbs/la-rebuild.webp" "$TMP/public/assets/previews/la-rebuild.json"
 cp -a "$TMP/public" "$OUT/public/studio/app"
 cp -a "$TMP/full" "$OUT/public/studio/private"
+node "$ROOT/tools/site/prepare-studio.mjs" "$OUT/public/studio"
 cd "$OUT/public/studio/private"
 find . -type f | while read -r f; do if [ -f "../app/$f" ] && cmp -s "$f" "../app/$f"; then rm "$f"; fi; done
 find . -type d -empty -delete
