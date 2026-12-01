@@ -19,13 +19,23 @@ let trigger
 let previousHash = ''
 let openedHome = bootHome
 
+function canWarmNetwork() {
+  const connection = navigator.connection
+  return !!connection
+    && !qs.has('nopreload')
+    && navigator.onLine
+    && document.visibilityState === 'visible'
+    && !matchMedia('(prefers-reduced-data: reduce)').matches
+    && !connection.saveData
+    && !connection.metered
+    && !['cellular', 'bluetooth', 'none'].includes(connection.type)
+    && !/^(slow-)?[23]g$/.test(connection.effectiveType ?? '')
+}
+
 function qualifies() {
-  return !qs.has('nopreload')
-    && !navigator.connection?.saveData
-    && !/^(slow-)?[23]g$/.test(navigator.connection?.effectiveType ?? '')
+  return canWarmNetwork()
     && (navigator.deviceMemory ?? 4) >= 4
     && (navigator.hardwareConcurrency ?? 4) >= 4
-    && document.visibilityState === 'visible'
 }
 
 function status(next) {
@@ -106,7 +116,10 @@ function handleHash() {
   pending ??= { href: new URL('app/', location.href).href, home: null, startNew: false }
   if (state === 'ready') reveal()
   else if (state === 'fallback' || (state === 'idle' && !qualifies())) fallback()
-  else if (!wait.open) wait.showModal()
+  else {
+    if (state === 'idle' && trigger) begin()
+    if (!wait.open) wait.showModal()
+  }
 }
 
 function prefetch() {
@@ -123,7 +136,7 @@ function prefetch() {
 function begin() {
   if (state !== 'idle') return
   if (!qualifies()) {
-    prefetch()
+    if (canWarmNetwork()) prefetch()
     if (pending) fallback()
     else status('fallback')
     return
@@ -193,9 +206,26 @@ $('studio-exit').addEventListener('click', close)
 $('keep-exploring').addEventListener('click', close)
 $('cancel-studio-wait').addEventListener('click', close)
 
-const onLoad = () => {
-  if ('requestIdleCallback' in window) requestIdleCallback(begin)
-  else setTimeout(begin, 100)
+function queueWarmup() {
+  if ('requestIdleCallback' in window) requestIdleCallback(begin, { timeout: 1500 })
+  else setTimeout(begin, 0)
+}
+
+function onLoad() {
+  if (!canWarmNetwork()) {
+    if (pending) fallback()
+    else status('fallback')
+    return
+  }
+  if (performance.getEntriesByName('first-contentful-paint', 'paint').length) queueWarmup()
+  else if (window.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {
+    const observer = new PerformanceObserver(list => {
+      if (!list.getEntriesByName('first-contentful-paint').length) return
+      observer.disconnect()
+      queueWarmup()
+    })
+    observer.observe({ type: 'paint', buffered: true })
+  } else requestAnimationFrame(() => requestAnimationFrame(queueWarmup))
 }
 if (document.readyState === 'complete') onLoad()
 else window.addEventListener('load', onLoad, { once: true })
