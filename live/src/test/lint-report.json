@@ -1,7 +1,63 @@
 {
  "woodland-modern": [],
- "aspen": [],
- "modern-farmhouse": [],
+ "aspen": [
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "ddining",
+   "msg": "ddining (diningSet at -3.50, 7.30) overlaps deck-dining-flatweave (outdoorRug at -3.52, 6.60)"
+  },
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "deck-lounge",
+   "msg": "deck-lounge (outdoorLoungeSet at 0.85, 10.46) overlaps deck-lounge-rug (outdoorRug at 0.85, 10.59)"
+  },
+  {
+   "rule": "overlap",
+   "level": "lower",
+   "item": "west-terrace-lounge",
+   "msg": "west-terrace-lounge (outdoorLoungeSet at -7.94, 11.18) overlaps west-terrace-rug (outdoorRug at -7.94, 11.29)"
+  }
+ ],
+ "modern-farmhouse": [
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "porch-table",
+   "msg": "porch-table (diningTable at -7.13, 1.30) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)"
+  },
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "porch-chair1",
+   "msg": "porch-chair1 (diningChair at -7.56, 0.80) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)"
+  },
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "porch-chair2",
+   "msg": "porch-chair2 (diningChair at -6.70, 0.80) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)"
+  },
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "porch-chair3",
+   "msg": "porch-chair3 (diningChair at -7.56, 1.82) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)"
+  },
+  {
+   "rule": "overlap",
+   "level": "main",
+   "item": "porch-chair4",
+   "msg": "porch-chair4 (diningChair at -6.70, 1.82) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)"
+  },
+  {
+   "rule": "circulation",
+   "level": "main",
+   "item": "hearth-reading-chair-pair",
+   "msg": "hearth-reading-chair-pair (armchair at -1.64, -1.50): its front (local +z side, rot -155°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door"
+  }
+ ],
  "la-rebuild": [],
  "desert-694": [],
  "desert-1118": []
