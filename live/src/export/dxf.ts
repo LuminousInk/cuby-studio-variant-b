@@ -94,8 +94,7 @@ export function writeDxf(model: ExportModel) {
 
   let cursor = 0
   for (const [index, level] of model.levels.entries()) {
-    const { extents, shapes, roomEdges } = planGeometry(model, level)
-    const { min, max } = extents
+    const { extents, annotatedExtents: { min, max }, dimensions, shapes, roomEdges } = planGeometry(model, level)
     const offset = cursor - min[0]
     const cad = ([x, z]: V2): V2 => [(x + offset) * 1000, -z * 1000]
     const write = (shape: Primitive) => {
@@ -153,7 +152,9 @@ export function writeDxf(model: ExportModel) {
       }
       dims(a, b, offset, 0.176)
     })
-    const linework = annotationEdges(shapes)
+    const dimensionLines = dimensions.flatMap((dim) => dimensionShapes(dim, 0.15, 0.075))
+    dimensionLines.forEach(write)
+    const linework = annotationEdges([...shapes, ...dimensionLines])
     for (const { frame, openings } of level.walls) for (const op of openings) {
       const location = wallPoint(frame, (op.start + op.end) / 2, (frame.t / 2 + 0.18) * (frame.wall.outside === 'right' ? -1 : 1))
       text(location, op.tag, 0.1, 'middle')

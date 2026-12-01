@@ -4,7 +4,7 @@ import type { ArchDiagnostic } from '../model/arch'
 import type { HomeSpec } from '../model/spec'
 
 export function ArchPlanInput({ spec, onLoad }: { spec: HomeSpec; onLoad: (home: HomeSpec) => void }) {
-  const [open, setOpen] = useState(!spec.levels.some((L) => L.walls.length || L.rooms.length))
+  const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
   const [diagnostics, setDiagnostics] = useState<ArchDiagnostic[]>([])
   const [message, setMessage] = useState('')

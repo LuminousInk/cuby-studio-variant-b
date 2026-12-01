@@ -1,6 +1,7 @@
-import type { V2 } from '../model/spec'
+import type { PlanDimension, V2 } from '../model/spec'
 import type { ExportLevel, ExportModel, Opening } from './geometry'
 import type { WallFrame } from '../builder/walls'
+import { finitePoint } from './availability'
 import { add, bounds, cross, EPS, length, mix, mm, openingLeaf, stairRun, sub, wallFootprint, wallPoint, wallRuns } from './geometry'
 
 export const layers = {
@@ -92,17 +93,19 @@ export function planGeometry(model: ExportModel, level: ExportLevel) {
     ...level.platforms.flatMap(({ poly }) => poly),
     ...stairs.flatMap((p) => p.kind === 'path' ? p.points : []),
   ])
-  return { extents, shapes: [...platforms, ...furniture, ...stairs, ...walls, ...wallJunctions(level), ...openings], roomEdges }
-}
-
-export interface Dimension {
-  a: V2
-  b: V2
-  offset: number
+  const dimensions = (level.spec.dimensions ?? []).filter(({ a, b, offset }) =>
+    finitePoint(a) && finitePoint(b) && Number.isFinite(offset) && length(sub(b, a)) >= 0.001)
+  const annotatedExtents = dimensions.length ? bounds([extents.min, extents.max, ...dimensions.flatMap(({ a, b, offset }) => {
+    const axis = sub(b, a)
+    const n: V2 = [axis[1], -axis[0]]
+    return [a, b, add(a, n, offset / length(axis)), add(b, n, offset / length(axis))]
+  })]) : extents
+  return { extents, annotatedExtents, dimensions,
+    shapes: [...platforms, ...furniture, ...stairs, ...walls, ...wallJunctions(level), ...openings], roomEdges }
 }
 
 // Projection onto the dimension axis keeps extension lines perpendicular and matches the displayed measure.
-export function dimensionShapes({ a, b, offset }: Dimension, textSize: number, ticks: number): Primitive[] {
+export function dimensionShapes({ a, b, offset, text }: PlanDimension, textSize: number, ticks: number): Primitive[] {
   const vector = sub(b, a), span = length(vector)
   if (span < 0.001) return []
   const u = add([0, 0], vector, 1 / span), n: V2 = [u[1], -u[0]]
@@ -118,11 +121,11 @@ export function dimensionShapes({ a, b, offset }: Dimension, textSize: number, t
   if (angle < -Math.PI / 2 - 1e-6) angle += Math.PI
   if (angle >= Math.PI / 2 - 1e-6) angle -= Math.PI
   const up: V2 = [Math.sin(angle), -Math.cos(angle)]
-  shapes.push({ kind: 'text', layer, at: add(mix(p, q, 0.5), up, textSize * 0.55), text: mm(span), size: textSize, anchor: 'middle', angle })
+  shapes.push({ kind: 'text', layer, at: add(mix(p, q, 0.5), up, textSize * 0.55), text: text ?? mm(span), size: textSize, anchor: 'middle', angle })
   return shapes
 }
 
-export function overallDimensions({ min, max }: ReturnType<typeof bounds>, gap: number): Dimension[] {
+export function overallDimensions({ min, max }: ReturnType<typeof bounds>, gap: number): PlanDimension[] {
   return [
     { a: min, b: [max[0], min[1]], offset: gap },
     { a: min, b: [min[0], max[1]], offset: -gap },

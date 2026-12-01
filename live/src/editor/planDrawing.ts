@@ -2,13 +2,15 @@ import type { DrawingAction } from './PlanCanvas'
 import type { DrawingUnderlay } from './drawingImport'
 import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, PlanDimension, V2 } from '../model/spec'
 import type { WallFrame } from '../builder/walls'
+import { roofPlanes } from '../builder/roofs'
 import type { ItemBounds } from '../model/lint'
 import { pointInPoly } from '../builder/geo'
 import { ITEM_FINISHES } from '../furniture/catalog'
-import { authoredWallId, distance, feetInches, lerp, offset, roomGeometry, visibleOpenings } from './planGeometry'
-import type { facadeDimensions } from './planGeometry'
+import { authoredWallId, distance, feetInches, lerp, offset, planDimension, roomGeometry, visibleOpenings } from './planGeometry'
+import type { AlignmentGuide, facadeDimensions } from './planGeometry'
+import type { roofFootprint } from './drafting'
 
-export type Selection = { kind: 'corner' | 'wall' | 'opening' | 'room' | 'furniture'; id: string; wallId?: string }
+export type Selection = { kind: 'corner' | 'wall' | 'opening' | 'room' | 'furniture' | 'dimension'; id: string; wallId?: string }
 export type PlanView = { x: number; y: number; scale: number }
 export type PlanItem = { item: FurnitureItem; box: ItemBounds }
 export type PlanRoom = ReturnType<typeof roomGeometry>[number]
@@ -149,7 +151,7 @@ function stair(ctx: Ctx, from: V2, to: V2, width: number, steps: number, u: numb
 function dimension(ctx: Ctx, f: ReturnType<typeof facadeDimensions>[number], u: number, color: string, authored?: PlanDimension) {
   const { a, b, dir, n, halfThickness } = f
   const length = distance(a, b)
-  if (length / u < 26) return
+  if (!authored && length / u < 26) return
   const shift = authored ? Math.abs(authored.offset) : halfThickness + 15 * u
   const p = offset(a, n, shift), q = offset(b, n, shift)
   ctx.lineWidth = 0.75 * u
@@ -163,7 +165,7 @@ function dimension(ctx: Ctx, f: ReturnType<typeof facadeDimensions>[number], u: 
   ctx.save()
   ctx.translate(...c)
   ctx.rotate(Math.atan2(dir[1], dir[0]) + (dir[0] < -1e-6 || (Math.abs(dir[0]) < 1e-6 && dir[1] > 0) ? Math.PI : 0))
-  ctx.font = `600 ${9 * u}px ${font}`
+  ctx.font = `600 ${(authored ? 11 : 9) * u}px ${font}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.strokeStyle = '#202b32'
@@ -237,6 +239,10 @@ export interface Drawing {
   height: number
   chain: V2 | null
   end: V2 | null
+  guides: AlignmentGuide[]
+  measured: PlanDimension | null
+  draftStart: V2 | null
+  roofDraft: ReturnType<typeof roofFootprint> | null
   opening: { wallId: string; at: number; width: number } | null
   collision: boolean
   ghosts: (PlanItem & { warning: boolean })[]
@@ -305,18 +311,6 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     ctx.setLineDash([])
     for (const s of p.stairs ?? []) stair(ctx, s.from, s.to, s.width, Math.max(3, Math.round(distance(s.from, s.to) / 0.3)), u, true)
   }
-  if (roof) {
-    ctx.strokeStyle = '#d0ddd781'
-    ctx.setLineDash([5 * u, 3 * u])
-    for (const r of spec.roofs) {
-      ctx.save()
-      ctx.translate(r.x, r.z)
-      ctx.rotate(-(r.rot ?? 0) * Math.PI / 180)
-      ctx.strokeRect(-r.w / 2, -r.d / 2, r.w, r.d)
-      ctx.restore()
-    }
-    ctx.setLineDash([])
-  }
   for (const { room, poly } of rooms) {
     path(ctx, poly, true)
     ctx.fillStyle = selected('room', room.id) ? '#f5cf9233' : roomFills[room.kind] ?? '#f1d3a816'
@@ -354,20 +348,45 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     for (const { opening: o, start, end: stop } of cuts) drawOpening(ctx, f, o, start, stop, u, selected('opening', o.id) ? accent : o.kind === 'window' || o.kind === 'slider' ? '#bce3ed' : '#edf1ee', rooms)
   }
 
+  if (roof) for (const r of spec.roofs) {
+    const planes = roofPlanes(r)
+    ctx.strokeStyle = '#8ce4e6'
+    ctx.lineWidth = 1.15 * u
+    for (const [i, p] of planes.entries()) {
+      const at = (c: number, t: number) => offset(offset(p.origin, p.c, c), p.t, t)
+      const left = p.c0 - p.ohC0, right = p.c1 + p.ohC1
+      const high = -p.ohHigh, low = p.span + p.ohLow
+      ctx.setLineDash([5 * u, 3 * u])
+      path(ctx, [at(left, high), at(left, low), at(right, low), at(right, high)])
+      ctx.stroke()
+      if (!p.ridgeEdge) line(ctx, at(right, high), at(left, high))
+      ctx.setLineDash([])
+      if (p.ridgeEdge && i === 0) line(ctx, at(right, 0), at(left, 0))
+      if (r.kind !== 'flat' && p.span > 14 * u) {
+        const mid = (p.c0 + p.c1) / 2
+        const tip = at(mid, p.span * 0.68)
+        const tail = p.span * 0.68 - 4 * u
+        line(ctx, at(mid, p.span * 0.38), tip)
+        path(ctx, [at(mid - 4 * u, tail), tip, at(mid + 4 * u, tail)])
+        ctx.stroke()
+      }
+    }
+  }
   for (const r of rooms) roomLabel(ctx, r, u, selected('room', r.room.id))
   for (const f of dimensions) {
-    const sameRun = level.dimensions?.some(({ a, b }) => Math.min(
+    const sameRun = ({ a, b }: PlanDimension) => Math.min(
       distance(a, f.a) + distance(b, f.b), distance(a, f.b) + distance(b, f.a),
-    ) < 0.01)
-    if (!sameRun) dimension(ctx, f, u, '#b4c4c8')
+    ) < 0.01
+    if (!level.dimensions?.some(sameRun) && (!data.measured || !sameRun(data.measured))) dimension(ctx, f, u, '#b4c4c8')
   }
-  for (const authored of level.dimensions ?? []) {
-    const { a, b } = authored
-    const length = distance(a, b)
-    if (length < 0.00001) continue
-    const dir: V2 = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
-    const sign = authored.offset < 0 ? -1 : 1
-    dimension(ctx, { a, b, dir, n: [dir[1] * sign, -dir[0] * sign], halfThickness: 0 }, u, '#d9e6e7', authored)
+  for (const [i, authored] of (level.dimensions ?? []).entries()) {
+    const frame = planDimension(authored.a, authored.b, authored.offset)
+    if (frame) dimension(ctx, frame, u, selected('dimension', String(i)) ? accent : '#d9e6e7', authored)
+  }
+  if (data.measured) {
+    const draft = data.measured
+    const frame = planDimension(draft.a, draft.b, draft.offset)
+    if (frame) dimension(ctx, frame, u, accent, draft)
   }
   const wall = level.walls.find((w) => selected('wall', w.id))
   if (wall && !wall.outside) {
@@ -390,6 +409,22 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     ctx.stroke()
   }
   for (const id of handles) if (level.corners[id]) drawDot(level.corners[id], 4)
+  ctx.strokeStyle = '#8ce4e6'
+  ctx.lineWidth = 1.3 * u
+  ctx.setLineDash([4 * u, 3 * u])
+  for (const guide of data.guides) line(ctx, guide.from, guide.to)
+  ctx.setLineDash([])
+  for (const guide of data.guides) drawDot(guide.from, 2.5)
+  if (data.roofDraft) {
+    const { x, z, w, d } = data.roofDraft
+    ctx.fillStyle = '#f5cf9226'
+    ctx.fillRect(x - w / 2, z - d / 2, w, d)
+    ctx.strokeStyle = accent
+    ctx.lineWidth = 1.5 * u
+    ctx.strokeRect(x - w / 2, z - d / 2, w, d)
+  }
+  if (data.draftStart) drawDot(data.draftStart, 4)
+  if (data.measured) drawDot(data.measured.b, 4)
   if (chain) drawDot(chain, 4)
   if (end) {
     if (chain) {
@@ -398,6 +433,8 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
       ctx.setLineDash([5 * u, 3 * u])
       line(ctx, chain, end)
       ctx.setLineDash([])
+      const ruler = planDimension(chain, end, 17 * u)
+      if (ruler) dimension(ctx, ruler, u, accent, { a: chain, b: end, offset: 17 * u })
     }
     drawDot(end, 3)
   }

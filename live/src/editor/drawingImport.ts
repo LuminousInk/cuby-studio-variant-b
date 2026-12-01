@@ -2,8 +2,10 @@ import { pointInPoly, signedArea } from '../builder/geo'
 import type { HomeSpec, LevelSpec, V2 } from '../model/spec'
 import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import { CUSTOM_HOME_PREFIX } from '../model/homes/overrides'
+import { updatePlanGeometry } from '../model/planHome'
 import { clone, nearestCorner, uid } from './ops'
 import { distance, feetInches, lerp, project, roomGeometry } from './planGeometry'
+import { syncDetectedRooms } from './roomDetection'
 
 export interface DrawingUnderlay {
   image: HTMLCanvasElement
@@ -142,6 +144,7 @@ export function addTracedRoom(spec: HomeSpec, levelId: string, points: V2[]) {
   })
   const id = uid('room')
   level.rooms.push({ id, kind: 'living', name: `Room ${level.rooms.length + 1}`, poly })
+  syncDetectedRooms(level, () => uid('room'))
   return { spec: next, id }
 }
 
@@ -186,6 +189,10 @@ export function newCollectionHome(source: HomeSpec, name: string, traced: boolea
     return next
   }
   delete next.interiorStyles
+  if (next.levels.length > 1) {
+    for (const level of next.levels) markPerimeter(level)
+    return updatePlanGeometry(next, next.roofs.length === 0)
+  }
   const level = next.levels[0]
   const points = Object.values(level.corners)
   const minX = Math.min(...points.map(([x]) => x)), maxX = Math.max(...points.map(([x]) => x))
@@ -205,7 +212,7 @@ export function newCollectionHome(source: HomeSpec, name: string, traced: boolea
   if (rooms.length) {
     markPerimeter(level)
     const eave = level.elevation + level.ceiling
-    next.roofs = [{ id: 'roof', kind: 'flat', x, z, w, d, eave, ridge: eave, dir: 's', overhang: { n: 0.3, e: 0.3, s: 0.3, w: 0.3 } }]
+    if (!next.roofs.length) next.roofs = [{ id: 'roof', kind: 'flat', x, z, w, d, eave, ridge: eave, dir: 's', overhang: { n: 0.3, e: 0.3, s: 0.3, w: 0.3 } }]
   }
   return next
 }

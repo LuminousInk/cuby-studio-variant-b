@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Layer, Shape, Stage } from 'react-konva/lib/ReactKonvaCore.js'
-import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, V2 } from '../model/spec'
+import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, PlanDimension, V2 } from '../model/spec'
 import { pointInPoly } from '../builder/geo'
 import { normalizeLevel } from '../builder/normalize'
 import { wallFrames, wallThickness } from '../builder/walls'
@@ -10,22 +10,25 @@ import { rect, unrot } from '../model/lint'
 import { addOpening, level, nearestCorner, nearestWall, snap, splitWall, updateFurniture, updateOpening } from './ops'
 import type { furnitureBounds } from './furnitureBounds'
 import type { FurniturePreview, PlanTarget } from './furnitureEditing'
-import { delta, distance, drawWall, facadeDimensions, lerp, openingPlacement, project, reshapeWalls, roomGeometry, wallAnchor, wallJunctions } from './planGeometry'
-import type { WallAnchor } from './planGeometry'
+import { alignPoint, delta, distance, drawWall, exactWallAnchor, facadeDimensions, feetInches, lerp, offset, openingPlacement, planDimension, project, reshapeWalls, roomGeometry, wallAnchor, wallJunctions } from './planGeometry'
+import type { AlignmentGuide, SnapMode, WallAnchor } from './planGeometry'
 import { drawPlan } from './planDrawing'
+import { roofFootprint, setDimension } from './drafting'
+import { parseLength } from './units'
+import { refreshWallRooms } from './roomDetection'
 import { drawingBounds, snapToDrawing } from './drawingImport'
 import type { DrawingUnderlay } from './drawingImport'
 import type { PlanItem, PlanRoom, PlanView, Selection } from './planDrawing'
 
 export type { Selection } from './planDrawing'
 export type DrawingAction = 'calibrate' | 'move' | 'room' | 'lot' | 'slope'
-export type Tool = 'select' | 'wall' | 'window' | 'door' | 'slider' | 'opening' | 'furniture' | 'room'
+export type Tool = 'select' | 'wall' | 'window' | 'door' | 'slider' | 'opening' | 'furniture' | 'room' | 'measure' | 'roof'
 type OpeningTool = Extract<Tool, OpeningSpec['kind']>
 
-const TOOLS: { id: Exclude<Tool, 'furniture'>; label: string }[] = [
+const TOOLS: { id: Exclude<Tool, 'furniture' | 'roof'>; label: string }[] = [
   { id: 'select', label: 'Select' }, { id: 'wall', label: 'Wall' }, { id: 'door', label: 'Door' },
   { id: 'window', label: 'Window' }, { id: 'slider', label: 'Slider' }, { id: 'opening', label: 'Opening' },
-  { id: 'room', label: 'Room' },
+  { id: 'room', label: 'Room' }, { id: 'measure', label: 'Measure' },
 ]
 
 type Junctions = ReturnType<typeof wallJunctions>
@@ -57,6 +60,7 @@ interface Props {
   showTools: boolean
   highlightGrid?: boolean
   roof: boolean
+  onRoof: (a: V2, b: V2) => boolean
   drawing?: DrawingUnderlay
   drawingAction: DrawingAction | null
   drawingPoints: V2[]
@@ -73,7 +77,7 @@ const isOpening = (tool: Tool): tool is OpeningTool => tool === 'door' || tool =
 const sameSelection = (a: Selection | null, b: Selection | null) => a?.id === b?.id && a?.kind === b?.kind
 const angle = (x: number, z: number) => Math.atan2(x, z) * 180 / Math.PI
 
-function hitTest(L: LevelSpec, items: PlanItem[], rooms: PlanRoom[], p: V2, u: number): Selection | null {
+function hitTest(L: LevelSpec, items: PlanItem[], rooms: PlanRoom[], p: V2, u: number, touch = false): Selection | null {
   const corner = nearestCorner(L, p, Math.min(0.52, 8 * u))
   if (corner) return { kind: 'corner', id: corner }
   const wall = nearestWall(L, p)
@@ -89,6 +93,11 @@ function hitTest(L: LevelSpec, items: PlanItem[], rooms: PlanRoom[], p: V2, u: n
     }
   }
   if (wall && wall.dist <= wallThickness(wall.wall) / 2 + 5 * u) return { kind: 'wall', id: wall.wall.id }
+  const dimension = L.dimensions?.findIndex(({ a, b, offset: shift }) => {
+    const frame = planDimension(a, b, shift)
+    return frame && project(offset(a, frame.n, Math.abs(shift)), offset(b, frame.n, Math.abs(shift)), p).dist < (touch ? 15 : 8) * u
+  })
+  if (dimension !== undefined && dimension >= 0) return { kind: 'dimension', id: String(dimension) }
   const room = rooms.find(({ poly }) => pointInPoly(...p, poly))
   return room ? { kind: 'room', id: room.room.id } : null
 }
@@ -113,7 +122,15 @@ export function PlanCanvas(props: Props) {
   const pending = useRef<HomeSpec | null>(null)
   const [hover, setHover] = useState<Selection | null>(null)
   const [chain, setChain] = useState<WallAnchor | null>(null)
-  const [end, setEnd] = useState<V2 | null>(null)
+  const [end, setEnd] = useState<WallAnchor | null>(null)
+  const [snapMode, setSnapMode] = useState<SnapMode>('grid')
+  const [lengthText, setLengthText] = useState('')
+  const [guides, setGuides] = useState<AlignmentGuide[]>([])
+  const [draftStart, setDraftStart] = useState<V2 | null>(null)
+  const [measurement, setMeasurement] = useState<PlanDimension | null>(null)
+  const [draftError, setDraftError] = useState('')
+  const length = parseLength(lengthText)
+  const invalidLength = !!lengthText.trim() && (length === null || length < 0.2 || length > 100)
   const [drawingHover, setDrawingHover] = useState<V2 | null>(null)
   const [placement, setPlacement] = useState<Placement | null>(null)
   const [context, setContext] = useState<V2 | null>(null)
@@ -173,7 +190,7 @@ export function PlanCanvas(props: Props) {
     const xs = coords.map((p) => p[0]), ys = coords.map((p) => p[1])
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
     const padX = guide.length && !roomId ? 36 : 66
-    const padY = guide.length && !roomId ? 52 : 104
+    const padY = guide.length && !roomId ? 52 : width < 430 ? 128 : 104
     const s = Math.min(72, limitScale(Math.min((width - padX) / Math.max(1, x1 - x0), (height - padY) / Math.max(1, y1 - y0))))
     setView({ scale: s, x: width / 2 - (x0 + x1) * s / 2, y: height / 2 - (y0 + y1) * s / 2 })
   }
@@ -212,11 +229,13 @@ export function PlanCanvas(props: Props) {
       pending.current = null
       setPreview(null)
     }
+    if (chain?.corner && !level(spec, levelId).corners[chain.corner]) setChain(null)
   }, [spec])
 
   useEffect(() => {
     setChain(null); setEnd(null); setPlacement(null); setContext(null); setHover(null); setDrawingHover(null)
-  }, [tool, levelId, drawingAction, site])
+    setLengthText(''); setGuides([]); setDraftStart(null); setMeasurement(null); setDraftError('')
+  }, [tool, levelId, drawingAction, site, props.fitVersion])
 
   useEffect(() => {
     const el = wrap.current!
@@ -272,12 +291,38 @@ export function PlanCanvas(props: Props) {
     return p
   }
 
-  function tracedWallAnchor(p: V2) {
+  function tracedWallAnchor(p: V2, touch: boolean) {
     const guide = snapToDrawing(drawing, p, Math.min(0.35, 8 / view.current.scale))
-    return wallAnchor(L, p, Math.min(0.65, 11 / view.current.scale), chain?.point, guide)
+    return wallAnchor(L, p, snapRadius(touch), chain?.point, guide, snapMode)
   }
 
-  function tap(hit: Selection | null, p: V2) {
+  function snapRadius(touch: boolean) { return Math.min(touch ? 0.85 : 0.65, (touch ? 18 : 11) / view.current.scale) }
+
+  function pointForTool(p: V2, touch: boolean): V2 {
+    const radius = snapRadius(touch)
+    if (tool === 'roof') return wallAnchor(L, p, radius).point
+    if (snapMode === 'off') return p
+    const corner = nearestCorner(L, p, radius)
+    if (corner) return L.corners[corner]
+    const wall = nearestWall(L, p)
+    if (wall && wall.dist < radius) return lerp(L.corners[wall.wall.a], L.corners[wall.wall.b], wall.t)
+    return p
+  }
+
+  function addWallSegment(candidate: WallAnchor) {
+    if (!chain) { setChain(candidate); setEnd(null); return }
+    if (invalidLength) { setDraftError('Enter a wall length between 0.2 m and 100 m.'); return }
+    const target = length === null ? candidate : exactWallAnchor(L, chain.point, candidate.point, length)
+    const next = target && drawWall(spec, L.id, chain, target, length !== null || snapMode === 'off')
+    if (!next) { setDraftError('Choose a different endpoint for this wall.'); return }
+    onChange(next.spec)
+    setChain(next.end)
+    setEnd(null)
+    setLengthText('')
+    setDraftError('')
+  }
+
+  function tap(hit: Selection | null, p: V2, touch: boolean) {
     if (drawingAction) {
       if (drawingAction !== 'move') props.onDrawingPoint(tracePoint(p))
       return
@@ -285,15 +330,20 @@ export function PlanCanvas(props: Props) {
     if (site) return
     if (tool === 'select') { onSelect(hit); return }
     if (tool === 'wall') {
-      const candidate = tracedWallAnchor(p)
-      if (!chain) setChain(candidate)
-      else {
-        const next = drawWall(spec, L.id, chain, candidate)
-        if (!next) return
-        onChange(next.spec)
-        setChain(next.end)
+      addWallSegment(tracedWallAnchor(p, touch))
+    } else if (tool === 'measure' || tool === 'roof') {
+      const point = pointForTool(p, touch)
+      if (!draftStart || measurement) {
+        setDraftStart(point)
+        setMeasurement(null)
+      } else if (tool === 'measure' && distance(draftStart, point) >= 0.01) {
+        setMeasurement({ a: draftStart, b: point, offset: 20 / view.current.scale })
+      } else if (tool === 'roof' && !props.onRoof(draftStart, point)) {
+        setDraftError('Choose opposite corners at least 0.5 m apart in both directions.')
+        return
       }
       setEnd(null)
+      setDraftError('')
     } else if (tool === 'furniture') {
       props.onPlaceFurniture(p)
     } else if (isOpening(tool)) {
@@ -311,9 +361,26 @@ export function PlanCanvas(props: Props) {
     if (hit.kind === 'corner' || hit.kind === 'wall') {
       const wall = baseLevel.walls.find((w) => hit.kind === 'wall' && w.id === hit.id)
       const ids = wall ? [wall.a, wall.b] : [hit.id]
+      const translation: V2 = snapMode === 'grid' ? [snap(dx), snap(dz)] : [dx, dz]
+      if (snapMode === 'lines') {
+        const exclude = new Set([...ids, ...(wall ? g.joins.get(wall.id)?.keys() ?? [] : [])])
+        const aligned = ids.map((id) => {
+          const c = baseLevel.corners[id]
+          const moved: V2 = [c[0] + dx, c[1] + dz]
+          const snap = alignPoint(baseLevel, moved, Math.min(0.65, 12 / g.view.scale), exclude)
+          return { ...snap, moved }
+        }).filter((p) => p.guides?.length)
+        aligned.sort((a, b) => distance(a.point, a.moved) - distance(b.point, b.moved))
+        if (aligned[0]) {
+          const { point, moved, guides } = aligned[0]
+          translation[0] += point[0] - moved[0]
+          translation[1] += point[1] - moved[1]
+          setGuides(guides ?? [])
+        } else setGuides([])
+      }
       const points = Object.fromEntries(ids.map((id) => {
         const c = baseLevel.corners[id]
-        return [id, [c[0] + snap(dx), c[1] + snap(dz)] as V2]
+        return [id, [c[0] + translation[0], c[1] + translation[1]] as V2]
       }))
       next = reshapeWalls(g.base, baseLevel, g.joins, points)
     } else if (hit.kind === 'furniture') {
@@ -360,10 +427,12 @@ export function PlanCanvas(props: Props) {
       gesture.current = { kind: 'pinch', meters: toWorld(lerp(a, b, 0.5), view.current), span: Math.max(1, distance(a, b)), scale: view.current.scale }
       return
     }
-    const hit = rotate ? selection : !drawingAction && !site && tool === 'select' ? hitTest(L, items, rooms, toWorld(p, view.current), 1 / view.current.scale) : null
+    const touch = e.pointerType !== 'mouse'
+    const world = toWorld(p, view.current)
+    const hit = rotate ? selection : !drawingAction && !site && tool === 'select' ? hitTest(L, items, rooms, world, 1 / view.current.scale, touch) : null
     const wall = selection?.kind === 'wall' ? L.walls.find(({ id }) => id === selection.id) : undefined
     const handle = hit?.kind === 'corner' && (hit.id === wall?.a || hit.id === wall?.b)
-    const edit = e.button === 0 && !!hit && hit.kind !== 'room' && (e.pointerType === 'mouse' || sameSelection(hit, selection) || handle)
+    const edit = e.button === 0 && !!hit && hit.kind !== 'room' && hit.kind !== 'dimension' && (!touch || sameSelection(hit, selection) || handle)
     const base = edit && hit.kind === 'corner' ? editJunction(spec, L, hit.id, joints) : spec
     const f = hit?.kind === 'furniture' ? items.find(({ item }) => item.id === hit.id)?.item : null
     const baseLevel = level(base, levelId)
@@ -373,11 +442,17 @@ export function PlanCanvas(props: Props) {
       drawingOrigin: e.button === 0 && drawingAction === 'move' ? drawing?.centre : undefined,
       furnitureOrigin: f ? [f.x, f.z, f.rot ?? 0] : undefined, moved: false, rotate: !!rotate,
     }
+    if (touch && !drawingAction && !site && e.button === 0) aimDraft(world, true)
     if (e.pointerType !== 'mouse' && hit && !rotate) hold.current = window.setTimeout(() => {
       longPressed.current = true
       onSelect(hit)
       setContext(p)
     }, 550)
+  }
+
+  function aimDraft(p: V2, touch: boolean) {
+    if (tool === 'wall') setEnd(tracedWallAnchor(p, touch))
+    if ((tool === 'measure' || tool === 'roof') && !measurement) setEnd({ point: pointForTool(p, touch) })
   }
 
   function pointerMove(e: ReactPointerEvent<HTMLDivElement>) {
@@ -399,6 +474,9 @@ export function PlanCanvas(props: Props) {
           const [dx, dz] = delta(toWorld(p, g.view), toWorld(g.origin, g.view))
           props.onDrawingMove([g.drawingOrigin[0] + dx, g.drawingOrigin[1] + dz])
         } else if (g.edit) editDrag(g, toWorld(p, g.view))
+        else if (!drawingAction && !site && !g.pan && (tool === 'wall' || tool === 'measure' || tool === 'roof')) {
+          aimDraft(toWorld(p, g.view), e.pointerType !== 'mouse')
+        }
         else if (g.pan) {
           const [dx, dy] = delta(p, g.origin)
           setView({ ...g.view, x: g.view.x + dx, y: g.view.y + dy })
@@ -414,7 +492,7 @@ export function PlanCanvas(props: Props) {
     }
     if (site) return
     if (tool === 'furniture') props.onAimFurniture(world)
-    if (tool === 'wall') setEnd(tracedWallAnchor(world).point)
+    aimDraft(world, false)
     if (isOpening(tool)) setPlacement(openingAt(world, tool))
     if (tool === 'select') {
       const hit = hitTest(L, items, rooms, world, 1 / view.current.scale)
@@ -428,17 +506,19 @@ export function PlanCanvas(props: Props) {
     const g = gesture.current
     if (g?.kind === 'pinch' && touches.current.size > 0) return
     gesture.current = null
-    if (canceled) { cancelPreview(); return }
+    setGuides([])
+    if (canceled) { cancelPreview(); setEnd(null); return }
     if (pending.current) {
       const next = pending.current
       pending.current = null
       setPreview(null)
-      onChange(next)
+      onChange(g?.kind === 'press' && (g.hit?.kind === 'wall' || g.hit?.kind === 'corner') ? refreshWallRooms(next, L.id) : next)
     } else if (g?.kind === 'press' && g.rotate && !g.moved) {
       props.onRotate(15)
-    } else if (g?.kind === 'press' && !g.moved && !longPressed.current && e.button === 0) {
+    } else if (g?.kind === 'press' && !longPressed.current && e.button === 0 &&
+      (!g.moved || (!g.pan && !drawingAction && (tool === 'wall' || tool === 'measure' || tool === 'roof')))) {
       const p = toWorld(location(e), view.current)
-      tap(g.hit, p)
+      tap(g.hit, p, e.pointerType !== 'mouse')
     }
   }
 
@@ -465,11 +545,16 @@ export function PlanCanvas(props: Props) {
 
   const ghosts = props.roomPreview.map((item) => ({ item, box: bounds(item), warning: false }))
   if (props.catalogPreview) ghosts.push(props.catalogPreview)
+  const typed = chain && end && length !== null ? exactWallAnchor(L, chain.point, end.point, length) : null
+  const wallEnd = tool === 'wall' ? typed?.point ?? end?.point ?? null : null
+  const measured = measurement ?? (tool === 'measure' && draftStart && end ? { a: draftStart, b: end.point, offset: 20 / camera.scale } : null)
   const scene = { spec: displayed, level: L, rooms, items, ghosts, frames, highlightGrid: props.highlightGrid,
     dimensions: props.showTools && !props.roomPreview.length ? dimensions : [], wallIds, selection, hover, view: camera, ...size,
-    chain: chain?.point ?? null, end, opening: placement, collision, roof: props.roof,
+    chain: chain?.point ?? null, end: wallEnd, opening: placement, collision, roof: props.roof,
+    guides: [...guides, ...(tool === 'wall' && !typed ? end?.guides ?? [] : [])], measured,
+    draftStart, roofDraft: tool === 'roof' && draftStart && end ? roofFootprint(draftStart, end.point) : null,
     drawing, drawingAction, drawingPoints, drawingHover, site }
-  const canDelete = selection && ['wall', 'opening', 'furniture'].includes(selection.kind)
+  const canDelete = selection && ['wall', 'opening', 'furniture', 'dimension'].includes(selection.kind)
   const cursor = drawingAction === 'move' ? 'move' : drawingAction || tool !== 'select' ? 'crosshair' : hover && hover.kind !== 'room' ? 'move' : 'grab'
 
   return <>
@@ -487,13 +572,45 @@ export function PlanCanvas(props: Props) {
         {label}
       </button>)}
     </div>}
+    {props.showTools && !drawingAction && (tool === 'wall' || tool === 'measure') && <div className="ed-draft-controls">
+      <select aria-label="Plan snapping" value={snapMode} onChange={(e) => {
+        setSnapMode(e.target.value as SnapMode); setEnd(null)
+      }}>
+        <option value="grid">Snap: Grid</option>
+        <option value="lines">Snap: Alignment</option>
+        <option value="angles">Snap: Angles</option>
+        <option value="off">Snap: Off</option>
+      </select>
+      {tool === 'wall' && <>
+        <input aria-label="Wall length" type="text" maxLength={24} placeholder="Length · 12 ft" value={lengthText} disabled={!chain}
+          aria-invalid={invalidLength} onChange={(e) => { setLengthText(e.target.value); setDraftError('') }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (end && lengthText.trim()) addWallSegment(end)
+              else if (lengthText.trim()) setDraftError('Aim on the plan to set the wall direction.')
+            }
+          }} />
+        <button disabled={!chain} onClick={() => { setChain(null); setEnd(null); setLengthText(''); setDraftError('') }}>End chain</button>
+      </>}
+      {tool === 'measure' && <>
+        <button disabled={!measurement} onClick={() => {
+          if (!measurement) return
+          const index = L.dimensions?.length ?? 0
+          onChange(setDimension(spec, L.id, measurement))
+          onTool('select')
+          onSelect({ kind: 'dimension', id: String(index) })
+        }}>Pin dimension</button>
+        <button disabled={!draftStart} onClick={() => { setDraftStart(null); setEnd(null); setMeasurement(null) }}>Clear</button>
+      </>}
+    </div>}
     <div className="ed-canvas">
       <div ref={wrap} className="plan-viewport" role="region" aria-label={site ? '2D site plan' : '2D floor plan'} tabIndex={0}
         style={{ cursor }}
         onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(e) => pointerEnd(e)}
         onPointerCancel={(e) => pointerEnd(e, true)} onLostPointerCapture={(e) => pointerEnd(e, true)}
-        onPointerLeave={() => { setHover(null); setEnd(null); setPlacement(null); setDrawingHover(null); if (tool === 'furniture') props.onAimFurniture(null) }}
-        onDoubleClick={() => { setChain(null); setEnd(null) }}
+        onPointerLeave={() => { setHover(null); if (!chain && !draftStart) setEnd(null); setPlacement(null); setDrawingHover(null); if (tool === 'furniture') props.onAimFurniture(null) }}
+        onDoubleClick={() => { setChain(null); setEnd(null); setLengthText(''); setDraftError('') }}
         onContextMenu={(e) => {
           e.preventDefault()
           if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType === 'touch') return
@@ -521,6 +638,10 @@ export function PlanCanvas(props: Props) {
             <Shape perfectDrawEnabled={false} sceneFunc={(ctx) => drawPlan(ctx._context, scene)} />
           </Layer>
         </Stage>}
+        {(draftError || (tool === 'measure' && measurement)) && <span className="plan-draft-status" role="status">
+          {draftError || (measurement && feetInches(distance(measurement.a, measurement.b)) + ' · ' +
+            distance(measurement.a, measurement.b).toFixed(2) + ' m')}
+        </span>}
         <div className="plan-view-tools" aria-label="Plan view controls">
           <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom([size.width / 2, size.height / 2], 1 / 1.35)}>−</button>
           <button title="Fit plan" aria-label="Fit plan" onClick={() => fit(size.width, size.height)}>Fit</button>

@@ -1,0 +1,86 @@
+.ed-workspace .ed-tabs { max-width: 100%; flex-wrap: wrap; }
+.ed-workspace-pickers { display: flex; gap: 5px; align-items: center; }
+.ed-workspace-pickers:empty { display: none; }
+
+.ed-draft-controls {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px 7px;
+}
+
+.editor-model .ed-draft-controls { display: none; }
+
+.ed-draft-controls :is(button, input, select) {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background: var(--glass-strong);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ed-draft-controls input {
+  flex: 1 1 115px;
+  width: 115px;
+  background: #10191e80;
+}
+
+.ed-draft-controls :is(button, input):disabled,
+.ed-draft-inspector button:disabled {
+  opacity: .45;
+}
+
+.ed-draft-controls input[aria-invalid=true] { border-color: #ff9c87; }
+.ed-draft-controls option { background: #26333b; color: white; }
+.ed-draft-inspector :is(button, input:not([type=range]), select) { min-height: 44px; }
+.ed-draft-inspector button { min-width: 44px; }
+.ed-draft-inspector .ed-buttons { flex-wrap: wrap; }
+.ed-coach p { margin: 3px 0 0; }
+
+.plan-draft-status {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  max-width: 65%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border: 1px solid #edcc9066;
+  border-radius: 9px;
+  background: #27343bf2;
+  color: #ffe3b2;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .editor :is(.ed-tools button, .ed-tabs button, .ed-level, .plan-view-tools button, .ed-head-actions button,
+  .ed-switch button, .ed-room-select select, .ed-drawing-bar button, .ed-drawing-upload, .ed-file button, .plan-context button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .ed-draft-controls { padding-inline: 7px; }
+  .ed-draft-controls input, .ed-draft-inspector input:not([type=range]) { font-size: 16px; }
+  .ed-tools button:not([title]) { touch-action: manipulation; }
+}
+
+@media (max-width: 760px) {
+  .editor-drafting > :is(.ed-arch, .ed-coach, .ed-drawing-bar) { display: none; }
+  .ed-tools {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(44px, 1fr));
+    gap: 1px;
+    padding-inline: 5px;
+  }
+  .ed-tools button { padding-inline: 0; letter-spacing: -0.025em; }
+}
+
+@media (max-width: 380px) {
+  .ed-tools { grid-template-columns: repeat(4, minmax(44px, 1fr)); }
+}
