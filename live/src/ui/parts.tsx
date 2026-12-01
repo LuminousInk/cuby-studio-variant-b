@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { motion, useIsPresent, useReducedMotion } from 'motion/react'
-import type { HomeSpec } from '../model/spec'
+import type { HomeCard } from '../model/homes'
 import { isCustomHome } from '../model/homes/overrides'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
 import { SKY_MODES, type SkyMode } from '../engine/weather'
@@ -61,7 +61,7 @@ export function SkyControl({ sky, onSky }: { sky: SkyMode; onSky: (sky: SkyMode)
 }
 
 export function Collection({ homes, current, onPick, onClose, onGallery }: {
-  homes: HomeSpec[]; current: string; onPick: (id: string) => void; onClose: () => void
+  homes: HomeCard[]; current: string; onPick: (id: string) => void; onClose: () => void
   onGallery: (trigger: HTMLElement) => void
 }) {
   const [filter, setFilter] = useState('All')

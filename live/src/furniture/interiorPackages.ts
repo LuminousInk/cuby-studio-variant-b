@@ -84,6 +84,14 @@ export function registerInteriorPackages(home: HomeSpec): HomeSpec {
   return packageSpec(home, hasLaInteriors(home) ? home.finishes.interior : recipePackageId(recipesForHome(home.id)[0]))
 }
 
+/** Drop the rendered packages when the studio leaves a built-in home. */
+export function releaseInteriorPackages(id: string): void {
+  const home = homes.get(id)
+  if (!home) return
+  packageSpecs.delete(home)
+  homes.delete(id)
+}
+
 export function withInteriorPackage(home: HomeSpec, id: string): HomeSpec {
   const interior = canonicalInterior(home, id)
   if (!hasInteriorPackages(home) || home.finishes.interior === interior) return home

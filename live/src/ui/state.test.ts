@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { interiorPackages, packageSpec } from '../furniture/interiorPackages'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
 import { baseEstimate, packageGroups } from '../model/configuration'
 import { interiorPalette } from '../engine/materials'

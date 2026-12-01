@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { studio } from './studio.mjs'
 import { displayPath, readHome, userHomes, withHomeLock, writeHome } from './storage.mjs'
 
-const { HOMES } = await studio('model/homes/index.ts')
+const { HOMES } = await studio('model/homes/all.ts')
 const builtins = new Map(HOMES.filter((home) => home.id !== 'la-rebuild').map((home) => [home.id, home]))
 const { archToHome, homeToArch } = await studio('model/arch.ts')
 const { archExamples } = await studio('model/archExamples.ts')

@@ -491,6 +491,13 @@ export class Engine {
       ...this.performanceReport.snapshot(),
       renderer: this.gpu.renderer, gpuClass: this.gpu.kind,
       tier: this.quality.tier, step: this.governor.step,
+      adaptive: this.quality.desktop && this.autoQuality,
+      targetFps: this.quality.desktop ? this.governor.targetFps : null,
+      timingSource: this.governor.measurement,
+      scale: this.stillResolution ? 1 : this.dprScale,
+      renderState: this.paused ? 'Paused' : !this.raf ? 'Idle' : this.frameMoving || this.nav.moving || this.scrubbing ? 'Moving' : 'Refining',
+      msaa: this.post.composer.multisampling,
+      aoMode: !this.post.ao?.enabled ? 'Off' : this.post.ao.configuration.halfRes ? 'Half resolution' : 'Full resolution',
     }
   }
 
@@ -503,8 +510,16 @@ export class Engine {
   /** Submit the first frame while the loading UI still covers the canvas. */
   drawOpeningFrame(): void {
     if (this.openingFrameDrawn || this.disposed || this.contextLost || this.preparingScene) return
-    this.renderFrame(0)
+    if (this.raf) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+    }
+    const now = performance.now()
+    this.performanceReport.startFrame(now, 0)
+    try { this.renderFrame(0) }
+    finally { this.performanceReport.endFrame() }
     this.openingFrameDrawn = true
+    this.requestFrame()
   }
 
   /** Prepare the actual first view while the animation loop is paused. */
@@ -559,6 +574,7 @@ export class Engine {
     this.rafTime = now
     const moving = !this.photo && !this.capturing &&
       (this.frameMoving || this.nav.moving || !!this.tour?.moving || !!this.queuedHour && !this.queuedHour.commit)
+    if (this.quality.desktop && !moving) this.governor.pause()
     const query = this.quality.desktop && moving && !this.performanceReport.enabled ? this.governor.begin() : null
     this.performanceReport.startFrame(now, previousFrame)
     try { this.renderFrame(dt) }
@@ -586,7 +602,7 @@ export class Engine {
     if (this.capturing || photoPending || (!photoActive && (animating || refining))) this.requestFrame()
     if (!this.raf) {
       this.rafTime = 0
-      this.governor.reset()
+      this.governor.pause()
     }
   }
 
@@ -834,12 +850,13 @@ export class Engine {
     }
     this.landscapeMoving = fastShadows && this.quality.tier === 'medium'
     try {
-      if (culler && this.home && !this.quality.desktop && this.wallView === 'up' && !this.capturing && !this.comparing) {
+      if (culler && this.home && this.wallView === 'up' && !this.capturing && !this.comparing
+        && (!this.quality.desktop || !laInterior)) {
         this.scene.updateMatrixWorld()
         this.furnitureOcclusion.updateFrames(this.home.wallFrames, this.camera.position, this.home.base)
         // Convert the baked model-space error to projected CSS pixels with a
         // margin for objects near the edges of the frustum.
-        const pixelScale = interiorWalk ? 0 : 0.9 * this.canvas.clientHeight * this.camera.projectionMatrix.elements[5]
+        const pixelScale = interiorWalk || this.quality.desktop ? 0 : 0.9 * this.canvas.clientHeight * this.camera.projectionMatrix.elements[5]
         culler.cullThroughWalls(this.camera, this.furnitureOcclusion, pixelScale, this.home.root, this.furnitureRoot,
           interiorWalk ? this.vegObj : null)
         if (!interiorWalk && this.quality.tier === 'medium') culler.cull(this.camera, this.vegObj)
@@ -996,6 +1013,7 @@ export class Engine {
     if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
+    this.governor.reset()
     this.groundBakePending = false
     this.queuedHour = null
     this.scrubbing = this.releasedHour = false
@@ -1046,7 +1064,7 @@ export class Engine {
     const builtIn = !isCustomHome(spec.id)
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', signal)
     const manifestRequest = this.requestLightmapManifest(spec, signal)
-    const demRequest = loadPalisadesDem(spec.site)
+    const demRequest = loadPalisadesDem(spec.site, signal)
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
@@ -1059,7 +1077,8 @@ export class Engine {
     const lightmapReceivers = manifest !== null || (builtIn && hasLaInteriors(spec))
     const home = resume ? await runSlices(buildHomeSlices(spec, this.lib, this.ground, lightmapReceivers), resume)
       : buildHome(spec, this.lib, this.ground, lightmapReceivers)
-    if (!home || !active()) return
+    if (!home) return
+    if (!active()) { home.dispose(); return }
     this.home = home
     this.post.setAoScale(spec.levels[0]?.ceiling)
     this.setCutaway(home)
@@ -1079,8 +1098,16 @@ export class Engine {
     if (!active()) return
     const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
-    if (!terrain || !active()) return
+    if (!terrain) return
+    if (!active()) {
+      terrain.dispose()
+      terrain.group.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose() })
+      return
+    }
     this.terrain = terrain
+    // Building, planting and opaque furniture can reject covered ground fragments
+    // before the desktop terrain shader samples its cache or material layers.
+    if (this.quality.desktop) for (const surface of terrain.surfaces) surface.renderOrder = 8
     this.world.add(terrain.group)
     report?.('scene', 22)
     const world = { home, terrain: terrain.mesh, spec }
