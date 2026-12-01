@@ -29,6 +29,7 @@ import type { Look } from './looks'
 import { desktopDpr, detectGpu, isTouchDevice, pickQuality, QualityGovernor, type Quality, type QualityMode } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForHome, hourForSky, lookFor, type TimeKey } from './sky'
 import type { SkyMode } from './weather'
+import type { SunScene } from '../sun/sunHours'
 import { buildHome, buildHomeSlices, type BuiltHome, type RoomInfo } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
@@ -212,6 +213,7 @@ export class Engine {
   private preparingScene = true
   private openingFrameDrawn = false
   private streaming: Promise<void> = Promise.resolve()
+  private vegetationReady: Promise<void> = Promise.resolve()
   private furnishing: Promise<void> = Promise.resolve()
   private interiorChange: Promise<void> = Promise.resolve()
   private interiorRevision = 0
@@ -225,6 +227,23 @@ export class Engine {
       pending = this.interiorChange
       await pending
     } while (pending !== this.interiorChange)
+  }
+
+  whenSunLandscapeReady(): Promise<void> { return this.vegetationReady }
+
+  /** Physical geometry used by the sunlight study, regardless of the active camera or cutaway. */
+  getSunScene(): (SunScene & { home: BuiltHome }) | null {
+    const { home, terrain } = this
+    if (!home || !terrain || this.disposed || this.contextLost) return null
+    const roots: SunScene['roots'] = [
+      { object: home.walls },
+      { object: home.roofs, roof: true, hidden: this.upgrades.solar ? undefined : this.solarUpgrade ?? undefined },
+      { object: home.ceilings },
+      { object: home.base },
+      { object: terrain.group, site: true, hidden: terrain.group.getObjectByName('ocean') },
+    ]
+    if (this.vegObj) roots.push({ object: this.vegObj, site: true, hidden: this.upgrades.landscaping ? undefined : this.gardenUpgrade ?? undefined })
+    return { home, roots }
   }
 
   private async waitForScene(): Promise<void> {
@@ -822,6 +841,7 @@ export class Engine {
     this.probesDeferred = this.quality.desktop
     this.openingFrameDrawn = false
     this.streaming = Promise.resolve()
+    this.vegetationReady = Promise.resolve()
     this.furnishing = Promise.resolve()
     this.interiorChange = Promise.resolve()
     this.interiorRevision++
@@ -1072,14 +1092,16 @@ export class Engine {
 
   private async streamHome(spec: HomeSpec, view: ViewSpec, exteriorViews: ViewSpec[], textures: SceneTextures, signal: AbortSignal, active: () => boolean,
     afterOpening: Promise<boolean>, furnishing: Promise<void>, report?: OpeningProgress): Promise<void> {
-    if (!await afterOpening || !active()) return
+    let vegetationReady!: () => void
+    this.vegetationReady = new Promise<void>((resolve) => { vegetationReady = resolve })
+    if (!await afterOpening || !active()) { vegetationReady(); return }
     this.probesDeferred = false
     this.invalidate()
     const refine = textures.refine(() => this.idle(active), this.quality.desktop ? this.world : undefined)
     const work = [
       this.quality.desktop ? this.prepareLawn(spec, view, exteriorViews, active, async () => await this.idle(active) ? 5 : 0) : undefined,
       this.post.clouds?.prepare(),
-      this.prepareVegetation(spec, textures, signal),
+      this.prepareVegetation(spec, textures, signal).finally(vegetationReady),
       furnishing,
       this.atmosphere.loadStars(),
       hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,

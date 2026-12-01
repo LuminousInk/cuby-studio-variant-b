@@ -7,7 +7,7 @@ import type { ExteriorDesign } from '../model/exterior'
 import type { ComparisonStills, Engine } from '../engine/Engine'
 import { QUALITY_MODES, type QualityMode } from '../engine/quality'
 import { LOOKS, type Look } from '../engine/looks'
-import { CubyMark, IconClose, IconPrev, IconShare } from './icons'
+import { CubyMark, IconClose, IconPrev, IconShare, IconSun } from './icons'
 import { PanelSurface, Selection } from './motion'
 import { SkyControl } from './parts'
 import { ExteriorPalette } from './ExteriorPalette'
@@ -41,6 +41,7 @@ interface Props {
   canUndo: boolean
   canRedo: boolean
   onSky?: (sky: SkyMode) => void
+  onSunStudy?: () => void
   onLook: (look: Look) => void
   onSave: () => boolean
   onLoad: () => boolean
@@ -58,7 +59,7 @@ interface Props {
 export function DesignDrawer({
   home, state, engine, ready, graphics, onGraphics, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
   onUndoWallPaint, onWallDefault, onChange, onExterior, onUndo, onRedo, canUndo, canRedo,
-  onSky, onLook, onSave, onLoad, onShare, onCompare, onClose,
+  onSky, onSunStudy, onLook, onSave, onLoad, onShare, onCompare, onClose,
   loadingStyle, canUndoInterior, canRedoInterior, onUndoInterior, onRedoInterior, onStyleTour,
 }: Props) {
   const { finishes, upgrades, look, exterior = EMPTY_EXTERIOR } = state
@@ -235,9 +236,10 @@ export function DesignDrawer({
             </label>
             {engine && <p title={engine.gpu.renderer}>GPU {engine.gpu.kind} · {idle ? 'Idle' : 'Active'} · {fps > 0 ? fps : '—'} FPS</p>}
           </section>
-          {onSky && <section className="group">
+          {(onSky || onSunStudy) && <section className="group">
             <h3 className="group-title">Sky</h3>
-            <SkyControl sky={state.sky} onSky={onSky} />
+            {onSky && <SkyControl sky={state.sky} onSky={onSky} />}
+            {onSunStudy && <button className="sun-open" onClick={onSunStudy}><IconSun size={17} /> Sun study</button>}
           </section>}
           <section className="group">
             <h3 className="group-title" id="design-look">Look</h3>

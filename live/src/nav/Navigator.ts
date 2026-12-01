@@ -150,6 +150,7 @@ export class Navigator {
   editingPlan = false
   onModeChange: ((m: NavMode) => void) | null = null
   onRoomChange: ((room: string | null) => void) | null = null
+  onPlanRoomTap: ((room: RoomInfo) => void) | null = null
   onViewChange: ((viewId: string | null) => void) | null = null
   onInvalidate: (() => void) | null = null
   onGesture: ((gesture: NavGesture) => void) | null = null
@@ -994,6 +995,7 @@ export class Navigator {
       // tap a room in plan view: walk into it, looking across the room
       const p = hit.point
       const room = this.home?.rooms.find((r) => r.level === hit.object.userData.planLevel && pointInPoly(p.x, p.z, r.poly))
+      if (room && this.onPlanRoomTap) { this.onPlanRoomTap(room); return }
       let lx = 0, lz = -1
       if (room) {
         lx = room.center[0] - p.x
