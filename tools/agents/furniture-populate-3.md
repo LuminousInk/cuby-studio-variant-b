@@ -17,6 +17,17 @@ Owner's goal: "Bigggg furniture upgrade ... somewhat mirror professionally desig
    solver's footprint data, not its algorithm. Keep manual overrides and the editor's furniture editing intact.
 3. RE-RUN layout lint and relayout tools (tools/relayout.mjs, tools/layoutfix.mjs) until every home is clean: no overlaps, no blocked doors or windows, nothing
    clipping walls, rugs under seating, nothing floating. The LA Rebuild private home gets the palisades-coastal recipe in the PRIVATE build only.
+3b. VALIDATOR GATE. interior-qa-1 delivers tools/qa/interior-validate.mjs (floating, interpenetration, scale, orientation, fixtures). Your final staging for
+   every home and every package must pass it with zero errors; run it after every re-stage and fix the generating rule, not individual objects.
+3c. DESIGN PACKAGES ("make the interior design packages better and more professional"). Today only LA Rebuild has selectable interior styles
+   (live/src/model/homes/laRebuildStyles.ts: default, japandi, mid-century-modern, coastal, warm-minimal-organic, shown by ui/StylePicker.tsx) and the public homes have
+   only palette finishes (INTERIOR_PALETTES). Give EVERY home 3-5 named, professionally coordinated design packages built from the recipes: each package fixes
+   a furniture set per room (pieces from the merged packs), wall paint and trim, floor, cabinetry and counters, rug, curtains, art, lamps and styling props,
+   all consistent with one recipe's palette and rules, with a distinct identity (a different sofa, table, rug and lighting mood per package, not a recolour).
+   Reuse the StylePicker pattern (cards with a palette swatch and a short description, compare, undo) for every home, add the packages to the brochure and
+   to the share link state, make switching fast (lazy-load only the pieces of the chosen package, keep the previous package until the new one is ready),
+   and upgrade the five existing LA styles with the new furniture and recipe rules (private build only). Descriptions are plain professional language
+   (for example "Warm Minimal: limewashed walls, oat boucle sofa, travertine table, ...") and must match what is actually staged.
 4. MIRROR CHECK. For each home's living room, kitchen, primary bedroom and bath render the new staging at desktop and phone size under day and golden light
    and compare against the recipe's composition (pieces, proportions, palette, lighting layers). Write docs/furniture/mirror-check.md listing, per room, what
    matches the recipe and what still falls short. Use tools/gemini-qa.mjs for an art-director critique when it is available (it often 429s).
