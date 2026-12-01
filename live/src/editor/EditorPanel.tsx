@@ -27,6 +27,8 @@ import {
 import { clearOverride, isCustomHome } from '../model/homes/overrides'
 import { saveFile } from '../ui/save'
 import { PanelSurface } from '../ui/motion'
+import { ExportMenu } from '../ui/ExportMenu'
+import type { ExportOptions } from '../export/geometry'
 
 type Tab = 'layout' | 'site' | 'roof' | 'furniture' | 'file'
 
@@ -68,7 +70,7 @@ export function newBuildPlan(source: HomeSpec): HomeSpec {
 }
 
 export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, showModel, onToggleView, onClose, onToast, onSaveHome,
-  newBuild, showCoach, onDismissCoach, embedded }: {
+  newBuild, showCoach, onDismissCoach, embedded, exportFinishes, exportOptions }: {
   engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => Promise<boolean>
   sharedHistory?: History
   onHistoryChange?: (history: History) => void
@@ -76,6 +78,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   showCoach?: boolean
   onDismissCoach?: () => void
   embedded?: boolean
+  exportFinishes?: HomeSpec['finishes']
+  exportOptions?: ExportOptions
 }) {
   const [initialHistory] = useState(() => sharedHistory ?? new History(engine.spec?.id === home.id ? engine.spec : home))
   const initial = initialHistory.current
@@ -866,6 +870,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             {!traceDraft && <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>}
             <button onClick={exportArch}>Save text plan (.arch)</button>
             <button onClick={exportJson}>Save plan file (.json)</button>
+            <ExportMenu home={traceDraft && homeName.trim() ? { ...spec, name: homeName.trim() } : spec}
+              finishes={exportFinishes} options={{ ...exportOptions, measure: bounds }} engine={engine} onToast={onToast} />
             <label className="ed-import">Open a plan file…<input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f) }} /></label>
             <button onClick={saveSweetHome}>Export Sweet Home 3D (.sh3d)</button>
             <label className="ed-import">

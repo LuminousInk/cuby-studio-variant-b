@@ -1,26 +1,37 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { cpSync, readFileSync } from 'node:fs'
+import { relative } from 'node:path'
+
+const publicBuild = process.env.CUBY_PUBLIC === '1'
+const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
 
 export default defineConfig({
   base: './',
-  define: { 'import.meta.env.CUBY_PUBLIC': JSON.stringify(process.env.CUBY_PUBLIC === '1' ? '1' : '0') },
+  define: { 'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild ? '1' : '0') },
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
   plugins: [react(), {
-    // CUBY_PUBLIC=1 builds the public website version: the client's LA Rebuild plan and its solved furniture
-    // layouts are replaced by empty modules, so they never ship in public JS (the home auto-registers by glob).
+    // Public builds exclude the client's model, styling inventories and presentation files.
     name: 'cuby-public-build',
     enforce: 'pre',
+    config(_config, { command }) {
+      if (publicBuild && command === 'build') return { publicDir: false }
+    },
     load(id) {
-      if (process.env.CUBY_PUBLIC !== '1') return
+      if (!publicBuild) return
+      if (/[\\/]ui[\\/]presentationCatalog\.json$/.test(id)) {
+        const catalog = JSON.parse(readFileSync(id, 'utf8')) as Record<string, unknown>
+        delete catalog['la-rebuild']
+        return JSON.stringify(catalog)
+      }
       if (/[\\/]model[\\/]homes[\\/]laRebuild\.ts$/.test(id)) return 'export {}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildLayouts\.json$/.test(id)) return '{}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildStyles\.ts$/.test(id)) return `
         export const LA_REBUILD_STYLES = []
+        export const LA_DEFAULT_STYLE = ''
         export const hasLaInteriors = () => false
         export const laInteriorStyle = (id) => ({ id, palette: {}, materials: [] })
         export const laStyledFurniture = () => []
@@ -28,20 +39,12 @@ export default defineConfig({
         export const laStyleWallDefault = () => ''
         export const laSpecWithInterior = (home) => home
       `
-      if (/[\\/]ui[\\/]presentationCatalog\.json$/.test(id)) {
-        const { 'la-rebuild': _private, ...publicCatalog } = JSON.parse(readFileSync(id, 'utf8'))
-        return JSON.stringify(publicCatalog)
-      }
     },
-    writeBundle({ dir }) {
-      if (process.env.CUBY_PUBLIC !== '1' || !dir) return
-      const assets = join(dir, 'assets')
-      for (const name of ['lightmaps/la-rebuild', 'landing/la-rebuild.webp', 'thumbs/la-rebuild.webp',
-        'previews/la-rebuild.json', 'la-styles.webp']) rmSync(join(assets, name), { recursive: true, force: true })
-      const presentation = join(assets, 'presentation')
-      for (const name of existsSync(presentation) ? readdirSync(presentation) : []) {
-        if (name.startsWith('la-rebuild-')) rmSync(join(presentation, name), { force: true })
-      }
+    writeBundle(output) {
+      if (publicBuild && output.dir) cpSync(publicAssets, output.dir, {
+        recursive: true,
+        filter: (path) => !/(?:^|[\\/])(?:la-rebuild(?:[-./\\]|$)|la-(?:styles|window)\.)/i.test(relative(publicAssets, path)),
+      })
     },
   }, {
     name: 'ez-tree-local-textures',

@@ -74,6 +74,7 @@ interface HomeTool {
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
 const loadEditor = () => import('../editor/EditorPanel')
 const EditorPanel = lazy(() => loadEditor().then((m) => ({ default: m.EditorPanel })))
+const ExportMenu = lazy(() => import('./ExportMenu').then((m) => ({ default: m.ExportMenu })))
 const BuildBuy = lazy(() => import('./BuildBuy').then((m) => ({ default: m.BuildBuy })))
 const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })))
 const Presentation = lazy(() => import('./Presentation').then((m) => ({ default: m.Presentation })))
@@ -178,6 +179,8 @@ export function App() {
   const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
   const buildAvailable = ready && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
   const toolsOpen = panel === 'tools'
+  const shareOpen = panel === 'share'
+  const modalToolsOpen = toolsOpen || shareOpen
   const canvasCovered = useRef(false)
   const golden = hourForHome(home, 'golden')
   const storageKey = `cuby.configuration.${home.id}`
@@ -933,15 +936,15 @@ export function App() {
     { label: 'Ray-traced photo', Icon: IconCamera, panel: 'photo', className: 'photo-btn', disabled: !ready || brochureBusy, run: (trigger) => togglePanel('photo', trigger) },
     { label: 'Edit floor plan', Icon: IconEdit, panel: 'edit', className: 'edit-btn', run: (trigger) => { setEditorModel(false); togglePanel('edit', trigger) } },
     { label: 'Download the brochure', Icon: IconBrochure, className: 'brochure-btn', disabled: brochureBusy, busy: brochureBusy, run: brochure },
-    { label: 'Share configuration', Icon: IconShare, run: () => { if (toolsOpen) closePanel(); void share() } },
+    { label: 'Share configuration', Icon: IconShare, panel: 'share', run: (trigger) => togglePanel('share', trigger) },
   ]
   const renderDesktopTool = ({ label, Icon, panel: target, className, disabled, busy, run }: HomeTool) => (
     <button key={label} ref={target === 'info' ? desktopInfo : undefined} className={`act ${className ?? ''}`}
       onClick={(e) => run(e.currentTarget)} disabled={disabled} aria-busy={busy}
       aria-expanded={target ? panel === target : undefined}
-      aria-controls={target === 'info' ? 'home-details' : undefined}
+      aria-controls={target === 'info' ? 'home-details' : target === 'share' ? 'share-panel' : undefined}
       title={target === 'gallery' || target === 'photo-tour' ? label : undefined}
-      aria-haspopup={target === 'photo' || target === 'edit' || target === 'gallery' || target === 'photo-tour' ? 'dialog' : undefined} aria-label={label}>
+      aria-haspopup={target === 'photo' || target === 'edit' || target === 'gallery' || target === 'photo-tour' || target === 'share' ? 'dialog' : undefined} aria-label={label}>
       <Icon />
     </button>
   )
@@ -979,7 +982,7 @@ export function App() {
               finishWallPainting()
             }
           }}>
-            <canvas ref={canvasRef} className="stage" inert={toolsOpen} data-landing-cover={landingOpen ? '' : undefined} />
+            <canvas ref={canvasRef} className="stage" inert={modalToolsOpen} data-landing-cover={landingOpen ? '' : undefined} />
             {!newBuild && buildAvailable && <div className="wall-view-bar">
               <div className="wall-view-tabs glass" role="group" aria-label="Wall view">
                 {wallViews.map(([value, label]) => <button key={value} onClick={() => changeWallView(value)}
@@ -1002,7 +1005,7 @@ export function App() {
             </Suspense>}
 
             {/* ---------------- top bar ---------------- */}
-            <header className="top" inert={toolsOpen}>
+            <header className="top" inert={modalToolsOpen}>
               <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog">
                 <CubyMark size={20} />
                 <span className="brand-word">CUBY</span>
@@ -1067,7 +1070,7 @@ export function App() {
             </AnimatePresence>
 
             {/* ---------------- bottom: modes + views ---------------- */}
-            {!newBuild && <nav className="bottom" aria-label="Scene controls" inert={toolsOpen}>
+            {!newBuild && <nav className="bottom" aria-label="Scene controls" inert={modalToolsOpen}>
               {paintActive && (
                 <section className="wall-tray glass" aria-label="Paint walls">
                   <div className="wall-tray-head">
@@ -1159,6 +1162,7 @@ export function App() {
                   key={newBuild ? `build-${routeRevision}` : 'edit'} engine={engineRef.current} home={homes[index] ?? home}
                   newBuild={newBuild} showCoach={newBuildCoach} onDismissCoach={() => setNewBuildCoach(false)} embedded={entry.embed}
                   sharedHistory={editHistory.current ?? undefined} onHistoryChange={syncEditorHistory}
+                  exportFinishes={state.finishes} exportOptions={{ exterior: state.exterior, paint: state.wallPaint }}
                   showModel={editorModel} onToggleView={() => setEditorModel((v) => !v)} onClose={closePanel} onToast={flash} onSaveHome={async (saved, isNew) => {
                   if (!await setOverride(saved)) return false
                   if (isCustomHome(saved.id)) setCustomHomes(getCustomHomes())
@@ -1187,6 +1191,19 @@ export function App() {
                         </button>
                       ))}
                     </div>
+                  </PanelSurface>
+                )}
+                {shareOpen && (
+                  <PanelSurface key="share" id="share-panel" className="tools-sheet glass" label="Share and export" side="bottom" modal>
+                    <div className="tool-heading">
+                      <h2>Share and export</h2>
+                      <button className="act" data-panel-focus onClick={closePanel} aria-label="Close share and export"><IconClose /></button>
+                    </div>
+                    <div className="tool-rows">
+                      <button onClick={() => void share()}><IconShare size={19} />Copy configuration link</button>
+                    </div>
+                    <ExportMenu home={designSpec?.id === home.id ? designSpec : home} finishes={state.finishes}
+                      options={{ exterior: state.exterior, paint: state.wallPaint }} engine={ready ? engineRef.current : null} onToast={flash} />
                   </PanelSurface>
                 )}
                 {panel === 'credits' && (
@@ -1228,7 +1245,7 @@ export function App() {
               </PanelSurface>
             </div>}
             {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
-            {(toolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
+            {(modalToolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
           {!hideUi && tour && (
