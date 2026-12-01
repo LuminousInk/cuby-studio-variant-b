@@ -27,6 +27,7 @@ interface Props {
   ready: boolean
   graphics: QualityMode
   onGraphics: (mode: QualityMode) => void
+  onPerformanceReport: () => void
   shareLink: string
   hasSaved: boolean
   roomName: string | null
@@ -57,7 +58,7 @@ interface Props {
 }
 
 export function DesignDrawer({
-  home, state, engine, ready, graphics, onGraphics, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
+  home, state, engine, ready, graphics, onGraphics, onPerformanceReport, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
   onUndoWallPaint, onWallDefault, onChange, onExterior, onUndo, onRedo, canUndo, canRedo,
   onSky, onSunStudy, onLook, onSave, onLoad, onShare, onCompare, onClose,
   loadingStyle, canUndoInterior, canRedoInterior, onUndoInterior, onRedoInterior, onStyleTour,
@@ -87,7 +88,7 @@ export function DesignDrawer({
   const groups = packageGroups(home, finishes, upgrades)
   const base = baseEstimate(home)
   const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
-  const canCompare = ready && (hasPreviewChanges(home, finishes, upgrades, exterior)
+  const canCompare = ready && (hasPreviewChanges(home, finishes, upgrades, exterior) || !!Object.keys(state.variants ?? {}).length
     || Object.keys(state.wallPaint.rooms).length > 0 || Object.keys(state.wallPaint.faces).length > 0)
   const rooms = home.levels.flatMap((level) => level.rooms.map((room) => ({
     key: wallRoomKey(level.id, room.id), name: room.name, level: level.name,
@@ -276,6 +277,8 @@ export function DesignDrawer({
           <p className="config-estimate-note">Planning estimate in USD. Land, permits, taxes and site-specific work are separate.</p>
           {hasSaved && <button className="config-load" onClick={() => setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')}>Restore saved configuration</button>}
         </>}
+        <button type="button" className="config-load perf-report-button" disabled={!ready}
+          onClick={onPerformanceReport}>Performance report</button>
       </div>
 
       {screen !== 'exterior' && <footer className="config-footer">
@@ -300,7 +303,7 @@ export function DesignDrawer({
   )
 }
 
-function Comparison({ stills, error, labels = ['Standard', 'Current'], onClose }: {
+export function Comparison({ stills, error, labels = ['Standard', 'Current'], onClose }: {
   stills?: ComparisonStills; error?: boolean; labels?: [string, string]; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)

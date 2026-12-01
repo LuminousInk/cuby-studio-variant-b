@@ -1,3 +1,4 @@
+import { readHotspots, readHotspotView } from './hotspots'
 // ArchLang-compatible plan subset. Syntax and diagnostic categories follow
 // ChanMeng666/archlang (MIT, 1756dc3). This parser is implemented for Cuby Studio.
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from './spec'
@@ -271,6 +272,17 @@ class Reader {
       const roofs = meta.roofs.map(readRoof)
       if (roofs.every((roof) => roof !== null) && new Set(roofs.map((roof) => roof.id)).size === roofs.length) home.roofs = roofs
       else this.warn(root.line, 'W_ROOF', 'Some roof footprints are invalid. Default roofs were applied.')
+    }
+    if (meta.hotspots !== undefined) {
+      home.hotspots = readHotspots(meta.hotspots, resolved)
+      if (!Array.isArray(meta.hotspots) || home.hotspots.length !== meta.hotspots.length)
+        this.warn(root.line, 'W_HOTSPOT', 'Some hotspots have invalid fields and were skipped.')
+      if (Array.isArray(meta.hotspotViews)) {
+        for (const value of meta.hotspotViews) {
+          const view = readHotspotView(value)
+          if (view) home.views = [...home.views.filter(({ id }) => id !== view.id), view]
+        }
+      }
     }
     return home
   }
@@ -718,16 +730,20 @@ export function homeToArch(spec: HomeSpec) {
     lines.push('  }' + comment({ id: L.id, elevation: L.elevation, order: reordered ? spec.levels.indexOf(L) : undefined,
       preserveWallThickness: L.preserveWallThickness, autoRooms: L.autoRooms }))
   }
-  lines.push('}' + comment({ interior: spec.finishes.interior, roofs: spec.roofs }), '')
+  const hotspotViews = spec.views.filter(({ id }) => spec.hotspots?.some(({ view }) => view === id))
+  lines.push('}' + comment({ interior: spec.finishes.interior, roofs: spec.roofs,
+    hotspots: spec.hotspots, hotspotViews: hotspotViews.length ? hotspotViews : undefined }), '')
   const losses = ['Corner IDs are regenerated from coordinates. Unused corners are omitted.',
-    'Roof detailing, camera views, site and exterior finishes use Cuby defaults. Furniture, lights, platforms and presentation settings are omitted.']
+    'Roof detailing, site and exterior finishes use Cuby defaults. Camera views linked from hotspots are preserved. Furniture, lights, platforms and presentation settings are omitted.']
   return { arch: lines.join('\n'), losses }
 }
 
 export function prepareImportedPlan(imported: HomeSpec, target: HomeSpec): HomeSpec {
   // Retain the lot the user is working on while making the text plan a fresh draft.
-  return updatePlanGeometry({ ...imported, id: target.id, site: {
+  const formatted = updatePlanGeometry({ ...imported, id: target.id, site: {
     ...imported.site,
     ...(target.site.boundary ? { boundary: target.site.boundary, slope: target.site.slope } : {}),
   } }, false)
+  const authored = imported.views.filter(({ id }) => imported.hotspots?.some(({ view }) => view === id))
+  return authored.length ? { ...formatted, views: [...formatted.views.filter(({ id }) => !authored.some((view) => view.id === id)), ...authored] } : formatted
 }

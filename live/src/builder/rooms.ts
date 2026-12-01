@@ -1,9 +1,13 @@
 import * as THREE from 'three'
-import type { LevelSpec, RoofSpec, RoomSpec, V2 } from '../model/spec'
+import type { FloorZone, LevelSpec, RoofSpec, RoomSpec, V2 } from '../model/spec'
 import { GeoBuilder, clipHalfPlane, signedArea, v3 } from './geo'
 import { roofPlanes, undersideAt } from './roofs'
 
-const FLOOR_KEY: Record<string, string> = { wood: 'floorWood', tile: 'floorTile', stone: 'floorStone', concrete: 'concrete', carpet: 'floorCarpet', deck: 'deck' }
+export const FLOOR_KEY = { wood: 'floorWood', tile: 'floorTile', stone: 'floorStone', concrete: 'concrete', carpet: 'floorCarpet', deck: 'deck' } as const
+
+export function floorZone(room: RoomSpec): FloorZone {
+  return room.floor ?? (room.kind === 'bath' ? 'tile' : room.kind === 'garage' ? 'concrete' : 'wood')
+}
 
 export function roomPoly(level: LevelSpec, room: RoomSpec): V2[] {
   return room.poly.map((id) => level.corners[id]).filter(Boolean)
@@ -13,7 +17,7 @@ export function roomPoly(level: LevelSpec, room: RoomSpec): V2[] {
 export function buildFloor(gb: GeoBuilder, level: LevelSpec, room: RoomSpec): void {
   const poly = roomPoly(level, room)
   if (poly.length < 3) return
-  const key = FLOOR_KEY[room.floor ?? (room.kind === 'bath' ? 'tile' : room.kind === 'garage' ? 'concrete' : 'wood')]
+  const key = FLOOR_KEY[floorZone(room)]
   const P = signedArea(poly) > 0 ? poly : [...poly].reverse()
   gb.polygon(key, P.map(([x, z]) => v3(x, level.elevation, z)), { origin: v3(0, 0, 0), u: v3(1, 0, 0), v: v3(0, 0, -1) })
 }

@@ -76,3 +76,4 @@ furniture-bedbath-2
 furniture-kitchen-2
 furniture-decor-2
 furniture-outdoor-2
+interior-qa-1

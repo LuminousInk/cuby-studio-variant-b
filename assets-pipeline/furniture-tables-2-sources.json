@@ -1,0 +1,237 @@
+{
+  "tb_coffee_walnut_inlay": {
+    "drop": "Vase"
+  },
+  "tb_coffee_travertine": {
+    "yaw": 90,
+    "surface": {
+      "materials": [
+        "TableTop"
+      ],
+      "texture": "travertine_warm"
+    },
+    "tint": {
+      "Legs": [
+        0.24,
+        0.21,
+        0.17
+      ]
+    }
+  },
+  "tb_coffee_glass_steel": {
+    "glass": [
+      "Material.001"
+    ]
+  },
+  "tb_coffee_nesting_pair": {
+    "offsetNodes": {
+      "15": [
+        -0.63,
+        0,
+        0
+      ],
+      "17": [
+        -0.63,
+        0,
+        0
+      ],
+      "19": [
+        -0.63,
+        0,
+        0
+      ],
+      "21": [
+        -0.63,
+        0,
+        0
+      ],
+      "23": [
+        -0.63,
+        0,
+        0
+      ],
+      "25": [
+        -0.63,
+        0,
+        0
+      ]
+    }
+  },
+  "tb_side_marble_bronze": {
+    "maxTriangles": 8000
+  },
+  "tb_desk_standing_oak": {
+    "surface": {
+      "materials": [
+        "Desk_Top_Material"
+      ],
+      "texture": "white_oak_veneer",
+      "roughness": 0.87
+    },
+    "lodDetail": {
+      "uvWeight": 0.8,
+      "normalWeight": 0.5,
+      "error": 0.025,
+      "strict": true
+    }
+  },
+  "tb_wardrobe_oak_panel": {
+    "restPose": true
+  },
+  "tb_shoe_cabinet_oak": {
+    "maxTriangles": 10000
+  },
+  "tb_bar_cart_brass": {
+    "keepParents": [
+      "Object102"
+    ],
+    "atlas": {
+      "size": [
+        0.75,
+        0.4
+      ],
+      "cleanTray": [
+        0.52,
+        0,
+        0.718,
+        0.234
+      ]
+    }
+  },
+  "tb_sideboard_walnut_slats": {
+    "lodDetail": {
+      "uvWeight": 3.5,
+      "normalWeight": 1.1,
+      "error": 0.045
+    }
+  },
+  "tb_dresser_smoked_wood": {
+    "lodDetail": {
+      "uvWeight": 5,
+      "normalWeight": 1.0,
+      "error": 0.19,
+      "ratio": 0.46
+    }
+  },
+  "tb_dresser_light_wood": {
+    "lodFaces": [
+      [
+        0,
+        7
+      ],
+      [
+        10,
+        17
+      ],
+      [
+        20,
+        27
+      ],
+      [
+        34,
+        47
+      ],
+      [
+        54,
+        57
+      ],
+      [
+        64,
+        67
+      ],
+      [
+        74,
+        77
+      ],
+      [
+        84,
+        87
+      ],
+      [
+        94,
+        97
+      ],
+      [
+        104,
+        109
+      ],
+      [
+        114,
+        115
+      ],
+      [
+        120,
+        121
+      ],
+      [
+        126,
+        127
+      ],
+      [
+        130,
+        131
+      ],
+      [
+        134,
+        137
+      ],
+      [
+        146,
+        147
+      ],
+      [
+        152,
+        153
+      ],
+      [
+        156,
+        157
+      ],
+      [
+        162,
+        163
+      ],
+      [
+        166,
+        167
+      ],
+      [
+        172,
+        173
+      ],
+      [
+        176,
+        177
+      ],
+      [
+        180,
+        181
+      ],
+      [
+        184,
+        185
+      ],
+      [
+        190,
+        191
+      ],
+      [
+        194,
+        195
+      ],
+      [
+        200,
+        201
+      ]
+    ]
+  },
+  "tb_coffee_turned_wood": {
+    "tint": {
+      "Bake_Texture": [
+        0.84,
+        0.88,
+        0.94
+      ]
+    }
+  }
+}

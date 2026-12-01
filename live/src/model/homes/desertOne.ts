@@ -1,3 +1,4 @@
+import { standardVariants } from '../options'
 import { listingView } from './listingView'
 import type { HomeSpec } from '../spec'
 
@@ -429,6 +430,17 @@ export const desertOne: HomeSpec = {
     { id: 'dl-entry', kind: 'downlight', pos: [1.4, E + 2.68, 1.4], interior: true },
     { id: 'dl-bath', kind: 'downlight', pos: [1.4, E + 2.68, -1.9], interior: true },
     { id: 'dl-bed', kind: 'downlight', pos: [4.2, E + 2.68, -0.1], interior: true },
+  ],
+  variants: standardVariants(
+    { label: 'Weathered cedar', slot: 'secondary', finish: 'cedar:weathered' },
+    { standard: 'Mono-pitch', alternate: 'Gable', changes: { 'roof-main': { kind: 'gable', dir: 'ew' } } },
+    ['island', 'stool1', 'stool2', 'stool3'],
+  ),
+  hotspots: [
+    { id: 'covered-side-deck', level: 'main', room: 'living', position: [-6.53, 1.65, 1.4], kind: 'view', view: 'porch',
+      title: 'Covered side deck', body: 'The three-panel living-room slider opens onto the raised west deck.' },
+    { id: 'galley-island', level: 'main', room: 'living', position: [-3.5, 1.35, -1.9], kind: 'view', view: 'kitchen',
+      title: 'Galley kitchen', body: 'The open living wing includes a galley kitchen with an island.' },
   ],
   views: [
     { id: 'front', name: 'Front', mode: 'orbit', pos: [-11.5, 1.65, 15.5], target: [-1.2, 1.9, 1.5], fov: 50 },
