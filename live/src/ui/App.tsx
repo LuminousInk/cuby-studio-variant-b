@@ -7,7 +7,6 @@ import { classifyGpu, readQualityMode, saveQualityMode, type QualityMode } from 
 import type { RoomInfo } from '../builder/buildHome'
 import { PerformancePanel } from './PerformancePanel'
 import type { NavSnapshot, NavMode } from '../nav/Navigator'
-import { isProjectionMode, PROJECTION_MODES } from '../nav/projections'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
 import type { Finishes, FloorZone, HomeSpec, LevelSpec, ViewSpec } from '../model/spec'
@@ -71,8 +70,6 @@ const draftHome: HomeSpec = {
 }
 const featuredHomes = HOMES.filter(({ id }) => hasLandingRenders(id))
 const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
-const projectionNames = { top: 'Top', front: 'Front', side: 'Side', ortho: 'Ortho' } as const
-const projectionKeys = { KeyT: 'top', KeyF: 'front', KeyS: 'side', KeyI: 'ortho' } as const
 const perspectiveKeys = { KeyO: 'orbit', KeyW: 'walk', KeyP: 'plan' } as const
 const wallViews = [['up', 'Walls up'], ['cutaway', 'Cutaway'], ['down', 'Walls down']] as const
 interface HomeTool {
@@ -213,13 +210,12 @@ export function App() {
   const pauseRender = (entry.embed && !ready) || landingOpen || landingEntering || (ready && (collectionOpen || presentationOpen))
   const paintActive = painting && !hideUi && !viewerCovered && !panel && !timeOpen && !touring && mode !== 'plan'
   const selectedMode = requestedMode ?? mode
-  const projection = state.projection
-  const wallControls = ready && !state.viewOnly && !projection && mode === 'orbit' && !touring && !paintActive && !brochureBusy
+  const wallControls = ready && !state.viewOnly && mode === 'orbit' && !touring && !paintActive && !brochureBusy
   const overlayAvailable = ready && !hideUi && !chromeHidden && !viewerCovered && !touring && !presenting && !panel && !timeOpen && !paintActive && !buy
 
   useEffect(() => {
     setPlanLabels(false)
-  }, [home.id, mode, projection])
+  }, [home.id, mode])
 
   useEffect(() => {
     if (!overlayAvailable) setPlanLabels(false)
@@ -246,7 +242,7 @@ export function App() {
     }
   }, [overlayAvailable, planLabels, touring])
 
-  const buildAvailable = ready && !state.viewOnly && !projection && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
+  const buildAvailable = ready && !state.viewOnly && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
   const toolsOpen = panel === 'tools'
   const viewsMenuOpen = panel === 'views'
   const shareOpen = panel === 'share'
@@ -256,6 +252,7 @@ export function App() {
   const storageKey = `cuby.configuration.${home.id}`
   const shareCode = encodeState(state)
   const shareLink = artifact ? new URL(artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
+  shareLink.searchParams.delete('projection')
   if (artifact) {
     shareLink.hash = state.colors ? shareCode : state.homeId
     shareLink.search = ''
@@ -307,7 +304,6 @@ export function App() {
       engine.renderPaused = hostHidden.current || canvasCovered.current || engine.canvas.clientWidth === 0
       engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
       engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
-      engine.events.onProjectionChange = (m) => setState((s) => (s.projection ?? null) === m ? s : { ...s, projection: m ?? undefined })
       engine.events.onRoomChange = (r) => setRoom(r)
       engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
       engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
@@ -411,7 +407,6 @@ export function App() {
           const v = cam.split(',').map(Number)
           engine.nav.jumpTo({ id: 'dbg', name: 'dbg', mode: (q.get('mode') as 'orbit' | 'walk') ?? 'orbit', pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], fov: v[6] || 50 })
         }
-        if (state.projection) engine.setProjection(state.projection)
         if (entry.embed) {
           setProgress({ p: 0.93, label: 'Preparing the first view' })
           await engine.prepareEmbeddedFrame(load.signal, reportEmbed)
@@ -592,9 +587,9 @@ export function App() {
     setSunOpen(false)
   }, [collectionOpen])
 
-  // During tracing, a focused render control can disappear as the panel updates.
+  // The sheet and photo panel can lose focus when the canvas is used.
   useEffect(() => {
-    if (panel !== 'photo') return
+    if (panel !== 'photo' && panel !== 'design') return
     const onEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) closePanel()
     }
@@ -605,7 +600,6 @@ export function App() {
   const togglePanel = (next: Panel, trigger: HTMLElement) => {
     if (panel === next) { closePanel(); return }
     opener.current = trigger
-    if (next === 'edit' || next === 'photo') engineRef.current?.setProjection(null)
     if (next !== 'tools') setBuy(false)
     setTimeOpen(false)
     setPanel(next)
@@ -986,12 +980,10 @@ export function App() {
       if (event.key === 'Escape' && presenting) { event.preventDefault(); setPresenting(false); return }
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
-        const parallel = projectionKeys[event.code as keyof typeof projectionKeys]
         const perspective = perspectiveKeys[event.code as keyof typeof perspectiveKeys]
         const engine = engineRef.current
-        if (parallel) engine?.setProjection(parallel)
         if (perspective) engine?.setMode(perspective)
-        if (parallel || perspective) event.preventDefault()
+        if (perspective) event.preventDefault()
         return
       }
     }
@@ -1033,7 +1025,6 @@ export function App() {
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
       if (view) flyToView(view)
-      engineRef.current?.setProjection(saved.projection ?? null)
       setState((current) => ({ ...saved, viewId: view?.id ?? current.viewId }))
       return true
     } catch { return false }
@@ -1047,7 +1038,7 @@ export function App() {
   }, [])
 
   const goMode = (m: NavMode) => {
-    if (m === selectedMode && !projection) return
+    if (m === selectedMode) return
     const engine = engineRef.current
     setBuy(false)
     engine?.setMode(m)
@@ -1059,7 +1050,7 @@ export function App() {
     setEyedropper(false)
     setPainting(true)
     closePanel()
-    if (mode !== 'walk' || projection) goMode('walk')
+    if (mode !== 'walk') goMode('walk')
   }
 
   const changeWallView = (next: WallView) => {
@@ -1145,7 +1136,7 @@ export function App() {
   const toolActions: HomeTool[] = ([
     { label: 'Views', Icon: IconOrbit, panel: 'views', disabled: !ready, run: (trigger) => togglePanel('views', trigger) },
     { label: 'Present', Icon: IconExpand, disabled: !ready, run: () => { closePanel(); setPresenting(true) } },
-    ...(mode === 'plan' || projection === 'top' ? [{
+    ...(mode === 'plan' ? [{
       label: 'Room labels', Icon: IconPlan, disabled: !ready, run: () => { closePanel(); setPlanLabels(true) },
     }] : []),
     { label: 'Previous home', Icon: IconPrev, run: (trigger) => step(-1, trigger) },
@@ -1180,26 +1171,12 @@ export function App() {
       closePanel()
     }} aria-pressed={wallView === value}>{label}</button>)}
   </div>
-  const projectionControl = <label className="projection-select">
-    <IconOrbit size={18} />
-    <span>{projection ? projectionNames[projection] : 'Orthographic views'}</span>
-    <select aria-label="Orthographic views" value={projection ?? ''} disabled={!ready} onChange={(event) => {
-      const value = event.target.value
-      setBuy(false)
-      engineRef.current?.setProjection(isProjectionMode(value) ? value : null)
-      closePanel()
-    }}>
-      <option value="">Perspective</option>
-      {PROJECTION_MODES.map((mode) => <option value={mode} key={mode}>{projectionNames[mode]}</option>)}
-    </select>
-  </label>
-
   return (
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
           inert={embedHidden} data-embed={entry.embed ? '' : undefined} data-new-build={newBuild ? '' : undefined}
-          data-projection={projection} data-present={presenting ? '' : undefined} data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
+          data-present={presenting ? '' : undefined} data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
           data-wall-paint={paintActive ? '' : undefined} data-chrome-idle={chromeIdle ? '' : undefined}
           data-chrome-hidden={chromeHidden ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
@@ -1268,7 +1245,7 @@ export function App() {
               <div className="dock glass">
                 <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
                   {modes.map(([m, label, Ico]) => (
-                    <button key={m} role="radio" aria-label={label} aria-checked={!projection && selectedMode === m} tabIndex={selectedMode === m ? 0 : -1}
+                    <button key={m} role="radio" aria-label={label} aria-checked={selectedMode === m} tabIndex={selectedMode === m ? 0 : -1}
                       aria-keyshortcuts={m === 'orbit' ? 'Shift+O' : m === 'walk' ? 'Shift+W' : 'Shift+P'} onClick={() => goMode(m)}>
                       <Ico size={18} /><span>{label}</span>
                     </button>
@@ -1281,8 +1258,8 @@ export function App() {
             </nav>}
 
             {/* ---------------- walk HUD ---------------- */}
-            {overlayAvailable && mode === 'walk' && !projection && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
-            {overlayAvailable && planLabels && (projection === 'top' || mode === 'plan') &&
+            {overlayAvailable && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
+            {overlayAvailable && planLabels && mode === 'plan' &&
               <PlanLabels key={plan.levelId} engine={engineRef.current} levelId={plan.levelId} onRoom={(room) => {
                 engineRef.current?.flyToRoom(room)
                 setPlanLabels(false)
@@ -1350,8 +1327,7 @@ export function App() {
                         {wallControlGroup}
                         {wallView !== 'up' && plan.levels.length > 1 && planLevel('cutaway')}
                       </>}
-                      {(projection === 'top' || (!projection && mode === 'plan')) && plan.levels.length > 1 && planLevel('plan')}
-                      {projectionControl}
+                      {mode === 'plan' && plan.levels.length > 1 && planLevel('plan')}
                     </div>
                     <div className="tool-rows">
                       {wallControls && !buy && <button type="button" onClick={() => { closePanel(); startBuying() }}>

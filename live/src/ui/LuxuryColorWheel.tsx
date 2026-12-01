@@ -201,16 +201,16 @@ export function LuxuryColorWheel({ value, onPreview, onChange, exterior, wood }:
   </section>
 }
 
-export function SurfaceColorControl({ editor, target, original, exterior, wood }: {
-  editor: SurfaceColorEditor; target: keyof SurfaceColors; original: SurfaceColor; exterior?: boolean; wood?: boolean
+export function SurfaceColorControl({ editor, target, original, exterior, wood, showHistory = true }: {
+  editor: SurfaceColorEditor; target: keyof SurfaceColors; original: SurfaceColor; exterior?: boolean; wood?: boolean; showHistory?: boolean
 }) {
   return <>
     <LuxuryColorWheel key={target} value={editor.colors[target] ?? original} exterior={exterior} wood={wood}
       onPreview={(value) => editor.preview(target, value)} onChange={(value) => editor.change(target, value)} />
-    <div className="config-paint-history" role="group" aria-label="Colour history">
+    {showHistory && <div className="config-paint-history" role="group" aria-label="Colour history">
       <button type="button" disabled={!editor.colors[target]} onClick={() => editor.change(target)}>Restore original</button>
       <button type="button" disabled={!editor.canUndo} onClick={editor.undo}>Undo colour</button>
       <button type="button" disabled={!editor.canRedo} onClick={editor.redo}>Redo colour</button>
-    </div>
+    </div>}
   </>
 }

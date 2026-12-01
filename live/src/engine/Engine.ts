@@ -54,7 +54,6 @@ import { modelsPending } from './models'
 import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
 import { cabinetAt, setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
-import { ProjectionControls, type ProjectionMode } from '../nav/projections'
 import { fitWalkView, setWalkLensShift } from '../nav/walkSpawn'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
@@ -76,7 +75,6 @@ export interface EngineEvents {
   onQualityReduced?: () => void
   onProgress?: (p: number, label: string) => void
   onModeChange?: (m: NavMode) => void
-  onProjectionChange?: (mode: ProjectionMode | null) => void
   onPlanChange?: (levels: HomeSpec['levels'], levelId: string) => void
   onRoomChange?: (room: string | null) => void
   onViewChange?: (viewId: string | null) => void
@@ -158,13 +156,11 @@ export class Engine {
   private readonly staticBatchCuller: StaticBatchCuller | null
   private readonly furnitureOcclusion = new WallOcclusion()
   readonly nav: Navigator
-  private readonly projection: ProjectionControls
   private readonly navigationPoses = new Map<NavMode, { pose: NavSnapshot; viewId: string | null }>()
   private currentViewId: string | null = null
-  private renderPerspectiveCapture = false
+  private viewportX = 0
+  private viewportY = 0
   private overlays?: Set<() => void>
-  private readonly projectionBackground = new THREE.Color('#313d43')
-  private readonly projectionFill = new THREE.HemisphereLight(0xf0f5ff, 0x7d7b76, 1.3)
   spec: HomeSpec | null = null
   baseSpec: HomeSpec | null = null
   private options: HomeOptions = EMPTY_OPTIONS
@@ -363,9 +359,6 @@ export class Engine {
     this.wallFinishes = new WallFinishes(Math.min(this.quality.aniso, deviceAniso),
       (material) => this.probes?.projectRoomReflections(material))
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
-    this.projection = new ProjectionControls(canvas, this.invalidate)
-    this.projectionFill.visible = false
-    this.scene.add(this.projectionFill)
     this.nav.onInvalidate = this.invalidate
     this.nav.onModeChange = (m) => {
       if (m === 'plan') this.exteriorWalls?.clearFeedback()
@@ -415,10 +408,8 @@ export class Engine {
     this.post.clouds?.restoreContext()
     const spec = this.baseSpec ?? this.spec
     const hour = this.hour
-    const projection = this.projection.mode
     if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, this.currentViewId ?? undefined,
       this.upgrades, null, this.exteriorDesign, this.wallPaint, undefined, this.options).then(() => {
-      this.setProjection(projection)
       this.applyHour(hour)
       this.updateSkyEnvironment()
       this.events.onContextLost?.(false)
@@ -426,6 +417,15 @@ export class Engine {
   }
 
   // ------------------------------------------------------------------------------------------
+  setViewportOffset(x: number, y: number): void {
+    if (x === this.viewportX && y === this.viewportY) return
+    this.viewportX = x
+    this.viewportY = y
+    if (this.capturing) return
+    this.nav.setViewportOffset(x, y)
+    this.invalidate()
+  }
+
   resize = (): void => {
     if (this.capturing || this.photo?.active) return
     this.openingFrameDrawn = false
@@ -442,7 +442,7 @@ export class Engine {
     }
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    if (this.home && this.projection.mode) this.projection.resize(this.home.bounds, w / h, this.frontSign)
+    this.nav.setViewportOffset(this.viewportX, this.viewportY)
     this.invalidate()
   }
 
@@ -538,8 +538,7 @@ export class Engine {
     const previousFrame = this.rafTime
     const dt = this.rafTime ? Math.min(0.1, this.timer.getDelta()) : 1 / 60
     this.rafTime = now
-    const projected = this.projection.mode && !this.renderPerspectiveCapture && !this.photo?.active
-    const moving = !projected && !this.photo && !this.capturing &&
+    const moving = !this.photo && !this.capturing &&
       (this.frameMoving || this.nav.moving || !!this.tour?.moving || !!this.queuedHour && !this.queuedHour.commit)
     const query = this.quality.desktop && moving && !this.performanceReport.enabled ? this.governor.begin() : null
     this.performanceReport.startFrame(now, previousFrame)
@@ -556,11 +555,6 @@ export class Engine {
       this.applyPerformanceStep()
     }
     const lightingPending = this.queuedHour || !this.scrubbing && this.hourChangedAt || this.atmosphere.fading || this.probes?.fading
-    if (projected) {
-      if (this.projection.moving || lightingPending) this.requestFrame()
-      if (!this.raf) this.rafTime = 0
-      return
-    }
     const probesPending = this.pendingRoomProbe()
     const animating = this.frameMoving || this.nav.moving || this.tour?.playing || lightingPending
       || this.shadowsDirty || this.renderer.shadowMap.needsUpdate || probesPending
@@ -684,7 +678,6 @@ export class Engine {
     this.probes?.advance(dt)
     if (skyWasFading) this.syncSkyReflection()
     if (skyWasFading || this.probes?.fading) this.post.accum?.reset()
-    if (this.projection.mode && !this.renderPerspectiveCapture) { this.renderProjection(dt); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!this.comparing && !(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
     if (!this.capturing) {
@@ -878,7 +871,8 @@ export class Engine {
     const acc = this.post.accum
     const cam = this.camera
     cam.updateMatrixWorld()
-    const lens = `${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.near}|${cam.far}|${cam.view?.enabled ? cam.view.offsetY : 0}`
+    const view = cam.view?.enabled ? cam.view : null
+    const lens = `${cam.fov}|${cam.aspect}|${cam.zoom}|${cam.near}|${cam.far}|${view?.offsetX ?? 0}|${view?.offsetY ?? 0}`
     const a = cam.matrixWorld.elements, b = this.stillAt.elements
     let moved = lens !== this.stillLens
     for (let i = 0; i < 16 && !moved; i++) if (Math.abs(a[i] - b[i]) > 4e-5) moved = true
@@ -1970,8 +1964,6 @@ export class Engine {
     this.exteriorWalls?.dispose()
     this.exteriorWalls = null
     this.stopTour()
-    this.projection.clear()
-    this.nav.setProjectionCamera()
     this.navigationPoses.clear()
     this.currentViewId = null
     this.nav.clearWorld()
@@ -2434,7 +2426,7 @@ export class Engine {
     walls.apply(design, animate)
     this.applySurfaceColors()
     this.cutaway?.invalidate()
-    if (this.nav.mode === 'plan' || this.projection.mode === 'top') this.applyModeVisibility(this.nav.mode)
+    if (this.nav.mode === 'plan') this.applyModeVisibility(this.nav.mode)
     this.invalidate()
   }
 
@@ -2734,7 +2726,6 @@ export class Engine {
 
   flyTo(view: ViewSpec): void {
     if (this.nav.mode !== view.mode) this.rememberNavigation()
-    this.setProjection(null)
     this.nav.flyTo(view)
   }
 
@@ -2757,7 +2748,6 @@ export class Engine {
   }
 
   setMode(m: NavMode): void {
-    this.setProjection(null)
     if (m === this.nav.mode) { this.nav.setMode(m); return }
     this.rememberNavigation()
     const saved = this.navigationPoses.get(m)
@@ -2771,61 +2761,6 @@ export class Engine {
   private rememberNavigation(): void {
     if (this.nav.editingPlan) return
     this.navigationPoses.set(this.nav.mode, { pose: this.nav.snapshot(), viewId: this.currentViewId })
-  }
-
-  get projectionMode(): ProjectionMode | null { return this.projection.mode }
-  get projectionAxes(): string[] { return this.projection.axes }
-
-  private get frontSign(): 1 | -1 {
-    const front = this.spec?.views.find(({ id, mode }) => id === 'front' && mode === 'orbit')
-    return front && front.pos[2] < front.target[2] ? -1 : 1
-  }
-
-  setProjection(mode: ProjectionMode | null): void {
-    if (!this.home || mode === this.projection.mode) return
-    this.stopTour()
-    this.projection.setMode(mode, this.home.bounds, this.camera.aspect, this.frontSign)
-    this.nav.setProjectionCamera(this.projection.camera)
-    this.applyModeVisibility(this.nav.mode)
-    this.events.onProjectionChange?.(mode)
-  }
-
-  private renderProjection(dt: number): void {
-    const camera = this.projection.camera
-    if (!camera) return
-    const { renderer, scene } = this
-    this.projection.update(dt)
-    if (!this.comparing && !this.scrubbing && this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
-      this.updateSkyEnvironment(true, this.releasedHour && this.quality.desktop)
-    }
-    const target = renderer.getRenderTarget()
-    const toneMapping = renderer.toneMapping
-    const exposure = renderer.toneMappingExposure
-    const autoClear = renderer.autoClear
-    const shadows = renderer.shadowMap.enabled
-    const background = scene.background
-    const hidden = [this.terrain?.group, this.vegObj, this.lawnObj, this.gardenUpgrade,
-      scene.getObjectByName('atmosphere'), this.contacts, this.nav.marker].filter((object): object is THREE.Object3D => !!object?.visible)
-    for (const object of hidden) object.visible = false
-    renderer.shadowMap.enabled = false
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = this.viewExposure(false)
-    renderer.autoClear = true
-    scene.background = this.projectionBackground
-    this.projectionFill.visible = true
-    try {
-      renderer.setRenderTarget(null)
-      this.performanceReport.time('Scene', () => renderer.render(scene, camera))
-    } finally {
-      this.projectionFill.visible = false
-      scene.background = background
-      renderer.setRenderTarget(target)
-      renderer.toneMapping = toneMapping
-      renderer.toneMappingExposure = exposure
-      renderer.autoClear = autoClear
-      renderer.shadowMap.enabled = shadows
-      for (const object of hidden) object.visible = true
-    }
   }
 
   startTour(interior = false): boolean {
@@ -2843,7 +2778,6 @@ export class Engine {
     const spec = interior ? { ...this.spec, tour } : this.spec
     const plan = buildTour(spec, this.home, (view) => this.nav.fitView(view), this.ground, this.tourObstacles)
     if (!plan) return false
-    this.setProjection(null)
     this.stopPhoto()
     this.tourOrigin = { camera: this.nav.snapshot(), hour: this.hour }
     this.nav.startTour()
@@ -2902,7 +2836,7 @@ export class Engine {
     const levels = this.spec?.levels
     if (!levels?.some((level) => level.id === levelId) || levelId === this.planLevelId) return
     this.planLevelId = levelId
-    if (this.nav.mode === 'plan' || this.projection.mode === 'top' || this.cutaway?.group.visible) {
+    if (this.nav.mode === 'plan' || this.cutaway?.group.visible) {
       this.shadowsDirty = true
       this.applyModeVisibility(this.nav.mode)
     }
@@ -2966,10 +2900,9 @@ export class Engine {
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
     this.invalidate()
-    if (this.contacts) this.contacts.visible = !this.projection.mode && m === 'walk'
-    const projection = this.renderPerspectiveCapture ? null : this.projection.mode
-    const plan = projection ? projection === 'top' : m === 'plan'
-    const orbitCut = !projection && m === 'orbit' && this.wallView !== 'up' && !this.tour && !this.capturing && !this.photo
+    if (this.contacts) this.contacts.visible = m === 'walk'
+    const plan = m === 'plan'
+    const orbitCut = m === 'orbit' && this.wallView !== 'up' && !this.tour && !this.capturing && !this.photo
     const cut = plan || orbitCut
     if (this.home.roofs.visible === cut) this.shadowsDirty = true
     this.home.roofs.visible = !cut
@@ -3050,6 +2983,7 @@ export class Engine {
     }
 
     this.capturing = this.comparing = true
+    this.nav.setViewportOffset(0, 0)
     this.comparingRoom = !!room
     this.applyModeVisibility(this.nav.mode)
     this.comparisonOrigin = finishes
@@ -3120,7 +3054,7 @@ export class Engine {
     this.nav.joy = { x: 0, y: 0 }
     this.nav.marker.visible = false
     this.capturing = true
-    this.renderPerspectiveCapture = true
+    this.nav.setViewportOffset(0, 0)
     this.applyModeVisibility(this.nav.mode)
     this.canvas.style.visibility = 'hidden'
     try {
@@ -3146,7 +3080,6 @@ export class Engine {
       this.renderFrame(0)
       return this.canvas.toDataURL('image/jpeg', 0.94)
     } finally {
-      this.renderPerspectiveCapture = false
       this.nav.marker.visible = prevMarker
       if (load === this.loadToken) {
         this.nav.joy = joy
@@ -3163,15 +3096,13 @@ export class Engine {
     }
   }
 
-  get activeCamera(): THREE.Camera { return this.projection.camera ?? this.camera }
-
   pickScene(x: number, y: number) {
     return this.nav.pick(x, y, this.furnitureRoot)
   }
 
   /** world -> normalised device coordinates (null when behind the camera) */
   project(p: { x: number; y: number; z: number }): THREE.Vector3 | null {
-    const v = new THREE.Vector3(p.x, p.y, p.z).project(this.activeCamera)
+    const v = new THREE.Vector3(p.x, p.y, p.z).project(this.camera)
     if (v.z < -1 || v.z > 1) return null
     return v
   }
