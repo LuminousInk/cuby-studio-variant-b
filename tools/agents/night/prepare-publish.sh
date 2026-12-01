@@ -8,7 +8,14 @@ M=/home/user/cuby-src
 mkdir -p /tmp/pub; rm -f /tmp/pub/chunk-*.json /tmp/pub/removals.json
 (
   flock 9
+  # OVERLAY_PANOS=1: temporarily copy the in-progress Cycles panoramas from the panorama-batch worktree into live/public so the build catalogs them
+  # (partial catalogs keep legacy stations for the rest). Only when main has not integrated them yet; the overlay is removed right after the build, still under the lock.
+  PANOSRC=/home/user/wt/panorama-batch/live/public/assets/panos; OVERLAY=0
+  if [ "${OVERLAY_PANOS:-0}" = 1 ] && [ -d "$PANOSRC" ] && [ -z "$(git -C $M ls-files live/public/assets/panos | head -1)" ]; then
+    rm -rf $M/live/public/assets/panos; mkdir -p $M/live/public/assets/panos && cp -a $PANOSRC/. $M/live/public/assets/panos/ && OVERLAY=1 && echo "overlaid panoramas: $(find $M/live/public/assets/panos -name '*.webp' | wc -l)"
+  fi
   cd $M/live && rm -rf dist && npx vite build 2>&1 | tail -1
+  if [ $OVERLAY = 1 ]; then rm -rf $M/live/public/assets/panos; fi
   python3 - <<'EOF'
 import json,glob,os
 packs=[]
