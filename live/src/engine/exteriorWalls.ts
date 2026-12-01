@@ -162,6 +162,7 @@ export class ExteriorWalls {
         geometry.addGroup(start, offset - start, materials.length)
         materials.push(this.lib.exterior(value))
       }
+      geometry.disposeBoundsTree?.()
       index.needsUpdate = true
       batch.mesh.material = materials.length === 1 ? materials[0] : materials
     }

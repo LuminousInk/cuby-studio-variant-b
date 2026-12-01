@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { createPhotoGrade } from './post'
+import type { PhotoSettings } from './photoSettings'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { PhysicalCamera, ShapedAreaLight, WebGLPathTracer } from 'three-gpu-pathtracer'
 import { OceanMaterial } from '../landscape/ocean'
@@ -83,14 +85,13 @@ export interface PhotoCamera {
   fill: number
 }
 
-export interface PhotoOptions {
+export interface PhotoOptions extends Pick<PhotoSettings, 'depthOfField' | 'focusDistance' | 'filmicGrade'> {
   tiles: number
   onShotChange?: () => void
   samples: number
   bounces: number
   radius: number
   textureBudget: number
-  depthOfField: boolean
   shots: PhotoCamera[]
   visible: THREE.Object3D[]
   planLevel?: string
@@ -199,6 +200,7 @@ export class PhotoRenderer {
   private readonly bounceFill = new THREE.RectAreaLight(0xfff5eb, 0, 2.4, 1.4)
   private readonly denoise: THREE.ShaderMaterial
   private readonly quad: FullScreenQuad
+  private readonly grade: ReturnType<typeof createPhotoGrade> | null
   private readonly materials = new Set<THREE.Material>()
   private readonly planGeometries = new Set<THREE.BufferGeometry>()
   private exposure = 1
@@ -222,6 +224,7 @@ export class PhotoRenderer {
     this.tracer.renderToCanvas = false
     this.denoise = photoDenoiser(opts.look)
     this.quad = new FullScreenQuad(this.denoise)
+    this.grade = opts.filmicGrade ? createPhotoGrade(renderer) : null
     this.scene.add(this.bounceFill)
     this.setShot(0)
   }
@@ -384,11 +387,13 @@ export class PhotoRenderer {
     const { camera, focus, exposure, fill } = this.opts.shots[index]
     const lens = this.camera
     lens.copy(camera)
-    lens.fStop = this.opts.depthOfField ? 2.8 : Infinity
+    lens.fStop = this.opts.depthOfField ? 1.8 : Infinity
     lens.apertureBlades = 9
     lens.apertureRotation = 0
     lens.anamorphicRatio = 1
-    lens.focusDistance = focus
+    const distance = this.opts.focusDistance
+    lens.focusDistance = this.opts.depthOfField && distance !== undefined && Number.isFinite(distance)
+      ? THREE.MathUtils.clamp(distance, 0.65, 400) : focus
     lens.updateMatrixWorld()
     const wasLit = this.bounceFill.visible
     this.bounceFill.visible = fill > 0
@@ -436,6 +441,7 @@ export class PhotoRenderer {
       renderer.toneMapping = toneMapping
       renderer.toneMappingExposure = exposure
     }
+    this.grade?.render()
   }
 
   capture(): Promise<Blob> {
@@ -455,6 +461,7 @@ export class PhotoRenderer {
     this.active = false
     this.denoise.dispose()
     this.quad.dispose()
+    this.grade?.dispose()
     disposeTracer(this.tracer)
     this.equirect?.dispose()
     this.background?.dispose()

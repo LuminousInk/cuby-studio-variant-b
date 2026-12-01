@@ -204,6 +204,7 @@ export class Cutaway {
     this.mode = mode
     this.eye.copy(eye)
     let changed = this.dirty || changedMode
+    let silhouetteChanged = false
     const frames = this.home.wallFrames.get(this.level) ?? []
     const heights = this.heights
     if (!heights) return false
@@ -215,6 +216,7 @@ export class Cutaway {
       this.lowered[id] = lower
       if (lower === before) continue
       changed = true
+      silhouetteChanged = true
       const knee = this.elevation + this.kneeHeight(frame)
       const top = Math.max(...[0, frame.len, ...frame.kinks].map(frame.topAt)) + 0.65
       if (animate && top - knee > 0.1) {
@@ -252,7 +254,7 @@ export class Cutaway {
     for (const batch of this.batches) batch.update(hidden)
     this.knee?.update((id) => !hidden(id))
     this.dirty = false
-    return true
+    return silhouetteChanged || animated
   }
 
   private disposeGeometry(): void {
