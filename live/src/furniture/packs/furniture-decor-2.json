@@ -1,0 +1,2131 @@
+[
+  {
+    "key": "dc_rug_flat_8x10",
+    "type": "rug",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      3.048,
+      2.4384,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 3336,
+    "tris50": 1499,
+    "textureMax": 1024,
+    "kb": 351.21,
+    "kb50": 105.47,
+    "credit": {
+      "title": "Oat flat-weave rug (8x10 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_flat_8x10"
+    },
+    "notes": "Quiet weave and bound edge for the dining group or a living-room seating island."
+  },
+  {
+    "key": "dc_rug_flat_9x12",
+    "type": "rug",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      3.6576,
+      2.7432,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 3336,
+    "tris50": 1499,
+    "textureMax": 1024,
+    "kb": 350.99,
+    "kb50": 105.51,
+    "credit": {
+      "title": "Oat flat-weave rug (9x12 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_flat_9x12"
+    },
+    "notes": "Oversize version for open-plan living and dining."
+  },
+  {
+    "key": "dc_rug_shag_8x10",
+    "type": "rug",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      3.048,
+      2.4384,
+      0.0201
+    ],
+    "front": "+z",
+    "tris": 3336,
+    "tris50": 1500,
+    "textureMax": 1024,
+    "kb": 708.88,
+    "kb50": 127.8,
+    "credit": {
+      "title": "Ivory wool shag rug (8x10 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_shag_8x10"
+    },
+    "notes": "Short dense wool pile, warm ivory rather than white."
+  },
+  {
+    "key": "dc_rug_jute_5x8",
+    "type": "rug",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      2.4384,
+      1.524,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 4740,
+    "tris50": 2130,
+    "textureMax": 1024,
+    "kb": 390.52,
+    "kb50": 120.53,
+    "credit": {
+      "title": "Undyed jute rug (5x8 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_jute_5x8"
+    },
+    "notes": "Small natural-fibre rectangle for secondary bedrooms and entries."
+  },
+  {
+    "key": "dc_rug_jute_9x12",
+    "type": "rug",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      3.6576,
+      2.7432,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 4740,
+    "tris50": 2130,
+    "textureMax": 1024,
+    "kb": 389.42,
+    "kb50": 120,
+    "credit": {
+      "title": "Undyed jute rug (9x12 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_jute_9x12"
+    },
+    "notes": "Broad, warm woven field and knotted end fringe."
+  },
+  {
+    "key": "dc_rug_persian_8x10",
+    "type": "rug",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      3.048,
+      2.4384,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 4740,
+    "tris50": 2130,
+    "textureMax": 1024,
+    "kb": 456.52,
+    "kb50": 151.71,
+    "credit": {
+      "title": "Clay medallion wool rug (8x10 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_persian_8x10"
+    },
+    "notes": "Faded clay, indigo-gray and camel with an original medallion border."
+  },
+  {
+    "key": "dc_rug_stripe_9x12",
+    "type": "rug",
+    "styles": [
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      3.6576,
+      2.7432,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 4740,
+    "tris50": 2130,
+    "textureMax": 1024,
+    "kb": 386.01,
+    "kb50": 124.28,
+    "credit": {
+      "title": "Fog stripe flat-weave rug (9x12 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_stripe_9x12"
+    },
+    "notes": "Sand cloth with a slate-blue double stripe toward either end."
+  },
+  {
+    "key": "dc_rug_sage_5x8",
+    "type": "rug",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      2.4384,
+      1.524,
+      0.0091
+    ],
+    "front": "+z",
+    "tris": 4740,
+    "tris50": 2130,
+    "textureMax": 1024,
+    "kb": 450.75,
+    "kb50": 150.87,
+    "credit": {
+      "title": "Sage medallion wool rug (5x8 ft)",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_rug_sage_5x8"
+    },
+    "notes": "Quiet sage border and a small repeating field."
+  },
+  {
+    "key": "dc_curtain_flax",
+    "type": "curtain",
+    "styles": [
+      "california-modern",
+      "mountain-modern",
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      2.574,
+      0.1811,
+      2.6565
+    ],
+    "front": "+z",
+    "tris": 12224,
+    "tris50": 5477,
+    "textureMax": 512,
+    "kb": 217.33,
+    "kb50": 90.95,
+    "credit": {
+      "title": "Flax linen curtains on dark rod",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_curtain_flax"
+    },
+    "notes": "Paired open curtains with weighted hems, curtain rings, wall plates and a low sheen."
+  },
+  {
+    "key": "dc_curtain_sheer",
+    "type": "curtain",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      2.754,
+      0.1809,
+      2.5765
+    ],
+    "front": "+z",
+    "tris": 12224,
+    "tris50": 5480,
+    "textureMax": 512,
+    "kb": 218.29,
+    "kb50": 92.17,
+    "credit": {
+      "title": "Ivory sheers on brass rod",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_curtain_sheer"
+    },
+    "notes": "Paired gathered ivory sheers. Opaque glTF base with light transmission for the open-weave cloth."
+  },
+  {
+    "key": "dc_floor_arc",
+    "type": "floorLamp",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "office"
+    ],
+    "size": [
+      1.14,
+      0.4,
+      1.8695
+    ],
+    "front": "+z",
+    "tris": 2716,
+    "tris50": 1199,
+    "textureMax": 512,
+    "kb": 164.48,
+    "kb50": 37.35,
+    "credit": {
+      "title": "Arc floor lamp in satin brass",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_floor_arc"
+    },
+    "notes": "Weighted honed stone base, swept arm and linen drum."
+  },
+  {
+    "key": "dc_floor_tripod",
+    "type": "floorLamp",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.4551,
+      0.4844,
+      1.606
+    ],
+    "front": "+z",
+    "tris": 1972,
+    "tris50": 882,
+    "textureMax": 512,
+    "kb": 116.55,
+    "kb50": 32.14,
+    "credit": {
+      "title": "Brass tripod floor lamp",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_floor_tripod"
+    },
+    "notes": "Slender splayed legs and tapered flax shade."
+  },
+  {
+    "key": "dc_floor_paper",
+    "type": "floorLamp",
+    "styles": [
+      "palisades-coastal",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.4555,
+      0.4555,
+      1.53
+    ],
+    "front": "+z",
+    "tris": 9440,
+    "tris50": 4246,
+    "textureMax": 512,
+    "kb": 165.6,
+    "kb50": 58.18,
+    "credit": {
+      "title": "Ribbed paper floor lantern",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_floor_paper"
+    },
+    "notes": "Tall curved paper body with horizontal ribbing and dark caps."
+  },
+  {
+    "key": "dc_floor_tubular",
+    "type": "floorLamp",
+    "styles": [
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.4701,
+      0.3,
+      1.45
+    ],
+    "front": "+z",
+    "tris": 1888,
+    "tris50": 848,
+    "textureMax": 0,
+    "kb": 16.12,
+    "kb50": 12.78,
+    "credit": {
+      "title": "Blackened tubular task floor lamp",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_floor_tubular"
+    },
+    "notes": "Slim metal stand and compact angled shade for reading."
+  },
+  {
+    "key": "dc_table_ceramic",
+    "type": "tableLamp",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.378,
+      0.378,
+      0.518
+    ],
+    "front": "+z",
+    "tris": 2332,
+    "tris50": 1051,
+    "textureMax": 512,
+    "kb": 241.79,
+    "kb50": 45.16,
+    "credit": {
+      "title": "Sand ceramic table lamp",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_table_ceramic"
+    },
+    "notes": "Mineral ceramic base and tapered linen shade for a nightstand or side table."
+  },
+  {
+    "key": "dc_table_brass",
+    "type": "tableLamp",
+    "styles": [
+      "desert-modern",
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.394,
+      0.394,
+      0.436
+    ],
+    "front": "+z",
+    "tris": 1840,
+    "tris50": 793,
+    "textureMax": 0,
+    "kb": 18.8,
+    "kb50": 11.59,
+    "credit": {
+      "title": "Brass mushroom table lamp",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_table_brass"
+    },
+    "notes": "Brushed metal hemispherical shade with an ivory diffuser."
+  },
+  {
+    "key": "dc_table_rattan",
+    "type": "tableLamp",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.378,
+      0.378,
+      0.518
+    ],
+    "front": "+z",
+    "tris": 2332,
+    "tris50": 1047,
+    "textureMax": 512,
+    "kb": 107.34,
+    "kb50": 45.32,
+    "credit": {
+      "title": "Woven rattan table lamp",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_table_rattan"
+    },
+    "notes": "Warm woven base with a finer woven shade and discreet brass foot."
+  },
+  {
+    "key": "dc_sconce_fixture",
+    "type": "wallSconce",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.122,
+      0.197,
+      0.363
+    ],
+    "front": "+z",
+    "tris": 1336,
+    "tris50": 598,
+    "textureMax": 0,
+    "kb": 15.28,
+    "kb50": 9.9,
+    "credit": {
+      "title": "Opal cylinder brass sconce",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_sconce_fixture"
+    },
+    "notes": "Aged brass wall plate and curved stem under opal glass. Geometry only. Add the room light separately."
+  },
+  {
+    "key": "dc_sconce_dark_fixture",
+    "type": "wallSconce",
+    "styles": [
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.122,
+      0.197,
+      0.363
+    ],
+    "front": "+z",
+    "tris": 1336,
+    "tris50": 598,
+    "textureMax": 512,
+    "kb": 107.06,
+    "kb50": 25.77,
+    "credit": {
+      "title": "Blackened steel wall sconce",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_sconce_dark_fixture"
+    },
+    "notes": "Tall parchment diffuser on dark metal with a shallow projection. Geometry only. Add the room light separately."
+  },
+  {
+    "key": "dc_chandelier_fixture",
+    "type": "chandelier",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "size": [
+      1.0158,
+      1.1454,
+      0.48
+    ],
+    "front": "+z",
+    "tris": 9664,
+    "tris50": 4346,
+    "textureMax": 0,
+    "kb": 86.82,
+    "kb50": 48.75,
+    "credit": {
+      "title": "Six-arm opal chandelier",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_chandelier_fixture"
+    },
+    "notes": "Open satin brass arms and opal globes for a dining table. Geometry only. Add the room light separately."
+  },
+  {
+    "key": "dc_plaster_fixture",
+    "type": "pendant",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "size": [
+      0.57,
+      0.57,
+      0.51
+    ],
+    "front": "+z",
+    "tris": 2304,
+    "tris50": 1032,
+    "textureMax": 512,
+    "kb": 71.85,
+    "kb50": 20.58,
+    "credit": {
+      "title": "Honed plaster dining pendant",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_plaster_fixture"
+    },
+    "notes": "Low bell with a curved rim, intended for the centre of a dining table. Geometry only. Add the room light separately."
+  },
+  {
+    "key": "dc_woven_fixture",
+    "type": "pendant",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "size": [
+      0.54,
+      0.54,
+      0.51
+    ],
+    "front": "+z",
+    "tris": 2432,
+    "tris50": 1090,
+    "textureMax": 512,
+    "kb": 106.51,
+    "kb50": 44.56,
+    "credit": {
+      "title": "Woven dome dining pendant",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_woven_fixture"
+    },
+    "notes": "Soft natural fibre dome with visible weave and a low-profile ceiling mount. Geometry only. Add the room light separately."
+  },
+  {
+    "key": "dc_olive_plant",
+    "type": "plantPot",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary",
+      "terrace"
+    ],
+    "size": [
+      0.953,
+      0.9057,
+      1.8853
+    ],
+    "front": "+z",
+    "tris": 14120,
+    "tris50": 6349,
+    "textureMax": 512,
+    "kb": 380.26,
+    "kb50": 150.77,
+    "credit": {
+      "title": "Indoor olive in raw clay",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_olive_plant"
+    },
+    "notes": "Asymmetric branching and narrow grey-green leaves in a terracotta floor pot."
+  },
+  {
+    "key": "dc_fiddle_plant",
+    "type": "plantPot",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary",
+      "terrace"
+    ],
+    "size": [
+      0.7072,
+      0.6608,
+      1.7872
+    ],
+    "front": "+z",
+    "tris": 7228,
+    "tris50": 3171,
+    "textureMax": 512,
+    "kb": 291.86,
+    "kb50": 86.07,
+    "credit": {
+      "title": "Fiddle-leaf fig in textured stoneware",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_fiddle_plant"
+    },
+    "notes": "Broad fiddle-shaped leaves with a visible central rib and individually angled stems."
+  },
+  {
+    "key": "dc_snake_plant",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary",
+      "terrace"
+    ],
+    "size": [
+      0.4562,
+      0.5074,
+      0.9095
+    ],
+    "front": "+z",
+    "tris": 4600,
+    "tris50": 2052,
+    "textureMax": 512,
+    "kb": 240.01,
+    "kb50": 51.72,
+    "credit": {
+      "title": "Snake plant in tapered sandstone pot",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_snake_plant"
+    },
+    "notes": "Upright, banded folded leaves with warm margins."
+  },
+  {
+    "key": "dc_pampas_plant",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary",
+      "terrace"
+    ],
+    "size": [
+      0.5574,
+      0.5213,
+      1.189
+    ],
+    "front": "+z",
+    "tris": 9792,
+    "tris50": 4399,
+    "textureMax": 512,
+    "kb": 345.69,
+    "kb50": 107.81,
+    "credit": {
+      "title": "Dried pampas in wheel-thrown vase",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_pampas_plant"
+    },
+    "notes": "Splayed dried stems in a narrow-necked clay vase."
+  },
+  {
+    "key": "dc_planter_limestone",
+    "type": "planterUrn",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "terrace",
+      "garden"
+    ],
+    "size": [
+      0.694,
+      0.694,
+      0.52
+    ],
+    "front": "+z",
+    "tris": 1720,
+    "tris50": 774,
+    "textureMax": 512,
+    "kb": 67.03,
+    "kb50": 18.09,
+    "credit": {
+      "title": "Large honed limestone planter",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_planter_limestone"
+    },
+    "notes": "Wide slightly tapered floor planter with soil, sized for a root ball about 0.5 m across."
+  },
+  {
+    "key": "dc_pillow_olive",
+    "type": "pillow",
+    "styles": [
+      "california-modern",
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.4753,
+      0.4657,
+      0.1611
+    ],
+    "front": "+z",
+    "tris": 4610,
+    "tris50": 2072,
+    "textureMax": 512,
+    "kb": 143.47,
+    "kb50": 44.45,
+    "credit": {
+      "title": "Washed olive linen pillow",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_pillow_olive"
+    },
+    "notes": "Square cushion with a stitched piped edge, filled crown and small seam wrinkles."
+  },
+  {
+    "key": "dc_pillow_clay",
+    "type": "pillow",
+    "styles": [
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.5617,
+      0.3313,
+      0.1611
+    ],
+    "front": "+z",
+    "tris": 4610,
+    "tris50": 2072,
+    "textureMax": 512,
+    "kb": 142.68,
+    "kb50": 44.42,
+    "credit": {
+      "title": "Clay linen lumbar pillow",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_pillow_clay"
+    },
+    "notes": "Lower rectangular cushion with soft corners and matching clay piping."
+  },
+  {
+    "key": "dc_throw_slate",
+    "type": "throw",
+    "styles": [
+      "palisades-coastal",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.7339,
+      0.986,
+      0.3307
+    ],
+    "front": "+z",
+    "tris": 1350,
+    "tris50": 606,
+    "textureMax": 512,
+    "kb": 109.26,
+    "kb50": 26.07,
+    "credit": {
+      "title": "Slate-blue fringed wool throw",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_throw_slate"
+    },
+    "notes": "Loosely draped over a rounded seat back. Raised centre marks the support line."
+  },
+  {
+    "key": "dc_throw_oat",
+    "type": "throw",
+    "styles": [
+      "modern-farmhouse",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.5339,
+      0.4589,
+      0.0829
+    ],
+    "front": "+z",
+    "tris": 3726,
+    "tris50": 1676,
+    "textureMax": 512,
+    "kb": 135.69,
+    "kb50": 40.5,
+    "credit": {
+      "title": "Folded oatmeal throw",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_throw_oat"
+    },
+    "notes": "Three folds with a rolled edge and fine fringe on one end."
+  },
+  {
+    "key": "dc_mirror_round",
+    "type": "mirror",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "entry",
+      "bath",
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      0.8456,
+      0.0335,
+      0.8456
+    ],
+    "front": "+z",
+    "tris": 2236,
+    "tris50": 1004,
+    "textureMax": 0,
+    "kb": 18.54,
+    "kb50": 12.3,
+    "credit": {
+      "title": "Round satin brass mirror",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_mirror_round"
+    },
+    "notes": "Wall-mounted thin frame. The +Z glass samples the room environment."
+  },
+  {
+    "key": "dc_mirror_arch",
+    "type": "mirror",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "entry",
+      "bath",
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      0.7517,
+      0.0335,
+      1.0617
+    ],
+    "front": "+z",
+    "tris": 2340,
+    "tris50": 1052,
+    "textureMax": 512,
+    "kb": 41.54,
+    "kb50": 23.64,
+    "credit": {
+      "title": "Arched natural oak wall mirror",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_mirror_arch"
+    },
+    "notes": "Wall-mounted thin frame. The +Z glass samples the room environment."
+  },
+  {
+    "key": "dc_mirror_full",
+    "type": "mirror",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal",
+      "universal"
+    ],
+    "rooms": [
+      "entry",
+      "bath",
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      0.7219,
+      0.0335,
+      1.7812
+    ],
+    "front": "+z",
+    "tris": 2340,
+    "tris50": 1052,
+    "textureMax": 0,
+    "kb": 18.02,
+    "kb50": 12.18,
+    "credit": {
+      "title": "Full-length charcoal arch mirror",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_mirror_full"
+    },
+    "notes": "Floor-standing arched silhouette. The +Z glass samples the room environment."
+  },
+  {
+    "key": "dc_art_tide",
+    "type": "art",
+    "styles": [
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      1.46,
+      0.043,
+      0.88
+    ],
+    "front": "+z",
+    "tris": 1428,
+    "tris50": 637,
+    "textureMax": 1024,
+    "kb": 204.95,
+    "kb50": 45.36,
+    "credit": {
+      "title": "Low Tide",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+      "uid": "dc_art_tide"
+    },
+    "notes": "Blue-gray coastal horizon with a pale solid oak frame."
+  },
+  {
+    "key": "dc_art_mesa",
+    "type": "art",
+    "styles": [
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.96,
+      0.043,
+      0.68
+    ],
+    "front": "+z",
+    "tris": 1428,
+    "tris50": 637,
+    "textureMax": 1024,
+    "kb": 220.13,
+    "kb50": 46.59,
+    "credit": {
+      "title": "Mesa Shadow",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+      "uid": "dc_art_mesa"
+    },
+    "notes": "Ochre mesa layers over a warm sun and a mid-tone walnut frame."
+  },
+  {
+    "key": "dc_art_ridge",
+    "type": "art",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      1.13,
+      0.043,
+      0.75
+    ],
+    "front": "+z",
+    "tris": 1428,
+    "tris50": 636,
+    "textureMax": 1024,
+    "kb": 190.66,
+    "kb50": 32.79,
+    "credit": {
+      "title": "Ridge at Dusk",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+      "uid": "dc_art_ridge"
+    },
+    "notes": "Mountain silhouettes with a snow line and a dark frame."
+  },
+  {
+    "key": "dc_art_earth",
+    "type": "art",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.71,
+      0.043,
+      0.86
+    ],
+    "front": "+z",
+    "tris": 1428,
+    "tris50": 636,
+    "textureMax": 1024,
+    "kb": 256.4,
+    "kb50": 50.6,
+    "credit": {
+      "title": "Three Earths",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+      "uid": "dc_art_earth"
+    },
+    "notes": "Overlapping clay and umber forms on grained paper."
+  },
+  {
+    "key": "dc_art_field",
+    "type": "art",
+    "styles": [
+      "modern-farmhouse",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.85,
+      0.043,
+      0.65
+    ],
+    "front": "+z",
+    "tris": 1428,
+    "tris50": 637,
+    "textureMax": 1024,
+    "kb": 233.76,
+    "kb50": 44.22,
+    "credit": {
+      "title": "The Fallow Field",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+      "uid": "dc_art_field"
+    },
+    "notes": "Muted olive slopes and warm fallow fields in walnut."
+  },
+  {
+    "key": "dc_art_forms",
+    "type": "art",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.58,
+      0.018,
+      0.76
+    ],
+    "front": "+z",
+    "tris": 1044,
+    "tris50": 468,
+    "textureMax": 1024,
+    "kb": 215.31,
+    "kb50": 31.77,
+    "credit": {
+      "title": "Figure and Interval",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+      "uid": "dc_art_forms"
+    },
+    "notes": "Ochre and sage geometric poster in a slim charcoal frame."
+  },
+  {
+    "key": "dc_hearth_limestone",
+    "type": "fireplace",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      2.27,
+      0.64,
+      1.34
+    ],
+    "front": "+z",
+    "tris": 3000,
+    "tris50": 1346,
+    "textureMax": 512,
+    "kb": 129.76,
+    "kb50": 47.53,
+    "credit": {
+      "title": "Wide honed limestone surround and hearth",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_hearth_limestone"
+    },
+    "notes": "Hollow lined firebox, raised hearth slab and dark ember bed. Scene extras specify the fire-card plane.",
+    "fireCard": {
+      "center": [
+        0,
+        0.42,
+        -0.122
+      ],
+      "size": [
+        1.0648,
+        0.45
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "key": "dc_hearth_smoked_stone",
+    "type": "fireplace",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.88,
+      0.64,
+      1.24
+    ],
+    "front": "+z",
+    "tris": 3000,
+    "tris50": 1346,
+    "textureMax": 512,
+    "kb": 130.02,
+    "kb50": 48.26,
+    "credit": {
+      "title": "Smoked stone mantel and recessed hearth",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_hearth_smoked_stone"
+    },
+    "notes": "Compact warm-gray surround with a thick mantel and recessed ember bed. Scene extras specify the fire-card plane.",
+    "fireCard": {
+      "center": [
+        0,
+        0.42,
+        -0.122
+      ],
+      "size": [
+        0.7744,
+        0.45
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "key": "dc_tv_flat_65",
+    "type": "tv",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "living",
+      "primary"
+    ],
+    "size": [
+      1.46,
+      0.0499,
+      0.836
+    ],
+    "front": "+z",
+    "tris": 336,
+    "tris50": 156,
+    "textureMax": 0,
+    "kb": 11.61,
+    "kb50": 9.36,
+    "credit": {
+      "title": "65-inch flat panel with dark screen",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_tv_flat_65"
+    },
+    "notes": "Wall-mounted flat panel with near-black glossy glass, narrow bezel and rear electronics housing."
+  },
+  {
+    "key": "dc_magazine_field_notes",
+    "type": "magazine",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.2756,
+      0.3314,
+      0.0305
+    ],
+    "front": "+z",
+    "tris": 2628,
+    "tris50": 1179,
+    "textureMax": 512,
+    "kb": 105.17,
+    "kb50": 43.89,
+    "credit": {
+      "title": "Field Notes magazine stack",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_magazine_field_notes"
+    },
+    "notes": "Three thin offset magazines with page edges and original cover typography and illustration."
+  },
+  {
+    "key": "dc_books_linen",
+    "type": "books",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.3249,
+      0.2487,
+      0.092
+    ],
+    "front": "+z",
+    "tris": 1368,
+    "tris50": 608,
+    "textureMax": 512,
+    "kb": 183.46,
+    "kb50": 53.89,
+    "credit": {
+      "title": "Cloth-bound book stack",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_books_linen"
+    },
+    "notes": "Three slightly offset hardbacks with cloth spines, deckled pages and small foil bands."
+  },
+  {
+    "key": "dc_candle_stoneware",
+    "type": "candle",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "entry"
+    ],
+    "size": [
+      0.096,
+      0.096,
+      0.106
+    ],
+    "front": "+z",
+    "tris": 1336,
+    "tris50": 579,
+    "textureMax": 512,
+    "kb": 137.8,
+    "kb50": 21.43,
+    "credit": {
+      "title": "Stoneware candle with unlit wick",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_candle_stoneware"
+    },
+    "notes": "Unglazed low jar with an inset wax surface and short wick."
+  },
+  {
+    "key": "dc_tray_walnut",
+    "type": "tray",
+    "styles": [
+      "california-modern",
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "size": [
+      0.42,
+      0.294,
+      0.0784
+    ],
+    "front": "+z",
+    "tris": 1308,
+    "tris50": 586,
+    "textureMax": 512,
+    "kb": 56.23,
+    "kb50": 30.19,
+    "credit": {
+      "title": "Walnut catchall tray",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_tray_walnut"
+    },
+    "notes": "Low-lipped dark timber tray with aged brass loops."
+  },
+  {
+    "key": "dc_sculpture_arc",
+    "type": "sculpture",
+    "styles": [
+      "desert-modern",
+      "california-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office"
+    ],
+    "size": [
+      0.3589,
+      0.17,
+      0.3815
+    ],
+    "front": "+z",
+    "tris": 5372,
+    "tris50": 2476,
+    "textureMax": 512,
+    "kb": 107.43,
+    "kb50": 42.57,
+    "credit": {
+      "title": "Hand-formed stoneware arc",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_sculpture_arc"
+    },
+    "notes": "Imperfect open stoneware loop on a low dark mineral plinth."
+  },
+  {
+    "key": "dc_ceramic_bowl",
+    "type": "ceramic",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "entry",
+      "living",
+      "dining"
+    ],
+    "size": [
+      0.318,
+      0.318,
+      0.0732
+    ],
+    "front": "+z",
+    "tris": 2400,
+    "tris50": 1050,
+    "textureMax": 512,
+    "kb": 148.36,
+    "kb50": 27.24,
+    "credit": {
+      "title": "Hand-thrown stoneware catchall",
+      "author": "Cuby Studio",
+      "license": "CC0",
+      "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+      "uid": "dc_ceramic_bowl"
+    },
+    "notes": "Shallow table bowl with a slightly irregular turned rim and an exposed clay foot."
+  },
+  {
+    "key": "dc_ceramic_vase_02",
+    "type": "vase",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.2119,
+      0.2119,
+      0.3
+    ],
+    "front": "+z",
+    "tris": 5700,
+    "tris50": 2564,
+    "textureMax": 512,
+    "kb": 152.66,
+    "kb50": 67.38,
+    "credit": {
+      "title": "Ceramic Vase 02",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_02",
+      "uid": "ceramic_vase_02"
+    },
+    "notes": "Round white ceramic vessel with a worn unglazed rim and recessed base."
+  },
+  {
+    "key": "dc_ceramic_vase_04",
+    "type": "vase",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.1695,
+      0.1695,
+      0.32
+    ],
+    "front": "+z",
+    "tris": 5700,
+    "tris50": 2564,
+    "textureMax": 512,
+    "kb": 125.78,
+    "kb50": 58.71,
+    "credit": {
+      "title": "Ceramic Vase 04",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_04",
+      "uid": "ceramic_vase_04"
+    },
+    "notes": "Single-handled white earthenware jug with glaze wear and a sculptural profile."
+  },
+  {
+    "key": "dc_antique_ceramic_vase_01",
+    "type": "vase",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.1682,
+      0.1683,
+      0.29
+    ],
+    "front": "+z",
+    "tris": 5700,
+    "tris50": 2564,
+    "textureMax": 512,
+    "kb": 122.4,
+    "kb50": 56.17,
+    "credit": {
+      "title": "Antique Ceramic Vase 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "uid": "antique_ceramic_vase_01"
+    },
+    "notes": "Worn heritage ceramic for a mantel or case piece."
+  },
+  {
+    "key": "dc_brass_vase_02",
+    "type": "vase",
+    "styles": [
+      "california-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.1034,
+      0.1034,
+      0.26
+    ],
+    "front": "+z",
+    "tris": 5699,
+    "tris50": 2563,
+    "textureMax": 512,
+    "kb": 157.25,
+    "kb50": 66.2,
+    "credit": {
+      "title": "Brass Vase 02",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/brass_vase_02",
+      "uid": "brass_vase_02"
+    },
+    "notes": "Small patinated metal accent with a narrow neck."
+  },
+  {
+    "key": "dc_wooden_candlestick",
+    "type": "candleholder",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.1062,
+      0.1077,
+      0.2399
+    ],
+    "front": "+z",
+    "tris": 5699,
+    "tris50": 2564,
+    "textureMax": 512,
+    "kb": 215.71,
+    "kb50": 81.6,
+    "credit": {
+      "title": "Wooden Candlestick",
+      "author": "Josh Dean",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_candlestick",
+      "uid": "wooden_candlestick"
+    },
+    "notes": "Dark turned wooden holder."
+  },
+  {
+    "key": "dc_wicker_basket_02",
+    "type": "basket",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "size": [
+      0.5884,
+      0.4309,
+      0.34
+    ],
+    "front": "+z",
+    "tris": 5700,
+    "tris50": 2564,
+    "textureMax": 512,
+    "kb": 279.64,
+    "kb50": 107.57,
+    "credit": {
+      "title": "Wicker Basket 02",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wicker_basket_02",
+      "uid": "wicker_basket_02"
+    },
+    "notes": "Round woven basket with a detached lid shown propped open beside the body."
+  },
+  {
+    "key": "dc_mantel_clock_01",
+    "type": "clock",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office"
+    ],
+    "size": [
+      0.5119,
+      0.1885,
+      0.2399
+    ],
+    "front": "+z",
+    "tris": 5699,
+    "tris50": 2561,
+    "textureMax": 512,
+    "kb": 184.98,
+    "kb50": 85.97,
+    "credit": {
+      "title": "Mantel Clock 01",
+      "author": "Yann Kervran, Rico Cilliers",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/mantel_clock_01",
+      "uid": "mantel_clock_01"
+    },
+    "notes": "Timber mantel clock with a rounded case and glass-set face."
+  },
+  {
+    "key": "dc_potted_plant_04",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "size": [
+      0.1255,
+      0.1382,
+      0.1998
+    ],
+    "front": "+z",
+    "tris": 5700,
+    "tris50": 2564,
+    "textureMax": 512,
+    "kb": 230.71,
+    "kb50": 93.45,
+    "credit": {
+      "title": "Potted Plant 04",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/potted_plant_04",
+      "uid": "potted_plant_04"
+    },
+    "notes": "Scanned zebra haworthia in a weathered small ceramic pot."
+  },
+  {
+    "key": "dc_planter_pot_clay",
+    "type": "planterUrn",
+    "styles": [
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "terrace",
+      "garden"
+    ],
+    "size": [
+      0.6354,
+      0.6294,
+      0.53
+    ],
+    "front": "+z",
+    "tris": 3080,
+    "tris50": 1386,
+    "textureMax": 1024,
+    "kb": 268.61,
+    "kb50": 102.33,
+    "credit": {
+      "title": "Planter Pot Clay",
+      "author": "Amal Kumar",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/planter_pot_clay",
+      "uid": "planter_pot_clay"
+    },
+    "notes": "Clay planter with real surface variation at floor scale."
+  },
+  {
+    "key": "dc_planter_box_01",
+    "type": "planterUrn",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "terrace",
+      "garden"
+    ],
+    "size": [
+      1.1382,
+      0.5159,
+      0.53
+    ],
+    "front": "+z",
+    "tris": 8094,
+    "tris50": 3642,
+    "textureMax": 768,
+    "kb": 347.91,
+    "kb50": 148.99,
+    "credit": {
+      "title": "Planter Box 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/planter_box_01",
+      "uid": "planter_box_01"
+    },
+    "notes": "Rectilinear container for terrace soil and planting."
+  },
+  {
+    "key": "dc_monstera_giora",
+    "type": "plantPot",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "size": [
+      0.7285,
+      0.6628,
+      1.14
+    ],
+    "front": "+z",
+    "tris": 9310,
+    "tris50": 4187,
+    "textureMax": 768,
+    "kb": 766.34,
+    "kb50": 329.54,
+    "credit": {
+      "title": "Monstera Deliciosa Potted Mid-Century plant",
+      "author": "Giora",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629",
+      "uid": "1ab9bf841df04c07b1819be596327629"
+    },
+    "notes": "Large fenestrated Monstera in a mid-century floor pot."
+  },
+  {
+    "key": "dc_snake_parson",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "size": [
+      0.4924,
+      0.5056,
+      0.92
+    ],
+    "front": "+z",
+    "tris": 8512,
+    "tris50": 3824,
+    "textureMax": 1024,
+    "kb": 479.32,
+    "kb50": 195.49,
+    "credit": {
+      "title": "Snake Plant",
+      "author": "MattParson",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/snake-plant-722c07fa62004405b426fd41816f74e6",
+      "uid": "722c07fa62004405b426fd41816f74e6"
+    },
+    "notes": "Tall, shallow-curved banded leaves in a weathered terracotta pot."
+  },
+  {
+    "key": "dc_modern_ceiling_lamp_01",
+    "type": "pendant",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "size": [
+      0.1951,
+      0.1951,
+      0.43
+    ],
+    "front": "+z",
+    "tris": 5602,
+    "tris50": 2515,
+    "textureMax": 1024,
+    "kb": 219.2,
+    "kb50": 93.68,
+    "credit": {
+      "title": "Modern Ceiling Lamp 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+      "uid": "modern_ceiling_lamp_01"
+    },
+    "notes": "Small opal globe and satin nickel collar for an entry or reading nook."
+  },
+  {
+    "key": "dc_chandelier_black",
+    "type": "chandelier",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "size": [
+      0.8367,
+      0.8367,
+      0.61
+    ],
+    "front": "+z",
+    "tris": 14248,
+    "tris50": 6407,
+    "textureMax": 0,
+    "kb": 134.03,
+    "kb50": 71.23,
+    "credit": {
+      "title": "Chandelier Black",
+      "author": "Pivoga",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c",
+      "uid": "c66c187d0ed44d759d2b6564fbc83a9c"
+    },
+    "notes": "Three concentric satin-dark light rings with a shallow ceiling plate."
+  }
+]

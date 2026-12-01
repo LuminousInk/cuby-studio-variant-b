@@ -1,0 +1,854 @@
+[
+  {
+    "key": "dc_ceramic_vase_01",
+    "input": "ceramic_vase_01/ceramic_vase_01.gltf",
+    "type": "vase",
+    "styles": [
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.31,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Dusty neutral urn with a fine-grained fired clay finish.",
+    "credit": {
+      "title": "Ceramic Vase 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_01",
+      "uid": "ceramic_vase_01"
+    }
+  },
+  {
+    "key": "dc_ceramic_vase_02",
+    "input": "ceramic_vase_02/ceramic_vase_02.gltf",
+    "type": "vase",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.3,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Round white ceramic vessel with a worn unglazed rim and recessed base.",
+    "credit": {
+      "title": "Ceramic Vase 02",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_02",
+      "uid": "ceramic_vase_02"
+    }
+  },
+  {
+    "key": "dc_ceramic_vase_03",
+    "input": "ceramic_vase_03/ceramic_vase_03.gltf",
+    "type": "vase",
+    "styles": [
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.3,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Narrower ceramic silhouette in a sandy glaze.",
+    "credit": {
+      "title": "Ceramic Vase 03",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_03",
+      "uid": "ceramic_vase_03"
+    }
+  },
+  {
+    "key": "dc_ceramic_vase_04",
+    "input": "ceramic_vase_04/ceramic_vase_04.gltf",
+    "type": "vase",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.32,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Single-handled white earthenware jug with glaze wear and a sculptural profile.",
+    "credit": {
+      "title": "Ceramic Vase 04",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_04",
+      "uid": "ceramic_vase_04"
+    }
+  },
+  {
+    "key": "dc_antique_ceramic_vase_01",
+    "input": "antique_ceramic_vase_01/antique_ceramic_vase_01.gltf",
+    "type": "vase",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.29,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Worn heritage ceramic for a mantel or case piece.",
+    "credit": {
+      "title": "Antique Ceramic Vase 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "uid": "antique_ceramic_vase_01"
+    }
+  },
+  {
+    "key": "dc_brass_vase_02",
+    "input": "brass_vase_02/brass_vase_02.gltf",
+    "type": "vase",
+    "styles": [
+      "california-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.26,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Small patinated metal accent with a narrow neck.",
+    "credit": {
+      "title": "Brass Vase 02",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/brass_vase_02",
+      "uid": "brass_vase_02"
+    }
+  },
+  {
+    "key": "dc_brass_candleholders",
+    "input": "brass_candleholders/brass_candleholders.gltf",
+    "type": "candleholder",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.25,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Pair of turned brass holders with visible age.",
+    "credit": {
+      "title": "Brass Candleholders",
+      "author": "Tina",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/brass_candleholders",
+      "uid": "brass_candleholders"
+    }
+  },
+  {
+    "key": "dc_wooden_candlestick",
+    "input": "wooden_candlestick/wooden_candlestick.gltf",
+    "type": "candleholder",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.24,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Dark turned wooden holder.",
+    "credit": {
+      "title": "Wooden Candlestick",
+      "author": "Josh Dean",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_candlestick",
+      "uid": "wooden_candlestick"
+    }
+  },
+  {
+    "key": "dc_wicker_basket_01",
+    "input": "wicker_basket_01/wicker_basket_01.gltf",
+    "type": "basket",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.166,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Shallow open willow basket with a visible lattice bottom, sized for a low shelf.",
+    "credit": {
+      "title": "Wicker Basket 01",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wicker_basket_01",
+      "uid": "wicker_basket_01"
+    }
+  },
+  {
+    "key": "dc_wicker_basket_02",
+    "input": "wicker_basket_02/wicker_basket_02.gltf",
+    "type": "basket",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.34,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Round woven basket with a detached lid shown propped open beside the body.",
+    "credit": {
+      "title": "Wicker Basket 02",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wicker_basket_02",
+      "uid": "wicker_basket_02"
+    }
+  },
+  {
+    "key": "dc_wall_clock",
+    "input": "wall_clock/wall_clock.gltf",
+    "type": "clock",
+    "styles": [
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.35,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Wall clock with shallow face and frame.",
+    "credit": {
+      "title": "Wall Clock",
+      "author": "PierreB3D",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wall_clock",
+      "uid": "wall_clock"
+    }
+  },
+  {
+    "key": "dc_mantel_clock_01",
+    "input": "mantel_clock_01/mantel_clock_01.gltf",
+    "type": "clock",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.24,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Timber mantel clock with a rounded case and glass-set face.",
+    "credit": {
+      "title": "Mantel Clock 01",
+      "author": "Yann Kervran, Rico Cilliers",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/mantel_clock_01",
+      "uid": "mantel_clock_01"
+    }
+  },
+  {
+    "key": "dc_potted_plant_04",
+    "input": "potted_plant_04/potted_plant_04.gltf",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.2,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Scanned zebra haworthia in a weathered small ceramic pot.",
+    "credit": {
+      "title": "Potted Plant 04",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/potted_plant_04",
+      "uid": "potted_plant_04"
+    }
+  },
+  {
+    "key": "dc_potted_plant_01",
+    "input": "potted_plant_01/potted_plant_01.gltf",
+    "type": "plantPot",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.42,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Decorative foliage sample in a small pot.",
+    "credit": {
+      "title": "Potted Plant 01",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/potted_plant_01",
+      "uid": "potted_plant_01"
+    }
+  },
+  {
+    "key": "dc_potted_plant_02",
+    "input": "potted_plant_02/potted_plant_02.gltf",
+    "type": "plantPot",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.34,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Compact green foliage plant in a pale pot.",
+    "credit": {
+      "title": "Potted Plant 02",
+      "author": "Rico Cilliers",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/potted_plant_02",
+      "uid": "potted_plant_02"
+    }
+  },
+  {
+    "key": "dc_planter_pot_clay",
+    "input": "planter_pot_clay/planter_pot_clay.gltf",
+    "type": "planterUrn",
+    "styles": [
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "terrace",
+      "garden"
+    ],
+    "front": "+z",
+    "height": 0.53,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Clay planter with real surface variation at floor scale.",
+    "credit": {
+      "title": "Planter Pot Clay",
+      "author": "Amal Kumar",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/planter_pot_clay",
+      "uid": "planter_pot_clay"
+    }
+  },
+  {
+    "key": "dc_planter_box_01",
+    "input": "planter_box_01/planter_box_01.gltf",
+    "type": "planterUrn",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "terrace",
+      "garden"
+    ],
+    "front": "+z",
+    "height": 0.53,
+    "yaw": 0,
+    "textureSize": 768,
+    "small": false,
+    "notes": "Rectilinear container for terrace soil and planting.",
+    "credit": {
+      "title": "Planter Box 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/planter_box_01",
+      "uid": "planter_box_01"
+    }
+  },
+  {
+    "key": "dc_modern_ceiling_lamp_01",
+    "input": "modern_ceiling_lamp_01/modern_ceiling_lamp_01.gltf",
+    "type": "pendant",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "front": "+z",
+    "height": 0.43,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Small opal globe and satin nickel collar for an entry or reading nook.",
+    "credit": {
+      "title": "Modern Ceiling Lamp 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+      "uid": "modern_ceiling_lamp_01"
+    }
+  },
+  {
+    "key": "dc_industrial_wall_lamp",
+    "input": "industrial_wall_lamp/industrial_wall_lamp.gltf",
+    "type": "wallSconce",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "bath"
+    ],
+    "front": "+z",
+    "height": 0.41,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Dark wall mount with an industrial frame.",
+    "credit": {
+      "title": "Industrial Wall Lamp",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/industrial_wall_lamp",
+      "uid": "industrial_wall_lamp"
+    }
+  },
+  {
+    "key": "dc_floor_tripod_scan",
+    "input": "1aa6739d774348efa691340e3a12b870.glb",
+    "type": "floorLamp",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 1.6,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Realistic drum shade over a splayed three-leg floor stand.",
+    "credit": {
+      "title": "Drum shade floor lamp",
+      "author": "alpaca.",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/drum-shade-floor-lamp-1aa6739d774348efa691340e3a12b870",
+      "uid": "1aa6739d774348efa691340e3a12b870"
+    }
+  },
+  {
+    "key": "dc_table_ceramic_scan",
+    "input": "3572234e084a455ba329944e5fb309ba.glb",
+    "type": "tableLamp",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.55,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Textured ceramic base and light cloth diffuser.",
+    "credit": {
+      "title": "Modern Lamp",
+      "author": "nickvarts",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/modern-lamp-3572234e084a455ba329944e5fb309ba",
+      "uid": "3572234e084a455ba329944e5fb309ba"
+    }
+  },
+  {
+    "key": "dc_monstera_giora",
+    "input": "1ab9bf841df04c07b1819be596327629.glb",
+    "type": "plantPot",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 1.14,
+    "yaw": 0,
+    "textureSize": 768,
+    "small": false,
+    "notes": "Large fenestrated Monstera in a mid-century floor pot.",
+    "credit": {
+      "title": "Monstera Deliciosa Potted Mid-Century plant",
+      "author": "Giora",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629",
+      "uid": "1ab9bf841df04c07b1819be596327629"
+    }
+  },
+  {
+    "key": "dc_monstera_nadotti",
+    "input": "caa5084148754e77996ef48d9e11fe68.glb",
+    "type": "plantPot",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.86,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Wide specimen with deep foliage and a low container.",
+    "credit": {
+      "title": "Monstera",
+      "author": "Gabriel.Nadotti",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/monstera-caa5084148754e77996ef48d9e11fe68",
+      "uid": "caa5084148754e77996ef48d9e11fe68"
+    }
+  },
+  {
+    "key": "dc_monstera_matusik",
+    "input": "1bb9b5a233054c7b8bf57407ac92618d.glb",
+    "type": "plantPot",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.91,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Arched foliage and a pale floor pot.",
+    "credit": {
+      "title": "Monstera Plant",
+      "author": "Asia Matusik",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/monstera-plant-1bb9b5a233054c7b8bf57407ac92618d",
+      "uid": "1bb9b5a233054c7b8bf57407ac92618d"
+    }
+  },
+  {
+    "key": "dc_monstera_adansonii",
+    "input": "08e02f5b80c34cb9b09c0a6a48deba9d.glb",
+    "type": "plantPot",
+    "styles": [
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.48,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Compact perforated-leaf accent for shelving.",
+    "credit": {
+      "title": "Monstera Adansonii",
+      "author": "The_Structure_World",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/monstera-adansonii-08e02f5b80c34cb9b09c0a6a48deba9d",
+      "uid": "08e02f5b80c34cb9b09c0a6a48deba9d"
+    }
+  },
+  {
+    "key": "dc_snake_digitalurban",
+    "input": "b02cbf156a024565ab6e89e27261b30f.glb",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.96,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Upright striped leaves in a restrained pot.",
+    "credit": {
+      "title": "Snake Plant",
+      "author": "digitalurban",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/snake-plant-b02cbf156a024565ab6e89e27261b30f",
+      "uid": "b02cbf156a024565ab6e89e27261b30f"
+    }
+  },
+  {
+    "key": "dc_snake_parson",
+    "input": "722c07fa62004405b426fd41816f74e6.glb",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.92,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Tall, shallow-curved banded leaves in a weathered terracotta pot.",
+    "credit": {
+      "title": "Snake Plant",
+      "author": "MattParson",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/snake-plant-722c07fa62004405b426fd41816f74e6",
+      "uid": "722c07fa62004405b426fd41816f74e6"
+    }
+  },
+  {
+    "key": "dc_snake_scaniverse",
+    "input": "7f335af96fbf4e0e8da7d1e9c41d525c.glb",
+    "type": "plantPot",
+    "styles": [
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "office",
+      "primary"
+    ],
+    "front": "+z",
+    "height": 0.96,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Photogrammetric snake plant.",
+    "credit": {
+      "title": "Snake Plant (Sansevieria)",
+      "author": "Scaniverse",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/snake-plant-sansevieria-7f335af96fbf4e0e8da7d1e9c41d525c",
+      "uid": "7f335af96fbf4e0e8da7d1e9c41d525c"
+    }
+  },
+  {
+    "key": "dc_chandelier_modern",
+    "input": "6708f383a4334b53b17784f8f2d16215.glb",
+    "type": "chandelier",
+    "styles": [
+      "california-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "front": "+z",
+    "height": 0.55,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Branching overhead fixture with compact globes.",
+    "credit": {
+      "title": "Modern Chandelier",
+      "author": "Heliona",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/modern-chandelier-6708f383a4334b53b17784f8f2d16215",
+      "uid": "6708f383a4334b53b17784f8f2d16215"
+    }
+  },
+  {
+    "key": "dc_chandelier_black",
+    "input": "c66c187d0ed44d759d2b6564fbc83a9c.glb",
+    "type": "chandelier",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "front": "+z",
+    "height": 0.61,
+    "yaw": 0,
+    "textureSize": 1024,
+    "small": false,
+    "notes": "Three concentric satin-dark light rings with a shallow ceiling plate.",
+    "credit": {
+      "title": "Chandelier Black",
+      "author": "Pivoga",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c",
+      "uid": "c66c187d0ed44d759d2b6564fbc83a9c"
+    }
+  },
+  {
+    "key": "dc_pillow_scan",
+    "input": "341fbd5544f541bbb4d5edf5007c236d.glb",
+    "type": "pillow",
+    "styles": [
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "entry",
+      "primary",
+      "office"
+    ],
+    "front": "+z",
+    "height": 0.185,
+    "yaw": 0,
+    "textureSize": 512,
+    "small": true,
+    "notes": "Woven throw pillow with real folds and cloth grain.",
+    "credit": {
+      "title": "Throw Pillow",
+      "author": "eeelabvisual",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/throw-pillow-341fbd5544f541bbb4d5edf5007c236d",
+      "uid": "341fbd5544f541bbb4d5edf5007c236d"
+    }
+  }
+]

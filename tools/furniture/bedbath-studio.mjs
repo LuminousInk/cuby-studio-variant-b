@@ -72,7 +72,10 @@ try {
   for (const view of views) {
     const { key } = view
     const { png, ...counts } = await frame.evaluate((view) => window.renderFurniture(view), view)
-    await writeFile(resolve(shotDirectory, key + '.png'), Buffer.from(png.split(',')[1], 'base64'))
+    const encoded = png.split(',')[1]
+    // Chromium may return "data:," when canvas readback is unavailable.
+    const capture = encoded ? Buffer.from(encoded, 'base64') : await frame.locator('canvas').screenshot()
+    await writeFile(resolve(shotDirectory, key + '.png'), capture)
     stats.push({ key, ...counts })
   }
   await writeFile(resolve(shotDirectory, 'render-stats.json'), JSON.stringify({ stats, errors }, null, 2) + '\n')
