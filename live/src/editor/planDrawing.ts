@@ -222,6 +222,7 @@ function roomLabel(ctx: Ctx, { room, poly, area, center }: PlanRoom, u: number, 
 }
 
 export interface Drawing {
+  highlightGrid?: boolean
   spec: HomeSpec
   level: LevelSpec
   rooms: PlanRoom[]
@@ -267,7 +268,7 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
   }
   const gridStep = scale < 15 ? Math.max(2, 2 ** Math.ceil(Math.log2(3 / scale))) : 1
   const x0 = -x * u, x1 = (width - x) * u, y0 = -y * u, y1 = (height - y) * u
-  ctx.strokeStyle = '#d0e5e309'
+  ctx.strokeStyle = data.highlightGrid ? '#d0e5e338' : '#d0e5e309'
   ctx.lineWidth = 0.6 * u
   for (let i = Math.ceil(x0 / gridStep) * gridStep; i < x1; i += gridStep) line(ctx, [i, y0], [i, y1])
   for (let j = Math.ceil(y0 / gridStep) * gridStep; j < y1; j += gridStep) line(ctx, [x0, j], [x1, j])

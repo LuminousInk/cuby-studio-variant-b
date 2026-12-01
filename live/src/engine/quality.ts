@@ -150,11 +150,11 @@ export function isTouchDevice(): boolean {
   return typeof window !== 'undefined' && (('ontouchstart' in window) || navigator.maxTouchPoints > 1) && matchMedia('(pointer: coarse)').matches
 }
 
-export function pickQuality(forced?: string | null, gpu: GpuClass = 'unknown', mode: QualityMode = 'auto'): Quality {
+export function pickQuality(forced?: string | null, gpu: GpuClass = 'unknown', mode: QualityMode = 'auto', useQuery = true): Quality {
   const desktop = !isTouchDevice() && Math.min(window.innerWidth, window.innerHeight) >= 600
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8
   const query = new URLSearchParams(location.search)
-  const override = query.get('quality') ?? forced ?? query.get('q')
+  const override = useQuery ? query.get('quality') ?? forced ?? query.get('q') : forced
   const requested = ({ performance: 'low', balanced: 'medium', quality: 'high', low: 'low', medium: 'medium', high: 'high' } as const)
   const preset = Object.entries(requested).find(([name]) => name === (override ?? mode))?.[1]
   const automatic = desktop ? gpu === 'discrete' ? 'high' : gpu === 'software' ? 'low' : 'medium'
