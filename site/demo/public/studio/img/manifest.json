@@ -109,7 +109,12 @@
             "2400": "woodland-modern/aerial-2400.webp"
           }
         }
-      ]
+      ],
+      "video": {
+        "mp4": "woodland-modern/walkthrough.mp4",
+        "webm": "woodland-modern/walkthrough.webm",
+        "poster": "woodland-modern/walkthrough-poster.webp"
+      }
     },
     {
       "id": "modern-farmhouse",
@@ -206,7 +211,12 @@
             "2400": "modern-farmhouse/kitchen-day-2400.webp"
           }
         }
-      ]
+      ],
+      "video": {
+        "mp4": "modern-farmhouse/walkthrough.mp4",
+        "webm": "modern-farmhouse/walkthrough.webm",
+        "poster": "modern-farmhouse/walkthrough-poster.webp"
+      }
     },
     {
       "id": "aspen",
@@ -290,7 +300,12 @@
             "2400": "aspen/master-2400.webp"
           }
         }
-      ]
+      ],
+      "video": {
+        "mp4": "aspen/walkthrough.mp4",
+        "webm": "aspen/walkthrough.webm",
+        "poster": "aspen/walkthrough-poster.webp"
+      }
     },
     {
       "id": "desert-694",
@@ -374,7 +389,12 @@
             "2400": "desert-694/kitchen-2400.webp"
           }
         }
-      ]
+      ],
+      "video": {
+        "mp4": "desert-694/walkthrough.mp4",
+        "webm": "desert-694/walkthrough.webm",
+        "poster": "desert-694/walkthrough-poster.webp"
+      }
     },
     {
       "id": "desert-1118",
@@ -458,7 +478,12 @@
             "2400": "desert-1118/primary-2400.webp"
           }
         }
-      ]
+      ],
+      "video": {
+        "mp4": "desert-1118/walkthrough.mp4",
+        "webm": "desert-1118/walkthrough.webm",
+        "poster": "desert-1118/walkthrough-poster.webp"
+      }
     }
   ],
   "pairs": [

@@ -34,6 +34,33 @@ def direction_dot(nodes, links, direction, axis):
     return node.outputs['Value']
 
 
+def cloud_sheets(nodes, links, ray, z, solar, clear):
+    # The movie uses two direction-space noise layers, keeping the sky stable as the camera moves.
+    layers = []
+    for scale, offset, detail, distortion, low, high in (
+        ((2.4, 2.4, 10), (0.3, 0.1, 0.0), 7, 0.6, 0.51, 0.64),
+        ((6.1, 6.1, 22), (1.7, 0.4, 0.2), 5, 0.3, 0.53, 0.66),
+    ):
+        mapping = nodes.new('ShaderNodeMapping')
+        mapping.inputs['Scale'].default_value = scale
+        mapping.inputs['Location'].default_value = offset
+        links.new(ray, mapping.inputs['Vector'])
+        tex = nodes.new('ShaderNodeTexNoise')
+        tex.inputs['Scale'].default_value = 1
+        tex.inputs['Detail'].default_value = detail
+        tex.inputs['Roughness'].default_value = 0.62
+        tex.inputs['Distortion'].default_value = distortion
+        links.new(mapping.outputs['Vector'], tex.inputs['Vector'])
+        layers.append(remap(nodes, links, tex.outputs['Fac'], low, high, 0, 0.8))
+    coverage = math_node(nodes, links, 'ADD', layers[0], layers[1])
+    lower = remap(nodes, links, z, 0.025, 0.11)
+    upper = remap(nodes, links, z, 0.36, 0.75, 1, 0)
+    mask = math_node(nodes, links, 'MULTIPLY', coverage, math_node(nodes, links, 'MULTIPLY', lower, upper))
+    sunlit = remap(nodes, links, solar, -0.60, 0.75)
+    cloud = mix_color(nodes, links, sunlit, (0.35, 0.41, 0.53, 1), (1.25, 0.93, 0.68, 1))
+    return mix_color(nodes, links, mask, clear, cloud)
+
+
 def atmosphere(scene, shot, azimuth):
     preset = shot['light']
     tuning = shot.get('skyTuning', {})
@@ -47,15 +74,15 @@ def atmosphere(scene, shot, azimuth):
     nodes, links = world.node_tree.nodes, world.node_tree.links
 
     nishita = nodes.new('ShaderNodeTexSky')
-    nishita.sky_type = 'SINGLE_SCATTERING'
+    nishita.sky_type = 'MULTIPLE_SCATTERING'
     nishita.sun_elevation = max(elevation, math.radians(0.5))
     nishita.sun_rotation = -math.atan2(direction.y, direction.x)
     nishita.sun_disc = False
     nishita.sun_size = math.radians(0.53)
-    nishita.altitude = 75
-    nishita.air_density = 1.17
-    nishita.aerosol_density = 0.78 if preset != 'day' else 0.52
-    nishita.ozone_density = 1
+    nishita.altitude = 250 if preset == 'day' else 60
+    nishita.air_density = 1.0 if preset == 'day' else 1.15
+    nishita.aerosol_density = {'day': 0.78, 'golden': 1.35, 'dusk': 2.4}[preset]
+    nishita.ozone_density = 1.15 if dusk else 1.0
 
     ray = nodes.new('ShaderNodeTexCoord').outputs['Generated']
     z = direction_dot(nodes, links, ray, (0, 0, 1))
@@ -64,11 +91,11 @@ def atmosphere(scene, shot, azimuth):
     if dusk:
         horizon, near_sun, blue = (0.21, 0.115, 0.22, 1), (0.79, 0.195, 0.058, 1), (0.017, 0.047, 0.23, 1)
     elif preset == 'golden':
-        horizon, near_sun, blue = (0.46, 0.34, 0.31, 1), (1.07, 0.43, 0.19, 1), (0.013, 0.101, 0.50, 1)
+        horizon, near_sun, blue = (0.40, 0.36, 0.37, 1), (1.07, 0.43, 0.19, 1), (0.010, 0.078, 0.48, 1)
     else:
         horizon, near_sun, blue = (0.36, 0.52, 0.67, 1), (0.87, 0.56, 0.31, 1), (0.014, 0.142, 0.56, 1)
     horizon_color = mix_color(nodes, links, facing_sun, horizon, near_sun)
-    blue_ramp_top = tuning.get('blueRampTop', 0.24 if dusk else 0.245)
+    blue_ramp_top = tuning.get('blueRampTop', 0.24 if dusk else 0.19)
     height = remap(nodes, links, z, -0.017, blue_ramp_top, curve='LINEAR')
     grade = mix_color(nodes, links, height, horizon_color, blue)
     zenith = remap(nodes, links, z, 0.22, 0.82)
@@ -77,7 +104,7 @@ def atmosphere(scene, shot, azimuth):
     # The authored atmospheric tint remains directional in reflections and windows.
     # Nishita contributes subtler scattering detail and a separate indirect fill.
     physical = mix_color(nodes, links, 1, nishita.outputs[0], (0.020, 0.020, 0.023, 1), 'MULTIPLY')
-    visible = mix_color(nodes, links, 0.08 if dusk else 0.13, grade, physical)
+    visible = mix_color(nodes, links, 0.055 if dusk else 0.085, grade, physical)
     if not dusk:
         # A soft, cool lift keeps the far side of the façade and planting readable.
         bounce = light(scene, 'Diffuse sky bounce', 'SUN')
@@ -88,8 +115,6 @@ def atmosphere(scene, shot, azimuth):
         halo_radius = tuning.get('haloRadius', 13)
         aureole = remap(nodes, links, solar, math.cos(math.radians(halo_radius)), math.cos(math.radians(0.4)))
         visible = mix_color(nodes, links, aureole, visible, (0.74, 0.34, 0.12, 1), 'ADD')
-        disk = remap(nodes, links, solar, math.cos(math.radians(0.31)), math.cos(math.radians(0.23)))
-        visible = mix_color(nodes, links, disk, visible, (31, 20, 8, 1), 'ADD')
         sun = light(scene, 'Solar key', 'SUN')
         sun.rotation_euler = (-direction).to_track_quat('-Z', 'Y').to_euler()
         low_sun = elevation < math.radians(16)
@@ -104,13 +129,22 @@ def atmosphere(scene, shot, azimuth):
         twilight.data.angle = math.radians(22)
         twilight.data.color = (0.55, 0.67, 1.0)
 
-    fill = mix_color(nodes, links, 0.36 if not dusk else 0.10, grade, physical)
+    # Keep the stronger camera blue out of the diffuse transport.
+    neutral = mix_color(nodes, links, height, horizon_color, (0.17, 0.24, 0.37, 1))
+    fill = mix_color(nodes, links, 0.23 if not dusk else 0.10, neutral if not dusk else grade, physical)
     fill_scale = 0.42 if dusk else (0.81 if interior else 0.83)
     fill = mix_color(nodes, links, 1, fill, (fill_scale, fill_scale, fill_scale, 1), 'MULTIPLY')
     gain = 0.46 if interior else {'golden': 0.63, 'day': 0.86, 'dusk': 0.82}[preset]
+    if tuning.get('cloudSheets'):
+        visible = cloud_sheets(nodes, links, ray, z, solar, visible)
     gain *= tuning.get('exposureScale', 1)
     visible = mix_color(nodes, links, 1, visible, (gain, gain, gain, 1), 'MULTIPLY')
     rays = nodes.new('ShaderNodeLightPath')
+    if not dusk:
+        disk = remap(nodes, links, solar, math.cos(math.radians(0.42)), math.cos(math.radians(0.23)),
+                     curve='SMOOTHERSTEP')
+        disk = math_node(nodes, links, 'MULTIPLY', disk, rays.outputs['Is Camera Ray'])
+        visible = mix_color(nodes, links, disk, visible, (16, 10, 4.5, 1), 'ADD')
     visible_ray = rays.outputs['Is Camera Ray']
     if not tuning.get('cameraOnlySky'):
         visible_ray = math_node(nodes, links, 'MAXIMUM', visible_ray, rays.outputs['Is Glossy Ray'])
@@ -145,13 +179,13 @@ def cloud_layer(scene, shot, sun):
     links.new(position, scale.inputs[0])
     scale.inputs[1].default_value = (0.0091, 0.0091, 0.0140)
     body = noise(nodes, links, scale.outputs['Vector'], 1.0, 2.4)
-    wisps = noise(nodes, links, scale.outputs['Vector'], 4.6, 2)
-    shape = math_node(nodes, links, 'ADD', body, math_node(nodes, links, 'MULTIPLY', wisps, 0.20))
+    wisps = noise(nodes, links, scale.outputs['Vector'], 4.6, 3.2)
+    shape = math_node(nodes, links, 'ADD', body, math_node(nodes, links, 'MULTIPLY', wisps, 0.22))
     shade = direction_dot(nodes, links, position, (0, 0, 1))
     base = remap(nodes, links, shade, 36, 59)
     top = remap(nodes, links, shade, 87, 128, 1, 0)
     envelope = math_node(nodes, links, 'MULTIPLY', base, top)
-    edge = remap(nodes, links, shape, threshold, threshold + 0.099)
+    edge = remap(nodes, links, shape, threshold + 0.008, threshold + 0.088)
     density = math_node(nodes, links, 'MULTIPLY', edge, envelope)
     toward_light = nodes.new('ShaderNodeVectorMath')
     toward_light.operation = 'ADD'
@@ -160,7 +194,7 @@ def cloud_layer(scene, shot, sun):
     extinction = remap(nodes, links, noise(nodes, links, toward_light.outputs[0], 1.0, 2.4), 0.59, 0.70, 1.0, 0.40)
     rim = math_node(nodes, links, 'MULTIPLY', density, extinction)
     volume = nodes.new('ShaderNodeVolumePrincipled')
-    links.new(math_node(nodes, links, 'MULTIPLY', density, 0.039), volume.inputs['Density'])
+    links.new(math_node(nodes, links, 'MULTIPLY', density, 0.050), volume.inputs['Density'])
     volume.inputs['Anisotropy'].default_value = 0.36 if dusk else 0.54
     volume.inputs['Color'].default_value = (0.90, 0.91, 1.0, 1)
     volume.inputs['Emission Color'].default_value = (0.23, 0.075, 0.10, 1) if dusk else (0.64, 0.51, 0.37, 1)
@@ -178,9 +212,14 @@ def ground_haze(scene, preset):
     height = direction_dot(nodes, links, position, (0, 0, 1))
     height = math_node(nodes, links, 'MAXIMUM', height, 0)
     falloff = math_node(nodes, links, 'MULTIPLY', height, -0.20)
-    density = math_node(nodes, links, 'MULTIPLY', math_node(nodes, links, 'EXPONENT', falloff), 0.0018)
+    ground = math_node(nodes, links, 'MULTIPLY', math_node(nodes, links, 'EXPONENT', falloff), 0.00165)
+    # A thinner upper layer catches the key above the foreground ground fog.
+    upper = remap(nodes, links, height, 3, 9)
+    upper = math_node(nodes, links, 'MULTIPLY', upper, remap(nodes, links, height, 10, 23, 1, 0))
+    upper = math_node(nodes, links, 'MULTIPLY', upper, 0.00032 if preset == 'dusk' else 0.00055)
+    density = math_node(nodes, links, 'ADD', ground, upper)
     scatter = nodes.new('ShaderNodeVolumeScatter')
     links.new(density, scatter.inputs['Density'])
-    scatter.inputs['Anisotropy'].default_value = 0.62
+    scatter.inputs['Anisotropy'].default_value = 0.70
     scatter.inputs['Color'].default_value = (0.74, 0.82, 1, 1) if preset == 'dusk' else (1, 0.91, 0.79, 1)
     links.new(scatter.outputs[0], nodes['Material Output'].inputs['Volume'])

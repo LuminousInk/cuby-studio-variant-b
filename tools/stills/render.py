@@ -41,8 +41,9 @@ def finish_compositor(scene, scratch, audit_sky):
         mask_output(graph, render.outputs['Depth'], scratch)
     glare = nodes.new('CompositorNodeGlare')
     glare.inputs['Type'].default_value = 'Fog Glow'
-    glare.inputs['Threshold'].default_value = 1.65
-    glare.inputs['Strength'].default_value = 0.24
+    glare.inputs['Threshold'].default_value = 1.40
+    glare.inputs['Strength'].default_value = 0.19
+    glare.inputs['Saturation'].default_value = 0.86
     links.new(render.outputs['Image'], glare.inputs['Image'])
     links.new(glare.outputs['Image'], nodes.new('NodeGroupOutput').inputs['Image'])
 
@@ -138,7 +139,8 @@ def main():
     scene.cycles.sample_clamp_indirect = shot.get('clampIndirect', 8)
     scene.cycles.sample_clamp_direct = shot.get('clampDirect', 0)
     scene.cycles.adaptive_min_samples = min(args.spp, 3)
-    scene.cycles.adaptive_threshold = 0.12
+    scene.cycles.use_light_tree = True
+    scene.cycles.adaptive_threshold = 0.10
     is_desert = shot.get('ground', meta['ground']) in {'desert', 'gravel'}
     scans = Scans(scene, args.plants)
     print(f"Garden: {dress_site(scene, meta, args.home or args.export.stem.split('-material')[0], is_desert, scans)} linked instances", flush=True)

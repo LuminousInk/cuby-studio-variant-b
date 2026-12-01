@@ -1,5 +1,5 @@
 import './studio-preload.js'
-import { heroShot, imageSources, lightName } from './studio-media.js'
+import { heroShot, heroVideo, imageSources, lightName } from './studio-media.js'
 import { floorPlan, roomSize } from './studio-plan.js'
 
 const $ = id => document.getElementById(id)
@@ -133,6 +133,8 @@ let galleryFocus
 let currentPhoto
 let touchStart
 let shownHome
+let releaseHomeVideo
+const heroVideos = new Map()
 const lightbox = $('lightbox')
 const lightboxStage = $('lightbox-stage')
 
@@ -140,6 +142,8 @@ function loadCatalog(manifest, isRender) {
   for (const entry of manifest?.homes ?? []) {
     const home = homeMap.get(entry.id)
     if (!home) continue
+    const motion = isRender && heroVideo(entry)
+    if (motion) heroVideos.set(home.id, motion)
     const list = shotLists.get(home.id) ?? []
     const imported = []
     const renderId = renderIds.get(home.id) ?? new Set()
@@ -461,6 +465,85 @@ function finishSwatches(home) {
   }))
 }
 
+function attachHeroVideo(layer, media) {
+  if (!media) return
+  const desktop = matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine)')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)')
+  const network = navigator.connection
+  const video = node('video', 'hero-motion')
+  video.muted = video.defaultMuted = video.loop = video.playsInline = true
+  video.preload = 'none'
+  video.setAttribute('aria-hidden', 'true')
+  const toggle = node('button', 'hero-motion-toggle', 'Pause video')
+  toggle.type = 'button'
+  toggle.hidden = true
+  let pausedByUser = false
+  let frameReady = false
+  let visible = false
+  const stop = () => {
+    frameReady = false
+    video.pause()
+    video.removeAttribute('data-playing')
+    video.removeAttribute('poster')
+    video.replaceChildren()
+    video.load()
+    toggle.hidden = true
+  }
+  const update = () => {
+    if (!desktop.matches || reduced.matches || network?.saveData) {
+      if (video.childElementCount) stop()
+      return
+    }
+    if (!visible || document.hidden) {
+      video.pause()
+      return
+    }
+    if (!video.childElementCount) {
+      video.poster = media.poster
+      for (const [src, type] of [[media.webm, 'video/webm'], [media.mp4, 'video/mp4']]) {
+        const source = node('source')
+        source.src = src
+        source.type = type
+        video.append(source)
+      }
+    }
+    if (!pausedByUser) void video.play().catch(() => {})
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.intersectionRatio >= 0.15
+    update()
+  }, { threshold: 0.15 })
+  video.addEventListener('playing', () => {
+    frameReady = true
+    video.setAttribute('data-playing', '')
+    toggle.textContent = 'Pause video'
+    toggle.hidden = false
+  })
+  video.addEventListener('pause', () => {
+    if (frameReady) toggle.textContent = 'Play video'
+  })
+  toggle.addEventListener('click', () => {
+    pausedByUser = !video.paused
+    if (pausedByUser) video.pause()
+    else update()
+  })
+  layer.prepend(video)
+  layer.append(toggle)
+  observer.observe(layer)
+  desktop.addEventListener('change', update)
+  reduced.addEventListener('change', update)
+  network?.addEventListener?.('change', update)
+  document.addEventListener('visibilitychange', update)
+  return () => {
+    observer.disconnect()
+    desktop.removeEventListener('change', update)
+    reduced.removeEventListener('change', update)
+    network?.removeEventListener?.('change', update)
+    document.removeEventListener('visibilitychange', update)
+    if (video.childElementCount) stop()
+  }
+}
+
 function renderHome(home) {
   const hero = homeHero(home.id)
   const title = node('h1', '', home.name)
@@ -473,8 +556,11 @@ function renderHome(home) {
     node('div', 'home-heading', node('div', '', node('p', 'eyebrow', home.style), title),
       node('div', 'actions', studioLink('Design your own', home.id, home.view, 'button button-orange'))))
   if (hero) {
+    const layer = node('div', 'home-figure-media',
+      picture(hero, { sizes: '(max-width: 1440px) 88vw, 1248px', width: 1440, alt: hero.alt, eager: true }))
+    releaseHomeVideo = attachHeroVideo(layer, heroVideos.get(home.id))
     top.append(node('figure', 'home-figure',
-      picture(hero, { sizes: '(max-width: 1440px) 88vw, 1248px', width: 1440, alt: hero.alt, eager: true }),
+      layer,
       node('figcaption', '', [hero.space, lightName(hero.light)].filter(Boolean).join(' · '))))
   }
   top.append(node('div', 'home-intro', node('div', '', node('p', 'home-tagline', home.tagline), node('p', '', home.description)), facts))
@@ -504,6 +590,7 @@ function syncRoute() {
   if (hash === '#studio' || photo) return
   const home = hash.startsWith('#home/') && homeMap.get(hash.slice(6))
   if (home && shownHome !== home.id) {
+    releaseHomeVideo?.()
     shownHome = home.id
     const title = renderHome(home)
     $('landing').hidden = true
@@ -512,6 +599,8 @@ function syncRoute() {
     window.scrollTo(0, 0)
     title.focus({ preventScroll: true })
   } else if (!home && shownHome) {
+    releaseHomeVideo?.()
+    releaseHomeVideo = undefined
     shownHome = null
     $('landing').hidden = false
     $('home-page').hidden = true
@@ -537,6 +626,7 @@ async function init() {
   for (const home of homes) homeMap.set(home.id, home)
   loadCatalog(fallback, false)
   if (renders) loadCatalog(renders, true)
+  attachHeroVideo($('hero-image').parentElement, heroVideos.get(defaultHome))
   galleryShots = homes.flatMap(home => displayShots(home.id).filter(shot => shot.gallery !== false))
   // Mix interior and exterior views in the first rows across the collection.
   const firstPhotos = homes.flatMap(home => {

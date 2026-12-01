@@ -2,10 +2,11 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { complete, publicHomeIds, publishManifest, shotFiles } from './catalog.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
@@ -16,8 +17,6 @@ const exports = resolve(work, 'exports')
 const output = resolve(root, 'site/demo/public/studio/img')
 const python = process.env.CYCLES_PYTHON ?? 'python3'
 const { homes, pairs } = JSON.parse(await readFile(resolve(here, 'shots.json'), 'utf8'))
-const sizes = [720, 1200, 2400]
-const publicIds = new Set(['woodland-modern', 'modern-farmhouse', 'aspen', 'desert-694', 'desert-1118'])
 const usage = 'Usage: node tools/stills/render.mjs <home> <shot-id> | [<home>] --all | --publish-only [--resume | --force] [--threads 1..3] [--spp N] [--width N] [--time-limit SECONDS] [--preview]'
 const { positionals: [homeId, shotId, ...rest], values } = parseArgs({
   allowPositionals: true,
@@ -44,12 +43,12 @@ if (rest.length || !selected.length
     || !Number.isInteger(samples) || samples < 1 || !Number.isInteger(width) || width < 16 || width % 16
     || !Number.isFinite(limit) || limit < 0) throw new Error(usage)
 
-const available = new Map()
+let available = new Map()
 let cancelled = false
 const cancel = () => { cancelled = true }
 const queue = (values['publish-only'] ? [] : selected).flatMap((home) => home.shots.filter(({ id }) => !shotId || id === shotId).map((shot) => ({ home, shot })))
 if (!queue.length && !values['publish-only']) throw new Error(`Unknown still ${homeId}/${shotId}`)
-if (homes.some(({ id, shots }) => !publicIds.has(id)
+if (homes.some(({ id, shots }) => !publicHomeIds.has(id)
     || shots.some((shot) => !/^[a-z0-9-]+$/.test(shot.id))
     || new Set(shots.map(({ id }) => id)).size !== shots.length)) throw new Error('Invalid public shot catalog')
 
@@ -87,58 +86,6 @@ function run(command, args, { cwd = root, env = {}, timeout = 900_000 } = {}) {
       else reject(new Error(`${command} exited with ${signal ?? code}`))
     })
   })
-}
-
-const shotFiles = (home, shot) => Object.fromEntries(sizes.map((size) => [size, `${home}/${shot}-${size}.webp`]))
-
-async function derivativeSize(path, width) {
-  const file = await open(path, 'r').catch(() => null)
-  if (!file) return 0
-  try {
-    const header = Buffer.alloc(30)
-    const { bytesRead } = await file.read(header)
-    const { size } = await file.stat()
-    // Pillow writes a lossy VP8 keyframe for each RGB derivative.
-    if (bytesRead !== header.length || header.toString('ascii', 0, 4) !== 'RIFF'
-        || header.toString('ascii', 8, 16) !== 'WEBPVP8 ' || header.readUInt32LE(4) + 8 !== size
-        || (header.readUInt16LE(26) & 0x3fff) !== width || (header.readUInt16LE(28) & 0x3fff) !== width * 9 / 16) return 0
-    return size
-  } finally { await file.close() }
-}
-
-async function complete(home, shot) {
-  const files = Object.entries(shotFiles(home, shot))
-  const bytes = await Promise.all(files.map(([width, path]) => derivativeSize(resolve(output, path), Number(width))))
-  return bytes.every((size) => size > 32) && bytes[2] <= 380_000
-}
-
-async function publishManifest() {
-  let bytes = 0
-  const published = []
-  available.clear()
-  for (const { id, name, shots } of homes) {
-    const entries = []
-    for (const { id: shot, kind, space, light, style, alt, gallery } of shots) {
-      if (!await complete(id, shot)) continue
-      const files = shotFiles(id, shot)
-      for (const file of Object.values(files)) bytes += (await stat(resolve(output, file))).size
-      entries.push({ id: shot, kind, space, light, style, alt, files, ...(gallery === false ? { gallery } : {}) })
-    }
-    if (!entries.length) continue
-    available.set(id, new Set(entries.map(({ id }) => id)))
-    published.push({ id, name, shots: entries })
-  }
-  const manifest = JSON.stringify({
-    homes: published,
-    pairs: pairs.filter(({ home, before, after }) => available.get(home)?.has(before) && available.get(home)?.has(after)),
-  }, null, 2) + '\n'
-  if (bytes + Buffer.byteLength(manifest) > 22_000_000) throw new Error('Studio stills exceed the 22 MB delivery budget')
-  await mkdir(output, { recursive: true })
-  const target = resolve(output, 'manifest.json')
-  if (await readFile(target, 'utf8').catch(() => null) === manifest) return
-  const tmp = `${target}.${process.pid}.partial`
-  await writeFile(tmp, manifest)
-  await rename(tmp, target)
 }
 
 const matchingRender = (a, b) => JSON.stringify([a.exterior ?? {}, a.interior]) === JSON.stringify([b.exterior ?? {}, b.interior])
@@ -191,7 +138,7 @@ const plants = resolve(work, 'plants')
 const metrics = resolve(work, 'metrics')
 const receipts = resolve(work, 'completed')
 const renderer = createHash('sha256')
-for (const name of ['render.py', 'look.py', 'atmosphere.py', 'site_dressing.py', 'sky_qa.py', 'plant-library.mjs']) {
+for (const name of ['render.py', 'look.py', 'atmosphere.py', 'site_dressing.py', 'sky_qa.py', 'plant-library.mjs', '../render-panoramas.py']) {
   renderer.update(await readFile(resolve(here, name)))
 }
 const revision = renderer.digest('hex')
@@ -242,7 +189,7 @@ try {
   let failures = 0
   if (!values['export-only'] && !values['publish-only']) await ensurePlantLibrary()
   if (!values.preview && !values['export-only']) {
-    await publishManifest()
+    available = await publishManifest(output, homes, pairs)
     if (values['publish-only']) {
       for (const home of homes) await updateLanding(home)
     } else await mkdir(receipts, { recursive: true })
@@ -253,7 +200,7 @@ try {
       const receipt = resolve(receipts, `${home.id}-${shot.id}.json`)
       const recipe = JSON.stringify({ revision, shot, width, samples, limit })
       if (!values.force && !values.preview && !values['export-only']
-          && await readFile(receipt, 'utf8').catch(() => null) === recipe && await complete(home.id, shot.id)) {
+          && await readFile(receipt, 'utf8').catch(() => null) === recipe && await complete(output, home.id, shot.id)) {
         console.log(`Skipped ${home.id}/${shot.id} (complete)`)
         await updateLanding(home)
         continue
@@ -273,7 +220,7 @@ try {
       })
       if (!values.preview) {
         await writeFile(receipt, recipe)
-        await publishManifest()
+        available = await publishManifest(output, homes, pairs)
         await updateLanding(home)
       }
     } catch (error) {
