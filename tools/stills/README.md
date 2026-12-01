@@ -1,53 +1,46 @@
 # Cuby Studio stills
 
-Render the five public homes from the configurator's geometry, staging and finishes. The browser exports the settled app to binary glTF. Blender Cycles renders the frame with CPU Open Image Denoise. The asset pipeline publishes the WebPs and captions under `site/demo/public/studio/img/` and assembles the configurator's 1440 × 1620 landing strips from the hero and alternate exterior.
+The still pipeline exports the configurator's settled home, finishes and SiteSpec to glTF. Blender Cycles dresses and lights that scene. The driver publishes responsive WebPs and captions under `site/demo/public/studio/img/` and builds the two-frame 1440 × 1620 configurator landing strips. The existing demo build points the page hero and gallery at the generated manifest.
 
 ## Setup
 
-Use the app's existing Node dependencies, Playwright with Chromium, and Blender 5.3's Python module in an external virtual environment.
+Use the existing app and asset-pipeline Node dependencies, Playwright Chromium and Blender 5.3's Python module in an external environment.
 
 ```sh
 python3.13 -m venv /tmp/cuby-render-venv
 /tmp/cuby-render-venv/bin/pip install 'bpy==5.3.0' Pillow numpy
 export CYCLES_PYTHON=/tmp/cuby-render-venv/bin/python
+export CUBY_STILLS_WORK=/tmp/cuby-stills
 ```
 
-The driver builds the app on the first cache miss. Set `CUBY_STILLS_DIST` to use an existing production build. Set `CUBY_STILLS_WORK` to move the cache and the preview files, which default to `tools/stills/.work/`. Keep the Blender environment and raw files outside the published directories.
-
-Shots with `sky: "evening"` use `curl` on the first render to cache the checksummed 1K Evening Road 01 HDRI. Subsequent renders use the local copy under the work directory. [Poly Haven Evening Road 01 Pure Sky](https://polyhaven.com/a/evening_road_01_puresky)
+The driver builds Vite on the first cache miss. Set `CUBY_STILLS_DIST` to reuse a production build. If headless WebGL stalls during scene export, set `CUBY_CAPTURE_HEADED=1` and run the driver under `xvfb-run -a`. The default work directory is `tools/stills/.work/`. It contains cached glTF exports, decoded scans, metrics, previews and completion receipts. Keep these outside the published directories.
 
 ## Render
 
 ```sh
 node tools/stills/render.mjs woodland-modern hero --preview --threads 3 --spp 4
-node tools/stills/render.mjs woodland-modern hero --threads 3 --spp 12
-node tools/stills/render.mjs modern-farmhouse --all --resume
-node tools/stills/render.mjs --all --resume --threads 3 --spp 8
-node tools/stills/render.mjs woodland-modern hero --force --threads 3 --spp 32
+node tools/stills/render.mjs --all --resume --threads 3 --spp 8 --width 1280 --time-limit 27
+node tools/stills/render.mjs woodland-modern hero --force --threads 3 --spp 24
 ```
 
-Batch order is heroes, matched cladding, matched dusk, afternoon, then interiors. Completed derivative sets are skipped by default. A failed shot is reported and the queue moves on. `--force` regenerates the selected frames. `--export-only` warms the scene cache. After changing app geometry or export code, remove the cached build and the scene exports under the work directory, or point the driver at a fresh build and work directory.
+The batch orders heroes first, followed by matched cladding, matched dusk, daylight approaches and remaining gallery views. Re-run the same arguments to resume a batch. A completion receipt records the shot, renderer revision and sampling settings. The driver checks the derivative headers and size before skipping it. Use `--publish-only` after editing captions to refresh the manifest from existing derivatives. `--force` replaces the selected frames. `--export-only` warms the scene cache. After changing the app geometry or export code, point the driver at a fresh build and work directory. After a hard container stop, move a stale `render.lock` directory aside if the owner has exited.
 
-The default source is 2400 × 1350 at 10 spp. `--preview` uses a 768 × 432 source and writes to the work directory. Use `--width 1280 --time-limit 36 --spp 8` for a time-boxed first pass. The sampling limit caps the Cycles sampling phase, with scene setup, denoising, compositing and WebP encoding taking additional time. That first pass upscales the 2400 px derivative. A later native-width run can replace it. The per-frame log reports export, scene setup and render/encode times in seconds.
+The default source is 2400 × 1350 at 10 spp. `--preview` uses a 768 × 432 source and writes under the work directory. `--time-limit` caps the Cycles sampling phase. Scene setup, clear-sky control, denoising, compositing and encoding add time. The driver runs child processes at niceness 10, limits Cycles and OIDN to three threads or fewer, and sets Linux CPU affinity. The JSON files in `metrics/<home>/` record setup and render/encode time per shot and the exterior sky audit.
 
-The delivery used 1280 × 720 sources with 1600 × 900 sources for the Canyon Modern and Aspen golden-hour comparisons. At three threads and an 8-spp cap, the delivered frames took 28–83 seconds at 1280 px and 46–89 seconds at 1600 px, excluding browser export. Exporting a finish configuration took about 13–40 seconds once its scene was ready.
-
-All render subprocesses run at niceness 10. Cycles and OIDN use up to three threads. The driver also restricts CPU affinity on Linux so ancillary renderer threads share the same allocated cores.
-
-The encoder targets WebP qualities 80, 82 and 84 at 2400, 1200 and 720 px. It lowers the quality of the 2400 px file when needed to stay within 380,000 bytes. The complete gallery has a 22,000,000 byte budget. The manifest lists only complete images and pairs, with paths relative to `img/`. A landing strip uses the authored alternate once available and can use dusk while the afternoon shot is still queued.
+The delivery uses 1280 px masters. The encoder derives 2400, 1200 and 720 px WebPs. It lowers 2400 px quality as needed to stay within 380,000 bytes per image and validates the catalog against a 22,000,000 byte budget. Each landing strip uses the hero and authored alternate. The manifest uses paths relative to `img/`.
 
 ## Author a shot
 
-Add an entry to the home's `shots` array in [shots.json](shots.json). Choose a unique lowercase ID, the scene kind, space, light preset, finish label and alt text.
+- Under the home in [shots.json](shots.json), set a unique lowercase ID, scene kind, space, light, finish label and image description. A `gallery: false` shot is reserved for another page component.
+- For interiors, `camera.view` names a saved app view. `interior` can select an app palette. The still camera uses a horizontal lens axis and shifts the sensor to frame the room.
+- Exterior `camera.position` and `camera.target` use Three.js coordinates in metres. `camera.eye` places the camera above the terrain. `camera.lens` is the horizontal 35 mm equivalent. `camera.shift`, `camera.focus` and `camera.fStop` control framing and focus.
+- `light` accepts `golden`, `day` or `dusk`. `sunAzimuth`, `sunElevation` and `ev` tune the preset. The optional `skyTuning` controls cloud threshold, visible sky exposure, halo radius and cool fill for individual compositions. `clampDirect` and `clampIndirect` can reduce isolated highlight noise in a difficult interior. Use an identical camera for comparisons and list both IDs in `pairs`. `exterior` takes the configurator's finish references. `ground: "desert"` selects the dry ground and planting palette.
+- The authored lot paths, terrace geometry and ocean stay part of the export. `site_dressing.py` adds terrain-conforming approach paths, graded planting shoulders, ornamental drifts with falloff, and offshore or inland horizon layers. Placement is seeded and shared across camera and finish changes.
 
-- For interiors, `camera.view` names a saved app view. `interior` optionally selects an app palette ID such as `light-oak` or `walnut`.
-- For exteriors, `camera.position` and `camera.target` are Three.js coordinates in metres with Y up. `camera.eye` places the camera that far above the sampled terrain at its X/Z position. `camera.lens` is the horizontal full-frame equivalent in millimetres. Use `camera.shift` to reframe vertically while keeping the camera level.
-- `light` accepts `golden`, `day` or `dusk`. Set `sky: "evening"` on a golden-hour shot to use the clouded HDRI and warm practical fill. `sunAzimuth` and `ev` can tune a composition. `camera.focus` and `camera.fStop` control depth of field.
-- `exterior` accepts the configurator's primary, secondary or per-wall finish references. Set up a comparison by using the same camera in both shots and adding their IDs to `pairs`. Exteriors can opt into the dry-climate ground blend with `ground: "desert"`.
-- The Canyon Modern `day-match` frame supplies the website's afternoon stop between the matched golden and dusk frames. `gallery: false` reserves that frame for the demo.
+## Look and sky measurements
 
-## Look development
+The frame uses a Nishita scattering sky with a directional color grade, a separate solar key, a bounded noise-shaped Cycles cloud volume and exponential height haze. The four distant ridge layers get progressive aerial tint in addition to the height haze. AgX, highlight bloom, lens depth of field, mild grain and vignetting finish the frame. The same sky, ground and solar lighting appear through the thin glazing in interiors.
 
-The scene transport and CPU Cycles setup extend the presentation exporter and panorama renderer already in this repository. The thin-glass and foliage shaders, separate visible-sky exposure, daylight portals and depth-based haze adapt Variant A's owner-provided gallery workflow. The renderer retains authored UVs and the app's finish choices. Sweeping solar angles and practical lights come from the chosen time preset and the configured home. The still post-processing applies AgX, preset white balance, highlight bloom, fine grain and a vignette.
+The sky audit uses the depth pass to exclude surfaces and restricts samples to sky above the level camera's horizon. The reported measurements are mean HSV saturation, mean blue minus the larger of red and green, mean upper-sky luminance minus mean near-horizon luminance, and luminance standard deviation. Cloud coverage is a screen-space estimate based on the pixel color difference from a camera-matched cloud-free render. Haze, glare and leaf edges can affect the estimate. [Blender sky texture manual](https://docs.blender.org/manual/en/5.0/render/shader_nodes/textures/sky.html)
 
-The packed day and dusk skies are Poly Haven's Qwantani Afternoon and Qwantani Dusk 2 pure skies. Bundled scanned textures and vegetation retain the sources in [asset credits](../../assets-pipeline/CREDITS.md). [Poly Haven CC0 license](https://polyhaven.com/license)
+The dressing adapts the owner-provided Variant A workflows for path ribbons, clearance-aware planting, folded hills and aerial perspective. Decoded planting and tabletop details reuse the catalog's CC0 scans. [Asset credits](../../assets-pipeline/CREDITS.md)

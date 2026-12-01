@@ -81,7 +81,7 @@ async function exportStills(page, home, jobs) {
       const { blob, ...scene } = await engine.exportStillScene(exterior, interior)
       const response = await fetch('/__scene__', { method: 'PUT', body: blob })
       if (!response.ok) throw new Error(`Scene export failed (${response.status})`)
-      return { ...scene, poses }
+      return { ...scene, poses, site: engine.spec.site }
     }, { shots, exterior, interior })
     sceneOutput = undefined
     const metadata = resolve(output, `${key}.json`)
@@ -127,7 +127,7 @@ async function run() {
   let browser
   try {
     browser = await chromium.launch({
-      headless: !!stillJobs,
+      headless: !!stillJobs && process.env.CUBY_CAPTURE_HEADED !== '1',
       args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl', '--disable-gpu-watchdog'],
     })
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
@@ -154,6 +154,7 @@ async function run() {
       const query = new URLSearchParams({ home, view: exterior, q: 'low', ui: '0' })
       const skip = process.env.CUBY_CAPTURE_SKIP ?? (exportScenes ? 'vegforest' : '')
       if (skip) query.set('skip', skip)
+      if (jobs) console.log(`Preparing still scene for ${home}`)
       await page.goto(`http://127.0.0.1:${server.address().port}/index.html?${query}`)
       await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 180000 })
       await page.evaluate(() => engine.whenSettled())
