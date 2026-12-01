@@ -1,4 +1,4 @@
-// From repo root: node assets-pipeline/pack-seating.mjs <recipes.json> <raw-dir> <model-dir> <manifest.json> [--preview]
+// From repo root: node assets-pipeline/pack-seating.mjs <recipes.json> <raw-dir> <model-dir> <manifest.json> [--preview|--outdoor]
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { Logger, NodeIO } from '@gltf-transform/core'
@@ -7,7 +7,7 @@ import {
 } from '@gltf-transform/extensions'
 import {
   cloneDocument, compressTexture, dedup, dequantize, flatten, getBounds, join as joinMeshes,
-  meshopt, metalRough, prune, simplify, transformMesh, weld,
+  meshopt, metalRough, prune, simplify, simplifyPrimitive, transformMesh, weld,
 } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
@@ -16,6 +16,9 @@ import { textureChannel } from './texture-packing.mjs'
 
 const [recipesFile, rawDirectory, output, manifestFile, mode] = process.argv.slice(2)
 const preview = mode === '--preview'
+const outdoor = mode === '--outdoor'
+const packPrefix = outdoor ? 'od_' : 'se_'
+const maxPackBytes = outdoor ? 7_000_000 : 16_000_000
 const recipes = JSON.parse(await readFile(recipesFile, 'utf8'))
 const texDirectory = 'live/public/assets/tex'
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
@@ -61,6 +64,15 @@ async function prepare(doc, recipe) {
     const light = node.getExtension('KHR_lights_punctual')
     if (light) node.setExtension('KHR_lights_punctual', null)
   })
+  if (recipe.dropPrimitives) {
+    const drop = new RegExp(recipe.dropPrimitives)
+    for (const mesh of root.listMeshes()) {
+      for (const primitive of mesh.listPrimitives()) {
+        if (primitive.getMode() !== 4 || drop.test(primitive.getMaterial()?.getName() ?? '')) primitive.dispose()
+      }
+      if (!mesh.listPrimitives().length) mesh.dispose()
+    }
+  }
   for (const extension of root.listExtensionsUsed()) {
     if (extension.extensionName === 'KHR_materials_variants') extension.dispose()
   }
@@ -71,6 +83,9 @@ async function prepare(doc, recipe) {
     material.setExtension('KHR_materials_emissive_strength', null)
     material.setExtension('KHR_materials_unlit', null)
     if (!preview) material.setExtension('KHR_materials_specular', null)
+    if (outdoor && material.getExtension('KHR_materials_ior')?.getIOR() > 3) {
+      material.setExtension('KHR_materials_ior', null)
+    }
   }
   if (recipe.materials) await finishMaterials(doc, recipe.materials)
   if (!preview) await packSurfaceChannels(doc, Math.min(recipe.res ?? 1024, 2048))
@@ -120,6 +135,23 @@ async function packSurfaceChannels(doc, maxSize) {
   for (const material of doc.getRoot().listMaterials()) {
     const mr = material.getMetallicRoughnessTexture()
     const ao = material.getOcclusionTexture()
+    if (!mr && outdoor && ao) {
+      const { data, info: { width, height } } = await sharp(ao.getImage())
+        .resize(maxSize, maxSize, { fit: 'inside', withoutEnlargement: true })
+        .extractChannel(0).raw().toBuffer({ resolveWithObject: true })
+      const pixels = Buffer.alloc(width * height * 3, 255)
+      for (let i = 0; i < data.length; i++) pixels[i * 3] = data[i]
+      const image = await sharp(pixels, { raw: { width, height, channels: 3 } }).png().toBuffer()
+      const texture = doc.createTexture(`${material.getName()}-ARM`).setMimeType('image/png').setImage(image)
+      const aoInfo = material.getOcclusionTextureInfo()
+      material.setOcclusionTexture(texture).setMetallicRoughnessTexture(texture)
+      const mrInfo = material.getMetallicRoughnessTextureInfo()
+      mrInfo.setTexCoord(aoInfo.getTexCoord()).setWrapS(aoInfo.getWrapS()).setWrapT(aoInfo.getWrapT())
+        .setMinFilter(aoInfo.getMinFilter()).setMagFilter(aoInfo.getMagFilter())
+      const transform = aoInfo.getExtension('KHR_texture_transform')
+      if (transform) mrInfo.setExtension('KHR_texture_transform', transform.clone())
+      continue
+    }
     if (!mr || (ao && (mr === ao || !sameTextureCoords(material.getMetallicRoughnessTextureInfo(), material.getOcclusionTextureInfo())))) {
       continue
     }
@@ -139,7 +171,7 @@ async function finishMaterials(doc, recipes) {
   for (const rule of recipes) {
     const materials = root.listMaterials().filter(material => new RegExp(rule.match).test(material.getName()))
     if (materials.length === 0) throw new Error(`No material matches ${rule.match}`)
-    const { tint, roughness, metalness, normalStrength, tile, textile, leather, replaceColor, maps } = rule
+    const { tint, roughness, metalness, normalStrength, tile, textile, leather, replaceColor, maps, project } = rule
     let images
     if (maps) {
       const pack = await readFile(join(texDirectory, `${maps}.bin`))
@@ -164,6 +196,7 @@ async function finishMaterials(doc, recipes) {
         material.setExtension('KHR_materials_clearcoat', clearcoat)
       }
       if (images) {
+        if (project) projectTextureCoordinates(doc, material, project)
         const info = []
         if (images.color) {
           material.setBaseColorTexture(images.color)
@@ -185,9 +218,38 @@ async function finishMaterials(doc, recipes) {
   }
 }
 
-async function reduce(doc, low, high) {
+// Project replacement maps onto the broad axis of each surface. A fixed
+// local repeat keeps the texture scale consistent across adjoining parts.
+function projectTextureCoordinates(doc, material, repeat) {
+  const root = doc.getRoot()
+  const axes = [[2, 1], [0, 2], [0, 1]]
+  for (const mesh of root.listMeshes()) {
+    for (const primitive of mesh.listPrimitives()) {
+      if (primitive.getMaterial() !== material) continue
+      const position = primitive.getAttribute('POSITION')
+      const normal = primitive.getAttribute('NORMAL')
+      const uv = new Float32Array(position.getCount() * 2)
+      const point = [0, 0, 0]
+      const direction = [0, 1, 0]
+      for (let i = 0; i < position.getCount(); i++) {
+        position.getElement(i, point)
+        normal?.getElement(i, direction)
+        const absolute = direction.map(Math.abs)
+        const [u, v] = axes[absolute.indexOf(Math.max(...absolute))]
+        uv[2 * i] = point[u] / repeat
+        uv[2 * i + 1] = point[v] / repeat
+      }
+      primitive.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2')
+        .setArray(uv).setBuffer(position.getBuffer()))
+      primitive.setAttribute('TANGENT', null)
+    }
+  }
+}
+
+async function reduce(doc, low, high, { lockBorder = false, preserveMaterial } = {}) {
   const original = countTriangles(doc)
   if (original <= high) return doc
+  const preserve = preserveMaterial && new RegExp(preserveMaterial)
   // Welded UV islands can constrain the achievable ratio. Search from the original at
   // increasing tolerances and preserve the densest result that meets the triangle cap.
   const permissive = {
@@ -205,7 +267,17 @@ async function reduce(doc, low, high) {
     for (let step = 0; step < 6; step += 1) {
       const ratio = step === 0 ? Math.min(top, (low + high) / 2 / original) : (bottom + top) / 2
       const candidate = cloneDocument(doc)
-      await candidate.transform(simplify({ simplifier, ratio, error }), prune())
+      const options = { simplifier, ratio, error, lockBorder }
+      if (preserve) {
+        for (const mesh of candidate.getRoot().listMeshes()) {
+          for (const primitive of mesh.listPrimitives()) {
+            if (!preserve.test(primitive.getMaterial()?.getName() ?? '')) simplifyPrimitive(primitive, options)
+          }
+        }
+        await candidate.transform(prune())
+      } else {
+        await candidate.transform(simplify(options), prune())
+      }
       const count = countTriangles(candidate)
       if (count > high) top = ratio
       else {
@@ -231,8 +303,8 @@ async function pack(doc, res, quality, textureScale = 1) {
     const { width, height } = await sharp(texture.getImage()).metadata()
     textureMax = Math.max(textureMax, width, height)
   }
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium',
-    quantizePosition: 16, quantizeNormal: 12, quantizeTexcoord: 16 }))
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: outdoor ? 'high' : 'medium',
+    quantizePosition: outdoor ? 14 : 16, quantizeNormal: 12, quantizeTexcoord: outdoor ? 13 : 16 }))
   const { json, resources } = await io.writeJSON(doc)
   const packed = JSON.stringify(inlineGltfResources(json, resources))
   return { packed, bytes: Buffer.byteLength(packed), textureMax }
@@ -244,20 +316,23 @@ let fullBytes = 0
 for (const recipe of recipes) {
   try {
     const { key, file, type, styles, rooms, credit, notes } = recipe
-    if (!preview && (!key.startsWith('se_') || !['CC BY 4.0', 'CC0'].includes(credit?.license))) {
+    if (!preview && (!key.startsWith(packPrefix) || !['CC BY 4.0', 'CC0'].includes(credit?.license))) {
       throw new Error(`${key} needs a pack key and a verified license`)
     }
     const doc = (await io.read(resolve(rawDirectory, file))).setLogger(logger)
     await prepare(doc, recipe)
     const cap = preview ? 42000 : (recipe.cap ?? (type === 'sofa' || type === 'sectional' ? 45000 : type === 'pouf' ? 6000 : 15000))
-    const full = await reduce(doc, Math.floor(cap * 0.84), cap)
+    const full = await reduce(doc, Math.floor(cap * 0.84), cap, recipe)
     const tris = countTriangles(full)
-    const lod = preview ? null : await reduce(full, Math.ceil(tris * 0.4), Math.floor(tris / 2))
+    const lod = preview ? null : await reduce(full, Math.ceil(tris * 0.4), Math.floor(tris / 2), recipe)
     normalizePlacement(full, recipe)
     if (lod) normalizePlacement(lod, recipe)
     const { xyz } = dimensions(full.getRoot().getDefaultScene())
     const size = [xyz[0], xyz[2], xyz[1]].map(value => +value.toFixed(3))
     const tris50 = lod ? countTriangles(lod) : undefined
+    if (lod && (tris50 < tris * 0.4 || tris50 > tris * 0.5)) {
+      throw new Error(`${key} has ${tris50} LOD triangles for ${tris} full triangles`)
+    }
     const res = preview ? 384 : (recipe.res ?? 1024)
     const high = await pack(full, res, preview ? 75 : (recipe.quality ?? 81))
     const low = lod && await pack(lod, res, 78, 0.5)
@@ -275,7 +350,7 @@ for (const recipe of recipes) {
     console.error(recipe.key, error.message)
   }
 }
-if (!preview && fullBytes > 16_000_000) throw new Error(`Pack exceeds the 16 MB budget: ${fullBytes} bytes`)
+if (!preview && fullBytes > maxPackBytes) throw new Error(`Pack exceeds its ${maxPackBytes}-byte budget: ${fullBytes} bytes`)
 for (const [key, packed] of files) await writeFile(join(output, `${key}.json`), packed)
 await mkdir(dirname(manifestFile), { recursive: true })
 await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + '\n')
