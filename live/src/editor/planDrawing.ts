@@ -22,7 +22,7 @@ const roomFills: Partial<Record<PlanRoom['room']['kind'], string>> = {
   bed: '#b7d9db17', bath: '#a8cbd529', laundry: '#a8cbd524', garage: '#d2d7da0e',
   hall: '#d6ddcb1a', entry: '#d6ddcb1a', closet: '#b7d9db13',
 }
-const font = 'system-ui, sans-serif'
+const font = '"Chakra Petch", system-ui, sans-serif'
 
 type Ctx = CanvasRenderingContext2D
 function path(ctx: Ctx, pts: V2[], close = false) {
