@@ -195,7 +195,9 @@ export function buildOpening(gb: GeoBuilder, f: WallFrame, op: OpeningSpec, elev
       const hingeX = hinge * (-hw + 0.06)
       const leaf = v3(0.04, lh, lw)
       const c = P(F, hingeX + hinge * 0.02, y0 + lh / 2 + 0.01, zc + side * (fd / 2 + lw / 2))
-      gb.box('door', c, leaf, F.rotY)
+      // Interior painted leaves share the millwork finish. The exterior
+      // entry-door palette can be charcoal or stained timber.
+      gb.box('baseboard', c, leaf, F.rotY)
       const hc = P(F, hingeX + hinge * 0.06, y0 + 1.0, zc + side * (fd / 2 + lw - 0.07))
       gb.box('blackMetal', hc, v3(0.06, 0.02, 0.13), F.rotY)
     }

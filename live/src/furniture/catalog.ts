@@ -11,13 +11,13 @@ import { box, generateFurniture, mergeByMaterial, num } from './kit'
 import type { Quality } from '../engine/quality'
 import { loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
-import { pointInPoly } from '../builder/geo'
+import { centroid, pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
 import { localPoint, snapAll, snapToWall, type LocalBox } from './snap'
 import { makeDiningSet, pendantShadeDepth } from './procedural/dining'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
-import { dressRooms, tuckStools } from './staging'
+import { clearPlantCorners, dressRooms, tuckStools } from './staging'
 import type { StageEntry } from './staging'
 import type { LoadProp } from './stagingProps'
 
@@ -206,6 +206,29 @@ export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, groun
   return best ?? ground(x, z)
 }
 
+export function interiorDownlights(spec: HomeSpec): FurnitureItem[] {
+  const fixtures: FurnitureItem[] = (spec.lights ?? []).flatMap((light) => {
+    if (!light.interior || light.kind !== 'downlight') return []
+    const [x, height, z] = light.pos
+    const level = spec.levels.filter((level) => level.elevation < height && level.rooms.some((room) =>
+      room.ceiling !== 'open' && pointInPoly(x, z, room.poly.map((id) => level.corners[id]))))
+      .sort((a, b) => b.elevation - a.elevation)[0]
+    if (!level) return []
+    return [{ id: `light:${light.id}`, type: 'downlight', x, z, y: 'ceiling', level: level.id }]
+  })
+  for (const level of spec.levels) for (const room of level.rooms) {
+    if (room.ceiling === 'open' || room.floorVisible === false) continue
+    const poly = room.poly.map((id) => level.corners[id])
+    if (fixtures.some((fixture) => fixture.level === level.id && pointInPoly(fixture.x, fixture.z, poly))) continue
+    const center = centroid(poly)
+    const location = [center, ...poly.map(([x, z]) => [(center[0] + x) / 2, (center[1] + z) / 2] as V2)]
+      .find(([x, z]) => pointInPoly(x, z, poly))
+    if (location) fixtures.push({ id: `light:${level.id}:${room.id}`, type: 'downlight',
+      x: location[0], z: location[1], y: 'ceiling', level: level.id })
+  }
+  return fixtures
+}
+
 export async function placeFurniture(
   spec: HomeSpec, lib: MaterialLibrary, home: BuiltHome, ground: GroundFn,
   opts: {
@@ -226,7 +249,7 @@ export async function placeFurniture(
   const wet = lib.furn(false, true)
   const kitchen = opts.configurableKitchen ? lib.furn(true) : wet
   // generate everything first, snap the layout as a whole (supports carry their tabletop items), then place
-  const items = spec.furniture ?? []
+  const items = opts.bakeOnly ? spec.furniture ?? [] : [...spec.furniture ?? [], ...interiorDownlights(spec)]
   const movable = new Map(spec.levels.map(({ id }) => [id, new THREE.Group()]))
   const fixed = new Map<string, THREE.Group>()
   const splitFixtures = opts.batch !== false && (opts.lightmaps || opts.bakeOnly)
@@ -267,6 +290,7 @@ export async function placeFurniture(
       return [{ item, object, bounds: box, level, room: room?.kind, floor: room?.floorY ?? baseHeight(spec, home, ground, item.x, item.z, level) }]
     })
     tuckStools(staged)
+    if (!opts.bakeOnly) clearPlantCorners(staged, spec.levels.map(normalizeLevel))
     const compactProps = opts.tier === 'low' && hasLaInteriors(spec)
     let bedsideLamp: ReturnType<typeof makeObject> | undefined
     if (!opts.bakeOnly) await dressRooms(staged, m, kitchen, (prop) => {
@@ -281,11 +305,18 @@ export async function placeFurniture(
     if (stream && !await stream.pause()) return root
   }
   const fixtureDressing: { holder: THREE.Group; object: THREE.Object3D; props: THREE.Object3D[]; level: string }[] = []
+  const fixtureLights: { id: string; type: string; level: string; position: THREE.Vector3 }[] = []
   final.forEach((it, i) => {
     const object = objs[i]
     if (!object) return
     const holder = placeObject(it, object, spec, home, ground, kitchen.cabinet)
     const level = levelOf(it).id
+    holder.updateMatrixWorld(true)
+    object.traverse((node) => {
+      const source = node.userData.lightSource as [number, number, number] | undefined
+      if (source) fixtureLights.push({ id: it.id, type: node === object ? it.type : 'tableLamp', level,
+        position: node.localToWorld(new THREE.Vector3(...source)) })
+    })
     const rug = bakedRugs && it.type === 'rug'
     if (splitFixtures && (BAKED_FIXTURES.has(it.type) || rug)) {
       if (rug) {
@@ -324,6 +355,7 @@ export async function placeFurniture(
       })
     })
   })
+  root.userData.fixtureLights = fixtureLights
   opts.onFloorFurniture?.(floorFurniture)
   // Move staged props after contact shadows are built so the atlas batches retain the original fixture geometry.
   for (const { holder, object, props, level } of fixtureDressing) {
@@ -595,7 +627,8 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
   const pick = furnitureScan(it)
   if (!proc || !pick) return proc
   try {
-    const source = await loadModelLod(pick.key, lod)
+    // The compact tripod scan lost most of its thin legs during simplification.
+    const source = await loadModelLod(pick.key, pick.key === 'floor_lamp_tripod' ? undefined : lod)
     const model = source.clone(true)
     const surfaces = scannedFinishes[pick.key]
     const oakBedParts: [string, THREE.Material][] = pick.key === 'bed_oak_linen' ? [
@@ -633,6 +666,16 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
       node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material)
     })
     const fitted = fitModel(source, model, proc, it.type, pick)
+    if (it.type === 'floorLamp' || it.type === 'tableLamp') {
+      const bulb = new THREE.Box3()
+      fitted.updateMatrixWorld(true)
+      fitted.traverse((node) => {
+        if (node instanceof THREE.Mesh && !Array.isArray(node.material) && /^(lightbulb|light)$/i.test(node.material.name)) {
+          bulb.expandByObject(node)
+        }
+      })
+      if (!bulb.isEmpty()) fitted.userData.lightSource = bulb.getCenter(new THREE.Vector3()).toArray()
+    }
     if (fitted !== proc) proc.traverse((node) => { if (node instanceof THREE.Mesh) node.geometry.dispose() })
     return fitted
   } catch { return proc }
@@ -650,6 +693,11 @@ export async function placeOne(it: FurnitureItem, spec: HomeSpec, home: BuiltHom
 
 function ceilingAt(spec: HomeSpec, level: HomeSpec['levels'][number], x: number, z: number): number {
   const room = level.rooms.find((r) => pointInPoly(x, z, r.poly.map((id) => level.corners[id])))
+  const above = spec.levels.filter((candidate) => candidate.elevation > level.elevation)
+    .sort((a, b) => a.elevation - b.elevation)[0]
+  if (above && room?.ceiling !== 'open') {
+    return Math.min(level.elevation + (room?.ceilingHeight ?? level.ceiling), above.elevation - (above.floorThickness ?? 0.25))
+  }
   return room ? roomCeilingAt(level, room, spec.roofs, x, z) : level.elevation + level.ceiling
 }
 
@@ -657,22 +705,39 @@ export function resolvePendant(it: FurnitureItem, spec: HomeSpec): FurnitureItem
   const p = it.p ?? {}
   if (it.type !== 'pendant' || it.y !== 'ceiling') return it
   const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
-  const island = spec.furniture?.find((item) => {
-    if (item.type !== 'island' || (item.level ?? spec.levels[0].id) !== level.id) return false
+  const supports = (spec.furniture ?? []).filter((item) => {
+    const island = item.type === 'island'
+    if ((!island && item.type !== 'diningTable' && item.type !== 'diningSet') ||
+        (item.level ?? spec.levels[0].id) !== level.id) return false
     const [x, z] = localPoint(item, it.x, it.z)
-    return Math.abs(x) <= num(item.p ?? {}, 'len', 2.6) / 2 && Math.abs(z) <= num(item.p ?? {}, 'depth', 1.05) / 2
+    return Math.abs(x) <= num(item.p ?? {}, 'len', island ? 2.6 : 2.2) / 2
+      && Math.abs(z) <= num(item.p ?? {}, island ? 'depth' : 'wid', island ? 1.05 : 0.95) / 2
   })
-  const table = island ?? (typeof p.table === 'string'
-    ? spec.furniture?.find(({ id, type }) => id === p.table && (type === 'diningTable' || type === 'diningSet')) : undefined)
-  if (!table) return it
-  const tableTop = (typeof table.y === 'number' ? table.y : level.elevation) + (island ? 0.91 : num(table.p ?? {}, 'h', 0.75))
-  const drop = ceilingAt(spec, level, it.x, it.z) - tableTop - 0.8 - pendantShadeDepth(p)
-  return { ...it, p: { ...p, drop: Math.max(0.04, drop) } }
+  const table = supports.find(({ id }) => id === p.table) ?? supports[0]
+  const island = table?.type === 'island'
+  let dia = THREE.MathUtils.clamp(num(p, 'dia', 0.4), island ? 0.36 : 0.25, 0.60)
+  const ceiling = ceilingAt(spec, level, it.x, it.z)
+  const floor = level.elevation
+  if (!table) {
+    const space = ceiling - floor - 2.06 - 0.045
+    const depth = pendantShadeDepth({ ...p, dia })
+    if (depth > space) dia = Math.max(0.25, dia * space / depth)
+  }
+  const params = { ...p, dia }
+  const shade = pendantShadeDepth(params)
+  const bottom = table
+    ? (typeof table.y === 'number' ? table.y : floor) + (island ? 0.91 : num(table.p ?? {}, 'h', 0.75)) + 0.82
+    : Math.max(floor + 2.06, ceiling - num(p, 'drop', 0.9) - shade)
+  return { ...it, p: { ...params, drop: Math.max(0.045, ceiling - bottom - shade) } }
 }
 
 function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, home: BuiltHome, ground: GroundFn, cabinet: THREE.Material): THREE.Group {
   const level = spec.levels.find((l) => l.id === it.level) ?? spec.levels[0]
-  const y = it.y === 'ceiling' ? ceilingAt(spec, level, it.x, it.z) : it.y ?? baseHeight(spec, home, ground, it.x, it.z, it.level)
+  const floor = () => baseHeight(spec, home, ground, it.x, it.z, it.level)
+  let y = it.y === 'ceiling' ? ceilingAt(spec, level, it.x, it.z) : it.y ?? floor()
+  if (it.type === 'art' && typeof it.p?.centerY === 'number') {
+    y = floor() + it.p.centerY - new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()).y
+  }
   const holder = new THREE.Group()
   holder.name = `item:${it.id}`
   holder.userData.item = it.id

@@ -11,9 +11,9 @@
    },
    "baseboard": {
     "meshes": 1,
-    "tris": 1092,
-    "verts": 2184,
-    "checksum": -21154.718
+    "tris": 1164,
+    "verts": 2328,
+    "checksum": -22960.725000000002
    },
    "blackMetal": {
     "meshes": 1,
@@ -35,9 +35,9 @@
    },
    "door": {
     "meshes": 1,
-    "tris": 216,
-    "verts": 432,
-    "checksum": 96.048
+    "tris": 144,
+    "verts": 288,
+    "checksum": 1902.055
    },
    "fascia": {
     "meshes": 1,

@@ -344,6 +344,13 @@ export function makeKitchenRun(p: Params, m: FurnMats): THREE.Group {
 
   const run = mergeByMaterial(parts, 'kitchen-run')
   run.userData.chimney = chimney && { ...chimney, material: hoodMat }
+  run.userData.counterHeight = counterTop
+  run.userData.sinkFixture = {
+    center: [sinkX, 0], width: sinkW, depth: sinkD,
+    mount: [sinkX, counterTop, -sinkD / 2 - 0.055], spout: [sinkX, -sinkD / 2 + 0.215],
+  }
+  if (chimney) run.userData.rangeHood = { rangeX, rangeZ: cookZ, hoodX, hoodZ: chimney.z,
+    width: 0.9, depth: Math.min(0.5, depth - 0.06), clearance: 1.55 - counterTop }
   return run
 }
 
@@ -507,5 +514,12 @@ export function makeIsland(p: Params, m: FurnMats): THREE.Group {
     }
   }
 
-  return mergeByMaterial(parts, 'kitchen-island')
+  const island = mergeByMaterial(parts, 'kitchen-island')
+  island.userData.counterHeight = H
+  island.userData.baseFootprint = { minX: bodyX0, maxX: bodyX1, minZ: bodyZ0, maxZ: zBody + 0.026 }
+  if (hasSink) island.userData.sinkFixture = {
+    center: [sink.x, sink.z], width: sink.width, depth: sink.depth,
+    mount: [0, H, sink.z + sink.depth / 2 + 0.06], spout: [0, sink.z + sink.depth / 2 - 0.17],
+  }
+  return island
 }

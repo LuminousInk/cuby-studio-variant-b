@@ -480,7 +480,9 @@ export function makeFloorLamp(p: Params, m: FurnMats): THREE.Group {
     parts.push(lathe(trim, shadeX, shadeBot + shadeH - 0.006, 0, m.woodDark, 44))
   }
 
-  return mergeByMaterial(parts, 'floorLamp')
+  const lamp = mergeByMaterial(parts, 'floorLamp')
+  lamp.userData.lightSource = [shadeX, arc ? shadeTop - 0.1 : shadeBot + 0.105, 0]
+  return lamp
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -490,6 +492,11 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
   const hL = num(p, 'h', 0.55)
   const parts: Part[] = []
   const style = str(p, 'style', 'ceramic')
+  function assemble(sourceY: number): THREE.Group {
+    const lamp = mergeByMaterial(parts, 'tableLamp')
+    lamp.userData.lightSource = [0, sourceY, 0]
+    return lamp
+  }
   if (style === 'terracotta' || style === 'woven' || style === 'plaster') {
     const woven = style === 'woven'
     const shade = woven ? m.rattan ?? m.lampShade : m.lampShade
@@ -502,7 +509,9 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
     parts.push(lathe([[r - 0.006, 0.25], [r, 0.25], [r - 0.002, 0.259],
       [woven ? r * 0.58 : r * 0.79, hL], [woven ? r * 0.54 : r * 0.75, hL], [r - 0.006, 0.25]],
     0, 0, 0, shade, 32))
-    return mergeByMaterial(parts, 'tableLamp')
+    const sourceY = (hL + 0.25) / 2
+    parts.push(ball(0.021, 0, sourceY, 0, m.glow, 16))
+    return assemble(sourceY)
   }
   if (style === 'paper' || style === 'mushroom') {
     const h = num(p, 'h', 0.46)
@@ -516,7 +525,8 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
       return [Math.max(0.006, radius * (paper && i % 2 ? 0.92 : 1)), h * (0.43 + 0.57 * u)]
     })
     parts.push(lathe(shade, 0, 0, 0, paper ? (m.paper ?? m.lampShade) : m.lampShade, 32))
-    return mergeByMaterial(parts, 'tableLamp')
+    parts.push(ball(0.021, 0, h * 0.66, 0, m.glow, 16))
+    return assemble(h * 0.66)
   }
 
   // ceramic body
@@ -540,7 +550,7 @@ export function makeTableLamp(p: Params, m: FurnMats): THREE.Group {
 
   parts.push(shadeShell(0.1, shadeH, 0, shadeBot, 0, m.lampShade, 0.005, 48))
 
-  return mergeByMaterial(parts, 'tableLamp')
+  return assemble(0.436)
 }
 
 // ---------------------------------------------------------------------------------------------
