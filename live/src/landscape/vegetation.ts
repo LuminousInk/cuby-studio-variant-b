@@ -372,7 +372,9 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       continue
     }
     if (PROC_SPECIES[base]) {
-      group.add(instanceProc(base, list, far ? 'far' : nearDetail, (!compact && base !== 'chaparral') || !far, o.foliageMSAA, rnd, treeClear))
+      const plants = instanceProc(base, list, far ? 'far' : nearDetail, (!compact && base !== 'chaparral') || !far, o.foliageMSAA, rnd, treeClear)
+      if (far) plants.userData.horizonFoliage = true
+      group.add(plants)
       continue
     }
     queueModel(sp, list, { variants: true, castShadow: !compact || !far, radialNormals: sp.startsWith('tree_small') ? 0.5 : 0.62, tree: true, clearFootprint: true })
@@ -461,8 +463,16 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
         if (shrubs.length < 68) shrubs.push(patch)
       } else far.push(patch)
     }
-    if (far.length) group.add(instanceScrub(far, o.foliageMSAA, scrubRng))
-    if (shrubs.length) group.add(instanceProc('chaparral', shrubs, 'mobile', false, o.foliageMSAA, scrubRng, bedClear))
+    if (far.length) {
+      const cover = instanceScrub(far, o.foliageMSAA, scrubRng)
+      cover.userData.horizonFoliage = true
+      group.add(cover)
+    }
+    if (shrubs.length) {
+      const cover = instanceProc('chaparral', shrubs, 'mobile', false, o.foliageMSAA, scrubRng, bedClear)
+      cover.userData.horizonFoliage = true
+      group.add(cover)
+    }
     groundedShrubs = shrubs.filter(({ x, z }) => Math.hypot(x, z) < 53)
   }
   if (rubble.length || groundedShrubs.length || bedContacts.length) {
@@ -507,6 +517,8 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
     batch.name = first.name || first.parent?.name || 'plants'
     batch.castShadow = first.castShadow
     batch.receiveShadow = first.receiveShadow
+    batch.userData.horizonFoliage = list.every((mesh) =>
+      mesh.userData.horizonFoliage || mesh.parent?.userData.horizonFoliage || mesh.userData.forestInstances)
     let index = 0
     for (const mesh of list) {
       for (let i = 0; i < mesh.count; i++, index++) {

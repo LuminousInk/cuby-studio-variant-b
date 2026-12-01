@@ -135,9 +135,9 @@ class ExposureEffect extends Effect {
         }
         if (interiorShoulder > 0.0) {
           float peak = max(exposed.r, max(exposed.g, exposed.b));
-          float excess = max(0.0, peak - 2.2);
-          float shoulder = 2.2 + log(1.0 + 0.47 * excess) / 0.47;
-          exposed *= mix(1.0, shoulder / max(peak, 2.2), interiorShoulder);
+          float excess = max(0.0, peak - 1.86);
+          float shoulder = 1.86 + log(1.0 + 0.61 * excess) / 0.61;
+          exposed *= mix(1.0, shoulder / max(peak, 1.86), interiorShoulder);
         }
         outputColor = vec4(exposed, inputColor.a);
       }`, { uniforms: new Map<string, THREE.Uniform>([
@@ -338,6 +338,8 @@ export class Post {
   private readonly listingGrade = new THREE.Uniform(0)
   private readonly listingMidtones = new THREE.Uniform(0)
   private readonly listingNight = new THREE.Uniform(0)
+  private readonly listingGoldenPrimary = new THREE.Uniform(0)
+  private readonly listingNightLiving = new THREE.Uniform(0)
   private readonly exteriorRolloff: boolean
   private shafts: GodraysPass | null = null
   private elevation = -90
@@ -408,6 +410,8 @@ export class Post {
       uniform float listing;
       uniform float listingMidtones;
       uniform float listingNight;
+      uniform float listingGoldenPrimary;
+      uniform float listingNightLiving;
       float listingCurve(float y) {
         if (y < 0.12) return y * (0.05 / 0.12);
         if (y < 0.50) return mix(0.05, 0.49, (y - 0.12) / 0.38);
@@ -422,13 +426,16 @@ export class Post {
           float luminance = dot(rgb, rec709);
           float displayY = sRGBTransferOETF(vec4(vec3(luminance), 1.0)).r;
           float midtones = smoothstep(0.09, 0.30, displayY) * (1.0 - smoothstep(0.34, 0.65, displayY));
-          float gradedDisplay = listingCurve(displayY) + listingMidtones * midtones;
+          float gradedDisplay = listingCurve(displayY) + (listingMidtones + 0.055 * listingNightLiving) * midtones;
           // Roll off the brightest practical spill while retaining the darker
           // ramp that separates the lamp pool from the rest of the room.
           float highlights = max(0.0, gradedDisplay - 0.71);
           gradedDisplay -= listingNight * highlights * (1.0 - 1.0 / (1.0 + 5.0 * highlights));
+          gradedDisplay -= listingNight * 0.14 * max(0.0, displayY - 0.70);
+          gradedDisplay -= listingNightLiving * 0.24 * max(0.0, displayY - 0.65);
           float gradedY = sRGBToLinear(vec4(vec3(gradedDisplay), 1.0)).r;
           vec3 graded = (vec3(luminance) + 1.06 * (rgb - luminance)) * (gradedY / max(luminance, 0.00001));
+          graded *= mix(vec3(1.0), vec3(1.06, 0.98, 0.80), listingGoldenPrimary);
           float vignette = 1.0 - 0.06 * smoothstep(0.25, 0.71, distance(uv, vec2(0.5)));
           outputColor = vec4(clamp(graded, 0.0, 1.0) * mix(1.0, vignette, listing - 1.0), inputColor.a);
           return;
@@ -443,6 +450,7 @@ export class Post {
         outputColor = vec4(mix(rgb, clamp(graded, 0.0, 1.0), strength), inputColor.a);
       }`, { uniforms: new Map([
         ['strength', this.interiorGrade], ['listing', this.listingGrade], ['listingMidtones', this.listingMidtones], ['listingNight', this.listingNight],
+        ['listingGoldenPrimary', this.listingGoldenPrimary], ['listingNightLiving', this.listingNightLiving],
       ]) })
     effects.push(this.exposure, toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
@@ -666,6 +674,11 @@ export class Post {
       gammaCorrection: false, resolutionScale: 0.33, upsampleQuality: GodraysUpsampleQuality.LOW,
       adaptiveSteps: { stepSize: 0.85, minSteps: 12, maxSteps: 64 },
     })
+  }
+
+  setListingRoomLook(goldenPrimary: number, nightLiving: number): void {
+    this.listingGoldenPrimary.value = goldenPrimary
+    this.listingNightLiving.value = nightLiving
   }
 
   setInterior(active: boolean, laInterior = false): void {

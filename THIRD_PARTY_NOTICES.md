@@ -1,0 +1,22 @@
+# Third-party notices
+
+## Text plans and design tools
+
+| Project | Revision | License | Use in Cuby Studio |
+| --- | --- | --- | --- |
+| [ArchLang](https://github.com/ChanMeng666/archlang) | `1756dc3` | [MIT](https://github.com/ChanMeng666/archlang/blob/1756dc3/LICENSE) | `live/src/model/arch.ts`, `live/src/model/archExamples.ts`. Independent implementation of a compatible plan syntax subset and selected validation rules. The examples were authored for Cuby. |
+| [3D New Era AI](https://github.com/leandrodaf/3d-new-era-ai) | `a25cd6d` | [MIT](https://github.com/leandrodaf/3d-new-era-ai/blob/a25cd6d/LICENSE-MIT) OR [Apache-2.0](https://github.com/leandrodaf/3d-new-era-ai/blob/a25cd6d/LICENSE-APACHE) | `tools/cuby-mcp/`. Reference for the local design tool surface, typed arguments, and actionable placement feedback. Independent Node implementation. |
+| [Roomsmith](https://github.com/Rumeasiyan/roomsmith) | `0e1c042` | [MIT](https://github.com/Rumeasiyan/roomsmith/blob/0e1c042/LICENSE) | `live/src/layout/furnish.ts`, `tools/cuby-mcp/design.mjs`. Workflow reference for reporting room measurements, proposed placements, and design reasoning. |
+
+## Architectural export
+
+- **ArchLang**, MIT, reference commit `1756dc3`. `live/src/export/plan.ts`, `drawings.ts`, `dxf.ts` and `geometry.ts` use its conventions for shared drawing primitives, wall poché, dimension ticks, unit declarations and input validation. The implementation is specific to Cuby HomeSpec. [ArchLang source and license](https://github.com/ChanMeng666/archlang/tree/1756dc3)
+- **Roomsmith**, MIT, reference commit `0e1c042`. `live/src/export/drawings.ts` follows its measured-plan conventions for room identification, finish schedules, orthographic elevations and explicit measurement units. [Roomsmith source and license](https://github.com/Rumeasiyan/roomsmith/tree/0e1c042)
+- **AutoCAD MCP**, MIT, reference commit `6f6a538`. `live/src/export/dxf.ts` follows its headless backend conventions for explicit metric units, layer records, continuous linework and dimension text precision. [AutoCAD MCP source and license](https://github.com/U-C4N/Autocad-MCP/tree/6f6a538)
+- **BIMwright Revit MCP**, Apache-2.0, reference commit `947d4cb`. Idea only. Model element categories, schedule fields and property conventions informed `live/src/export/ifc.ts` and `drawings.ts`. [BIMwright source and license](https://github.com/bimwright/rvt-mcp/tree/947d4cb)
+- **OpenConstructionDesign**, AGPL-3.0 with commercial licensing available, reference commit `f5d0dc4`. Idea only. The architectural element and property grouping informed `live/src/export/ifc.ts`. [OpenConstructionDesign source and license](https://github.com/datadrivenconstruction/OpenConstructionDesign/tree/f5d0dc4)
+- **IFC-Lite**, MPL-2.0, reference commit `cede8b6b`. `tools/qa/architecture-ifc.mjs` runs the unmodified dev-time npm package `@ifc-lite/wasm@12.3.0`, published 2026-11-16, to inspect STEP entities, meshes and opening cuts. [IFC-Lite reference source](https://github.com/LTplus-AG/ifc-lite/tree/cede8b6b) · [Pinned npm release](https://www.npmjs.com/package/@ifc-lite/wasm/v/12.3.0)
+- **ezdxf**, MIT, release `v1.4.3`, and **Matplotlib**, PSF-based Matplotlib license, release `v3.10.3`. `tools/qa/architecture-dxf.py` uses these unmodified dev-time tools to read, audit and render DXF. [ezdxf release source](https://github.com/mozman/ezdxf/tree/v1.4.3) · [Matplotlib release source and license](https://github.com/matplotlib/matplotlib/tree/v3.10.3)
+- **Poppler** `pdftoppm`, GPL-2.0-or-later, local CLI version `24.02.0`. `tools/qa/architecture-exports.sh` invokes the system CLI to rasterize QA copies of the PDF sheets. [Poppler source release](https://poppler.freedesktop.org/)
+- **Playwright**, Apache-2.0, installed release `1.63.0`. `tools/qa/architecture-browser.cjs` uses the existing Playwright/Chromium harness for the sandboxed download smoke test. [Playwright source and license](https://github.com/microsoft/playwright)
+- **jsPDF** `4.2.1` and **fflate** `0.8.3`, MIT. Existing app dependencies used by `live/src/export/drawings.ts` for vector PDF and `download.ts` for the SVG ZIP. [jsPDF source and license](https://github.com/parallax/jsPDF) · [fflate source and license](https://github.com/101arrowz/fflate)

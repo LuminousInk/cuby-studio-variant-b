@@ -1,0 +1,446 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="841mm" height="594mm" viewBox="0 0 841 594" role="img" aria-labelledby="title" font-family="Arial, sans-serif" stroke-linejoin="round">
+<title id="title">A601 Schedules</title>
+<polygon points="0 0 841 0 841 594 0 594" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polygon points="12 12 829 12 829 582 12 582" fill="none" stroke="#202c32" stroke-width="0.23"/>
+<text x="24" y="30" fill="#265d62" font-size="5" text-anchor="start" font-weight="700">CUBY STUDIO</text>
+<text x="817" y="30" fill="#4c5c63" font-size="3.5" text-anchor="end" font-weight="400">ARCHITECTURAL DRAWINGS</text>
+<polyline points="24 37 817 37" fill="none" stroke="#202c32" stroke-width="0.35"/>
+<text x="24" y="55" fill="#202c32" font-size="10" text-anchor="start" font-weight="700">Schedules</text>
+<polyline points="12 544 829 544" fill="none" stroke="#202c32" stroke-width="0.35"/>
+<polyline points="478 544 478 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<polyline points="620 544 620 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<polyline points="726 544 726 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<polyline points="780 544 780 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<text x="24" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">PROJECT</text>
+<text x="24" y="572" fill="#202c32" font-size="6.8" text-anchor="start" font-weight="700">Canyon Modern</text>
+<text x="490" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">DRAWING</text>
+<text x="490" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">Schedules</text>
+<text x="632" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">SCALE AT A1</text>
+<text x="632" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">NTS</text>
+<text x="736" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">ISSUED</text>
+<text x="736" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">2026-12-01</text>
+<text x="790" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">SHEET</text>
+<text x="790" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">A601</text>
+<text x="24" y="67" fill="#4c5c63" font-size="3.7" text-anchor="start" font-weight="400">OPENING SIZES ARE NOMINAL. ROOM AREAS FOLLOW MODELED BOUNDARIES.</text>
+<text x="24" y="79" fill="#202c32" font-size="6" text-anchor="start" font-weight="700">Doors and passages</text>
+<polygon points="24 84 817 84 817 92.4 24 92.4" fill="#265d62" stroke="none" stroke-width="0.23"/>
+<text x="27" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">MARK</text>
+<text x="78" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LEVEL</text>
+<text x="208" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">TYPE</text>
+<text x="321" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">W mm</text>
+<text x="375" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">H mm</text>
+<text x="429" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">SILL mm</text>
+<text x="489" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">FRAME</text>
+<text x="565" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">HINGE / SWING</text>
+<text x="656" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LOCATION</text>
+<text x="743" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">WALL ID</text>
+<polygon points="24 92.4 817 92.4 817 100.8 24 100.8" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 100.8 817 100.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D01</text>
+<text x="78" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Sliding door</text>
+<text x="321" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2400</text>
+<text x="375" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2400</text>
+<text x="429" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="656" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-l-front</text>
+<polygon points="24 100.8 817 100.8 817 109.2 24 109.2" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 109.2 817 109.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D02</text>
+<text x="78" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Sliding door</text>
+<text x="321" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2900</text>
+<text x="375" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2500</text>
+<text x="429" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="656" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-c-front-cedar</text>
+<polygon points="24 109.2 817 109.2 817 117.6 24 117.6" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 117.6 817 117.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D03</text>
+<text x="78" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">900</text>
+<text x="375" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="114.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-r-east-c~b</text>
+<polygon points="24 117.6 817 117.6 817 126 24 126" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 126 817 126" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D04</text>
+<text x="78" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">950</text>
+<text x="375" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2200</text>
+<text x="429" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="123.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-r-back</text>
+<polygon points="24 126 817 126 817 134.4 24 134.4" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 134.4 817 134.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D05</text>
+<text x="78" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">900</text>
+<text x="375" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="131.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-l-c2</text>
+<polygon points="24 134.4 817 134.4 817 142.8 24 142.8" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 142.8 817 142.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D06</text>
+<text x="78" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">820</text>
+<text x="375" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="140.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-l-mid</text>
+<polygon points="24 142.8 817 142.8 817 151.2 24 151.2" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 151.2 817 151.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">O01</text>
+<text x="78" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Open passage</text>
+<text x="321" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">900</text>
+<text x="375" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="565" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="656" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="148.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-l-div</text>
+<polygon points="24 151.2 817 151.2 817 159.6 24 159.6" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 159.6 817 159.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D07</text>
+<text x="78" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">850</text>
+<text x="375" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="156.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-c-r</text>
+<polygon points="24 159.6 817 159.6 817 168 24 168" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 168 817 168" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">O02</text>
+<text x="78" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Open passage</text>
+<text x="321" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">3200</text>
+<text x="375" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2450</text>
+<text x="429" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="565" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="656" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="165.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-c-r2</text>
+<polygon points="24 168 817 168 817 176.4 24 176.4" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 176.4 817 176.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">O03</text>
+<text x="78" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Open passage</text>
+<text x="321" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1200</text>
+<text x="375" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2200</text>
+<text x="429" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="565" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">—</text>
+<text x="656" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="173.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-r-mid2</text>
+<polygon points="24 176.4 817 176.4 817 184.8 24 184.8" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 184.8 817 184.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D08</text>
+<text x="78" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">850</text>
+<text x="375" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="182.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-e-mid</text>
+<polygon points="24 184.8 817 184.8 817 193.2 24 193.2" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 193.2 817 193.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D09</text>
+<text x="78" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="375" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="190.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-e-mid2</text>
+<polygon points="24 193.2 817 193.2 817 201.6 24 201.6" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 201.6 817 201.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D10</text>
+<text x="78" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="375" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / in</text>
+<text x="656" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="198.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">i-e-bath</text>
+<text x="24" y="210.6" fill="#202c32" font-size="6" text-anchor="start" font-weight="700">Windows</text>
+<polygon points="24 215.6 817 215.6 817 224 24 224" fill="#265d62" stroke="none" stroke-width="0.23"/>
+<text x="27" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">MARK</text>
+<text x="78" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LEVEL</text>
+<text x="208" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">TYPE</text>
+<text x="321" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">W mm</text>
+<text x="375" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">H mm</text>
+<text x="429" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">SILL mm</text>
+<text x="489" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">FRAME</text>
+<text x="565" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LOCATION</text>
+<text x="670" y="221.312" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">WALL ID</text>
+<polygon points="24 224 817 224 817 232.4 24 232.4" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 232.4 817 232.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W01</text>
+<text x="78" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">950</text>
+<text x="375" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2400</text>
+<text x="429" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">350</text>
+<text x="489" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="229.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-r-front</text>
+<polygon points="24 232.4 817 232.4 817 240.8 24 240.8" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 240.8 817 240.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W02</text>
+<text x="78" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1900</text>
+<text x="375" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1500</text>
+<text x="429" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">850</text>
+<text x="489" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="238.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-r-front</text>
+<polygon points="24 240.8 817 240.8 817 249.2 24 249.2" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 249.2 817 249.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W03</text>
+<text x="78" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1700</text>
+<text x="375" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1500</text>
+<text x="429" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="489" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="246.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-e-front~a</text>
+<polygon points="24 249.2 817 249.2 817 257.6 24 257.6" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 257.6 817 257.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W04</text>
+<text x="78" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1700</text>
+<text x="375" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1500</text>
+<text x="429" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="489" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="254.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-e-front~b</text>
+<polygon points="24 257.6 817 257.6 817 266 24 266" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 266 817 266" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W05</text>
+<text x="78" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1200</text>
+<text x="375" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="429" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">900</text>
+<text x="489" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="263.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-e-east~a</text>
+<polygon points="24 266 817 266 817 274.4 24 274.4" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 274.4 817 274.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W06</text>
+<text x="78" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">900</text>
+<text x="375" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">700</text>
+<text x="429" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1500</text>
+<text x="489" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="271.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-e-back</text>
+<polygon points="24 274.4 817 274.4 817 282.8 24 282.8" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 282.8 817 282.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W07</text>
+<text x="78" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="375" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="429" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="489" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="280.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-e-back2</text>
+<polygon points="24 282.8 817 282.8 817 291.2 24 291.2" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 291.2 817 291.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W08</text>
+<text x="78" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2400</text>
+<text x="375" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1130</text>
+<text x="429" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1120</text>
+<text x="489" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="288.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-c-back</text>
+<polygon points="24 291.2 817 291.2 817 299.6 24 299.6" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 299.6 817 299.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W09</text>
+<text x="78" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">600</text>
+<text x="375" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">650</text>
+<text x="429" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1600</text>
+<text x="489" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="296.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-l-back</text>
+<polygon points="24 299.6 817 299.6 817 308 24 308" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 308 817 308" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W10</text>
+<text x="78" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="375" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">800</text>
+<text x="429" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1500</text>
+<text x="489" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="305.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-l-back2</text>
+<polygon points="24 308 817 308 817 316.4 24 316.4" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 316.4 817 316.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W11</text>
+<text x="78" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="208" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1600</text>
+<text x="375" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1600</text>
+<text x="429" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">750</text>
+<text x="489" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="313.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">w-l-west-b</text>
+<text x="24" y="325.4" fill="#202c32" font-size="6" text-anchor="start" font-weight="700">Rooms</text>
+<polygon points="24 330.4 817 330.4 817 338.8 24 338.8" fill="#265d62" stroke="none" stroke-width="0.23"/>
+<text x="27" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">MARK</text>
+<text x="78" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">ROOM</text>
+<text x="220" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LEVEL</text>
+<text x="340" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">CLEAR SPANS mm</text>
+<text x="443" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">AREA m²</text>
+<text x="504" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">FLOOR</text>
+<text x="594" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">WALL FINISH</text>
+<text x="718" y="336.112" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">CEILING</text>
+<polygon points="24 338.8 817 338.8 817 347.2 24 347.2" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 347.2 817 347.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.01</text>
+<text x="78" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Great Room</text>
+<text x="220" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">7560 × 8080</text>
+<text x="443" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">65.5</text>
+<text x="504" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="344.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Vaulted / plaster</text>
+<polygon points="24 347.2 817 347.2 817 355.6 24 355.6" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 355.6 817 355.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.02</text>
+<text x="78" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Primary Suite</text>
+<text x="220" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">4480 × 3780</text>
+<text x="443" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">19.2</text>
+<text x="504" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="352.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 355.6 817 355.6 817 364 24 364" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 364 817 364" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.03</text>
+<text x="78" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Primary Bath</text>
+<text x="220" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2380 × 3780</text>
+<text x="443" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">10.4</text>
+<text x="504" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Travertine</text>
+<text x="594" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="361.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 364 817 364 817 372.4 24 372.4" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 372.4 817 372.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.04</text>
+<text x="78" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Primary Closet</text>
+<text x="220" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1980 × 3780</text>
+<text x="443" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">8.8</text>
+<text x="504" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="369.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 372.4 817 372.4 817 380.8 24 380.8" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 380.8 817 380.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.05</text>
+<text x="78" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Dining</text>
+<text x="220" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">5560 × 4780</text>
+<text x="443" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">29.0</text>
+<text x="504" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="378.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Vaulted / plaster</text>
+<polygon points="24 380.8 817 380.8 817 389.2 24 389.2" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 389.2 817 389.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.06</text>
+<text x="78" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Pantry + Laundry</text>
+<text x="220" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2260 × 3180</text>
+<text x="443" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">8.2</text>
+<text x="504" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Travertine</text>
+<text x="594" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="386.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 389.2 817 389.2 817 397.6 24 397.6" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 397.6 817 397.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.07</text>
+<text x="78" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Mud Hall</text>
+<text x="220" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">3180 × 3180</text>
+<text x="443" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">11.6</text>
+<text x="504" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Travertine</text>
+<text x="594" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="394.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 397.6 817 397.6 817 406 24 406" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 406 817 406" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.08</text>
+<text x="78" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Bedroom 2</text>
+<text x="220" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2780 × 3580</text>
+<text x="443" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">11.4</text>
+<text x="504" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="403.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 406 817 406 817 414.4 24 414.4" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 414.4 817 414.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.09</text>
+<text x="78" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Bedroom 3</text>
+<text x="220" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">3380 × 3580</text>
+<text x="443" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">13.7</text>
+<text x="504" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="411.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 414.4 817 414.4 817 422.8 24 422.8" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 422.8 817 422.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.10</text>
+<text x="78" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hall</text>
+<text x="220" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">3780 × 2580</text>
+<text x="443" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">11.2</text>
+<text x="504" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="420.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 422.8 817 422.8 817 431.2 24 431.2" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 431.2 817 431.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.11</text>
+<text x="78" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Bath</text>
+<text x="220" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Main level</text>
+<text x="340" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2380 × 2580</text>
+<text x="443" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">7.3</text>
+<text x="504" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Travertine</text>
+<text x="594" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="428.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+</svg>

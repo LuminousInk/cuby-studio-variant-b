@@ -10,6 +10,8 @@ import {
 import type { AerialPerspectiveEffect, PrecomputedTextures } from '@takram/three-atmosphere'
 import { Ellipsoid, Geodetic } from '@takram/three-geospatial'
 import { assetUrl } from './materials'
+import { laBackplateGLSL } from './laBackplate'
+import type { LaBackplate } from './laBackplate'
 import type { HomeSpec, SiteSpec } from '../model/spec'
 import { weatherGLSL } from './weather'
 import type { SkyWeather } from './weather'
@@ -99,16 +101,12 @@ function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
   material.uniforms.airglow = new THREE.Uniform(0)
   material.uniforms.twilight = new THREE.Uniform(0)
   material.uniforms.coastalHaze = new THREE.Uniform(0)
-  material.uniforms.listingWindow = new THREE.Uniform(0)
-  material.uniforms.listingWindowLift = new THREE.Uniform(0)
   if (weather) Object.assign(material.uniforms, weather.uniforms)
   material.fragmentShader = material.fragmentShader.replace(
     'void main() {',
     `uniform float airglow;
     uniform float twilight;
     uniform float coastalHaze;
-    uniform float listingWindow;
-    uniform float listingWindowLift;
     ${weather ? weatherGLSL : ''}
     void main() {`,
   ).replace(
@@ -129,12 +127,6 @@ function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
       outputColor.rgb = marineClouds(outputColor.rgb, vec3(0.0), localRay, 45000.0);
     }` : ''}
     ` : ''}
-    if (listingWindow > 0.0) {
-      // Keep the coastal horizon blue under indoor white balance and exposure.
-      vec3 cool = outputColor.rgb * vec3(0.87, 1.13, 1.44);
-      outputColor.rgb = mix(outputColor.rgb, cool, listingWindow * mix(0.72, 0.92, horizon));
-      outputColor.rgb *= 1.0 + 0.14 * listingWindowLift;
-    }
     outputColor.a = 1.0;`,
   )
   return material
@@ -232,8 +224,23 @@ export class Atmosphere {
     private readonly weather: SkyWeather | null = null,
     private readonly clouds: VolumetricClouds | null = null,
     resume?: SceneYield,
+    laBackplate?: LaBackplate,
   ) {
     this.sky = makeSky(true, weather)
+    if (laBackplate) {
+      Object.assign(this.sky.uniforms, laBackplate.uniforms)
+      this.sky.vertexShader = this.sky.vertexShader.replace('out vec3 vRayDirection;',
+        'out vec3 vRayDirection;\nout vec3 vLaRay;\nout vec3 vLaEye;')
+        .replace('getCameraRay(origin, direction);', 'getCameraRay(origin, direction);\nvLaRay = direction;\nvLaEye = origin;')
+      this.sky.fragmentShader = this.sky.fragmentShader.replace('void main() {', `
+        in vec3 vLaRay;
+        in vec3 vLaEye;
+        ${laBackplateGLSL}
+        void main() {
+          if (uLaBackplateOn) {
+            outputColor.rgb = laExterior(vLaEye, normalize(vLaRay));
+          } else {`).replace('  outputColor.a = 1.0;', '  }\n  outputColor.a = 1.0;')
+    }
     this.ambientSky = makeSky(false, weather)
     this.skyMesh = new THREE.Mesh(this.skyGeometry, this.sky)
     this.skyMesh.name = 'atmosphere'
@@ -293,11 +300,6 @@ export class Atmosphere {
     for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial, this.clouds]) {
       material?.worldToECEFMatrix.copy(this.frame)
     }
-  }
-
-  setWindowView(strength: number, shadedForeground: boolean): void {
-    this.sky.uniforms.listingWindow.value = strength
-    this.sky.uniforms.listingWindowLift.value = shadedForeground ? strength : 0
   }
 
   setHour(hour: number): number {

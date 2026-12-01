@@ -38,7 +38,7 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000
 const facingRot = (n: P) => normRot((Math.atan2(n[0], n[1]) * 180) / Math.PI)
 
 export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: {
-  seeds?: number[]; maxMs?: number; additions?: ReadonlySet<string>; locked?: ReadonlySet<string>
+  seeds?: number[]; maxMs?: number; additions?: ReadonlySet<string>; locked?: ReadonlySet<string>; allowFreestanding?: boolean; reserved?: (FurnitureItem & { w: number; d: number })[]
 } = {}): Candidate[] {
   const spec = ctx.spec
   const level = spec.levels.find((l) => l.id === levelId)
@@ -77,6 +77,10 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
   const inv: InvItem[] = []
   const initial: Placement[] = []
   const snapped = snapAll(furniture.filter((it) => levelOf(spec, it) === levelId), () => level, (it) => boxOf(it)?.box ?? null)
+  for (const item of opt.reserved ?? []) {
+    const box = { minX: -item.w / 2, maxX: item.w / 2, minZ: -item.d / 2, maxZ: item.d / 2 }
+    initial.push(placementOf({ ...item, id: `reserved:${item.id}` }, box, 2))
+  }
   const originally = new Map(snapped.map((it) => [it.id, it]))
   const movableIds = new Set(movable.map((it) => it.id))
   const [x0, z0, x1, z1] = G.bbox
@@ -113,6 +117,15 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     kind: room.kind, inv: inv.filter((q) => q.it.type !== 'rug' && !tableChairs.includes(q.it)),
     focal, kitchen: kitchen?.id, pendant: pendant?.id, tableBox,
   })
+  if (opt.allowFreestanding && !G.faces.length) {
+    for (const object of objects) {
+      object.constraints = object.constraints.flatMap((constraint): typeof object.constraints => {
+        if (constraint.type === 'global') return [{ ...constraint, constraint: 'middle' }]
+        if (constraint.type === 'design' && constraint.constraint === 'solid-back') return []
+        return [constraint]
+      })
+    }
+  }
   for (const object of objects) if (!opt.additions?.has(object.name)) object.preferred = originally.get(object.name)
   const originalPlacements = new Map(initial.map((p) => [p.name, p]))
   for (const { it, box, height } of inv) {

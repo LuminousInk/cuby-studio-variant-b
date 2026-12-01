@@ -2,14 +2,13 @@ import * as THREE from 'three'
 import { pointInPoly } from '../builder/geo'
 import { normalizeLevel } from '../builder/normalize'
 import type { Engine } from '../engine/Engine'
-import { CATALOG, baseHeight } from '../furniture/catalog'
+import { CATALOG, baseHeight, catalogItem } from '../furniture/catalog'
 import type { CatalogEntry } from '../furniture/catalog'
 import { WALL_HUNG, snapAll, snapToWall, worldPoint } from '../furniture/snap'
-import { relayoutRoom } from '../layout/relayout'
-import { roomOfPoint } from '../layout/room'
+import { proposeRoomFurniture } from '../layout/furnish'
 import { blocksWindow, doorSwing, FRONT_ACCESS, inWallHits, mayOverlap, NON_BLOCKING, openingZones, overlap, rect, SURFACE_ITEMS, walls } from '../model/lint'
 import type { ItemBounds } from '../model/lint'
-import type { FurnitureItem, HomeSpec, LevelSpec, RoomKind, RoomSpec, V2 } from '../model/spec'
+import type { FurnitureItem, HomeSpec, LevelSpec, RoomSpec, V2 } from '../model/spec'
 import type { furnitureBounds } from './furnitureBounds'
 import { snap, uid } from './ops'
 
@@ -18,33 +17,7 @@ export type FurniturePreview = { item: FurnitureItem; box: ItemBounds; hint: str
 export type FurnitureTarget = { point: V2; floor?: number }
 export type PlanTarget = (x: number, y: number) => FurnitureTarget | null
 
-const roomDefaults: Record<RoomKind, string[]> = {
-  living: ['sofa', 'coffeeTable', 'armchair', 'rug', 'floorLamp'],
-  dining: ['diningSet'],
-  bed: ['bed', 'nightstand', 'nightstand', 'dresser'],
-  office: ['desk', 'shelving'],
-  kitchen: ['kitchenRun', 'island'],
-  bath: ['vanity', 'toilet', 'shower'],
-  hall: ['bench'],
-  closet: ['wardrobe'],
-  garage: ['shelving'],
-  laundry: ['shelving'],
-  gym: ['bench', 'rug'],
-  entry: ['bench'],
-}
-
 export const catalogName = (type: string) => CATALOG.find((c) => c.type === type)?.label ?? type
-
-export function catalogItem(entry: CatalogEntry, at: V2, level: string, id: string): FurnitureItem {
-  const p: FurnitureItem['p'] = {}
-  for (const [key, value] of Object.entries(entry.p ?? {})) if (value !== undefined) p[key] = value
-  if (entry.type === 'sofa') p.wallSnap = true
-  return {
-    id, type: entry.type, x: at[0], z: at[1], rot: 0, level,
-    ...(entry.type === 'pendant' ? { y: 'ceiling' } : {}),
-    ...(Object.keys(p).length ? { p } : {}),
-  }
-}
 
 const localBox = (b: ItemBounds) => ({ minX: b.min[0], maxX: b.max[0], minZ: b.min[2], maxZ: b.max[2] })
 const isFloor = (item: FurnitureItem) => item.y !== 'ceiling' && !WALL_HUNG.has(item.type) && !SURFACE_ITEMS.has(item.type) &&
@@ -162,29 +135,10 @@ export const rotatedFurniture = (item: FurnitureItem, degrees: number): Furnitur
 })
 
 export function furnishRoom(spec: HomeSpec, L: LevelSpec, room: RoomSpec, bounds: MeasureFurniture, engine: Engine) {
-  const poly = room.poly.map((id) => L.corners[id])
-  const center = poly.reduce<V2>((sum, p) => [sum[0] + p[0] / poly.length, sum[1] + p[1] / poly.length], [0, 0])
-  const existing = spec.furniture ?? []
-  const counts = new Map<string, number>()
-  for (const item of existing) if ((item.level ?? spec.levels[0].id) === L.id && roomOfPoint(L, item.x, item.z, item.type)?.id === room.id) {
-    const type = item.type === 'diningTable' ? 'diningSet' : item.type
-    counts.set(type, (counts.get(type) ?? 0) + 1)
-  }
-  const additions = roomDefaults[room.kind].flatMap((type) => {
-    const count = counts.get(type) ?? 0
-    if (count) { counts.set(type, count - 1); return [] }
-    const entry = CATALOG.find((c) => c.type === type)
-    return entry ? [catalogItem(entry, center, L.id, uid('f'))] : []
-  })
-  if (!additions.length) return { message: 'This room already has its suggested furniture' }
-  const ids = new Set(additions.map((it) => it.id))
-  const [candidate] = relayoutRoom({
+  return proposeRoomFurniture({
     spec: { ...spec, levels: spec.levels.map(normalizeLevel) }, bounds,
     floorAt: (id, x, z) => baseHeight(spec, engine.home ?? { rooms: [] }, engine.ground, x, z, id),
-  }, [...existing, ...additions], L.id, room.id, { additions: ids, seeds: [1, 2], maxMs: 230 })
-  const placed = candidate?.furniture.filter((it) => ids.has(it.id)) ?? []
-  if (!placed.length) return { message: 'There isn’t enough clear floor space for a suggested layout' }
-  return { spec: { ...spec, furniture: [...existing, ...placed] }, added: placed, requested: additions.length }
+  }, spec, L, room, () => uid('f'))
 }
 
 export function stageRay(engine: Engine, x: number, y: number) {

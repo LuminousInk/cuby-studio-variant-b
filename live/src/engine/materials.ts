@@ -671,6 +671,23 @@ function listingMillwork(material: THREE.MeshStandardMaterial): void {
   }
 }
 
+function listingKitchenCounter(material: THREE.MeshStandardMaterial): void {
+  material.customProgramCacheKey = () => 'listing-kitchen-counter'
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      // A honed surface retains the normal and roughness texture without
+      // resolving a sharp image of the window or sun.
+      roughnessFactor = mix(0.63, 0.90, roughnessFactor);
+    `).replace('#include <lights_fragment_end>', `
+      #include <lights_fragment_end>
+      reflectedLight.directSpecular *= 0.62;
+      float lightPeak = max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b);
+      reflectedLight.directDiffuse /= 1.0 + 1.40 * max(lightPeak - 0.11, 0.0);
+    `)
+  }
+}
+
 function setListingFinish(material: THREE.MeshStandardMaterial, finish?: typeof listingPlaster): void {
   if (finish) finish(material)
   else {
@@ -952,7 +969,7 @@ export class MaterialLibrary {
       counter.roughness = 0.45
       this.kitchenMaterials = { cabinet: m.cabinet.clone(), counter, tile: this.backsplash!.clone() }
       if (this.listingFloor) {
-        listingMillwork(counter)
+        listingKitchenCounter(counter)
         listingMillwork(this.kitchenMaterials.cabinet)
       }
     }
@@ -1114,7 +1131,10 @@ export class MaterialLibrary {
       m.floorWood.needsUpdate = true
       for (const material of [m.wallInt, m.ceiling]) setListingFinish(material, style ? listingPlaster : undefined)
       const millwork = [m.wood, m.woodDark, m.cabinet, m.counter]
-      if (this.kitchenMaterials) millwork.push(this.kitchenMaterials.cabinet, this.kitchenMaterials.counter)
+      if (this.kitchenMaterials) {
+        millwork.push(this.kitchenMaterials.cabinet)
+        setListingFinish(this.kitchenMaterials.counter, style ? listingKitchenCounter : undefined)
+      }
       for (const material of millwork) setListingFinish(material, style ? listingMillwork : undefined)
     }
     if (style) this.prepareInteriorFixtures()
