@@ -1,38 +1,43 @@
 import * as THREE from 'three'
-import { clipHalfPlane } from '../builder/geo'
+import { clipHalfPlane, signedArea } from '../builder/geo'
+import type { GroundFn } from '../landscape/terrain'
 import type { V2 } from '../model/spec'
-import { RUG_HEIGHT } from './procedural/living'
+
+export interface ContactSurface {
+  outline: V2[]
+  y: number
+  baked?: boolean
+}
 
 export interface FloorFurniture {
+  id: string
   holder: THREE.Group
   bounds: THREE.Box3
-  rug: boolean
+  surfaces: ContactSurface[]
+  rug?: boolean
   tabletop?: boolean
   skirt?: boolean
-  rugOutline?: THREE.Vector2[]
+  floor?: number
+  rugOutline?: V2[]
+  baked?: boolean
+  bakedPile?: boolean
 }
 
 const CELL_SIZE = 0.035
+const CLEARANCE = 0.025
+const BIAS = 0.0014
 
-/** Join the low edges of each foot before fitting its contact patch. */
-function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number, exact = false): THREE.Vector2[][] {
+/** Group the lowest mesh edges so split meshes and scans still find the same feet. */
+function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number): THREE.Vector2[][] {
   const cells = new Map<string, THREE.Vector2>()
-  const verticesByCell = new Map<THREE.Vector2, THREE.Vector2[]>()
-  const cellSize = exact ? 0.025 : CELL_SIZE
   const local = new THREE.Matrix4()
   const a = new THREE.Vector3(), b = new THREE.Vector3()
-  const mark = (x: number, z: number, vertex = false) => {
-    const u = Math.floor(x / cellSize), v = Math.floor(z / cellSize)
+  const mark = (x: number, z: number) => {
+    const u = Math.floor(x / CELL_SIZE), v = Math.floor(z / CELL_SIZE)
     const key = `${u},${v}`
-    let cell = cells.get(key)
-    if (!cell) cells.set(key, cell = new THREE.Vector2(u, v))
-    if (exact && vertex) {
-      let points = verticesByCell.get(cell)
-      if (!points) verticesByCell.set(cell, points = [])
-      points.push(new THREE.Vector2(x, z))
-    }
+    if (!cells.has(key)) cells.set(key, new THREE.Vector2(u, v))
   }
-  holder.traverse((object) => {
+  holder.traverseVisible((object) => {
     if (!(object instanceof THREE.Mesh)) return
     const geometry = object.geometry
     local.multiplyMatrices(inverse, object.matrixWorld)
@@ -45,10 +50,10 @@ function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: nu
       for (let corner = 0; corner < 3; corner++) {
         a.fromBufferAttribute(vertices, at(i + corner)).applyMatrix4(local)
         if (a.y > bottom) continue
-        mark(a.x, a.z, true)
+        mark(a.x, a.z)
         b.fromBufferAttribute(vertices, at(i + (corner + 1) % 3)).applyMatrix4(local)
         if (b.y > bottom) continue
-        const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (cellSize / 2))
+        const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL_SIZE * 0.5))
         for (let step = 1; step < steps; step++) {
           mark(THREE.MathUtils.lerp(a.x, b.x, step / steps), THREE.MathUtils.lerp(a.z, b.z, step / steps))
         }
@@ -61,353 +66,286 @@ function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: nu
     const cluster = [cell]
     for (const point of cluster) {
       for (let du = -1; du <= 1; du++) for (let dv = -1; dv <= 1; dv++) {
-        const neighbor = `${point.x + du},${point.y + dv}`
-        const sample = cells.get(neighbor)
-        if (sample) { cluster.push(sample); cells.delete(neighbor) }
+        const key = `${point.x + du},${point.y + dv}`
+        const neighbor = cells.get(key)
+        if (neighbor) { cluster.push(neighbor); cells.delete(key) }
       }
     }
-    clusters.push(exact ? cluster.flatMap((point) => verticesByCell.get(point) ?? []) : cluster)
+    clusters.push(cluster.map(({ x, y }) => new THREE.Vector2((x + 0.5) * CELL_SIZE, (y + 0.5) * CELL_SIZE)))
   }
   return clusters
 }
 
-/** A single batch covers recessed bases, individual feet and the rug pile. */
-export function furnitureContacts(items: FloorFurniture[], withAo: boolean, daylightStrength = 1, listing = false): THREE.Mesh | null {
-  if (listing) return listingContacts(items)
-  const positions: number[] = [], uvs: number[] = [], strengths: number[] = [], capsules: number[] = [], footprints: number[] = []
-  const meshes = items.filter(({ rug }) => !rug)
-  const rugs = items.filter(({ rug }) => rug)
-  // A broader penumbra is visible beyond the base of solid sofas and cabinets
-  // in rooms lit by a window, where the opaque footprint hides the contact center.
-  const daylightPenumbra = daylightStrength > 1
-  const footprintPadding = daylightPenumbra ? 0.23 : 0.14
-  const footprintStrength = daylightPenumbra ? 0.39 : 0.28
-  const worldToRug = new THREE.Matrix4()
-  const p = new THREE.Vector3()
+interface Patch {
+  x: number
+  z: number
+  width: number
+  depth: number
+  angle: number
+  radius: number
+  reach: number
+  opacity: number
+}
 
-  for (const { holder, bounds, tabletop } of meshes) {
+function supportPatch(points: THREE.Vector2[]): Patch {
+  const center = points.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(points.length)
+  let xx = 0, zz = 0, xz = 0
+  for (const point of points) {
+    const dx = point.x - center.x, dz = point.y - center.y
+    xx += dx * dx
+    zz += dz * dz
+    xz += dx * dz
+  }
+  // Near-square plinths keep their local axes, even if scan sampling is asymmetric.
+  const angle = Math.hypot(xx - zz, 2 * xz) > (xx + zz) * 0.22 ? 0.5 * Math.atan2(2 * xz, xx - zz) : 0
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const box = new THREE.Box2().setFromPoints(points.map(({ x, y }) => new THREE.Vector2(c * x + s * y, -s * x + c * y)))
+  const { x, y } = box.getCenter(center)
+  const { x: width, y: depth } = box.getSize(new THREE.Vector2()).addScalar(CELL_SIZE)
+  const radius = Math.min(width, depth) * (points.length < 10 ? 0.48 : 0.25)
+  const reach = THREE.MathUtils.lerp(0.053, 0.092, THREE.MathUtils.smoothstep(width * depth, 0.01, 0.24))
+  return { x: c * x - s * y, z: s * x + c * y, width, depth, angle, radius, reach, opacity: 0.49 }
+}
+
+const cross = (a: V2, b: V2, c: V2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+const boundsXZ = (points: V2[]) => new THREE.Box2().setFromPoints(points.map(([x, z]) => new THREE.Vector2(x, z)))
+
+function receiver(surface: ContactSurface) {
+  const outline = signedArea(surface.outline) < 0 ? surface.outline.slice().reverse() : surface.outline
+  const convex = outline.every((point, i) => cross(outline[(i + outline.length - 1) % outline.length],
+    point, outline[(i + 1) % outline.length]) >= -1e-8)
+  const faces = convex ? [outline] : THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), [])
+    .map((face) => face.map(i => outline[i]))
+  return { ...surface, outline, faces, box: boundsXZ(outline) }
+}
+
+function clipToReceiver(poly: V2[], face: V2[]): V2[] {
+  for (let i = 0; i < face.length; i++) {
+    const a = face[i], b = face[(i + 1) % face.length]
+    if (poly.every((p) => cross(a, b, p) >= 0)) continue
+    poly = clipHalfPlane(poly, a[1] - b[1], b[0] - a[0], b[1] * a[0] - b[0] * a[1])
+    if (poly.length < 3) break
+  }
+  return poly
+}
+
+type ContactSample = { item: string; x: number; z: number; y: number; nx: number; nz: number; reach: number }
+
+export type ContactShadowBatch = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+
+/** One world-space draw for all contact patches, including the rug-pile receivers. */
+export function furnitureContacts(items: FloorFurniture[], ground: GroundFn): ContactShadowBatch | null {
+  const position: number[] = [], uv: number[] = [], shape: number[] = [], opacity: number[] = []
+  const samples: ContactSample[] = []
+  const ranges = new Map<string, [number, number]>()
+  const surfaces = new Map<ContactSurface, ReturnType<typeof receiver>>()
+  const p = new THREE.Vector3()
+  const inWorld = (holder: THREE.Group, x: number, z: number): V2 => {
+    p.set(x, 0, z).applyMatrix4(holder.matrixWorld)
+    return [p.x, p.z]
+  }
+  const rugs = items.flatMap((item) => {
+    const { holder, bounds, rug, rugOutline, bakedPile } = item
+    if (!rug || !holder.visible) return []
+    holder.updateWorldMatrix(true, false)
+    const { min, max } = bounds
+    const outline = (rugOutline ?? [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]] as V2[])
+      .map(([x, z]) => inWorld(holder, x, z))
+    const y = holder.getWorldPosition(p).y
+    return [{ item, y, surface: receiver({ outline, y: y + max.y, baked: bakedPile }) }]
+  })
+
+  for (const item of items) {
+    const { id, holder, bounds, floor, tabletop, skirt, baked } = item
     const { min, max } = bounds
     const width = max.x - min.x, depth = max.z - min.z
-    if (width < 0.015 || depth < 0.015 || min.y > 0.18) continue
-    holder.updateMatrixWorld(true)
-    const floorY = holder.getWorldPosition(p).y
+    if (!holder.visible || Math.min(width, depth) < 0.012) continue
+    holder.updateWorldMatrix(true, true)
+    const y = holder.getWorldPosition(p).y
+    const casterY = y + min.y
+    const air = Math.max(0, casterY - (floor ?? y))
+    if (air > 0.18) continue
     const inverse = holder.matrixWorld.clone().invert()
+    const ownRug = rugs.find((rug) => rug.item === item)
+    const receivers = item.surfaces.map((surface) => {
+      let cached = surfaces.get(surface)
+      if (!cached) { cached = receiver(surface); surfaces.set(surface, cached) }
+      return cached
+    }).filter((surface) => surface.y > (floor ?? y) - 0.24 && surface.y < casterY + CLEARANCE)
+    const onTerrain = floor !== undefined && !receivers.some((surface) =>
+      Math.abs(surface.y - floor) < CLEARANCE && surface.faces.some((face) =>
+        face.every((a, i) => cross(a, face[(i + 1) % face.length], [holder.position.x, holder.position.z]) >= -1e-7)))
+    if (!item.rug && !tabletop) {
+      for (const rug of rugs) {
+        if (Math.abs(rug.y - (floor ?? y)) < CLEARANCE) receivers.push(rug.surface)
+      }
+    }
 
-    const patch = (x: number, z: number, hw: number, hd: number, strength: number, angle = 0, segment = 0, footprint = false): void => {
-      const c = Math.cos(angle), s = Math.sin(angle)
-      const corners: V2[] = [[-hw, -hd], [-hw, hd], [hw, hd], [hw, -hd]]
-      const polygon = corners.map(([px, pz]): V2 => {
-        p.set(x + px * c - pz * s, 0, z + px * s + pz * c).applyMatrix4(holder.matrixWorld)
-        return [p.x, p.z]
-      })
-      const append = (poly: V2[], y: number): void => {
+    const project = (quad: V2[], coords: (x: number, z: number) => V2, dims: number[], weight: number, tight: boolean) => {
+      const emit = (poly: V2[], elevation: (x: number, z: number) => number, strength: number, coverage: number) => {
+        if (poly.length < 3 || signedArea(poly) < 1e-8) return
+        let range = ranges.get(id)
+        if (!range) { range = [position.length / 3, 0]; ranges.set(id, range) }
         for (let i = 1; i + 1 < poly.length; i++) {
-          for (const [px, pz] of [poly[0], poly[i], poly[i + 1]]) {
-            positions.push(px, y, pz)
-            p.set(px, y, pz).applyMatrix4(inverse)
-            const dx = p.x - x, dz = p.z - z
-            uvs.push((dx * c + dz * s) / hw, (-dx * s + dz * c) / hd)
-            strengths.push(strength)
-            capsules.push(segment / hw)
-            footprints.push(Number(footprint))
+          for (const [x, z] of [poly[0], poly[i + 1], poly[i]]) {
+            position.push(x, elevation(x, z) + BIAS, z)
+            uv.push(...coords(x, z))
+            shape.push(...dims)
+            opacity.push(strength, coverage)
+          }
+        }
+        range[1] = position.length / 3
+      }
+      if (tabletop) {
+        emit(quad, () => y, weight, 0)
+        return
+      }
+      const box = boundsXZ(quad)
+      for (const surface of receivers) {
+        if (!surface.box.intersectsBox(box)) continue
+        // Across a step, a gap weakens the soft pool and removes the tight contact.
+        const separation = Math.max(0, (floor ?? y) - surface.y)
+        const weightAtSurface = weight * (1 - THREE.MathUtils.smoothstep(separation, CLEARANCE, tight ? 0.07 : 0.24))
+        if (weightAtSurface <= 0) continue
+        const coverage = surface.baked ? baked ? 1 : tight ? 0.24 : 0.48 : 0
+        for (const face of surface.faces) emit(clipToReceiver(quad, face), () => surface.y, weightAtSurface, coverage)
+      }
+      if (onTerrain) {
+        const height = (x: number, z: number) => ground(x, z)
+        const heights = quad.map(([x, z]) => height(x, z))
+        if (heights.every((h) => Math.abs(h - (floor ?? y)) < 0.22)) {
+          // Subdivide sloping ground around the centre so the quad follows the grade.
+          if (Math.max(...heights) - Math.min(...heights) < 0.012) emit(quad, height, weight, 0)
+          else {
+            const mid: V2 = [(quad[0][0] + quad[2][0]) * 0.5, (quad[0][1] + quad[2][1]) * 0.5]
+            for (let i = 0; i < 4; i++) emit([quad[i], quad[(i + 1) % 4], mid], height, weight * 0.65, 0)
           }
         }
       }
-      append(polygon, floorY + 0.0015)
-      if (tabletop) return
-      // Project the same contact onto any rug under it, clipped to the top of the pile.
-      for (const rug of rugs) {
-        if (Math.abs(rug.holder.position.y - floorY) > 0.008 ||
-          rug.holder.position.distanceToSquared(holder.position) > (width + depth + rug.bounds.getSize(p).length()) ** 2) continue
-        rug.holder.updateMatrixWorld(true)
-        worldToRug.copy(rug.holder.matrixWorld).invert()
-        let clipped = polygon.map(([px, pz]): V2 => {
-          p.set(px, floorY, pz).applyMatrix4(worldToRug)
-          return [p.x, p.z]
-        })
-        const edge = 0.004
-        clipped = clipHalfPlane(clipped, 1, 0, -rug.bounds.min.x - edge)
-        clipped = clipHalfPlane(clipped, -1, 0, rug.bounds.max.x - edge)
-        clipped = clipHalfPlane(clipped, 0, 1, -rug.bounds.min.z - edge)
-        clipped = clipHalfPlane(clipped, 0, -1, rug.bounds.max.z - edge)
-        const onRug = clipped.map(([px, pz]): V2 => {
-          p.set(px, 0, pz).applyMatrix4(rug.holder.matrixWorld)
-          return [p.x, p.z]
-        })
-        append(onRug, floorY + RUG_HEIGHT + 0.001)
+    }
+
+    if (ownRug) {
+      const { outline } = ownRug.surface
+      const before = (a: V2, b: V2) => new THREE.Vector2(b[1] - a[1], a[0] - b[0]).normalize()
+      const reach = 0.025
+      const outer = outline.map((a, i) => {
+        const incoming = before(outline[(i + outline.length - 1) % outline.length], a)
+        const outgoing = before(a, outline[(i + 1) % outline.length])
+        const normal = incoming.add(outgoing).normalize()
+        const pad = reach / Math.max(0.6, normal.dot(outgoing))
+        return [a[0] + pad * normal.x, a[1] + pad * normal.y] as V2
+      })
+      outline.forEach((a, i) => {
+        const j = (i + 1) % outline.length
+        const normal = before(a, outline[j])
+        project([a, outer[i], outer[j], outline[j]], (x, z) =>
+          [(normal.x * (x - a[0]) + normal.y * (z - a[1])) / reach, 0], [0, 0, -1, reach], 0.18, true)
+      })
+      continue
+    }
+
+    const patch = (patch: Patch, tight = false) => {
+      const { x, z, width, depth, angle, radius, reach, opacity } = patch
+      const c = Math.cos(angle), s = Math.sin(angle)
+      // Reserve a small margin for the golden-hour penumbra.
+      const hw = width * 0.5 + reach * 1.28, hd = depth * 0.5 + reach * 1.28
+      const corners: V2[] = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]
+      const quad = corners.map(([u, v]) => inWorld(holder, x + c * u - s * v, z + s * u + c * v))
+      const coords = (px: number, pz: number): V2 => {
+        p.set(px, y, pz).applyMatrix4(inverse)
+        const dx = p.x - x, dz = p.z - z
+        return [dx * c + dz * s, -dx * s + dz * c]
+      }
+      project(quad, coords, [width * 0.5 - radius, depth * 0.5 - radius, radius, reach],
+        opacity * (1 - THREE.MathUtils.smoothstep(air, 0.012, 0.18)), tight)
+      if (!tight && !skirt) return
+      const edges: [number, number, number, number][] = [
+        [-width / 2, 0, -1, 0], [width / 2, 0, 1, 0], [0, -depth / 2, 0, -1], [0, depth / 2, 0, 1],
+      ]
+      for (const [u, v, nu, nv] of edges) {
+        const point = inWorld(holder, x + c * u - s * v, z + s * u + c * v)
+        const tip = inWorld(holder, x + c * nu - s * nv, z + s * nu + c * nv)
+        const center = inWorld(holder, x, z)
+        samples.push({ item: holder.userData.item, x: point[0], z: point[1], y: floor ?? y,
+          nx: tip[0] - center[0], nz: tip[1] - center[1], reach })
       }
     }
 
     if (tabletop) {
-      patch(0, 0, width / 2 + 0.014, depth / 2 + 0.014, 0.48)
+      patch({ x: 0, z: 0, width, depth, angle: 0, radius: Math.min(width, depth) * 0.46, reach: 0.028, opacity: 0.46 })
       continue
     }
-
-    patch((min.x + max.x) / 2, (min.z + max.z) / 2, width * 0.5 + footprintPadding, depth * 0.5 + footprintPadding, footprintStrength)
-    if (Math.min(width, depth) < 0.13) continue
-    for (const cluster of contactClusters(holder, inverse, min.y + 0.025)) {
-      const center = cluster.reduce((sum, point) => sum.add(point), new THREE.Vector2()).divideScalar(cluster.length)
-      let xx = 0, zz = 0, xz = 0
-      for (const point of cluster) {
-        const dx = point.x - center.x, dz = point.y - center.y
-        xx += dx * dx; zz += dz * dz; xz += dx * dz
-      }
-      const angle = 0.5 * Math.atan2(2 * xz, xx - zz)
-      const c = Math.cos(angle), s = Math.sin(angle)
-      let along = 0, across = 0
-      for (const point of cluster) {
-        const dx = point.x - center.x, dz = point.y - center.y
-        along = Math.max(along, Math.abs(dx * c + dz * s))
-        across = Math.max(across, Math.abs(-dx * s + dz * c))
-      }
-      if (across * CELL_SIZE > 0.18) continue // The footprint already covers broad, solid bases.
-      const elongated = along > 2 * (across + 0.5)
-      const radius = Math.max(0.044, 1.5 * ((elongated ? across : Math.max(along, across)) + 0.5) * CELL_SIZE)
-      const segment = elongated ? Math.max(0, (along - across) * CELL_SIZE) : 0
-      patch((center.x + 0.5) * CELL_SIZE, (center.y + 0.5) * CELL_SIZE, radius + segment, radius, 0.36, angle, segment)
-    }
-  }
-
-  if (!positions.length) return null
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.setAttribute('strength', new THREE.Float32BufferAttribute(strengths, 1))
-  geometry.setAttribute('capsule', new THREE.Float32BufferAttribute(capsules, 1))
-  geometry.setAttribute('footprint', new THREE.Float32BufferAttribute(footprints, 1))
-  const material = new THREE.ShaderMaterial({
-    uniforms: { daylight: new THREE.Uniform(0), daylightStrength: new THREE.Uniform(daylightStrength) },
-    vertexShader: `
-      attribute float strength;
-      attribute float capsule;
-      attribute float footprint;
-      varying vec2 shadowUv;
-      varying float shadowStrength;
-      varying float shadowCapsule;
-      varying float shadowFootprint;
-      void main() {
-        shadowUv = uv;
-        shadowStrength = strength;
-        shadowCapsule = capsule;
-        shadowFootprint = footprint;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform float daylight;
-      uniform float daylightStrength;
-      varying vec2 shadowUv;
-      varying float shadowStrength;
-      varying float shadowCapsule;
-      varying float shadowFootprint;
-      void main() {
-        vec2 shape = abs(shadowUv);
-        shape.x = max(0.0, shape.x - shadowCapsule) / (1.0 - shadowCapsule);
-        float radius = length(shape);
-        if (shadowFootprint > 0.5) {
-          vec2 corner = shape - vec2(0.74);
-          radius = (length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) + 0.74);
-        }
-        float contact = min(0.9, shadowStrength * mix(1.0, 1.13 * daylightStrength, daylight));
-        gl_FragColor = vec4(0.0, 0.0, 0.0, contact * (1.0 - smoothstep(0.2, 1.0, radius)));
-      }
-    `,
-    // Blend after opaque geometry without triggering n8ao's extra transparency passes.
-    transparent: !withAo,
-    blending: withAo ? THREE.CustomBlending : THREE.NormalBlending,
-    blendSrc: THREE.SrcAlphaFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha: THREE.ZeroFactor,
-    blendDstAlpha: THREE.OneFactor,
-    depthWrite: false,
-    toneMapped: false,
-  })
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'furniture contacts'
-  mesh.renderOrder = 3
-  mesh.userData.rasterOnly = true
-  return mesh
-}
-
-function cross(a: THREE.Vector2, b: THREE.Vector2, p: THREE.Vector2): number {
-  return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-}
-
-function supportHull(points: THREE.Vector2[]): THREE.Vector2[] {
-  if (points.length < 3) return []
-  const sorted = points.slice().sort((a, b) => a.x - b.x || a.y - b.y)
-  const half = (ordered: THREE.Vector2[]) => {
-    const edge: THREE.Vector2[] = []
-    for (const point of ordered) {
-      while (edge.length >= 2 && cross(edge[edge.length - 2], edge[edge.length - 1], point) <= 1e-8) edge.pop()
-      edge.push(point)
-    }
-    return edge.slice(0, -1)
-  }
-  return [...half(sorted), ...half(sorted.reverse())]
-}
-
-function outward(a: THREE.Vector2, b: THREE.Vector2): THREE.Vector2 {
-  return new THREE.Vector2(b.y - a.y, a.x - b.x).normalize()
-}
-
-type ContactVertex = { point: THREE.Vector2; falloff: number }
-type ContactSample = { item: string; x: number; z: number; y: number; nx: number; nz: number; reach: number }
-
-function clipContact(facet: ContactVertex[], receiver: THREE.Vector2[]): ContactVertex[] {
-  let result = facet
-  for (const [i, a] of receiver.entries()) {
-    const b = receiver[(i + 1) % receiver.length]
-    const clipped: ContactVertex[] = []
-    for (const [j, v] of result.entries()) {
-      const next = result[(j + 1) % result.length]
-      const d = cross(a, b, v.point)
-      const e = cross(a, b, next.point)
-      if (d >= 0) clipped.push(v)
-      if ((d < 0) !== (e < 0)) {
-        const t = d / (d - e)
-        clipped.push({ point: v.point.clone().lerp(next.point, t), falloff: THREE.MathUtils.lerp(v.falloff, next.falloff, t) })
-      }
-    }
-    if (clipped.length < 3) return []
-    result = clipped
-  }
-  return result
-}
-
-function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
-  const position: number[] = [], profile: number[] = []
-  const samples: ContactSample[] = []
-  const p = new THREE.Vector3()
-  const outlineInWorld = (holder: THREE.Group, outline: THREE.Vector2[]) => outline.map(({ x, y }) => {
-    p.set(x, 0, y).applyMatrix4(holder.matrixWorld)
-    return new THREE.Vector2(p.x, p.z)
-  })
-  const rugs = items.flatMap(({ holder, rugOutline }) => {
-    if (!rugOutline?.length) return []
-    holder.updateMatrixWorld(true)
-    const contour = outlineInWorld(holder, rugOutline)
-    if (THREE.ShapeUtils.isClockWise(contour)) contour.reverse()
-    const bounds = new THREE.Box2().setFromPoints(contour)
-    const convex = contour.every((point, i) =>
-      cross(contour[(i + contour.length - 1) % contour.length], point, contour[(i + 1) % contour.length]) >= 0)
-    const faces = convex ? [contour] : THREE.ShapeUtils.triangulateShape(contour, []).map((face) => face.map(i => contour[i]))
-    return [{ holder, y: holder.getWorldPosition(p).y, contour, faces, bounds }]
-  })
-
-  const append = (facet: ContactVertex[], y: number, strength: number, core: number) => {
-    // XZ contours are counterclockwise in 2D. Reverse the triangles to face up in 3D.
-    for (let i = 1; i + 1 < facet.length; i++) {
-      for (const { point, falloff } of [facet[0], facet[i + 1], facet[i]]) {
-        position.push(point.x, y, point.y)
-        profile.push(falloff, strength, core)
-      }
-    }
-  }
-
-  for (const { holder, bounds, rug, tabletop, skirt } of items) {
-    const { min, max } = bounds
-    if (tabletop || Math.min(max.x - min.x, max.z - min.z) < 0.015 || min.y > 0.18) continue
-    holder.updateMatrixWorld(true)
-    const y = holder.getWorldPosition(p).y
-    const floorY = y + 0.0015
-    const inverse = holder.matrixWorld.clone().invert()
-    const receivers = rug ? [] : rugs.filter((receiver) => Math.abs(receiver.y - y) < 0.008)
-
-    const shadow = (contour: THREE.Vector2[], reach: number, strength: number, kind: 'support' | 'pool' | 'edge') => {
-      if (contour.length < 3) return
-      const outer = contour.map((point, i) => {
-        const before = outward(contour[(i + contour.length - 1) % contour.length], point)
-        const after = outward(point, contour[(i + 1) % contour.length])
-        const bisector = before.clone().add(after).normalize()
-        return point.clone().addScaledVector(bisector, reach / Math.max(0.5, bisector.dot(after)))
-      })
-      const box = new THREE.Box2().setFromPoints(outer)
-      const nearby = receivers.filter((receiver) => receiver.bounds.intersectsBox(box))
-      const core = kind === 'pool' ? 0 : 0.82
-      const emit = (facet: ContactVertex[]) => {
-        append(facet, floorY, strength, core)
-        for (const receiver of nearby) {
-          for (const face of receiver.faces) {
-            const clipped = clipContact(facet, face)
-            append(clipped, receiver.y + RUG_HEIGHT + 0.002, strength, core)
-          }
-        }
-      }
-      const innerVertices = contour.map((point) => ({ point, falloff: 0 }))
-      const outerVertices = outer.map((point) => ({ point, falloff: 1 }))
-      if (kind !== 'edge') emit(innerVertices)
-      for (const [i, a] of contour.entries()) {
-        const j = (i + 1) % contour.length
-        emit([innerVertices[i], outerVertices[i], outerVertices[j], innerVertices[j]])
-        if (kind === 'support') {
-          const b = contour[j]
-          const normal = outward(a, b)
-          const count = Math.max(1, Math.ceil(a.distanceTo(b) / 0.20))
-          for (let s = 0; s < count; s++) {
-            const point = a.clone().lerp(b, (s + 0.5) / count)
-            samples.push({ item: holder.userData.item, x: point.x, z: point.y, y, nx: normal.x, nz: normal.y, reach })
-          }
-        }
-      }
-    }
-
-    if (rug) {
-      const receiver = rugs.find((candidate) => candidate.holder === holder)
-      if (receiver) shadow(receiver.contour, 0.018, 0.105, 'edge')
-      continue
-    }
-    const supports = contactClusters(holder, inverse, min.y + 0.014, true)
-      .map(supportHull).filter((hull) => hull.length >= 3)
-    const size = (hull: THREE.Vector2[]) => Math.sqrt(Math.abs(THREE.ShapeUtils.area(hull)))
-    const hasPlinth = supports.some((hull) => size(hull) >= 0.18)
-    if (skirt && !hasPlinth) {
-      // Low upholstered skirts and bed frames sit above their feet. Project
-      // their own lower edges, keeping a shallower occlusion than a solid base.
-      const lower = supportHull(contactClusters(holder, inverse, min.y + 0.105, true).flat())
-      if (size(lower) >= 0.18) shadow(outlineInWorld(holder, lower), 0.088, 0.36, 'support')
-    } else if (!hasPlinth && supports.length > 1) {
-      const pool = supportHull(supports.flat())
-      shadow(outlineInWorld(holder, pool), 0.14, 0.110, 'pool')
-    }
-    for (const support of supports) {
-      const scale = size(support)
-      const close = 1 - THREE.MathUtils.smoothstep(min.y, 0.012, 0.16)
-      const weight = THREE.MathUtils.smoothstep(scale, 0.012, 0.22)
-      shadow(outlineInWorld(holder, support), THREE.MathUtils.lerp(0.058, 0.095, weight),
-        THREE.MathUtils.lerp(0.52, 0.44, weight) * close, 'support')
-    }
+    const supports = contactClusters(holder, inverse, min.y + 0.018).map(supportPatch)
+    const substantial = supports.some((support) => support.width * support.depth > 0.18)
+    const pool = !substantial && !skirt && supports.length > 0
+      ? new THREE.Box2().setFromPoints(supports.flatMap((s) => {
+        const span = (s.width + s.depth) * 0.25
+        return [new THREE.Vector2(s.x - span, s.z - span), new THREE.Vector2(s.x + span, s.z + span)]
+      }))
+      : new THREE.Box2(new THREE.Vector2(min.x, min.z), new THREE.Vector2(max.x, max.z))
+    const poolSize = pool.getSize(new THREE.Vector2())
+    const center = pool.getCenter(new THREE.Vector2())
+    const reach = THREE.MathUtils.clamp(0.072 + 0.066 * (max.y - min.y) + 0.037 * Math.min(width, depth), 0.09, 0.21)
+    patch({ x: center.x, z: center.y, width: poolSize.x, depth: poolSize.y, angle: 0,
+      radius: Math.min(poolSize.x, poolSize.y) * (substantial || skirt ? 0.18 : 0.38),
+      reach, opacity: substantial || skirt ? 0.30 : 0.23 })
+    for (const support of supports) patch(support, true)
   }
 
   if (!position.length) return null
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-  geometry.setAttribute('profile', new THREE.Float32BufferAttribute(profile, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('shape', new THREE.Float32BufferAttribute(shape, 4))
+  geometry.setAttribute('opacity', new THREE.Float32BufferAttribute(opacity, 2))
   const material = new THREE.ShaderMaterial({
-    uniforms: { daylight: new THREE.Uniform(0) },
+    uniforms: {
+      daylight: new THREE.Uniform(1), golden: new THREE.Uniform(0), bakedWeight: new THREE.Uniform(0),
+      hiddenRange: new THREE.Uniform(new THREE.Vector2()),
+    },
     vertexShader: `
-      attribute vec3 profile;
-      varying vec3 contactProfile;
+      uniform vec2 hiddenRange;
+      attribute vec4 shape;
+      attribute vec2 opacity;
+      varying vec2 offset;
+      varying vec4 profile;
+      varying vec2 strength;
       void main() {
-        contactProfile = profile;
+        offset = uv;
+        profile = shape;
+        strength = opacity;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        float vertex = float(gl_VertexID);
+        if (vertex >= hiddenRange.x && vertex < hiddenRange.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }
     `,
     fragmentShader: `
-      varying vec3 contactProfile;
+      uniform float daylight;
+      uniform float golden;
+      uniform float bakedWeight;
+      varying vec2 offset;
+      varying vec4 profile;
+      varying vec2 strength;
       void main() {
-        float t = contactProfile.x;
-        float core = 1.0 - smoothstep(0.0, 0.49, t);
-        float pool = 1.0 - smoothstep(0.0, 1.0, t);
-        gl_FragColor = vec4(0.0, 0.0, 0.0, contactProfile.y * mix(pool, core, contactProfile.z));
+        vec2 corner = abs(offset) - profile.xy;
+        float edge = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - profile.z;
+        float distance = profile.z < 0.0 ? offset.x : edge / profile.w;
+        float opacity = (1.0 - smoothstep(-0.14, 1.0 + 0.28 * golden, distance))
+          * strength.x * daylight * (1.0 - 0.18 * golden) * (1.0 - strength.y * bakedWeight);
+        vec3 absorption = mix(vec3(1.0), vec3(0.79, 0.93, 1.0), golden);
+        gl_FragColor = vec4(1.0 - opacity * absorption, 1.0);
       }
     `,
+    // Multiplying the lit receiver preserves its texture and avoids N8AO's transparency buffers.
     blending: THREE.CustomBlending,
-    blendSrc: THREE.SrcAlphaFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrc: THREE.ZeroFactor,
+    blendDst: THREE.SrcColorFactor,
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
     toneMapped: false,
   })
   const mesh = new THREE.Mesh(geometry, material)
@@ -415,5 +353,6 @@ function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
   mesh.renderOrder = 3
   mesh.userData.rasterOnly = true
   mesh.userData.contactSamples = samples
+  mesh.userData.contactRanges = ranges
   return mesh
 }

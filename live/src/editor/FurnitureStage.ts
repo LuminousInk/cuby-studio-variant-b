@@ -145,6 +145,7 @@ export class FurnitureStage {
 
   show(candidate: FurniturePreview | null, base: number, floor: number): void {
     this.previewObject.visible = !!candidate
+    this.engine.hideFurniturePreviewContact(candidate?.item.id)
     if (candidate) {
       const { item, box, valid } = candidate
       this.model(item, box)
@@ -217,6 +218,7 @@ export class FurnitureStage {
   dispose(): void {
     this.live = false
     this.finishDrop?.()
+    this.engine.hideFurniturePreviewContact()
     this.overlay.removeFromParent()
     for (const node of [this.ghost, this.footprint, this.edges]) {
       node.geometry.dispose()

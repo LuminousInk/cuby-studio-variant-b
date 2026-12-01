@@ -52,6 +52,7 @@ import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
 import { itemMaterial, placeFurniture } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
+import type { ContactShadowBatch } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
@@ -91,7 +92,7 @@ export interface EngineEvents {
 }
 
 interface FurniturePlacement {
-  mesh: THREE.Mesh | null
+  mesh: ContactShadowBatch | null
   tourObstacles: TourObstacle[]
   poses?: Map<string, FurniturePose>
 }
@@ -1307,9 +1308,10 @@ export class Engine {
     if (!this.windowProbePending || !this.home || !this.spec || !this.scene.environment ||
       this.daylight < 0.45 || this.nav.mode === 'plan') return
     // The site reflection needs the streamed trees and the visible garden upgrade.
-    const hidden = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce, this.windowLights]
+    const hidden: THREE.Object3D[] = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce, this.windowLights]
     if (this.cutaway) hidden.push(this.cutaway.group)
     if (this.furnitureRoot) hidden.push(this.furnitureRoot)
+    if (this.contacts) hidden.push(this.contacts)
     if (this.solarUpgrade) hidden.push(this.solarUpgrade)
     const backplateActive = this.laBackplate.uniforms.uLaBackplateOn.value
     this.setListingExterior(false)
@@ -1357,7 +1359,7 @@ export class Engine {
     manifest: LightmapManifest | null, signal?: AbortSignal, stream?: NonNullable<Parameters<typeof placeFurniture>[4]>['stream'],
   ) {
     const [furnishing, lighting] = await Promise.allSettled([
-      placeFurniture(spec, this.lib, home, ground, { ...this.furnitureOptions(placement), lightmaps: !!manifest, stream }),
+      placeFurniture(spec, this.lib, home, ground, { ...this.furnitureOptions(placement, ground), lightmaps: !!manifest, stream }),
       manifest && signal ? fetchLightmapData(spec.id, manifest, signal, this.quality.tier !== 'high') : null,
     ])
     const bake = lighting.status === 'fulfilled' ? lighting.value : null
@@ -1496,7 +1498,7 @@ export class Engine {
   }
 
   private furnitureRoot: THREE.Group | null = null
-  private contacts: THREE.Mesh | null = null
+  private contacts: ContactShadowBatch | null = null
   private readonly vanityShades = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>()
   private readonly scannedLampShades = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>()
 
@@ -1507,15 +1509,14 @@ export class Engine {
     }
   }
 
-  private furnitureOptions(result: FurniturePlacement): Parameters<typeof placeFurniture>[4] {
+  private furnitureOptions(result: FurniturePlacement, ground = this.ground): Parameters<typeof placeFurniture>[4] {
     const poses = result.poses = new Map<string, FurniturePose>()
     return {
       renderer: this.mobileRenderer,
       tier: this.quality.tier,
       configurableKitchen: true,
       onFloorFurniture: (items) => {
-        const styled = this.spec !== null && hasLaInteriors(this.spec)
-        result.mesh = furnitureContacts(items, this.quality.ao || styled, styled ? (this.quality.tier === 'low' ? 1.45 : 1.20) : 1, styled)
+        result.mesh = furnitureContacts(items, ground)
       },
       onFurnitureBounds: (holder, bounds) => {
         if (this.spec && hasLaInteriors(this.spec)) {
@@ -1573,27 +1574,42 @@ export class Engine {
   addFurnitureOverlay(group: THREE.Group): void { this.world.add(group); this.invalidate() }
   refreshFurnitureOverlay(): void { this.invalidate() }
 
-  private disposeContacts(mesh: THREE.Mesh | null): void {
+  hideFurniturePreviewContact(id?: string): void {
+    const mesh = this.contacts
+    if (!mesh) return
+    const range = id ? mesh.userData.contactRanges.get(id) : undefined
+    mesh.material.uniforms.hiddenRange.value.set(range?.[0] ?? 0, range?.[1] ?? 0)
+    this.invalidate()
+  }
+
+  private disposeContacts(mesh: ContactShadowBatch | null): void {
     if (!mesh) return
     mesh.removeFromParent()
     mesh.geometry.dispose()
-    const material = mesh.material as THREE.Material
-    material.dispose()
+    mesh.material.dispose()
   }
 
-  private replaceContacts(mesh: THREE.Mesh | null): void {
+  private replaceContacts(mesh: ContactShadowBatch | null): void {
     if (this.contacts === this.furnitureLighting?.placement.mesh) this.contacts?.removeFromParent()
     else this.disposeContacts(this.contacts)
     this.contacts = mesh
     if (mesh) {
-      mesh.visible = this.nav.mode === 'walk'
+      mesh.visible = this.nav.mode !== 'plan'
+      mesh.material.uniforms.hiddenRange.value.set(0, 0)
       this.updateContactShadows()
       this.world.add(mesh)
     }
   }
 
-  private updateContactShadows(): void {
-    if (this.contacts) (this.contacts.material as THREE.ShaderMaterial).uniforms.daylight.value = this.skyBrightness
+  private updateContactShadows(goldenHour = this.presetHour('golden')): void {
+    const uniforms = this.contacts?.material.uniforms
+    if (!uniforms) return
+    uniforms.daylight.value = THREE.MathUtils.lerp(0.035, 1, THREE.MathUtils.smoothstep(this.sunElevation, -6, 7))
+    // Some lots use an earlier golden preset to keep their shaded rooms legible.
+    const nearPreset = 1 - THREE.MathUtils.smoothstep(Math.abs(this.hour - goldenHour), 0.25, 1.6)
+    const presetWarmth = 0.75 * nearPreset * THREE.MathUtils.smoothstep(this.sunElevation, -2, 7)
+    uniforms.golden.value = Math.max(lowSunWeight(this.sunElevation), presetWarmth)
+    uniforms.bakedWeight.value = this.lightmaps?.strength ?? 0
   }
 
   /** Rebuild the edited house, and reload the site if its terrain or planting inputs changed. */
@@ -2221,9 +2237,11 @@ export class Engine {
 
   private updateLightmaps(): void {
     this.post.invalidateLowAo()
-    this.lightmaps?.update(this.hour, this.sunElevation, this.presetHour('golden'), this.nav.mode !== 'plan' && !this.cutaway?.group.visible,
+    const goldenHour = this.presetHour('golden')
+    this.lightmaps?.update(this.hour, this.sunElevation, goldenHour, this.nav.mode !== 'plan' && !this.cutaway?.group.visible,
       this.post.weather?.uniforms.weatherMarine.value, this.lightmapBlend,
       this.spec && hasLaInteriors(this.spec) ? this.presetHour('day') : 13)
+    this.updateContactShadows(goldenHour)
   }
 
   private applyHour(hour: number, refreshShadow = true): void {
@@ -2272,7 +2290,6 @@ export class Engine {
     this.exteriorBounce.intensity = this.indoors && this.nav.mode === 'walk' ? 0 : this.bounceAtHour
     this.skyBrightness = THREE.MathUtils.smoothstep(elevation, -3, 34)
     this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
-    this.updateContactShadows()
     this.updateLightmaps()
     // Cool sky bounce keeps unlit siding and planting legible once the sun is below the horizon.
     this.nightFill.intensity = 0.045 * (1 - THREE.MathUtils.smoothstep(elevation, -8, -3))
@@ -2954,7 +2971,7 @@ export class Engine {
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
     this.invalidate()
-    if (this.contacts) this.contacts.visible = m === 'walk'
+    if (this.contacts) this.contacts.visible = m !== 'plan' && (m === 'walk' || this.wallView === 'up')
     const plan = m === 'plan'
     const orbitCut = m === 'orbit' && this.wallView !== 'up' && !this.tour && !this.capturing && !this.photo
     const cut = plan || orbitCut

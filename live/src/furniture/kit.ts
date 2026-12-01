@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { capTextileAlbedo } from '../engine/materials'
 
 // ---------------------------------------------------------------------------------------------
 // Furniture kit: the contract every procedural furniture generator follows.
@@ -211,12 +212,19 @@ export function mergeByMaterial(parts: Part[], name = 'item'): THREE.Group {
 
 /** clone a material with a different colour (cached per material+colour) */
 const tintCache = new Map<string, THREE.Material>()
+const textiles = new Set(['fabric', 'sofaFabric', 'fabricAccent', 'linen', 'mattress', 'rug'])
 export function tinted(mat: THREE.Material, color: string): THREE.Material {
   const key = mat.uuid + color
   let m = tintCache.get(key)
   if (!m) {
     m = mat.clone()
-    if ((m as THREE.MeshStandardMaterial).color) (m as THREE.MeshStandardMaterial).color.set(color)
+    if (m instanceof THREE.MeshStandardMaterial) {
+      m.color.set(color)
+      if (textiles.has(mat.name)) capTextileAlbedo(m.color)
+    } else {
+      const tint = (m as THREE.MeshBasicMaterial).color
+      tint?.set(color)
+    }
     tintCache.set(key, m)
   }
   return m
