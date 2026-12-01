@@ -25,3 +25,7 @@ steel3d-pro-1:
 ground-pro-1:
 pano-export-fix-1:
 final-qa-2:
+desktop-perf-3:
+terrain-pro-1: desktop-perf-3
+dock-desktop-1:
+controls-variant-a-1:
