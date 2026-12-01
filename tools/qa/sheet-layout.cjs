@@ -71,6 +71,7 @@ function measure() {
     pickerFraction: picker.height / panel.height,
     canvasVisibleFraction: (area(canvas) - area(covered)) / (innerWidth * innerHeight),
     canvasVisibleHeight: side ? canvas.bottom - canvas.top : Math.max(0, covered.top - canvas.top),
+    tabHeight: Math.min(...[...sheet.querySelectorAll('.config-tabs button')].map((button) => button.offsetHeight)),
     fullBallRows: ballRows.size, wheelWidth: wheel?.width, wheelVisibleHeight: wheel && area(intersect(wheel, picker)) / wheel.width,
     finishNameClamped: !!finish && finish.scrollHeight > finish.clientHeight + 1,
     clipped, overlapping, clippedByScroll,
@@ -88,9 +89,10 @@ function guard(row) {
     if (width === 844) check(Math.abs(row.sheetWidth / width - .46) < .025, 'landscape panel is not about 46% wide');
     else check(row.sheetWidth >= 380 && row.sheetWidth <= Math.min(420, width / 3), 'desktop panel width is out of range');
   } else {
-    const expected = { peek: .28, half: .55, full: .90 }[row.snap];
+    const expected = { peek: .28, half: .56, full: .90 }[row.snap];
     check(Math.abs(row.sheetHeight / height - expected) < .015, 'height does not match the snap');
   }
+  check(row.tabHeight >= 44, 'Design tabs are shorter than 44 px');
   if (row.snap !== 'peek') {
     check(row.pickerHeight >= (width === 360 ? 140 : 180), 'picker is below its minimum height');
     if (row.tab === 'Exterior') check(row.fullBallRows >= 2, 'fewer than two full material rows');
@@ -120,7 +122,27 @@ async function capture(phone, sizes) {
     const sheet = app.locator('#design-panel');
     const grip = sheet.getByRole('slider', { name: 'Design sheet height' });
     const button = (name, scope = app) => scope.getByRole('button', { name, exact: true });
-    const open = () => button('Design').click();
+    const wake = async () => {
+      if (phone) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 2, y: 80 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      } else {
+        await page.mouse.move(2, 80);
+        await page.mouse.move(3, 80);
+      }
+      await app.locator('.app[data-chrome-idle]').waitFor({ state: 'detached' });
+    };
+    const click = async (control) => {
+      const hit = (timeout) => phone ? control.tap({ timeout }) : control.click({ timeout });
+      await wake();
+      try { await hit(8000); }
+      catch (error) {
+        if (!await app.locator('.app[data-chrome-idle]').count()) throw error;
+        await wake();
+        await hit(8000);
+      }
+    };
+    const open = () => click(button('Design'));
     const press = (name) => button(name, sheet).evaluate((el) => {
       el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       el.click();
@@ -230,10 +252,14 @@ async function capture(phone, sizes) {
       await touch('touchMove', [wheelPoint(.8, .7)]);
       await touch('touchEnd');
       await app.waitForFunction((before) => window.engine.surfaceColors.siding?.hex !== before, original);
-      assert.notEqual(await colour(), original);
+      const applied = await colour();
+      assert.notEqual(applied, original);
       await button('Undo colour', sheet).click();
       assert.equal(await colour(), original);
-      report.interactions.push('Touch drag on the exterior wheel commits a colour and Undo restores it');
+      await button('Redo colour', sheet).click();
+      assert.equal(await colour(), applied);
+      await button('Undo colour', sheet).click();
+      report.interactions.push('Touch drag on the wheel commits a colour and Undo and Redo restore both states');
       await page.keyboard.press('Escape');
       await sheet.waitFor({ state: 'hidden' });
       assert.equal(await app.evaluate(() => Boolean(window.engine.camera.view?.enabled)), false, 'closing restores the exterior framing');
@@ -256,16 +282,16 @@ async function capture(phone, sizes) {
       await app.waitForFunction(() => document.body.dataset.ready === '1' && window.qaFrame?.home === 'aspen', null, { timeout: 180000, polling: 250 });
       await app.locator('.loading').waitFor({ state: 'hidden', timeout: 90000 });
       await app.evaluate(() => { window.engine.renderPaused = true; });
-      await app.getByRole('radio', { name: 'Plan', exact: true }).click();
+      await click(app.getByRole('radio', { name: 'Plan', exact: true }));
       await app.waitForFunction(() => window.engine.nav.mode === 'plan');
       await frame();
-      await button('More home tools').click();
+      await click(button('More home tools'));
       assert.equal(await app.getByLabel('Orthographic views').count(), 0);
       const levels = app.getByLabel('Live plan level');
       const levelIds = await levels.locator('option').evaluateAll((options) => options.map((option) => option.value));
       assert.ok(levelIds.length > 1, 'Aspen exposes multiple live Plan levels');
       for (const level of levelIds) {
-        if (!await levels.isVisible()) await button('More home tools').click();
+        if (!await levels.isVisible()) await click(button('More home tools'));
         await levels.selectOption(level);
         assert.equal(await app.evaluate(() => window.engine.planLevelId), level);
         await button('Room labels').click();

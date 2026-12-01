@@ -1,11 +1,14 @@
 # Turn the Vite build into an Artifact page: page content only (the publisher adds the document skeleton),
-# with the CSS (and its embedded fonts) inlined, and the JS kept as a published module file.
+# with the CSS inlined and the JS and fonts kept as published files.
 import re, sys, os, json
 dist = sys.argv[1]
 html = open(os.path.join(dist, 'index.html')).read()
 css_href = re.search(r'<link rel="stylesheet"[^>]*href="\./(assets/[^"]+\.css)"', html).group(1)
 js_src = re.search(r'<script type="module"[^>]*src="\./(assets/[^"]+\.js)"', html).group(1)
 css = open(os.path.join(dist, css_href)).read()
+# The CSS originally resolves local fonts relative to its own directory.
+css_dir = os.path.dirname(css_href)
+css = re.sub(r'''(url\(["']?)\./(?=[\w.-]+\.woff2["']?\))''', rf'\g<1>./{css_dir}/', css)
 page = f'''<title>Cuby Live</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="theme-color" content="#0b0d0c">

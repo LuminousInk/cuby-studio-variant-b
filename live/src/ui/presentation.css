@@ -34,7 +34,7 @@
   margin: auto;
 }
 .presentation-masthead { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--presentation-rule); padding-bottom: 12px; }
-.presentation-masthead > span { display: flex; align-items: center; gap: 9px; font: 600 12px 'Chakra Petch', system-ui, sans-serif; letter-spacing: .2em; }
+.presentation-masthead > span { display: flex; align-items: center; gap: 9px; font: 500 12px var(--luxury-sans); letter-spacing: .2em; }
 .presentation-icon {
   border: 1px solid var(--presentation-rule);
   border-radius: 50%;

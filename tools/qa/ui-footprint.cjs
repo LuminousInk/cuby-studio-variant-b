@@ -116,7 +116,10 @@ async function capture(device, phone, width, height) {
       }
       await viewer.page.waitForTimeout(450);
       if (label !== 'exterior') await app.evaluate(() => window.engine.renderFrame(1 / 30));
+      await app.locator('.scene-transition[data-aperture]').waitFor({ state: 'detached' });
       await app.evaluate(() => window.dispatchEvent(new Event('pointermove')));
+      await app.locator('.app[data-chrome-idle]').waitFor({ state: 'detached' });
+      await viewer.page.waitForTimeout(550);
       const data = await app.evaluate(measure);
       if (label === 'design') data.chromePercent = (await app.evaluate(measure, true)).percent;
       assert.deepEqual(data.viewport, [width, height]);

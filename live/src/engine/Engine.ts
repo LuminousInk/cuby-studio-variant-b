@@ -2794,16 +2794,17 @@ export class Engine {
     return textures
   }
 
-  flyTo(view: ViewSpec): void {
+  flyTo(view: ViewSpec, immediate = false): void {
     if (this.nav.mode !== view.mode) this.rememberNavigation()
-    this.nav.flyTo(view)
+    if (immediate) this.nav.jumpTo(view, { immediate })
+    else this.nav.flyTo(view)
   }
 
-  flyToRoom(room: RoomInfo): void {
+  flyToRoom(room: RoomInfo, immediate = false): void {
     const views = this.spec?.views.filter(({ mode }) => mode === 'walk') ?? []
     const preferred = views.find(({ id }) => id === room.id) ?? views.find(({ pos, eyeHeight }) =>
       Math.abs(pos[1] - (eyeHeight ?? 1.62) - room.floorY) < 0.6 && pointInPoly(pos[0], pos[2], room.poly))
-    if (preferred) { this.flyTo(preferred); return }
+    if (preferred) { this.flyTo(preferred, immediate); return }
     let [x, z] = room.center
     if (!pointInPoly(x, z, room.poly)) {
       const shape = room.poly.map(([x, z]) => new THREE.Vector2(x, z))
@@ -2814,18 +2815,18 @@ export class Engine {
       z = (a[1] + b[1] + c[1]) / 3
     }
     const eye = room.floorY + 1.62
-    this.flyTo({ id: room.id, name: room.name, mode: 'walk', pos: [x, eye, z], target: [x, eye - 0.08, z - 3], fov: 58 })
+    this.flyTo({ id: room.id, name: room.name, mode: 'walk', pos: [x, eye, z], target: [x, eye - 0.08, z - 3], fov: 58 }, immediate)
   }
 
-  setMode(m: NavMode): void {
-    if (m === this.nav.mode) { this.nav.setMode(m); return }
+  setMode(m: NavMode, immediate = false): void {
+    if (m === this.nav.mode) { this.nav.setMode(m, immediate); return }
     this.rememberNavigation()
     const saved = this.navigationPoses.get(m)
     if (saved) {
       this.nav.restore(saved.pose)
       this.currentViewId = saved.viewId
       this.events.onViewChange?.(saved.viewId)
-    } else this.nav.setMode(m)
+    } else this.nav.setMode(m, immediate)
   }
 
   private rememberNavigation(): void {

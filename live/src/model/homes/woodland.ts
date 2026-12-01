@@ -263,7 +263,7 @@ export const woodland: HomeSpec = {
       title: 'Terrace slider', body: 'A 2.9 metre sliding door connects the vaulted great room to the stone terrace.' },
   ],
   views: [
-    { id: 'hero', name: 'Terrace', mode: 'orbit', pos: [-6.2, 1.55, 15.8], target: [0.6, 2.7, 2.6], fov: 54 },
+    { id: 'hero', name: 'Terrace', mode: 'orbit', pos: [-6.2, 1.55, 15.8], target: [0.6, 2.7, 2.6], fov: 54, fitHouseInPortrait: true },
     { id: 'front', name: 'Front', mode: 'orbit', pos: [0.5, 4.5, 30], target: [0.5, 2.5, 0], fov: 45 },
     { id: 'porch', name: 'Porch', mode: 'orbit', pos: [-19, 2.2, 14], target: [-9.5, 2.0, 3.5], fov: 50 },
     { id: 'aerial', name: 'Aerial', mode: 'orbit', pos: [23, 55, 46], target: [0, -0.2, -2], fov: 39 },

@@ -89,8 +89,10 @@ async function drawRoom(page, editor, phone) {
 async function check(browser, origin, profile) {
   const phone = profile === 'iphone-13'
   const [width, height] = option('viewport', '1280x760').split('x').map(Number)
+  const device = phone ? devices['iPhone 13'] : { viewport: { width, height }, deviceScaleFactor: 1 }
   const context = await browser.newContext({
-    ...(phone ? devices['iPhone 13'] : { viewport: { width, height } }),
+    ...device,
+    deviceScaleFactor: Number(option('dpr', device.deviceScaleFactor)),
     reducedMotion: 'reduce',
   })
   const errors = []
@@ -204,6 +206,8 @@ async function check(browser, origin, profile) {
     await close.press('Escape')
     await page.waitForFunction(() => messages.filter((m) => m.type === 'close').length === 2, null, { timeout })
 
+    // Release the embedded draft renderer before opening the independent editor page.
+    await page.close()
     const direct = await context.newPage()
     log(direct)
     direct.setDefaultTimeout(timeout)

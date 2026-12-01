@@ -5,11 +5,12 @@ const path = require('node:path');
 const { openViewer } = require('./view-harness.cjs');
 const catalog = require('../live/src/ui/presentationCatalog.json');
 
-const homes = ['woodland-modern', 'aspen', 'modern-farmhouse', 'la-rebuild', 'desert-694', 'desert-1118'];
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes('--' + name);
 const option = (name, fallback) => flag(name) ? argv[argv.indexOf('--' + name) + 1] : fallback;
 const phone = flag('phone');
+const homes = ['woodland-modern', 'aspen', 'modern-farmhouse', 'la-rebuild', 'desert-694', 'desert-1118']
+  .filter((id) => !flag('public') || id !== 'la-rebuild');
 const dist = path.resolve(option('dist', 'live/dist'));
 const out = path.resolve(option('out', '/tmp/cuby-shots/qa-journey/' + (phone ? 'phone' : 'desktop')));
 // Exercise the same steps in separate invocations on CPU-limited runners.
@@ -32,7 +33,7 @@ const captureShots = !flag('no-shots');
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
 const renderGapMs = Number(option('render-gap-ms', '0'));
-const [width, height] = option('viewport', '1600x1000').split('x').map(Number);
+const [width, height] = option('viewport', phone ? '390x844' : '1600x1000').split('x').map(Number);
 
 async function run() {
   fs.mkdirSync(out, { recursive: true });
@@ -70,7 +71,7 @@ async function run() {
       }
     }, origin);
     page.on('crash', () => { results.events.push({ type: 'pagecrash' }); persist(); });
-    if (phone && landscapeOnly) await page.setViewportSize({ width: 844, height: 390 });
+    if (phone) await page.setViewportSize(landscapeOnly ? { width: 844, height: 390 } : { width, height });
     await viewer.navigate();
     if (!page.frames().some((frame) => frame.url().startsWith(origin))) {
       await page.waitForEvent('framenavigated', { predicate: (frame) => frame.url().startsWith(origin), timeout });
@@ -78,10 +79,19 @@ async function run() {
     const app = await viewer.app();
     const input = await context.newCDPSession(page);
     const button = (name, scope = app) => scope.getByRole('button', { name, exact: true });
+    const wakeChrome = async () => {
+      if (!await app.locator('.app[data-chrome-idle]').count()) return;
+      if (phone) {
+        await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 2, y: 80 }] });
+        await input.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      } else {
+        await page.mouse.move(2, 80);
+        await page.mouse.move(3, 80);
+      }
+      await app.locator('.app[data-chrome-idle]').waitFor({ state: 'detached', timeout });
+    };
     const click = async (locator, options = {}) => {
-      if (!renderGapMs) return phone ? locator.tap({ timeout, ...options }) : locator.click({ timeout, ...options });
-      // Resolve a visible hit target before dispatching a real pointer gesture.
-      // This avoids Playwright waiting on additional compositor frames.
+      // Hold scene submissions while the browser resolves and hits the control.
       const paused = await app.evaluate(() => {
         const engine = window.engine;
         if (!engine || engine.capturing || engine.photo) return false;
@@ -90,7 +100,13 @@ async function run() {
         return true;
       });
       try {
-        const point = await locator.evaluate((target, position) => {
+        await wakeChrome();
+        if (!renderGapMs || await locator.evaluate((target) => !!target.closest('[aria-modal="true"]'), null, { timeout })) {
+          return await (phone ? locator.tap({ timeout, ...options }) : locator.click({ timeout, ...options }));
+        }
+        // Resolve a visible hit target before dispatching a real pointer gesture
+        // when the compositor is already running at a diagnostic cadence.
+        const hitTarget = () => locator.evaluate((target, position) => {
           if (!position) target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
           const box = target.getBoundingClientRect();
           const x = box.left + (position?.x ?? box.width / 2);
@@ -98,7 +114,13 @@ async function run() {
           if (target.matches(':disabled,[aria-disabled="true"]') || !target.contains(document.elementFromPoint(x, y))) return null;
           return [x, y];
         }, options.position, { timeout });
-        assert.ok(point, 'The control is disabled or covered at its pointer target');
+        let point = await hitTarget();
+        if (!point) {
+          await wakeChrome();
+          await page.waitForTimeout(750);
+          point = await hitTarget();
+        }
+        assert.ok(point, `${locator} is disabled or covered at its pointer target`);
         await drag([point]);
       } finally {
         if (paused) await app.evaluate(() => {
@@ -201,6 +223,7 @@ async function run() {
       assert.equal(await button('Views').isVisible(), false);
     };
     const keepOpen = async (label) => {
+      await wakeChrome();
       const control = button(label);
       if (await control.isVisible()) await click(control);
     };
@@ -264,7 +287,7 @@ async function run() {
       });
     }
 
-    if (phone && ((full && interactive) || landscapeOnly)) {
+    if (phone && ((full && interactive && !flag('skip-landscape')) || landscapeOnly)) {
       await page.setViewportSize({ width: 844, height: 390 });
       await step('phone-landscape-dock', async () => {
         await choose('Walk in');
@@ -299,7 +322,7 @@ async function run() {
         assert.ok(box && box.y >= 0 && box.y + box.height <= 390);
         if (!landscapeOnly) await press('Close editor');
       });
-      if (!landscapeOnly) await page.setViewportSize({ width: 390, height: 844 });
+      if (!landscapeOnly) await page.setViewportSize({ width, height });
     }
     if (!full || landscapeOnly) {
       results.finished = true;
@@ -455,6 +478,7 @@ async function run() {
           await pickStyle();
           await wait((before) => window.engine.spec.finishes.interior !== before, before, sceneTimeout);
           await press('Close design');
+          await hidden(drawer);
         });
         await at('time-night', async () => { await closePanels(); await press('Time of day'); await press('Night'); });
         await at('time-day', async () => {
