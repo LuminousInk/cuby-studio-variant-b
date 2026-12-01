@@ -34,7 +34,7 @@ export interface RecipePackage {
 
 const schemes = {
   'california-modern': {
-    label: 'California Modern', wall: 0, ceiling: 1, floor: 2, fabric: 3, accent: 4, metal: 6,
+    label: 'California Modern', wall: 0, ceiling: 1, trim: '#eeece8', floor: 2, fabric: 3, accent: 4, metal: 6,
     cabinet: 'white_oak_veneer', cabinetTint: '#dfc49d', counter: 'travertine', counterTint: '#f0e7d5',
     tile: 'glazed_tile', tileTint: '#f5eee2', rug: '#d8cbb6',
     surface: { upholsterySheen: 0.28, leatherClearcoat: 0.22, woodRoughness: 0.55, plasterNormal: 0.31 },
@@ -88,7 +88,7 @@ const schemes = {
     },
   },
   'modern-farmhouse': {
-    label: 'Modern Farmhouse', wall: 0, ceiling: 0, floor: 2, fabric: 1, accent: 3, metal: 5,
+    label: 'Modern Farmhouse', wall: 0, ceiling: 0, trim: '#f0ede6', floor: 2, fabric: 1, accent: 3, metal: 5,
     cabinet: null, cabinetTint: '#879071', counter: 'marble', counterTint: '#f4f0e6',
     tile: 'glazed_tile', tileTint: '#eee8dc', rug: '#bea58b',
     surface: { upholsterySheen: 0.26, leatherClearcoat: 0.19, woodRoughness: 0.62, plasterNormal: 0.29 },
@@ -106,7 +106,7 @@ const schemes = {
     },
   },
   'palisades-coastal': {
-    label: 'Palisades Coastal', wall: 0, ceiling: 1, floor: 2, fabric: 3, accent: 4, metal: 6,
+    label: 'Palisades Coastal', wall: 0, ceiling: 1, trim: '#efede9', floor: 2, fabric: 3, accent: 4, metal: 6,
     cabinet: 'white_oak_veneer', cabinetTint: '#f1dfc2', counter: 'travertine', counterTint: '#fbf6e9',
     tile: 'glazed_tile', tileTint: '#e4e9e3', rug: '#d5cec1',
     surface: { upholsterySheen: 0.31, leatherClearcoat: 0.15, woodRoughness: 0.61, plasterNormal: 0.3 },
@@ -138,7 +138,7 @@ export const RECIPE_PACKAGES = Object.fromEntries(RECIPE_IDS.map((id): [RecipeId
     id,
     palette: {
       label: scheme.label, floor: 'light_oak_floor', floorAlbedo: { color: color(scheme.floor), tile: 1.6, grain: 0.92, roughness: 0.67 },
-      wall: color(scheme.wall), trim: color(scheme.ceiling), ceiling: color(scheme.ceiling), cabinet: scheme.cabinet, cabinetTint: scheme.cabinetTint,
+      wall: color(scheme.wall), trim: 'trim' in scheme ? scheme.trim : color(scheme.ceiling), ceiling: color(scheme.ceiling), cabinet: scheme.cabinet, cabinetTint: scheme.cabinetTint,
       counter: scheme.counter, counterTint: scheme.counterTint, tile: scheme.tile, tileTint: scheme.tileTint,
       fabric: color(scheme.fabric), fabricAccent: color(scheme.accent), metal: color(scheme.metal), rug: scheme.rug,
       linen: color(scheme.fabric), surface: scheme.surface,

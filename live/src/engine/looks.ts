@@ -4,8 +4,7 @@ export const LOOKS = ['Natural', 'Golden', 'Editorial'] as const
 export type Look = typeof LOOKS[number]
 
 /** Display-referred curves. Their influence tapers to zero at black and white. */
-export function createLookLut(look: Look): Data3DTexture {
-  const size = 17
+export function createLookLut(look: Look, size = 17): Data3DTexture {
   const data = new Uint8Array(size ** 3 * 4)
   const contrast = { Natural: 0.035, Golden: 0.045, Editorial: 0.13 }[look]
   const saturation = { Natural: 1.04, Golden: 1.06, Editorial: 0.91 }[look]

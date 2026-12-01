@@ -204,7 +204,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .photo-settings { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; }
 .photo-settings label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .photo-shot { grid-column: 1 / -1; }
-.photo-settings select { font: inherit; color: inherit; background: #202823; border: 1px solid var(--line-hi); height: 38px; border-radius: 8px; padding: 0 8px; }
+.photo-settings select, .photo-focus input[type="number"] { font: inherit; color: inherit; background: #202823; border: 1px solid var(--line-hi); height: 38px; border-radius: 8px; padding: 0 8px; }
+.photo-focus input[type="number"] { width: 7em; }
 .photo-focus { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
 .primary { height: 44px; padding: 0 18px; border-radius: 10px; background: var(--glass-strong); border: 1px solid var(--glass-border-strong); color: var(--text); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; font-size: 12.5px; box-shadow: var(--glass-glow); }
 .photo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

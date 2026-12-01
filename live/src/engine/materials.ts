@@ -552,6 +552,9 @@ export const METAL_FINISHES: Record<string, { label: string; color: string; meta
   'sage': { label: 'Sage', color: '#5c6b5c', metal: 0.45, rough: 0.5 },
   'white': { label: 'Bone White', color: '#e6e2d8', metal: 0.35, rough: 0.5 },
 }
+// Zinc is the reflectance reference for unpainted Galvalume.
+const GALVALUME_REFLECTANCE = new THREE.Color(0.808, 0.844, 0.865)
+const LEATHER_TINT = '#e59f71'
 const AUTHORED_CORRUGATED_ROOF = { color: '#737570', roughness: 0.62, metalness: 0.42 }
 export const STUCCO_FINISHES: Record<string, { label: string; color: string }> = {
   'chalk': { label: 'Chalk', color: '#ebe7dd' },
@@ -560,7 +563,7 @@ export const STUCCO_FINISHES: Record<string, { label: string; color: string }> =
   'fog': { label: 'Fog', color: '#c9ccc8' },
 }
 export const TRIM_FINISHES: Record<string, { label: string; color: string }> = {
-  'black': { label: 'Black', color: '#141516' },
+  'black': { label: 'Black', color: '#313233' },
   'bronze': { label: 'Bronze', color: '#3a2f27' },
   'white': { label: 'White', color: '#ecebe6' },
 }
@@ -711,7 +714,7 @@ const exteriorRecipes: Record<string, { source: TexKey | number; tile: number; h
   oak: { source: 'oak_floor', tile: 1.8, rotate: Math.PI / 2, normalScale: 0.73, roughness: 0.81, clearcoat: 0.24, anisotropy: 0.22 },
   ipe: { source: 'deck', tile: 1.22, normalScale: 0.8, roughness: 0.79, clearcoat: 0.2, anisotropy: 0.15 },
   'standing-seam': { source: 0, tile: 1.74, height: 3.5, normalScale: 0.85, roughness: 0.67, metalness: 0.22, useRoughMap: false },
-  galvalume: { source: 1, tile: 1.05, height: 2.2, normalScale: 0.75, roughness: 0.8, metalness: 0.68 },
+  galvalume: { source: 1, tile: 1.05, height: 2.2, normalScale: 0.75, roughness: 0.8, metalness: 1 },
   corten: { source: 2, tile: 2.6, height: 1.9, normalScale: 0.65, roughness: 1, metalness: 0.12 },
   stucco: { source: 'stucco_exterior', tile: 1.8, normalScale: 0.42 },
   limewash: { source: 3, tile: 1.5, normalScale: 0.49 },
@@ -795,7 +798,7 @@ export class MaterialLibrary {
     m.fascia = solid('#1d1e20', 0.55, 0.5)
     m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
     m.soffitWhite = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
-    m.trim = solid('#141516', 0.5, 0.4)
+    m.trim = solid(TRIM_FINISHES.black.color, 0.5)
     m.frame = new THREE.MeshPhysicalMaterial({ color: '#17191a', roughness: 0.29, metalness: 0.51, clearcoat: 0.32, clearcoatRoughness: 0.23 })
     const glass = new THREE.MeshPhysicalMaterial({
       color: '#f1f6f5', roughness: 0.044, metalness: 0, transmission: 0.96, thickness: 0.012, ior: 1.5,
@@ -816,7 +819,7 @@ export class MaterialLibrary {
     m.glass = glass
     m.door = solid('#1a1b1c', 0.45, 0.2)
     m.garage = solid('#2a2c2e', 0.45, 0.5)
-    m.post = solid('#1a1b1d', 0.5, 0.5)
+    m.post = solid(TRIM_FINISHES.black.color, 0.5)
     m.deck = pbr('cedar', { rotate: Math.PI / 2, tile: 2.4, color: '#c9b39a' })
     m.pavers = pbr('stone_path', { tile: 2.6, color: '#d6d2ca' })
     m.gutter = solid('#1f2022', 0.45, 0.6)
@@ -828,7 +831,7 @@ export class MaterialLibrary {
       m.solar = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.3, metalness: 0.15, clearcoat: 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.85 })
     }
     m.solarFrame = solid('#9ea3a8', 0.35, 0.9)
-    m.railing = solid('#1b1c1e', 0.5, 0.5)
+    m.railing = solid(TRIM_FINISHES.black.color, 0.5)
     // interior
     m.wallInt = pbr('plaster', { color: '#efebe3', normalScale: 0.25, tile: 3, aoIntensity: 0.4 })
     m.ceiling = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
@@ -915,7 +918,7 @@ export class MaterialLibrary {
     m.leaf = solid('#4f6b3a', 0.7, 0, { side: THREE.DoubleSide })
     m.soil = pbr('mud_leaves', { tile: 1.5, color: '#7a6a5a' })
     m.ceramic = solid('#e8e2d6', 0.55, 0)
-    m.leather = pbr('leather', { color: '#ae7854', tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
+    m.leather = pbr('leather', { color: LEATHER_TINT, tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
     m.stainless = solid('#c9ccce', 0.52, 1, { roughnessMap: brushedRoughness })
     const edges: ArchMat[] = ['fascia', 'gutter', 'soffit', 'soffitWhite']
     for (const key of SHELL_MATS) excludeRoomLights(m[key], edges.includes(key) ? this.moonlightOnRoofEdges : undefined)
@@ -1014,7 +1017,9 @@ export class MaterialLibrary {
     for (const k of ['metal', 'panel', 'garage'] as const) {
       // painted panels (charcoal, graphite, bronze, sage, white) are a dielectric coat over steel: mostly diffuse, so
       // they keep their colour under a bright sky instead of mirroring it; only bare galvalume reads as metal
-      m[k].color.set(mt.color); m[k].metalness = mt.metal >= 0.8 ? mt.metal * 0.78 : 0.12; m[k].roughness = mt.rough
+      m[k].color.set(mt.metal >= 0.8 ? GALVALUME_REFLECTANCE : mt.color)
+      m[k].metalness = mt.metal >= 0.8 ? 1 : 0.12
+      m[k].roughness = mt.rough
       if (mt.metal < 0.8) {
         if (k !== 'garage') {
           const { r, g, b } = m[k].color
@@ -1030,11 +1035,11 @@ export class MaterialLibrary {
       }
     }
     const rf = METAL_FINISHES[f.roof] ?? METAL_FINISHES.charcoal
-    m.roof.color.set(rf.color)
-    m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
+    m.roof.color.set(rf.metal >= 0.8 ? GALVALUME_REFLECTANCE : rf.color)
+    m.roof.metalness = rf.metal >= 0.8 ? 1 : 0.15
     m.roof.roughness = rf.rough
     m.roofCorrugated.setValues(f.roof === authoredRoof ? AUTHORED_CORRUGATED_ROOF : {
-      color: rf.color, roughness: Math.max(0.58, rf.rough), metalness: m.roof.metalness,
+      color: m.roof.color, roughness: Math.max(0.58, rf.rough), metalness: m.roof.metalness,
     })
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
     m.roofGravel.color.set('#ede8dc').lerp(m.roof.color, 0.12)
@@ -1228,7 +1233,7 @@ export class MaterialLibrary {
     else m.wood.color.set(p.wood?.tint ?? '#ffffff')
     m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : key === 'japandi' ? '#514c46' : '#ffffff')
     m.woodDark.normalScale.setScalar(style ? 0.72 : 0.5)
-    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES[style ? 'saddle_leather' : 'leather'])) : new THREE.Color('#ae7854'))
+    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES[style ? 'saddle_leather' : 'leather'])) : new THREE.Color(LEATHER_TINT))
     const leather = texSet(style ? 'saddle_leather' : 'leather', style ? 0.30 : 0.38)
     m.leather.map = leather.map
     m.leather.normalMap = leather.normalMap
