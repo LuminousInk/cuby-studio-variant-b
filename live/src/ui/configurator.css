@@ -22,7 +22,7 @@
 }
 .config-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-variant: small-caps;
   letter-spacing: .055em;
 }
@@ -116,7 +116,7 @@
   }
 }
 @media (max-width: 760px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  .app .drawer.configurator:not(:has(.design-grip:active)) { transition: height 190ms cubic-bezier(.2, .7, .3, 1); }
+  .app .drawer.configurator:not(:has(.design-grip:active)) { transition: height var(--dur-hover) var(--ease-sheet); }
 }
 .config-group { border-bottom: 1px solid var(--config-line); }
 .config-group:last-child { border-bottom: 0; }
@@ -496,7 +496,7 @@
 .style-card-spinner {
   border: 2px solid rgba(255,255,255,.5);
   border-top-color: #242922;
-  animation: style-loading .8s linear infinite;
+  animation: style-loading var(--dur-scene) linear infinite;
   background: #fff;
 }
 @keyframes style-loading { to { transform: rotate(360deg); } }

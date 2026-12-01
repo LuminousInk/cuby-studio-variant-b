@@ -37,6 +37,13 @@ export default defineConfig({
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
   plugins: [react(), furnitureArchives(publicAssets), {
+    name: 'third-party-notices',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'assets/THIRD_PARTY_NOTICES.md',
+        source: readFileSync(new URL('../THIRD_PARTY_NOTICES.md', import.meta.url)) })
+    },
+  }, {
     // Public builds exclude the client's model, styling inventories and presentation files.
     name: 'cuby-public-build',
     enforce: 'pre',
@@ -106,7 +113,7 @@ export default defineConfig({
   }],
   server: { host: true, port: 5180 },
   preview: { host: true, port: 4180 },
-  build: { target: 'es2022', cssCodeSplit: false, assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? true : undefined), chunkSizeWarningLimit: 4000 },
+  build: { target: 'es2022', cssCodeSplit: false, chunkSizeWarningLimit: 4000 },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

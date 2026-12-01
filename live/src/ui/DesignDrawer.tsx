@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useIsPresent } from 'motion/react'
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { INTERIOR_COLORS, COLOR_TARGETS, PAINT_FINISHES, faceColorKey } from '../model/surfaceColor'
 import type { InteriorColorTarget, SurfaceColorEditor } from '../model/surfaceColor'
@@ -328,11 +329,12 @@ export function Comparison({ stills, error, labels = ['Standard', 'Current'], on
   const dialog = useRef<HTMLDialogElement>(null)
   const [wipe, setWipe] = useState(50)
   const waiting = !stills && !error
-  useEffect(() => {
+  const present = useIsPresent()
+  useLayoutEffect(() => {
     const element = dialog.current
-    element?.showModal()
+    if (present) element?.showModal()
     return () => element?.close()
-  }, [])
+  }, [present])
 
   function close() {
     dialog.current?.close()
@@ -340,7 +342,7 @@ export function Comparison({ stills, error, labels = ['Standard', 'Current'], on
   }
 
   return (
-    <dialog className="config-comparison" ref={dialog} aria-labelledby="compare-title"
+    <dialog className="config-comparison" ref={dialog} inert={!present} aria-labelledby="compare-title"
       onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation() }}
       onCancel={(event) => { event.preventDefault(); if (!waiting) close() }}>
       <header>

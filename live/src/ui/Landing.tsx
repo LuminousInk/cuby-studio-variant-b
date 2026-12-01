@@ -3,6 +3,8 @@ import type { CSSProperties, PointerEvent } from 'react'
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { HomeSpec } from '../model/spec'
 import { CubyMark, IconNext } from './icons'
+import { LoadingProgress } from './LoadingScene'
+import { handoff } from './motion'
 import './landing.css'
 
 // Each WebP stacks two 16:9 captures vertically. The focal points keep the
@@ -73,15 +75,14 @@ export function Landing({ home, entering, progress, onDisplayed, onPointer, onSt
     onPointer(false)
   }
 
-  const percent = Math.min(99, Math.round((progress?.p ?? 0) * 100))
   const { line, focus } = landingRenders[id]
   return (
-    <motion.main className="landing" aria-label="Cuby homes" inert={!present} initial={false}
-      exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.65, ease: 'easeInOut' } }}>
-      <div className="landing-media" aria-hidden="true">
+    <motion.main className="landing" aria-label="Cuby homes" inert={!present} initial={false} data-entering={entering || undefined}
+      exit={{ opacity: 0, transition: handoff }}>
+      <motion.div className="landing-media" aria-hidden="true" inert layout={!reduced} transition={{ layout: handoff }}>
         <AnimatePresence initial={false}>
-          <motion.div key={id} className="landing-frames" initial={{ opacity: reduced ? 1 : 0 }}
-            animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.7, ease: 'easeInOut' }}>
+          <motion.div key={id} className="landing-frames" initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={handoff}>
             {focus.map((position, i) => (
               <div key={i} className={`landing-shot${i ? ' landing-shot-alt' : ''}`} style={{ '--focus': `${position}%` } as CSSProperties}>
                 <div className="landing-drift">
@@ -91,7 +92,7 @@ export function Landing({ home, entering, progress, onDisplayed, onPointer, onSt
             ))}
           </motion.div>
         </AnimatePresence>
-      </div>
+      </motion.div>
       <div className="landing-shade" aria-hidden="true" />
       <div className="landing-brand"><CubyMark size={25} /> CUBY</div>
       <div className="landing-copy">
@@ -100,20 +101,14 @@ export function Landing({ home, entering, progress, onDisplayed, onPointer, onSt
           <p>{line}</p>
         </div>
         {progress ? (
-          <div className="landing-progress glass">
-            <div className="loading-meta">
-              <span className="loading-label" role="status">{progress.label}</span>
-              <span aria-hidden="true">{percent}%</span>
-            </div>
-            <div className="loading-bar" role="progressbar" aria-label={`Loading ${name}`} aria-valuenow={percent}>
-              <i style={{ transform: `scaleX(${percent / 100})` }} />
-            </div>
+          <div className="landing-progress">
+            <LoadingProgress name={name} progress={progress} />
           </div>
         ) : <span className="landing-cta" aria-hidden="true">Explore <IconNext size={19} /></span>}
       </div>
       <span className="landing-sr" id="landing-navigation">Swipe or use the left and right arrow keys to browse homes.</span>
       <button className="landing-action" type="button" aria-label={`Explore ${name}`} aria-describedby="landing-navigation"
-        aria-disabled={entering} onClick={(event) => {
+        disabled={entering} onClick={(event) => {
           // Keyboard and assistive activation also use the native button.
           if (!entering && event.detail === 0) onExplore(id)
         }} onPointerDown={(event) => {

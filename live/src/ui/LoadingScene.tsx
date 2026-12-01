@@ -1,12 +1,21 @@
-import { useState } from 'react'
 import { motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { useState } from 'react'
 import type { HomeSpec } from '../model/spec'
 import { isCustomHome } from '../model/homes/overrides'
-import { CubyMark } from './icons'
-import { fade, handoff } from './motion'
+import { duration, fade, handoff } from './motion'
 
 export const homePoster = (id: string) => `./assets/thumbs/${id}.webp`
 export const posterLayout = (id: string) => `home-poster-${id}`
+
+export function LoadingProgress({ name, progress }: { name: string; progress: { p: number; label: string } }) {
+  const percent = Math.round(progress.p * 100)
+  return <>
+    <div className="loading-bar" role="progressbar" aria-label={`Loading ${name}`} aria-valuenow={percent}>
+      <i style={{ width: percent + '%' }} />
+    </div>
+    <span className="loading-label" role="status">{progress.label}</span>
+  </>
+}
 
 export function LoadingScene({ home, progress, transitioning, instant }: {
   home: HomeSpec
@@ -16,36 +25,24 @@ export function LoadingScene({ home, progress, transitioning, instant }: {
 }) {
   const reduced = useReducedMotion()
   const present = useIsPresent()
-  const [showProgress] = useState(() => progress.p < 1)
-  const hasPoster = !isCustomHome(home.id)
-  const value = present ? progress.p : 1
-  const percent = Math.round(value * 100)
+  const [fromCard] = useState(transitioning)
+  const hasPoster = fromCard && !isCustomHome(home.id)
+  const dissolve = fromCard && (reduced || !hasPoster)
   return (
-    <motion.div className="loading" initial={false} animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: reduced || instant ? { duration: 0 } : { ...fade, duration: 0.42 } }}>
-      <motion.div className="poster-matte" initial={transitioning && !reduced ? { opacity: 0 } : false}
-        animate={{ opacity: 1 }} transition={handoff}>
-        {hasPoster && <img src={homePoster(home.id)} alt="" draggable={false} />}
+    <motion.div className="loading" data-card={hasPoster || undefined} inert={!present}
+      initial={dissolve ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={handoff}
+      exit={{ opacity: 0, transition: instant ? { duration: 0 } : handoff }}>
+      {hasPoster && <>
+        <motion.img className="scene-poster" src={homePoster(home.id)} alt="" draggable={false}
+          layoutId={reduced ? undefined : posterLayout(home.id)} transition={{ layout: handoff }} />
+        <motion.div className="poster-shade" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={handoff} />
+      </>}
+      <motion.div className="loading-content"
+        initial={fromCard ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+        transition={{ ...fade, delay: fromCard ? duration.scene / 1000 : 0 }}>
+        <p className="loading-wordmark">Cuby</p>
+        <LoadingProgress name={home.name} progress={progress} />
       </motion.div>
-      {hasPoster && <motion.img className="scene-poster" src={homePoster(home.id)} alt="" draggable={false}
-        layoutId={reduced ? undefined : posterLayout(home.id)} transition={{ layout: handoff }} />}
-      <motion.div className="poster-shade" initial={transitioning && !reduced ? { opacity: 0 } : false}
-        animate={{ opacity: 1 }} transition={handoff} />
-      {showProgress && (
-        <motion.div className="loading-content glass"
-          initial={transitioning && !reduced ? { opacity: 0, y: 12 } : false}
-          animate={{ opacity: 1, y: 0 }} transition={{ ...fade, delay: transitioning && !reduced ? 0.16 : 0 }}>
-          <div className="loading-brand"><CubyMark size={15} /> CUBY</div>
-          <h1 className="loading-name">{home.name}</h1>
-          <div className="loading-meta">
-            <span className="loading-label" role="status">{percent === 100 ? 'Ready' : progress.label}</span>
-            <span aria-hidden>{percent}%</span>
-          </div>
-          <div className="loading-bar" role="progressbar" aria-label={`Loading ${home.name}`} aria-valuenow={percent}>
-            <motion.i initial={false} animate={{ scaleX: value }} transition={reduced ? { duration: 0 } : fade} />
-          </div>
-        </motion.div>
-      )}
     </motion.div>
   )
 }

@@ -592,11 +592,11 @@ export class Navigator {
     c.enabled = mode !== 'walk' && !this.walkFlight
   }
 
-  setMode(m: NavMode): void {
+  setMode(m: NavMode, immediate = false): void {
     this.onInvalidate?.()
     if (m === this.mode && !this.walkFlight) return
     const view = this.spec?.views.find((v) => v.mode === m)
-    if (view) { this.jumpTo(view); return }
+    if (view) { this.jumpTo(view, { immediate }); return }
     if (m === 'plan' && this.home) {
       const b = this.home.bounds
       const c = b.getCenter(this.vA)
@@ -616,7 +616,7 @@ export class Navigator {
       this.jumpTo({
         id: 'plan', name: 'Plan', mode: 'plan', fov, target: [c.x, y, c.z],
         pos: [c.x + (portrait ? offset : 0), y + Math.cos(tilt) * dist, c.z + (portrait ? 0 : offset)],
-      })
+      }, { immediate })
       return
     }
     this.walkFlight = null
