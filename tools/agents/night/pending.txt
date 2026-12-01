@@ -20,3 +20,4 @@ interior-fill-2: interior-fill-1
 artifact-pack-1:
 landing-heroes-1: artifact-pack-1
 studio-mobile-1:
+interior-fill-3:
