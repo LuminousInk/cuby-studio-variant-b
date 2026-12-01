@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cuby Studio | Design your Cuby home in 3D</title>
+  <meta name="description" content="Explore five Cuby homes in Pacific Palisades. Compare materials, browse floor plans and customize a home in 3D, or start designing on a blank lot.">
+  <meta name="theme-color" content="#f6f3ec">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cuby Studio | Design your Cuby home in 3D">
+  <meta property="og:description" content="Walk through five Cuby homes, try different finishes, or start with a blank lot in Cuby Studio.">
+  <meta property="og:image" content="https://demonstration.cuby-technologies.com/studio/img/fallback/woodland-modern-hero-1440.webp">
+  <meta property="og:image:alt" content="Canyon Modern, a Cuby home in Pacific Palisades">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/favicon.png" type="image/png">
+  <link rel="preload" as="image" href="img/fallback/woodland-modern-hero-1440.webp" imagesrcset="img/fallback/woodland-modern-hero-720.webp 720w, img/fallback/woodland-modern-hero-1440.webp 1440w" imagesizes="100vw" fetchpriority="high" id="hero-preload">
+  <link rel="preload" as="font" href="../fonts/chakra-petch-latin-400-normal.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="../fonts/chakra-petch-latin-700-normal.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="studio.css">
+  <script src="studio.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="Cuby Studio home">
+        <img src="../assets/cuby-logo-black.png" width="969" height="274" alt="">
+        <span>Studio</span>
+      </a>
+      <nav class="nav" aria-label="Studio">
+        <a href="./#homes">Homes</a>
+        <a href="./#compare">Compare</a>
+        <a href="./#gallery">Gallery</a>
+      </nav>
+      <a class="button button-small header-cta" href="app/" data-open-studio>Explore in 3D <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="content">
+    <div id="landing">
+      <section class="hero" aria-labelledby="hero-title">
+        <img class="hero-image" id="hero-image" src="img/fallback/woodland-modern-hero-1440.webp" srcset="img/fallback/woodland-modern-hero-720.webp 720w, img/fallback/woodland-modern-hero-1440.webp 1440w" sizes="100vw" width="1440" height="810" alt="" fetchpriority="high">
+        <div class="hero-shade"></div>
+        <div class="wrap hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow">Pacific Palisades, California</p>
+            <h1 id="hero-title">Design your Cuby.<br>Make it yours.</h1>
+            <p class="hero-intro">Walk through five homes in 3D. Change the finishes, move the furniture, or draw a home from scratch.</p>
+            <div class="actions">
+              <a class="button button-orange" href="app/" data-open-studio>Open Cuby Studio <span aria-hidden="true">↗</span></a>
+              <a class="button button-ghost" href="app/?start=new" data-open-studio>Start from scratch <span aria-hidden="true">+</span></a>
+            </div>
+            <p class="studio-status" id="studio-status" data-state="idle"><span class="status-dot" aria-hidden="true"></span><span id="status-text" role="status">Interactive 3D studio</span></p>
+          </div>
+          <p class="hero-caption" id="hero-caption">Canyon Modern <span>·</span> Golden hour</p>
+        </div>
+      </section>
+
+      <section class="wrap section" id="customize" aria-labelledby="customize-title">
+        <header class="section-head">
+          <div><p class="eyebrow">Customize in 3D</p><h2 id="customize-title">Make it yours.</h2></div>
+          <p>Try the sliders on this page, then open the studio to customize everything from the exterior cladding to the layout.</p>
+        </header>
+        <div class="custom-grid" id="custom-grid"></div>
+        <div class="demo-grid">
+          <div class="demo" id="time-demo"></div>
+          <div class="demo" id="material-demo"></div>
+        </div>
+      </section>
+
+      <section class="blank-band" aria-labelledby="blank-title">
+        <div class="wrap band-inner">
+          <div>
+            <p class="eyebrow">Build a new home</p>
+            <h2 id="blank-title">Have your own idea?<br>Start with a blank lot.</h2>
+            <p>Draw walls, lay out rooms, choose materials and furnish the space.</p>
+          </div>
+          <a class="button button-orange" href="app/?start=new" data-open-studio>Start from scratch <span aria-hidden="true">+</span></a>
+        </div>
+      </section>
+
+      <section class="wrap section" id="homes" aria-labelledby="homes-title">
+        <header class="section-head">
+          <div><p class="eyebrow">The Cuby collection</p><h2 id="homes-title">The homes</h2></div>
+          <p>Explore five floor plans, from a one-bedroom retreat to a hillside home with walk-out guest suites.</p>
+        </header>
+        <div class="homes-grid" id="homes-grid"></div>
+        <a class="locked-card" href="private/?home=la-rebuild">
+          <span class="lock" aria-hidden="true"></span>
+          <span><strong>Private client preview</strong><span>Access required</span></span>
+          <span class="locked-arrow" aria-hidden="true">↗</span>
+        </a>
+        <noscript><p>Enable JavaScript to browse the floor plans, comparisons and gallery. <a href="app/">Open Cuby Studio</a>.</p></noscript>
+      </section>
+
+      <section class="wrap section ruled" id="compare" aria-labelledby="compare-title">
+        <header class="section-head">
+          <div><p class="eyebrow">Side by side</p><h2 id="compare-title">Compare styles</h2></div>
+          <p>Pick a home and drag the divider to compare finishes in the same view.</p>
+        </header>
+        <div class="chips" id="compare-filters" role="group" aria-label="Compare homes"></div>
+        <div id="compare-preview"></div>
+      </section>
+
+      <section class="wrap section ruled" id="gallery" aria-labelledby="gallery-title">
+        <header class="section-head">
+          <div><p class="eyebrow">Inside and out</p><h2 id="gallery-title">Style gallery</h2></div>
+          <p>Browse elevations, rooms and finishes across all five homes. Open an image for a closer look.</p>
+        </header>
+        <div class="chips" id="gallery-filters" role="group" aria-label="Filter gallery"></div>
+        <p class="sr-only" id="gallery-count" role="status"></p>
+        <div class="gallery-grid" id="gallery-grid"></div>
+      </section>
+
+      <section class="blank-band" aria-labelledby="blank-repeat-title">
+        <div class="wrap band-inner">
+          <div>
+            <p class="eyebrow">Build a new home</p>
+            <h2 id="blank-repeat-title">Have your own idea?<br>Start with a blank lot.</h2>
+            <p>Draw walls, lay out rooms, choose materials and furnish the space.</p>
+          </div>
+          <a class="button button-orange" href="app/?start=new" data-open-studio>Start from scratch <span aria-hidden="true">+</span></a>
+        </div>
+      </section>
+    </div>
+
+    <article id="home-page" hidden></article>
+    <p id="data-error" class="wrap" role="status" hidden>The home collection could not load. You can still <a href="app/">open Cuby Studio</a>.</p>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="../" aria-label="Cuby Technologies home">
+        <img src="../assets/cuby-logo-black.png" width="969" height="274" alt="">
+      </a>
+      <p>Cuby Studio · Pacific Palisades, California</p>
+      <a href="../">Cuby Technologies <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+
+  <nav class="mobile-cta" aria-label="Open Cuby Studio">
+    <a class="button button-orange" href="app/" data-open-studio>Open studio <span aria-hidden="true">↗</span></a>
+    <a class="button" href="app/?start=new" data-open-studio>Start from scratch <span aria-hidden="true">+</span></a>
+  </nav>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-shell">
+      <div class="lightbox-top">
+        <span id="lightbox-count"></span>
+        <button class="icon-button" data-lightbox-close aria-label="Close gallery photo" autofocus>×</button>
+      </div>
+      <div class="lightbox-stage" id="lightbox-stage">
+        <img id="lightbox-image" width="1440" height="810" alt="">
+      </div>
+      <div class="lightbox-info">
+        <div>
+          <p class="eyebrow" id="lightbox-kicker"></p>
+          <h2 id="lightbox-title"></h2>
+          <p id="lightbox-style"></p>
+        </div>
+        <div class="lightbox-controls">
+          <button class="icon-button" data-direction="-1" aria-label="Previous image">←</button>
+          <button class="icon-button" data-direction="1" aria-label="Next image">→</button>
+          <button class="button button-ghost" id="lightbox-share">Copy link</button>
+          <p class="sr-only" id="share-status" role="status"></p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="wait-dialog" id="studio-wait" aria-labelledby="studio-wait-title">
+    <button class="icon-button wait-close" id="cancel-studio-wait" aria-label="Keep exploring" autofocus>×</button>
+    <p class="eyebrow">Cuby Studio</p>
+    <h2 id="studio-wait-title">Opening the studio</h2>
+    <p id="wait-status">Preparing the 3D scene</p>
+    <progress id="wait-progress" max="100" aria-label="Studio loading progress"></progress>
+    <button class="text-button" id="keep-exploring">Keep exploring <span aria-hidden="true">→</span></button>
+  </dialog>
+
+  <div class="studio-layer" id="studio-layer" inert>
+    <button class="icon-button studio-exit" id="studio-exit" aria-label="Close Cuby Studio">×</button>
+  </div>
+</body>
+</html>
