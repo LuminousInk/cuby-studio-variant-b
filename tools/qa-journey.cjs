@@ -15,7 +15,7 @@ const dist = path.resolve(option('dist', 'live/dist'));
 const out = path.resolve(option('out', '/tmp/cuby-shots/qa-journey/' + (phone ? 'phone' : 'desktop')));
 // Exercise the same steps in separate invocations on CPU-limited runners.
 const phase = option('phase', 'all');
-assert.ok(['all', 'interactive', 'viewer', 'workspace', 'photo', 'brochure'].includes(phase), 'Invalid journey phase');
+assert.ok(['all', 'landing', 'interactive', 'viewer', 'workspace', 'photo', 'brochure'].includes(phase), 'Invalid journey phase');
 const viewerSteps = ['all', 'interactive', 'viewer'].includes(phase);
 const workspaceSteps = ['all', 'interactive', 'workspace'].includes(phase);
 const interactive = viewerSteps || workspaceSteps;
@@ -24,7 +24,8 @@ const sceneTimeout = 140_000;
 const full = !flag('switches-only');
 const startScene = flag('start-scene');
 const landscapeOnly = flag('landscape-only');
-const landingOnly = flag('landing-only');
+const landingOnly = phase === 'landing' || flag('landing-only');
+assert.ok(!landingOnly || !startScene, 'Landing checks require the landing entry');
 const measureSwitches = !landscapeOnly && !flag('skip-switches');
 const runHomes = option('home', '').split(',').filter(Boolean);
 const downloadTimeout = Number(option('download-timeout', '100000'));
@@ -240,31 +241,62 @@ async function run() {
     if (startScene) {
       await step('initial-scene', async () => { await scene(homes[0]); await snapshot(0); });
     } else {
-      const landing = app.locator('.landing-action');
-      await step('landing', () => visible(landing));
-      const names = [await landing.getAttribute('aria-label')];
+      const landing = app.locator('.landing');
+      const explore = landing.getByRole('button', { name: /^Explore / });
+      const picker = landing.getByRole('navigation', { name: 'Choose a home' });
+      const selected = picker.locator('[aria-current="true"]');
+      const photo = (id) => wait((id) => {
+        const landing = document.querySelector('.landing');
+        const img = landing?.querySelector(`img[src$="/${id}-hero.webp"]`);
+        return landing?.dataset.home === id && img?.complete && img.naturalWidth > 0
+          && Number(getComputedStyle(img).opacity) > 0.98;
+      }, id);
+      const swipe = async (direction) => {
+        const box = await landing.boundingBox();
+        const y = box.y + box.height * 0.48;
+        const stops = [0.78, 0.64, 0.41, 0.2];
+        await drag(stops.map((point) => [box.x + box.width * (direction > 0 ? point : 1 - point), y]));
+      };
+      await step('landing', async () => {
+        await visible(landing.getByRole('heading', { level: 1, name: 'Cuby Studio' }));
+        await photo(homes[0]);
+        assert.equal(await picker.getByRole('button').count(), homes.length);
+        for (const control of [explore, ...await picker.getByRole('button').all()]) {
+          const { width, height } = await control.boundingBox();
+          assert.ok(width >= 44 && height >= 44, 'Landing target is smaller than 44 × 44 CSS px');
+        }
+        assert.equal(await landing.evaluate(({ clientWidth, scrollWidth }) => clientWidth === scrollWidth), true);
+      });
+      const names = [await selected.getAttribute('aria-label')];
       for (let i = 1; i <= homes.length; i++) {
         await step('landing-browse-' + i, async () => {
-          const prior = await landing.getAttribute('aria-label');
-          if (phone) {
-            const box = await landing.boundingBox();
-            const y = box.y + box.height * 0.48;
-            await drag([0.78, 0.64, 0.41, 0.2].map((x) => [box.x + box.width * x, y]));
-          } else await landing.press('ArrowRight', { timeout });
-          await wait(({ prior, id }) => document.querySelector('.landing-action')?.getAttribute('aria-label') !== prior
-            && [...document.querySelectorAll('.landing-shot img')].some((img) => img.src.endsWith('/' + id + '.webp')
-              && img.complete && img.naturalWidth > 0 && Number(getComputedStyle(img.closest('.landing-frames')).opacity) > 0.98),
-          { prior, id: homes[i % homes.length] });
-          names.push(await landing.getAttribute('aria-label'));
+          if (phone) await swipe(1);
+          else await selected.press('ArrowRight', { timeout });
+          await photo(homes[i % homes.length]);
+          names.push(await selected.getAttribute('aria-label'));
         });
       }
       assert.equal(new Set(names).size, homes.length);
       assert.equal(names.at(-1), names[0]);
       if (landingOnly) {
+        await step('landing-reverse', async () => {
+          if (phone) await swipe(-1);
+          else await selected.press('ArrowLeft', { timeout });
+          await photo(homes.at(-1));
+        });
+        await step('landing-select', async () => {
+          await click(picker.getByRole('button').nth(1));
+          await photo(homes[1]);
+          assert.match(await explore.getAttribute('aria-label'), /Aspen.*in 3D/i);
+        });
+        await step('landing-keyboard', async () => {
+          await selected.press('ArrowLeft', { timeout });
+          await photo(homes[0]);
+        });
         results.finished = true;
         return;
       }
-      await step('landing-explore', async () => { await click(landing); await scene(homes[0]); await snapshot(0); });
+      await step('landing-explore', async () => { await click(explore); await scene(homes[0]); await snapshot(0); });
     }
 
     for (let i = 1; measureSwitches && i <= homes.length; i++) {

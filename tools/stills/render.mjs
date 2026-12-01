@@ -158,12 +158,13 @@ async function updateLanding(home) {
   const before = resolve(output, shotFiles(home.id, hero)[2400])
   const after = resolve(output, shotFiles(home.id, alt)[2400])
   const landing = resolve(app, 'public/assets/landing', home.id + '.webp')
-  const [heroInfo, alternateInfo, landingInfo] = await Promise.all([
-    stat(before), stat(after), stat(landing).catch(error => {
+  const landingHero = resolve(app, 'public/assets/landing', home.id + '-hero.webp')
+  const [heroInfo, alternateInfo, ...landingInfo] = await Promise.all([
+    stat(before), stat(after), ...[landing, landingHero].map(file => stat(file).catch(error => {
       if (error.code !== 'ENOENT') throw error
-    }),
+    })),
   ])
-  if (landingInfo?.mtimeMs >= Math.max(heroInfo.mtimeMs, alternateInfo.mtimeMs)) return
+  if (landingInfo.every(info => info?.mtimeMs >= Math.max(heroInfo.mtimeMs, alternateInfo.mtimeMs))) return
   await run(python, [resolve(here, 'landing.py'), before, after, landing, resolve(app, '.tmp')], { env: renderEnv })
 }
 

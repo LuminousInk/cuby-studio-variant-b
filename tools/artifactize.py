@@ -11,6 +11,7 @@ css_dir = os.path.dirname(css_href)
 css = re.sub(r'''(url\(["']?)\./(?=[\w.-]+\.woff2["']?\))''', rf'\g<1>./{css_dir}/', css)
 page = f'''<title>Cuby Live</title>
 <link rel="artifact-thumbnail" href="thumb.jpg">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0c">
 <style>
 html,body{{height:100%;margin:0;background:#0b0d0c;color-scheme:dark;overflow:hidden}}
