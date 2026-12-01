@@ -1,7 +1,7 @@
-// Minimal line icons (24px grid, 1.6 stroke) in the Cuby catalogue style.
+// Minimal line icons (24px grid, 1.25 stroke) in the Cuby catalogue style.
 type P = { size?: number }
-const S = ({ size = 20, children }: P & { children: React.ReactNode }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{children}</svg>
+const S = ({ size = 18, children }: P & { children: React.ReactNode }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{children}</svg>
 )
 
 export const IconExterior = (p: P) => <S {...p}><path d="M3 20h18" /><path d="M5 20V10l7-5 7 5v10" /><path d="M10 20v-5h4v5" /></S>
@@ -15,12 +15,14 @@ export const IconMaterials = (p: P) => <S {...p}><circle cx="12" cy="12" r="8.5"
 export const IconOptions = (p: P) => <S {...p}><rect x="3.5" y="4" width="17" height="6" rx="3" /><rect x="3.5" y="14" width="17" height="6" rx="3" /><path d="M8 6.9v.2m8 9.8v.2" /></S>
 export const IconShare = (p: P) => <S {...p}><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" /><path d="M5 12v7.5h14V12" /></S>
 export const IconBrochure = (p: P) => <S {...p}><path d="M6 3.5h8l4 4v13H6z" /><path d="M14 3.5v4h4" /><path d="M9 12h6M9 15.5h6" /></S>
+// Lucide 1.85.0, circle-letter-c (copyright). See THIRD_PARTY_NOTICES.md.
+export const IconCredits = (p: P) => <S {...p}><path d="M15 9.354a4 4 0 1 0 0 5.292" /><circle cx="12" cy="12" r="10" /></S>
 export const IconCamera = (p: P) => <S {...p}><path d="M4 7.5h3l1.6-2.5h6.8L17 7.5h3v11H4z" /><circle cx="12" cy="13" r="3.4" /></S>
 export const IconEdit = (p: P) => <S {...p}><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></S>
 export const IconPrev = (p: P) => <S {...p}><path d="M14.5 5.5 8 12l6.5 6.5" /></S>
 export const IconNext = (p: P) => <S {...p}><path d="M9.5 5.5 16 12l-6.5 6.5" /></S>
 export const IconPlay = (p: P) => <S {...p}><path d="M7 4.5l12 7.5-12 7.5z" /></S>
-export const IconPause = (p: P) => <S {...p}><path d="M9 5v14m6-14v14" strokeWidth="2.5" /></S>
+export const IconPause = (p: P) => <S {...p}><path d="M9 5v14m6-14v14" /></S>
 export const IconSkip = (p: P) => <S {...p}><path d="M5 6l9 6-9 6zM18 6v12" /></S>
 export const IconClose = (p: P) => <S {...p}><path d="M6 6l12 12M18 6 6 18" /></S>
 export const IconSun = (p: P) => <S {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M5.2 18.8l1.4-1.4M17.4 6.6l1.4-1.4" /></S>

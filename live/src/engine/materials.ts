@@ -14,6 +14,14 @@ import { decodeOnWorker } from './assetDecodeClient'
 import type { InteriorPalette, TexKey } from './finishTypes'
 export type { InteriorPalette, TexKey } from './finishTypes'
 
+export const TEXTILE_ALBEDO_MAX = 0.84
+
+/** Limit textile reflectance in linear RGB while preserving the tint. */
+export function capTextileAlbedo(color: THREE.Color): THREE.Color {
+  const peak = Math.max(color.r, color.g, color.b)
+  return peak > TEXTILE_ALBEDO_MAX ? color.multiplyScalar(TEXTILE_ALBEDO_MAX / peak) : color
+}
+
 /** real-world size (m) covered by one texture tile */
 export const TEX_TILE: Record<TexKey, number> = {
   cedar: 2.4, oak_floor: 2.0, light_oak_floor: 2.0, walnut_veneer: 1.2, white_oak_veneer: 1.2, ash_veneer: 1.2,
@@ -50,7 +58,10 @@ export async function textureSetImage(key: string, channel: TextureChannel, base
         if (part) entries.set(channel, part)
       }
       return entries
-    }).catch((error) => { texturePacks.delete(url); throw error })
+    }).catch((error) => {
+      if (texturePacks.get(url) === pack) texturePacks.delete(url)
+      throw error
+    })
     texturePacks.set(url, pack)
   }
   const image = (await pack).get(channel)
@@ -97,6 +108,7 @@ export function texturesPending(): number { return loading }
 class TextureFile {
   private full: Promise<void> | null = null
   private image: HTMLImageElement | null = null
+  private generation = 0
   private readonly textures = new Map<THREE.Texture, ((texture: THREE.Texture) => void) | undefined>()
   constructor(readonly path: string, readonly url: string) {}
 
@@ -121,11 +133,13 @@ class TextureFile {
 
   async preview(encoded: string): Promise<boolean> {
     if (this.full) { await this.full; return false }
+    const generation = this.generation
     try {
       // CSP permits data: as an image source. ImageLoader never fetches the URI.
       const image = await images.loadAsync('data:image/webp;base64,' + encoded)
-      if (!this.full) this.publish(image)
-      return !this.full
+      if (generation !== this.generation || this.full) return false
+      this.publish(image)
+      return true
     } catch {
       return false
     }
@@ -133,20 +147,45 @@ class TextureFile {
 
   load(encoded?: string): Promise<void> {
     if (!this.full) {
+      const generation = this.generation
       loading++
       const fromFile = () => loadTextureImage(this.path, this.url)
       const image = encoded ? images.loadAsync('data:image/webp;base64,' + encoded).catch(fromFile) : fromFile()
-      this.full = image.then((image) => this.publish(image)).catch(() => {
-        this.full = null
+      this.full = image.then((image) => {
+        if (generation === this.generation) this.publish(image)
+      }).catch(() => {
+        if (generation === this.generation) this.full = null
       }).finally(() => { loading-- })
     }
     return this.full
+  }
+
+  unload(): void {
+    this.generation++
+    this.full = null
+    this.image = null
+    for (const texture of this.textures.keys()) {
+      texture.dispose()
+      texture.image = null
+      texture.mipmaps = []
+    }
   }
 }
 
 type TexturePreviews = Record<string, string | { full: string }>
 
-/** Each scene requests only files referenced by its meshes. Texture objects and full images survive home switches. */
+/** Keep the samplers bound to reusable materials, and release decoded scene images. */
+export function unloadSceneTextures(): void {
+  for (const file of files.values()) file.unload()
+  texturePacks.clear()
+}
+
+export function meshMaterialTextures(material: THREE.Material): THREE.Texture[] {
+  return [...Object.values(material), ...(materialDependencies.get(material) ?? [])]
+    .filter((value): value is THREE.Texture => value?.isTexture === true)
+}
+
+/** Each scene requests only files referenced by its meshes. */
 export class SceneTextures {
   private readonly initial = new Map<TextureFile, Promise<void>>()
   private readonly upgrades = new Set<TextureFile>()
@@ -174,8 +213,8 @@ export class SceneTextures {
   private materialFiles(materials: Iterable<THREE.Material>): Set<TextureFile> {
     const used = new Set<TextureFile>()
     for (const material of materials) {
-      for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
-        const file = value?.isTexture ? textureFiles.get(value) : undefined
+      for (const value of meshMaterialTextures(material)) {
+        const file = textureFiles.get(value)
         if (file) used.add(file)
       }
     }
@@ -202,8 +241,8 @@ export class SceneTextures {
       const mesh = node as THREE.Mesh
       if (!mesh.isMesh) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        for (const value of [...Object.values(material), ...(materialDependencies.get(material) ?? [])]) {
-          if (value?.isTexture && value.image && !value.isRenderTargetTexture) maps.add(value)
+        for (const value of meshMaterialTextures(material)) {
+          if (value.image && !value.isRenderTargetTexture) maps.add(value)
         }
       }
     })
@@ -221,7 +260,7 @@ export class SceneTextures {
         if (this.signal.aborted) return
         const preview = previews[file.path]
         if (typeof preview === 'string' && await file.preview(preview)) this.upgrades.add(file)
-        else await file.load(typeof preview === 'object' ? preview.full : undefined)
+        else if (!this.signal.aborted) await file.load(typeof preview === 'object' ? preview.full : undefined)
       })
       this.initial.set(file, work)
     }
@@ -513,6 +552,9 @@ export const METAL_FINISHES: Record<string, { label: string; color: string; meta
   'sage': { label: 'Sage', color: '#5c6b5c', metal: 0.45, rough: 0.5 },
   'white': { label: 'Bone White', color: '#e6e2d8', metal: 0.35, rough: 0.5 },
 }
+// Zinc is the reflectance reference for unpainted Galvalume.
+const GALVALUME_REFLECTANCE = new THREE.Color(0.808, 0.844, 0.865)
+const LEATHER_TINT = '#e59f71'
 const AUTHORED_CORRUGATED_ROOF = { color: '#737570', roughness: 0.62, metalness: 0.42 }
 export const STUCCO_FINISHES: Record<string, { label: string; color: string }> = {
   'chalk': { label: 'Chalk', color: '#ebe7dd' },
@@ -521,7 +563,7 @@ export const STUCCO_FINISHES: Record<string, { label: string; color: string }> =
   'fog': { label: 'Fog', color: '#c9ccc8' },
 }
 export const TRIM_FINISHES: Record<string, { label: string; color: string }> = {
-  'black': { label: 'Black', color: '#141516' },
+  'black': { label: 'Black', color: '#313233' },
   'bronze': { label: 'Bronze', color: '#3a2f27' },
   'white': { label: 'White', color: '#ecebe6' },
 }
@@ -672,7 +714,7 @@ const exteriorRecipes: Record<string, { source: TexKey | number; tile: number; h
   oak: { source: 'oak_floor', tile: 1.8, rotate: Math.PI / 2, normalScale: 0.73, roughness: 0.81, clearcoat: 0.24, anisotropy: 0.22 },
   ipe: { source: 'deck', tile: 1.22, normalScale: 0.8, roughness: 0.79, clearcoat: 0.2, anisotropy: 0.15 },
   'standing-seam': { source: 0, tile: 1.74, height: 3.5, normalScale: 0.85, roughness: 0.67, metalness: 0.22, useRoughMap: false },
-  galvalume: { source: 1, tile: 1.05, height: 2.2, normalScale: 0.75, roughness: 0.8, metalness: 0.68 },
+  galvalume: { source: 1, tile: 1.05, height: 2.2, normalScale: 0.75, roughness: 0.8, metalness: 1 },
   corten: { source: 2, tile: 2.6, height: 1.9, normalScale: 0.65, roughness: 1, metalness: 0.12 },
   stucco: { source: 'stucco_exterior', tile: 1.8, normalScale: 0.42 },
   limewash: { source: 3, tile: 1.5, normalScale: 0.49 },
@@ -712,6 +754,7 @@ export class MaterialLibrary {
   private readonly floorAlbedo = new THREE.Uniform(new THREE.Color(1, 1, 1))
   private readonly floorSource = new THREE.Uniform(new THREE.Color(1, 1, 1))
   private listingFloor = false
+  private recipeLeather?: THREE.MeshPhysicalMaterial
   private listingTextiles?: Record<'fabric' | 'fabricAccent' | 'leather', THREE.MeshPhysicalMaterial>
   private readonly moonlightOnRoofEdges = new THREE.Uniform(1)
 
@@ -755,7 +798,7 @@ export class MaterialLibrary {
     m.fascia = solid('#1d1e20', 0.55, 0.5)
     m.soffit = pbr('cedar_siding', { rotate: Math.PI / 2, normalScale: 0.65 })
     m.soffitWhite = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
-    m.trim = solid('#141516', 0.5, 0.4)
+    m.trim = solid(TRIM_FINISHES.black.color, 0.5)
     m.frame = new THREE.MeshPhysicalMaterial({ color: '#17191a', roughness: 0.29, metalness: 0.51, clearcoat: 0.32, clearcoatRoughness: 0.23 })
     const glass = new THREE.MeshPhysicalMaterial({
       color: '#f1f6f5', roughness: 0.044, metalness: 0, transmission: 0.96, thickness: 0.012, ior: 1.5,
@@ -776,7 +819,7 @@ export class MaterialLibrary {
     m.glass = glass
     m.door = solid('#1a1b1c', 0.45, 0.2)
     m.garage = solid('#2a2c2e', 0.45, 0.5)
-    m.post = solid('#1a1b1d', 0.5, 0.5)
+    m.post = solid(TRIM_FINISHES.black.color, 0.5)
     m.deck = pbr('cedar', { rotate: Math.PI / 2, tile: 2.4, color: '#c9b39a' })
     m.pavers = pbr('stone_path', { tile: 2.6, color: '#d6d2ca' })
     m.gutter = solid('#1f2022', 0.45, 0.6)
@@ -788,7 +831,7 @@ export class MaterialLibrary {
       m.solar = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.3, metalness: 0.15, clearcoat: 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.85 })
     }
     m.solarFrame = solid('#9ea3a8', 0.35, 0.9)
-    m.railing = solid('#1b1c1e', 0.5, 0.5)
+    m.railing = solid(TRIM_FINISHES.black.color, 0.5)
     // interior
     m.wallInt = pbr('plaster', { color: '#efebe3', normalScale: 0.25, tile: 3, aoIntensity: 0.4 })
     m.ceiling = pbr('plaster', { color: '#f4f2ed', normalScale: 0.15, tile: 3, aoIntensity: 0.3 })
@@ -847,8 +890,8 @@ export class MaterialLibrary {
     const sofaFabric = pbr('fabric_weave', {
       physical: true, color: '#e9e3d8', tile: 1 / 7, roughness: 0.9, normalScale: 0.48, aoIntensity: 0.24,
     }) as THREE.MeshPhysicalMaterial
-    sofaFabric.sheen = 0.4
-    sofaFabric.sheenRoughness = 0.6
+    sofaFabric.sheen = 0.22
+    sofaFabric.sheenRoughness = 0.83
     sofaFabric.sheenColor.copy(sofaFabric.color)
     m.sofaFabric = sofaFabric
     m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.32, roughness: 1, normalScale: 0.6, aoIntensity: 0.3 })
@@ -868,12 +911,14 @@ export class MaterialLibrary {
     m.lampShade.emissive.set('#ffcf94')
     m.lampShade.emissiveIntensity = 0
     m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.3, normalScale: 0.45, aoIntensity: 0.25 })
+    capTextileAlbedo(m.linen.color)
+    capTextileAlbedo(m.mattress.color)
     m.wood = pbr('white_oak_veneer', { tile: 0.85, roughness: 0.66, normalScale: 0.45 })
     m.woodDark = pbr('walnut_veneer', { tile: 0.85, roughness: 0.7, normalScale: 0.5 })
     m.leaf = solid('#4f6b3a', 0.7, 0, { side: THREE.DoubleSide })
     m.soil = pbr('mud_leaves', { tile: 1.5, color: '#7a6a5a' })
     m.ceramic = solid('#e8e2d6', 0.55, 0)
-    m.leather = pbr('leather', { color: '#ae7854', tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
+    m.leather = pbr('leather', { color: LEATHER_TINT, tile: 0.38, roughness: 0.58, normalScale: 0.45, aoIntensity: 0.18 })
     m.stainless = solid('#c9ccce', 0.52, 1, { roughnessMap: brushedRoughness })
     const edges: ArchMat[] = ['fascia', 'gutter', 'soffit', 'soffitWhite']
     for (const key of SHELL_MATS) excludeRoomLights(m[key], edges.includes(key) ? this.moonlightOnRoofEdges : undefined)
@@ -951,7 +996,8 @@ export class MaterialLibrary {
       wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: tiled ? this.backsplash! : m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
       ceramic: m.ceramic, rug: m.rug, ...this.interiorFixtures, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
-      ...(this.listingFloor ? this.listingTextiles : null), ...(kitchen ? this.kitchenMaterials : null),
+      ...(this.listingFloor ? this.listingTextiles : this.recipeLeather && this.finishes && recipePalette(this.finishes.interior)
+        ? { leather: this.recipeLeather } : null), ...(kitchen ? this.kitchenMaterials : null),
     }
   }
 
@@ -971,7 +1017,9 @@ export class MaterialLibrary {
     for (const k of ['metal', 'panel', 'garage'] as const) {
       // painted panels (charcoal, graphite, bronze, sage, white) are a dielectric coat over steel: mostly diffuse, so
       // they keep their colour under a bright sky instead of mirroring it; only bare galvalume reads as metal
-      m[k].color.set(mt.color); m[k].metalness = mt.metal >= 0.8 ? mt.metal * 0.78 : 0.12; m[k].roughness = mt.rough
+      m[k].color.set(mt.metal >= 0.8 ? GALVALUME_REFLECTANCE : mt.color)
+      m[k].metalness = mt.metal >= 0.8 ? 1 : 0.12
+      m[k].roughness = mt.rough
       if (mt.metal < 0.8) {
         if (k !== 'garage') {
           const { r, g, b } = m[k].color
@@ -987,11 +1035,11 @@ export class MaterialLibrary {
       }
     }
     const rf = METAL_FINISHES[f.roof] ?? METAL_FINISHES.charcoal
-    m.roof.color.set(rf.color)
-    m.roof.metalness = rf.metal >= 0.8 ? rf.metal * 0.86 : 0.15
+    m.roof.color.set(rf.metal >= 0.8 ? GALVALUME_REFLECTANCE : rf.color)
+    m.roof.metalness = rf.metal >= 0.8 ? 1 : 0.15
     m.roof.roughness = rf.rough
     m.roofCorrugated.setValues(f.roof === authoredRoof ? AUTHORED_CORRUGATED_ROOF : {
-      color: rf.color, roughness: Math.max(0.58, rf.rough), metalness: m.roof.metalness,
+      color: m.roof.color, roughness: Math.max(0.58, rf.rough), metalness: m.roof.metalness,
     })
     m.roofMembrane.color.set('#a5a39d').lerp(m.roof.color, 0.31)
     m.roofGravel.color.set('#ede8dc').lerp(m.roof.color, 0.12)
@@ -1131,7 +1179,7 @@ export class MaterialLibrary {
       this.floorSource.value.multiply(m.floorWood.color)
     }
     m.wallInt.color.set(p.wall)
-    m.wallInt.normalScale.setScalar(style ? 0.44 : 0.25)
+    m.wallInt.normalScale.setScalar(style ? 0.44 : p.surface?.plasterNormal ?? 0.25)
     m.ceiling.color.set(p.ceiling)
     m.ceiling.normalScale.setScalar(style ? 0.24 : 0.15)
     m.baseboard.color.set(p.trim ?? p.wall).multiplyScalar(p.trim ? 1 : 0.98)
@@ -1144,26 +1192,26 @@ export class MaterialLibrary {
     finishStone(m.floorTile, coordinated ? p.tile : 'travertine', coordinated, 0.55, 0.75)
     m.floorTile.color.set(coordinated ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
-    m.fabric.color.set(p.fabric)
+    capTextileAlbedo(m.fabric.color.set(p.fabric))
     swapTex(m.fabric, style ? key === 'california-modern' || key === 'coastal' ? 'linen' : 'wool_weave' : 'fabric_weave',
       0, style ? (key === 'california-modern' || key === 'coastal' ? 0.24 : 0.36) : 0.36)
     m.fabric.normalScale.setScalar(style ? 0.66 : 0.55)
     const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial
-    sofa.color.set(p.fabric)
+    capTextileAlbedo(sofa.color.set(p.fabric))
     sofa.sheenColor.copy(sofa.color)
     swapTex(sofa, style ? 'linen' : 'fabric_weave', 0, style ? 0.24 : 1 / 7)
     sofa.normalScale.setScalar(style ? 0.65 : 0.48)
-    sofa.sheen = style ? 0.24 : 0.4
+    sofa.sheen = style ? 0.20 : Math.min(p.surface?.upholsterySheen ?? 0.22, 0.24)
     swapTex(m.fabricAccent, style ? 'wool_weave' : 'fabric_weave', 0, 0.32)
     m.fabricAccent.normalScale.setScalar(style ? 0.63 : 0.6)
     m.fabricAccent.color.set(key === 'warm-minimal-organic' ? '#b9a18a' : p.fabricAccent)
     m.brass.color.set(p.metal)
     const jute = key === 'japandi'
     if (jute) m.rug.color.copy(albedoMultiplier(p.rug, new THREE.Color(ALBEDO_AVERAGES.jute)))
-    else m.rug.color.set(p.rug)
+    else capTextileAlbedo(m.rug.color.set(p.rug))
     m.rug.map = jute ? texSet('jute', 0.7).map : this.wovenRug
     m.rug.normalScale.setScalar(key === 'warm-minimal-organic' ? 1.0 : 0.66)
-    m.linen.color.set(p.linen ?? '#f6f3ee')
+    capTextileAlbedo(m.linen.color.set(p.linen ?? '#f6f3ee'))
     const linen = texSet('linen', style ? 0.23 : 0.35, 0, style ? 'linen' : 'fabric_weave')
     for (const material of [m.linen, m.lampShade]) {
       material.map = linen.map
@@ -1175,22 +1223,31 @@ export class MaterialLibrary {
     m.linen.normalScale.setScalar(style ? 0.43 : 0.32)
     swapTex(m.mattress, style ? 'cotton_percale' : 'fabric_weave', 0, style ? 0.11 : 0.30)
     m.mattress.normalScale.setScalar(style ? 0.23 : 0.45)
-    m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0)
+    capTextileAlbedo(m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0))
     m.ceramic.color.set(p.ceramic ?? '#e8e2d6')
     m.lampShade.color.set(p.lampShade ?? '#f1e9dc')
     swapTex(m.wood, p.wood?.tex ?? 'white_oak_veneer', 0, 0.85)
-    m.wood.normalScale.setScalar(style ? 0.72 : 0.45)
+    m.wood.normalScale.setScalar(style ? 0.72 : p.surface ? 0.56 : 0.45)
+    m.wood.roughness = p.surface?.woodRoughness ?? 0.66
     if (p.wood?.albedo) m.wood.color.copy(albedoMultiplier(p.wood.albedo, new THREE.Color(ALBEDO_AVERAGES[p.wood.tex])))
     else m.wood.color.set(p.wood?.tint ?? '#ffffff')
     m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : key === 'japandi' ? '#514c46' : '#ffffff')
     m.woodDark.normalScale.setScalar(style ? 0.72 : 0.5)
-    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES[style ? 'saddle_leather' : 'leather'])) : new THREE.Color('#ae7854'))
+    m.leather.color.copy(p.leather ? albedoMultiplier(p.leather, new THREE.Color(ALBEDO_AVERAGES[style ? 'saddle_leather' : 'leather'])) : new THREE.Color(LEATHER_TINT))
     const leather = texSet(style ? 'saddle_leather' : 'leather', style ? 0.30 : 0.38)
     m.leather.map = leather.map
     m.leather.normalMap = leather.normalMap
     m.leather.roughnessMap = m.leather.aoMap = leather.arm
     m.leather.normalScale.setScalar(style ? 0.61 : 0.45)
-    m.leather.roughness = style ? 1 : 0.58
+    m.leather.roughness = style ? 1 : p.surface ? 0.50 : 0.58
+    if (p.surface) {
+      const finish = this.recipeLeather ??= new THREE.MeshPhysicalMaterial()
+      copyPhysicalFinish(m.leather, finish)
+      finish.clearcoat = p.surface.leatherClearcoat
+      finish.clearcoatRoughness = 0.38
+      finish.clearcoatNormalMap = leather.normalMap
+      finish.clearcoatNormalScale.setScalar(0.18)
+    }
     if (style) {
       const finish = this.listingTextiles ??= {
         fabric: new THREE.MeshPhysicalMaterial(),

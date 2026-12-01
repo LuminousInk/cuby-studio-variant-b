@@ -105,12 +105,16 @@ function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
   material.uniforms.airglow = new THREE.Uniform(0)
   material.uniforms.twilight = new THREE.Uniform(0)
   material.uniforms.coastalHaze = new THREE.Uniform(0)
+  material.uniforms.warmHorizon = new THREE.Uniform(0)
+  if (sun) material.uniforms.clearSky = new THREE.Uniform(0)
   if (weather) Object.assign(material.uniforms, weather.uniforms)
   material.fragmentShader = material.fragmentShader.replace(
     'void main() {',
     `uniform float airglow;
     uniform float twilight;
     uniform float coastalHaze;
+    uniform float warmHorizon;
+    ${sun ? 'uniform float clearSky;' : ''}
     ${weather ? weatherGLSL : ''}
     void main() {`,
   ).replace(
@@ -124,6 +128,19 @@ function makeSky(sun: boolean, weather: SkyWeather | null): SkyMaterial {
     outputColor.rgb += vec3(0.0035, 0.006, 0.013) * airglow * (0.60 + 0.40 * horizon);
     float towardSun = 0.65 + 0.35 * max(dot(rayDirection, sunDirection), 0.0);
     outputColor.rgb += twilight * towardSun * mix(vec3(0.015, 0.036, 0.095), vec3(0.055, 0.087, 0.178), horizon);
+    float horizonBand = 1.0 - smoothstep(0.0, 0.22, abs(elevation));
+    outputColor.rgb += horizonBand * warmHorizon * vec3(0.071, 0.043, 0.023) * towardSun;
+    ${sun ? `
+    // Grade the camera sky before clouds. Leave the lighting probe in the
+    // neutral lookup space used to shade the house and its interiors.
+    float up = smoothstep(0.0, 0.58, elevation);
+    float sunView = max(dot(rayDirection, sunDirection), 0.0);
+    float aureole = smoothstep(0.99955, 0.999999, sunView);
+    float glare = smoothstep(0.992, 1.0, sunView);
+    vec3 blue = vec3(0.38, 0.64, 0.88);
+    outputColor.rgb *= mix(vec3(1.0), blue, up * clearSky * (1.0 - aureole));
+    outputColor.rgb += clearSky * vec3(1.0, 0.79, 0.54) * (0.27 * glare * glare + 1.55 * aureole);
+    ` : ''}
     ${weather ? `
     vec3 localRay = weatherToWorld * rayDirection;
     outputColor.rgb = fairClouds(outputColor.rgb, localRay);
@@ -318,16 +335,22 @@ export class Atmosphere {
     }
     const airglow = 1 - smoothstep(elevation, -15, -8)
     const twilight = smoothstep(elevation, -22, -11) * (1 - smoothstep(elevation, -7, 1))
-    const coastalHaze = 0.24 * smoothstep(elevation, -1, 17)
+    const coastalHaze = 0.095 * smoothstep(elevation, -1, 17)
+    const warmHorizon = smoothstep(elevation, -11, 1) * (1 - 0.70 * smoothstep(elevation, 8, 40))
     for (const material of [this.sky, this.ambientSky]) {
       material.uniforms.airglow.value = airglow
       material.uniforms.twilight.value = twilight
       material.uniforms.coastalHaze.value = coastalHaze
+      material.uniforms.warmHorizon.value = warmHorizon
     }
+    this.sky.uniforms.clearSky.value = smoothstep(elevation, -0.4, 5)
     if (this.textures) {
       getSunLightColor(this.textures.transmittanceTexture, siteOrigin, this.skyDirection, this.sunIrradiance)
       // Scene-linear conversion used for both the directional light and the ocean BRDF.
       this.sunIrradiance.multiplyScalar(3.1 * smoothstep(elevation, -0.5, 0.2))
+      const lowSun = 1 - smoothstep(elevation, 9, 35)
+      this.sunIrradiance.g *= 1 - 0.036 * lowSun
+      this.sunIrradiance.b *= 1 - 0.10 * lowSun
       this.skyMesh.visible = true
     }
     if (this.stars) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { canvasTex, texSet } from '../../engine/materials'
+import { canvasTex, texSet, TEXTILE_ALBEDO_MAX } from '../../engine/materials'
 import { num, str } from '../kit'
 import type { Params } from '../kit'
 
@@ -94,6 +94,8 @@ export function wovenRug(source: THREE.Material, p: Params, width: number): THRE
     }
 
     const pile = ctx.getImageData(0, 0, W, H)
+    const maxValue = Math.floor(255 * THREE.ColorManagement.workingToColorSpace(
+      new THREE.Color().setScalar(TEXTILE_ALBEDO_MAX), THREE.SRGBColorSpace).r)
     let seed = 883
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -101,6 +103,8 @@ export function wovenRug(source: THREE.Material, p: Params, width: number): THRE
       const abrash = 5 * Math.sin(y * 0.064 + Math.sin(x * 0.021)) + 4 * Math.cos(y * 0.015)
       const i = (y * W + x) * 4
       for (let c = 0; c < 3; c++) pile.data[i + c] += fibre + abrash
+      const peak = Math.max(pile.data[i], pile.data[i + 1], pile.data[i + 2])
+      if (peak > maxValue) for (let c = 0; c < 3; c++) pile.data[i + c] *= maxValue / peak
     }
     ctx.putImageData(pile, 0, 0)
   })

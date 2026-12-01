@@ -15,15 +15,16 @@ import type { FurnitureItem, HomeSpec, LevelSpec } from '../model/spec'
 import { baseHeight, interiorDownlights, placeFurniture, resolvePendant } from './catalog'
 import { num } from './kit'
 import { localPoint, WALL_HUNG, worldPoint } from './snap'
+import { measureEmptyFloor } from './emptyFloor'
 import { pendantShadeDepth } from './procedural/dining'
 
 const CONTACT = 0.02
 const PENETRATION = 0.03
 const EGRESS = 0.91
-const TOPS = new Set(['nightstand', 'coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'desk', 'dresser', 'mediaConsole', 'shelving', 'bench'])
+const TOPS = new Set(['nightstand', 'coffeeTable', 'diningTable', 'diningSet', 'island', 'kitchenRun', 'vanity', 'desk', 'dresser', 'mediaConsole', 'shelving', 'bench', 'sideTable', 'sideboard', 'consoleTable'])
 const TABLETOP = new Set(['tableLamp', 'vase', 'books'])
 const NON_SOLID = new Set(['curtain', 'art', 'rug', 'mirror', 'towelRail', 'downlight'])
-type Category = 'FLOATING' | 'INTERPENETRATION' | 'SCALE' | 'ORIENTATION' | 'FIXTURES'
+type Category = 'FLOATING' | 'INTERPENETRATION' | 'SCALE' | 'ORIENTATION' | 'FIXTURES' | 'EMPTY FLOOR'
 type Severity = 'error' | 'warning'
 export interface Issue { category: Category; severity: Severity; level: string; item: string; detail: string }
 interface Placed {
@@ -97,7 +98,7 @@ function auditSupport(p: Placed, placed: Placed[], W: Wall[], report: Report): v
     }
     return
   }
-  if (WALL_HUNG.has(it.type) || p.object.children[0].userData.wallHung || ['curtain', 'sconce', 'tv', 'wallShelf'].includes(it.type)) {
+  if (WALL_HUNG.has(it.type) && !it.p?.lean || p.object.children[0].userData.wallHung || ['curtain', 'sconce', 'tv', 'wallShelf'].includes(it.type)) {
     const wall = W.find((wall) => fitsWall(p, wall, it.type === 'curtain' ? 0.12 : CONTACT))
     if (!wall) report('FLOATING', it.id, 'Back does not meet a wall face in the declared orientation.')
     if (wall && WALL_HUNG.has(it.type)) {
@@ -375,6 +376,7 @@ export async function auditInterior(authored: HomeSpec, tier: 'low' | 'high' = '
   const root = await placeFurniture(spec, lib, home, ground, { batch: false, configurableKitchen: true, tier })
   root.updateMatrixWorld(true)
   const issues: Issue[] = []
+  const floor = []
   let objects = 0
   const layout = new Map(root.children.map((holder) => [holder.userData.item as string, holder]))
   try {
@@ -416,6 +418,11 @@ export async function auditInterior(authored: HomeSpec, tier: 'low' | 'high' = '
           floor: baseHeight(spec, home, ground, it.x, it.z, level.id), room: room?.id }]
       })
       objects += placed.length
+      for (const room of measureEmptyFloor(spec, level, W, placed)) {
+        floor.push({ level: level.id, ...room })
+        if (room.flags.length) report('EMPTY FLOOR', room.id,
+          `${room.flags.join(', ')}. ${Math.round(room.freeFraction * 100)}% free floor, largest bare square ${room.bare.square.toFixed(2)} m.`, 'warning')
+      }
       for (const p of placed) {
         auditSupport(p, placed, W, report)
         auditOrientation(p, placed, W, report)
@@ -442,7 +449,7 @@ export async function auditInterior(authored: HomeSpec, tier: 'low' | 'high' = '
         }
       }
     }
-    return { home: spec.id, style: spec.finishes.interior, tier, levels: spec.levels.map(({ id }) => id), objects, issues }
+    return { home: spec.id, style: spec.finishes.interior, tier, levels: spec.levels.map(({ id }) => id), objects, issues, floor }
   } finally {
     home.dispose()
   }

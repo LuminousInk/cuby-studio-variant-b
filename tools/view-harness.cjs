@@ -6,12 +6,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 async function openViewer({
   dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
-  offline = false, customHome, renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
+  offline = false, headless = offline, customHome, renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
 }) {
   // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
   // to keep frame presentation and screenshot capture responsive under load.
   const browser = await chromium.launch({
-    headless: offline,
+    headless,
     args: ['--ignore-gpu-blocklist', ...(graphics === 'mesa' ? ['--use-gl=angle', '--use-angle=gl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
       '--disable-gpu-watchdog', '--disable-gpu-compositing',
       ...(offline ? ['--disable-background-networking', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND'] : [])],
@@ -147,8 +147,8 @@ async function openViewer({
 }
 
 // Run the same frame path as RAF, including shadow refresh and sliced room probes.
-async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false, alreadySettled = false } = {}) {
-  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile, alreadySettled }) => {
+async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false, alreadySettled = false, captureCanvas = false } = {}) {
+  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile, alreadySettled, captureCanvas }) => {
     const e = window.engine;
     if (!e) return null;
     if (e.renderer.getContext().isContextLost()) throw new Error('WebGL context was lost before capture');
@@ -173,7 +173,9 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
         const start = performance.now();
         const renderer = e.renderer;
         const render = renderer.render;
+        const renderDirect = renderer.renderBufferDirect;
         const draws = {};
+        let furnitureDraws = 0;
         if (profile) renderer.render = function (scene, camera) {
           const before = info.render.calls;
           const target = this.getRenderTarget();
@@ -183,13 +185,24 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
             draws[key] = (draws[key] ?? 0) + info.render.calls - before;
           }
         };
+        if (profile) renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+          const before = info.render.calls;
+          renderDirect.call(this, camera, scene, geometry, material, object, group);
+          if (camera !== e.camera || before === info.render.calls) return;
+          for (let node = object; node; node = node.parent) {
+            if (node !== e.furnitureRoot) continue;
+            furnitureDraws += info.render.calls - before;
+            break;
+          }
+        };
         try {
           e.renderFrame(1 / 60);
           gl.finish();
           const { calls, triangles } = info.render;
-          return { calls, triangles, ms: performance.now() - start, ...(profile && { draws }) };
+          return { calls, triangles, ms: performance.now() - start, ...(profile && { draws, furnitureDraws }) };
         } finally {
           renderer.render = render;
+          renderer.renderBufferDirect = renderDirect;
         }
       };
       let motion;
@@ -202,7 +215,7 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
       const measured = measuredFrame();
       if (gl.isContextLost()) throw new Error('WebGL context was lost during capture');
       return {
-        ...measured, motion, settledFrames, settled: !pending(), appliedProbe: e.probes?.applied ?? null,
+        ...measured, ...(captureCanvas && { png: e.canvas.toDataURL('image/png') }), motion, settledFrames, settled: !pending(), appliedProbe: e.probes?.applied ?? null,
         exposure: e.exposureNow, strength: e.lightmaps?.strength ?? 0, elevation: e.sunElevation,
         size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
       };
@@ -210,7 +223,7 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
       info.autoReset = reset;
       e.renderPaused = paused;
     }
-  }, { frames, maxSettleFrames, measureMotion, profile, alreadySettled });
+  }, { frames, maxSettleFrames, measureMotion, profile, alreadySettled, captureCanvas });
 }
 
 module.exports = { openViewer, settleViewer };

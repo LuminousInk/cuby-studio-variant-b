@@ -108,8 +108,8 @@
   ]
  },
  "fireplace": {
-  "meshes": 4,
-  "instances": 4,
+  "meshes": 3,
+  "instances": 3,
   "byMat": {
    "blackMetal": {
     "meshes": 1,
@@ -128,12 +128,6 @@
     "tris": 1020,
     "verts": 3060,
     "checksum": 3273.271
-   },
-   "glow": {
-    "meshes": 1,
-    "tris": 60,
-    "verts": 180,
-    "checksum": 108.541
    }
   },
   "bounds": [

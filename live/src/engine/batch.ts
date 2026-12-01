@@ -1,8 +1,12 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { createInstanceBatch, isInstanceBatch } from './instances'
+import { createInstanceBatch, instanceGeometry, isInstanceBatch, releaseInstanceIndex } from './instances'
+import { furnitureLod } from './models'
 import { floatGeometry } from './geometry'
 import type { LevelSpec } from '../model/spec'
+import type { WallFrame } from '../builder/walls'
+import type { InstancedMesh2 } from '@three.ez/instanced-mesh'
+import { FLOOR_KEY } from '../builder/rooms'
 
 // ---------------------------------------------------------------------------------------------
 // Static-mesh batching.
@@ -88,13 +92,22 @@ export function cabinetAt(hit: THREE.Intersection): string | undefined {
   return hit.object.userData.cabinetItem ?? cabinetRanges.get(hit.object)?.find(({ end }) => index < end)?.item
 }
 
-interface BatchOptions { decodeAssets?: boolean; renderer?: THREE.WebGLRenderer; keepPartBounds?: boolean }
+interface BatchOptions {
+  decodeAssets?: boolean
+  renderer?: THREE.WebGLRenderer
+  keepPartBounds?: boolean
+  phoneLod?: boolean
+  /** Merge palette-mapped pieces by material unless they can use a phone LOD as instances. */
+  mergeSharedFinishes?: boolean
+}
 type Entry = { mesh: THREE.Mesh; world: THREE.Matrix4 }
 type DrawRange = { start: number; count: number }
 type BatchPart = { bounds: THREE.Box3; start: number; end: number }
 const levelRanges = new WeakMap<THREE.Object3D, Map<string, DrawRange>>()
 const instanceLevels = new WeakMap<THREE.Object3D, (string | undefined)[]>()
 const batchParts = new WeakMap<THREE.Mesh, BatchPart[]>()
+const lodError = new WeakMap<InstancedMesh2, { error: number; radius: number }>()
+const lodIndices = new WeakMap<THREE.BufferGeometry, THREE.BufferAttribute>()
 
 /** Tighten the static shell and furniture draws for the live camera. The ordinary sphere test
  * can pass a long, narrow batch even when it is entirely outside the view. Within a merged draw
@@ -105,6 +118,8 @@ export class StaticBatchCuller {
   private readonly box = new THREE.Box3()
   private readonly hidden: THREE.Mesh[] = []
   private readonly trimmed: { geometry: THREE.BufferGeometry; start: number; count: number }[] = []
+  private readonly instances: { mesh: InstancedMesh2; filter: InstancedMesh2['onFrustumEnter'] }[] = []
+  private readonly instanceMatrix = new THREE.Matrix4()
 
   cull(camera: THREE.Camera, ...roots: (THREE.Object3D | null | undefined)[]): void {
     this.setFrustum(camera)
@@ -116,18 +131,40 @@ export class StaticBatchCuller {
     this.cullRoot(root, walls)
   }
 
+  cullThroughWalls(camera: THREE.Camera, walls: WallOcclusion, pixelScale: number, ...roots: (THREE.Object3D | null | undefined)[]): void {
+    this.setFrustum(camera)
+    for (const root of roots) this.cullRoot(root, walls, camera, pixelScale)
+  }
+
   private setFrustum(camera: THREE.Camera): void {
     camera.updateMatrixWorld()
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.projection, camera.coordinateSystem)
   }
 
-  private cullRoot(root: THREE.Object3D | null | undefined, walls?: WallOcclusion): void {
+  private cullRoot(root: THREE.Object3D | null | undefined, walls?: WallOcclusion, camera?: THREE.Camera, pixelScale = 0): void {
     const visible = (bounds: THREE.Box3, world: THREE.Matrix4) => {
       const box = this.box.copy(bounds).applyMatrix4(world)
       return this.frustum.intersectsBox(box) && !walls?.occludes(box)
     }
     root?.traverseVisible((object) => {
+      if (camera && isInstanceBatch(object) && !isInstanceBatch(object.parent)) {
+        const { geometry, matrixWorld, onFrustumEnter: filter } = object
+        const lod = lodError.get(object)
+        if (lod) object.updateLOD(1, pixelScale ? lod.radius + pixelScale * lod.error : Infinity)
+        if (!geometry.boundingBox) geometry.computeBoundingBox()
+        const bounds = geometry.boundingBox!
+        // Vegetation has vertex wind beyond the static bounds.
+        this.instances.push({ mesh: object, filter })
+        object.onFrustumEnter = (index, eye, lodEye, lod) => {
+          if (filter && !filter(index, eye, lodEye, lod)) return false
+          if (eye !== camera) return true
+          object.getMatrixAt(index, this.instanceMatrix)
+          this.instanceMatrix.premultiply(matrixWorld)
+          return !walls?.occludes(this.box.copy(bounds).applyMatrix4(this.instanceMatrix).expandByScalar(0.3))
+        }
+        return
+      }
       if (!(object instanceof THREE.Mesh) || !object.frustumCulled ||
           (object as THREE.InstancedMesh).isInstancedMesh || (object as THREE.BatchedMesh).isBatchedMesh ||
           (object as THREE.SkinnedMesh).isSkinnedMesh || object.morphTargetInfluences) return
@@ -166,15 +203,22 @@ export class StaticBatchCuller {
   restore(): void {
     for (const mesh of this.hidden) mesh.visible = true
     for (const { geometry, start, count } of this.trimmed) geometry.setDrawRange(start, count)
+    for (const { mesh, filter } of this.instances) {
+      mesh.onFrustumEnter = filter
+      if (lodError.has(mesh)) mesh.updateLOD(1, Infinity)
+    }
     this.hidden.length = 0
     this.trimmed.length = 0
+    this.instances.length = 0
   }
 }
 
-/** Cull only a batch fully hidden by a single solid wall segment. All openings stay clear. */
+/** Cull only bounds fully hidden by a solid wall panel or floor triangle. */
 export class WallOcclusion {
   private levels?: LevelSpec[]
+  private frames?: Map<string, WallFrame[]>
   private panels: THREE.Vector3[][] = []
+  private floors: THREE.Vector3[][] = []
   private volumes: THREE.Plane[][] = []
   private readonly eye = new THREE.Vector3(Infinity, Infinity, Infinity)
   private readonly corner = new THREE.Vector3()
@@ -182,7 +226,9 @@ export class WallOcclusion {
   update(levels: LevelSpec[], eye: THREE.Vector3): void {
     if (this.levels !== levels) {
       this.levels = levels
+      this.frames = undefined
       this.panels = []
+      this.floors = []
       for (const level of levels) {
         const floor = level.elevation
         const ceiling = floor + Math.min(level.ceiling, ...level.rooms.map((room) => room.ceilingHeight ?? level.ceiling)) - 0.12
@@ -206,16 +252,92 @@ export class WallOcclusion {
       }
       this.eye.set(Infinity, Infinity, Infinity)
     }
+    this.updateEye(eye)
+  }
+
+  updateFrames(frames: Map<string, WallFrame[]>, eye: THREE.Vector3, base?: THREE.Object3D): void {
+    if (this.frames !== frames) {
+      this.frames = frames
+      this.levels = undefined
+      this.panels = []
+      for (const level of frames.values()) for (const frame of level) this.addWallPanels(frame)
+      this.floors = []
+      this.addFloors(base)
+      this.eye.setScalar(Infinity)
+    }
+    this.updateEye(eye)
+  }
+
+  clear(): void {
+    this.levels = undefined
+    this.frames = undefined
+    this.panels = []
+    this.floors = []
+    this.volumes = []
+  }
+
+  private addFloors(base?: THREE.Object3D): void {
+    const keys = new Set(Object.values(FLOOR_KEY))
+    base?.traverseVisible((object) => {
+      if (!(object instanceof THREE.Mesh) || !keys.has(object.userData.matKey)) return
+      const { geometry, matrixWorld } = object
+      const index = geometry.index
+      const positions = geometry.getAttribute('position')
+      if (!index) return
+      const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(positions, index.getX(i)).applyMatrix4(matrixWorld)
+      for (let i = 0; i < index.count; i += 3) {
+        const triangle = [vertex(i), vertex(i + 1), vertex(i + 2)]
+        const [a, b, c] = triangle
+        // Use the built faces so stair wells and other holes remain clear.
+        if (Math.abs(a.y - b.y) > 0.001 || Math.abs(a.y - c.y) > 0.001) continue
+        if ((b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z) > 0.001) this.floors.push(triangle)
+      }
+    })
+  }
+
+  private addWallPanels(frame: WallFrame): void {
+    const { a, dir, len, left, right, bottom, topAt, kinks, wall } = frame
+    const along = (p: readonly number[]) => (p[0] - a[0]) * dir[0] + (p[1] - a[1]) * dir[1]
+    const start = Math.max(0, along(left[0]), along(right[0])) + 0.012
+    const end = Math.min(len, along(left[1]), along(right[1])) - 0.012
+    if (end <= start) return
+    const openings = (wall.openings ?? []).map(({ at, width, sill, head }) => ({
+      start: at - width / 2 - 0.012,
+      end: at + width / 2 + 0.012,
+      bottom: bottom + sill - 0.012,
+      top: bottom + head + 0.012,
+    })).sort((a, b) => a.bottom - b.bottom)
+    const edges = [start, end, ...kinks, ...openings.flatMap((opening) => [opening.start, opening.end])]
+      .filter((s) => s >= start && s <= end).sort((a, b) => a - b)
+    const point = (s: number, y: number) => new THREE.Vector3(a[0] + dir[0] * s, y, a[1] + dir[1] * s)
+    for (let i = 1; i < edges.length; i++) {
+      const lo = edges[i - 1], hi = edges[i]
+      if (hi - lo < 0.01) continue
+      const top = Math.min(topAt(lo), topAt(hi)) - 0.015
+      const add = (y: number, height: number) => {
+        if (height > y + 0.01) this.panels.push([point(lo, y), point(hi, y), point(hi, height), point(lo, height)])
+      }
+      let y = bottom + 0.015
+      for (const opening of openings) {
+        if (opening.start >= hi || opening.end <= lo) continue
+        add(y, Math.min(top, opening.bottom))
+        y = Math.max(y, opening.top)
+      }
+      add(y, top)
+    }
+  }
+
+  private updateEye(eye: THREE.Vector3): void {
     if (this.eye.equals(eye)) return
     this.eye.copy(eye)
-    this.volumes = this.panels.flatMap((panel) => {
+    this.volumes = [...this.panels, ...this.floors.filter(([point]) => eye.y > point.y + 0.20)].flatMap((panel) => {
       const blocker = new THREE.Plane().setFromCoplanarPoints(panel[0], panel[1], panel[2])
       const side = blocker.distanceToPoint(eye)
       if (Math.abs(side) < 0.20) return []
       if (side > 0) blocker.negate()
-      const center = panel[0].clone().lerp(panel[2], 0.5)
+      const center = panel.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / panel.length)
       const borders = panel.map((point, i) => {
-        const plane = new THREE.Plane().setFromCoplanarPoints(eye, point, panel[(i + 1) % 4])
+        const plane = new THREE.Plane().setFromCoplanarPoints(eye, point, panel[(i + 1) % panel.length])
         return plane.distanceToPoint(center) < 0 ? plane.negate() : plane
       })
       return [[blocker, ...borders]]
@@ -287,7 +409,9 @@ export function batchByCluster(
     if (merge) {
       mergeables.push(entry)
       const mat = mesh.material as THREE.Material
-      if (options.renderer && !mat.transparent) {
+      const mergeSharedFinish = options.mergeSharedFinishes && mesh.userData.sharedFinish
+      const hasPhoneLod = options.phoneLod && furnitureLod.has(mesh.geometry)
+      if (options.renderer && !mat.transparent && (!mergeSharedFinish || hasPhoneLod)) {
         const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}:${mesh.receiveShadow}`
         const entries = repeated.get(key) ?? []
         entries.push(entry)
@@ -312,6 +436,28 @@ export function batchByCluster(
         batch.setMatrixAt(i, rel.copy(rootInv).multiply(entry.world))
         instanced.add(entry)
       })
+      const lod = options.phoneLod && furnitureLod.get(mesh.geometry)
+      if (lod) {
+        let index = lodIndices.get(mesh.geometry)
+        if (!index) {
+          const binary = atob(lod.index)
+          const values = new Uint16Array(binary.length / 2)
+          for (let i = 0; i < values.length; i++) values[i] = binary.charCodeAt(i * 2) | (binary.charCodeAt(i * 2 + 1) << 8)
+          index = new THREE.BufferAttribute(values, 1)
+          lodIndices.set(mesh.geometry, index)
+        }
+        const geometry = instanceGeometry(mesh.geometry)
+        geometry.setIndex(index)
+        batch.addLOD(geometry, batch.material, Infinity)
+        const lower = batch.LODinfo.render.levels[1].object
+        lower.name = batch.name + ' (distance LOD)'
+        lower.receiveShadow = batch.receiveShadow
+        releaseInstanceIndex(lower, options.renderer)
+        if (batch.castShadow) batch.addShadowLOD(batch.geometry)
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+        const scale = Math.max(...entries.map(({ world }) => world.getMaxScaleOnAxis()))
+        lodError.set(batch, { error: lod.error * scale, radius: mesh.geometry.boundingSphere!.radius * scale })
+      }
       const level = planLevel(mesh)
       if (mesh.userData.cabinetItem) cabinetInstances.set(batch, entries.map((entry) => entry.mesh.userData.cabinetItem))
       if (entries.every((entry) => planLevel(entry.mesh) === level)) {

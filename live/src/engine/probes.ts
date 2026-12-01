@@ -116,8 +116,8 @@ export class RoomProbes {
   useNeutralDaylight(enabled: boolean, bathSize = 0, deferred = false): void {
     if (this.bathSize !== bathSize) {
       this.bathSize = bathSize
-      this.bathProbe?.rt.dispose()
-      this.bathProbe = null
+      if (bathSize) this.bathProbe?.rt.setSize(bathSize, bathSize)
+      else this.bathProbe?.rt.dispose()
     }
     if (this.neutralDaylight !== enabled) {
       this.restore()
@@ -334,7 +334,6 @@ export class RoomProbes {
     this.stale.clear()
     this.current = null
     this.bathProbe?.rt.dispose()
-    this.bathProbe = null
     this.mats = []
   }
 

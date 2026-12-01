@@ -7,6 +7,7 @@ import { join, relative } from 'node:path'
 
 const publicBuild = process.env.CUBY_PUBLIC === '1'
 const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
+const isPublicAsset = (path: string) => !/(?:^|[\/\\])(?:la-rebuild(?:[-./\\]|$)|la-(?:styles|window)\.)/i.test(path)
 
 // Resolve against the packaged files so a partial copy never advertises a missing station.
 function panoramaManifest() {
@@ -36,7 +37,14 @@ export default defineConfig({
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
-  plugins: [react(), furnitureArchives(publicAssets), {
+  plugins: [react(), furnitureArchives(publicAssets, publicBuild ? isPublicAsset : undefined), {
+    name: 'third-party-notices',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'assets/THIRD_PARTY_NOTICES.md',
+        source: readFileSync(new URL('../THIRD_PARTY_NOTICES.md', import.meta.url)) })
+    },
+  }, {
     // Public builds exclude the client's model, styling inventories and presentation files.
     name: 'cuby-public-build',
     enforce: 'pre',
@@ -70,7 +78,7 @@ export default defineConfig({
       if (!output.dir) return
       if (publicBuild) cpSync(publicAssets, output.dir, {
         recursive: true,
-        filter: (path) => !/(?:^|[\\/])(?:la-rebuild(?:[-./\\]|$)|la-(?:styles|window)\.)/i.test(relative(publicAssets, path)),
+        filter: (path) => isPublicAsset(relative(publicAssets, path)),
       })
       const legacy = join(output.dir, 'assets/presentation')
       if (!existsSync(legacy)) return
@@ -106,7 +114,7 @@ export default defineConfig({
   }],
   server: { host: true, port: 5180 },
   preview: { host: true, port: 4180 },
-  build: { target: 'es2022', cssCodeSplit: false, assetsInlineLimit: (file: string) => (file.endsWith('.woff2') ? true : undefined), chunkSizeWarningLimit: 4000 },
+  build: { target: 'es2022', cssCodeSplit: false, chunkSizeWarningLimit: 4000 },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

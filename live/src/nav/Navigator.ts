@@ -21,6 +21,27 @@ CameraControls.install({
   },
 })
 
+const pickBounds = new WeakMap<THREE.BufferGeometry, { start: number; count: number }>()
+const localPickRay = new THREE.Ray()
+const inversePickMatrix = new THREE.Matrix4()
+
+function preparePickBounds(mesh: THREE.Mesh, ray: THREE.Ray): void {
+  const { geometry } = mesh
+  if ((mesh as THREE.SkinnedMesh).isSkinnedMesh || mesh.morphTargetInfluences?.length) return
+  const { start, count } = geometry.drawRange
+  const previous = pickBounds.get(geometry)
+  if (previous && (previous.start !== start || previous.count !== count)) geometry.disposeBoundsTree()
+  if (geometry.boundsTree || Math.min(count, geometry.index?.count ?? geometry.getAttribute('position')?.count ?? 0) < 512 * 3) return
+  // Build only when the pointer reaches a dense mesh. Keep the original indices
+  // for cladding ranges, material groups and per-face design selection.
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  localPickRay.copy(ray).applyMatrix4(inversePickMatrix.copy(mesh.matrixWorld).invert())
+  const instanced = (mesh as THREE.InstancedMesh).isInstancedMesh
+  if (!instanced && !localPickRay.intersectsBox(geometry.boundingBox!)) return
+  geometry.computeBoundsTree({ indirect: true })
+  pickBounds.set(geometry, { start, count })
+}
+
 export type NavMode = 'orbit' | 'walk' | 'plan'
 export type NavGesture = 'orbit' | 'zoom' | 'walk'
 
@@ -80,7 +101,7 @@ function exteriorBounds(home: BuiltHome, box: THREE.Box3): THREE.Box3 {
   return box.setFromObject(home.walls).expandByObject(home.roofs)
 }
 
-/** Eye-level full-house views change lens angle from the authored station. */
+/** Eye-level full-house views widen the lens before moving the station. */
 export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Box3): ViewSpec {
   if (!aspect || aspect >= 1.25 || view.mode === 'plan') return view
   const k = 1.25 / aspect
@@ -94,12 +115,13 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
   if ((view.id === 'front' || view.fitHouseInPortrait) && !bounds.isEmpty() && view.id !== 'aerial') {
     const back = offset.clone().normalize()
     const right = new THREE.Vector3().crossVectors(UP, back).normalize()
-    const corner = new THREE.Vector3()
+    const corners: THREE.Vector3[] = []
     let left = Infinity, farRight = -Infinity
     for (const x of [bounds.min.x, bounds.max.x]) {
       for (const z of [bounds.min.z, bounds.max.z]) {
         for (const y of [bounds.min.y, bounds.max.y]) {
-          corner.set(x, y, z).sub(eye)
+          const corner = new THREE.Vector3(x, y, z).sub(eye)
+          corners.push(corner)
           const angle = Math.atan2(corner.dot(right), Math.max(0.1, -corner.dot(back)))
           left = Math.min(left, angle)
           farRight = Math.max(farRight, angle)
@@ -113,7 +135,14 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
     const yaw = (farRight + left) * 0.5
     const aim = target.sub(eye).applyAxisAngle(UP, -yaw).add(eye)
     const fit = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((farRight - left) * 0.5) / frameSlope))
-    return { ...view, target: aim.toArray(), fov: Math.min(95, Math.max(fov, fit)) }
+    if (fit > 95) {
+      back.copy(eye).sub(aim).normalize()
+      right.crossVectors(UP, back).normalize()
+      const slope = Math.tan(THREE.MathUtils.degToRad(95 / 2)) * aspect * 0.999
+      const setback = Math.max(0, ...corners.map((corner) => corner.dot(back) + Math.abs(corner.dot(right)) / slope))
+      return { ...view, pos: eye.addScaledVector(back, setback).toArray(), target: aim.toArray(), fov: 95 }
+    }
+    return { ...view, target: aim.toArray(), fov: Math.max(fov, fit) }
   }
 
   // Elevated aerials and looser compositions retain the traditional portrait offset.
@@ -207,7 +236,6 @@ export class Navigator {
   private lastTap: { x: number; y: number; time: number } | null = null
   private room: RoomInfo | null = null
   private readonly raycaster = new THREE.Raycaster()
-  private pickCamera?: THREE.OrthographicCamera
   private readonly camera: THREE.PerspectiveCamera
   private readonly el: HTMLElement
   private readonly ground: () => GroundFn
@@ -224,6 +252,7 @@ export class Navigator {
   private readonly ndc = new THREE.Vector2()
   private readonly floorHits: THREE.Intersection[] = []
   interceptTap?: (x: number, y: number) => boolean
+  onUnclaimedTap?: () => boolean
   private readonly pickHits: THREE.Intersection[] = []
 
   setFurnitureGestures(active: boolean): void {
@@ -436,6 +465,7 @@ export class Navigator {
     this.camera.position.copy(pose.position)
     this.camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
     this.setFov(pose.fov)
+    this.setLensShift(pose.lensShift ?? 0)
     this.setModeRaw(pose.mode)
     if (pose.mode === 'walk') {
       this.feet.copy(pose.position).y -= EYE
@@ -536,11 +566,19 @@ export class Navigator {
 
   private walkEyeHeight = EYE
   private lensShift = 0
+  private viewportX = 0
+  private viewportY = 0
+
+  setViewportOffset(x: number, y: number): void {
+    this.viewportX = x
+    this.viewportY = y
+    setWalkLensShift(this.camera, this.lensShift + y, x)
+  }
 
   private setLensShift(shift: number): void {
     if (shift === this.lensShift) return
     this.lensShift = shift
-    setWalkLensShift(this.camera, shift)
+    this.setViewportOffset(this.viewportX, this.viewportY)
   }
 
   private leaveWalkStation(): void {
@@ -581,22 +619,14 @@ export class Navigator {
     c.touches.two = plan ? ACTION.TOUCH_DOLLY_SCREEN_PAN as typeof c.touches.two
       : this.furnitureGestures ? ACTION.TOUCH_DOLLY_ROTATE : ACTION.TOUCH_DOLLY_TRUCK
     c.touches.three = ACTION.NONE
-    c.enabled = !this.pickCamera && mode !== 'walk' && !this.walkFlight
+    c.enabled = mode !== 'walk' && !this.walkFlight
   }
 
-  setProjectionCamera(camera?: THREE.OrthographicCamera): void {
-    this.pickCamera = camera
-    this.ptrs.clear()
-    this.keys.clear()
-    this.lastTap = null
-    this.configureControls(this.mode)
-  }
-
-  setMode(m: NavMode): void {
+  setMode(m: NavMode, immediate = false): void {
     this.onInvalidate?.()
     if (m === this.mode && !this.walkFlight) return
     const view = this.spec?.views.find((v) => v.mode === m)
-    if (view) { this.jumpTo(view); return }
+    if (view) { this.jumpTo(view, { immediate }); return }
     if (m === 'plan' && this.home) {
       const b = this.home.bounds
       const c = b.getCenter(this.vA)
@@ -616,7 +646,7 @@ export class Navigator {
       this.jumpTo({
         id: 'plan', name: 'Plan', mode: 'plan', fov, target: [c.x, y, c.z],
         pos: [c.x + (portrait ? offset : 0), y + Math.cos(tilt) * dist, c.z + (portrait ? 0 : offset)],
-      })
+      }, { immediate })
       return
     }
     this.walkFlight = null
@@ -850,11 +880,11 @@ export class Navigator {
   }
 
   private onDown = (e: PointerEvent): void => {
-    if ((!this.pickCamera && this.walkFlight) || this.tourActive) return
+    if (this.walkFlight || this.tourActive) return
     if (this.ptrs.size === 0) this.orbitDragged = false
     this.el.setPointerCapture?.(e.pointerId)
     this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false })
-    if (!this.pickCamera && this.mode === 'orbit' && e.pointerType === 'mouse') {
+    if (this.mode === 'orbit' && e.pointerType === 'mouse') {
       this.controls.mouseButtons.left = e.shiftKey ? ACTION.TRUCK : ACTION.ROTATE
     }
     if (this.ptrs.size > 1) {
@@ -876,7 +906,6 @@ export class Navigator {
     p.x = e.clientX; p.y = e.clientY
     const dragged = Math.hypot(p.x - p.sx, p.y - p.sy) > 7
     if (dragged) p.moved = true
-    if (this.pickCamera) return
     if (this.mode === 'orbit') {
       if (dragged && !this.orbitDragged) {
         this.orbitDragged = true
@@ -919,8 +948,8 @@ export class Navigator {
     if (!p) return
     if (e.type === 'pointerup' && e.button === 0 && !p.moved && this.ptrs.size === 0) {
       const duration = e.timeStamp - p.t
-      const painted = !this.pickCamera && this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
-      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && !this.pickCamera && duration < 350) {
+      const painted = this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
+      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && duration < 350 && !this.onUnclaimedTap?.()) {
         this.onTap(e.clientX, e.clientY)
         return
       }
@@ -929,7 +958,7 @@ export class Navigator {
   }
 
   private onWheel = (e: WheelEvent): void => {
-    if (this.tourActive || this.pickCamera) return
+    if (this.tourActive) return
     this.onInvalidate?.()
     if (this.mode === 'orbit' && e.deltaY !== 0) this.onGesture?.('zoom')
     if (this.mode !== 'walk' || this.walkFlight) return
@@ -941,7 +970,7 @@ export class Navigator {
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.type === 'keyup') { this.keys.delete(e.code); return }
-    if (this.tourActive || this.pickCamera || e.defaultPrevented || this.el.closest('[inert]')) return
+    if (this.tourActive || e.defaultPrevented || this.el.closest('[inert]')) return
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return
     this.keys.add(e.code)
     if (this.moving) this.onInvalidate?.()
@@ -953,7 +982,7 @@ export class Navigator {
   pick(cx: number, cy: number, furniture: THREE.Object3D | null = null, foreground?: THREE.Object3D, far = 400): THREE.Intersection | null {
     const r = this.el.getBoundingClientRect()
     if (!r.width || !r.height || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return null
-    const camera = this.pickCamera ?? this.camera
+    const camera = this.camera
     camera.updateMatrixWorld()
     this.ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1)
     this.raycaster.setFromCamera(this.ndc, camera)
@@ -961,14 +990,19 @@ export class Navigator {
     this.raycaster.firstHitOnly = false
     const hits = this.pickHits
     hits.length = 0
-    let objects = this.pickCamera ? this.pickables.slice(0, 1) : this.pickables
+    let objects = this.pickables
     if (furniture) objects = [...objects, furniture]
     if (foreground?.visible) objects = [...objects, foreground]
-    this.raycaster.intersectObjects(objects, true, hits)
+    for (const root of objects) root.traverseVisible((object) => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh || mesh === this.marker || mesh.userData.matKey === 'glass' || (furniture && mesh.userData.rasterOnly)) return
+      preparePickBounds(mesh, this.raycaster.ray)
+      this.raycaster.intersectObject(mesh, false, hits)
+    })
+    hits.sort((a, b) => a.distance - b.distance)
     for (const h of hits) {
       const o = h.object as THREE.Mesh
-      if (!o.isMesh || o === this.marker) continue
-      if (o.userData.matKey === 'glass' || (furniture && o.userData.rasterOnly) || !isVisible(o)) continue
+      if (!isVisible(o)) continue
       const material = Array.isArray(o.material) ? o.material[h.face?.materialIndex ?? 0] : o.material
       if (foreground && material?.transparent && !material.depthWrite) continue
       if (material?.clippingPlanes?.some((plane) => plane.distanceToPoint(h.point) < 0)) continue

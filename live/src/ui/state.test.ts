@@ -69,9 +69,14 @@ describe('configuration share codes', () => {
   it('retains exact colour and finish data alongside legacy state fields', () => {
     const base = decodeState('cuby-woodland-modern', HOMES)!
     const face = faceColorKey(JSON.stringify(['main', 'living', 'right']))
-    const state: AppState = { ...base, exterior: { primary: 'oak:honey' }, projection: 'top',
+    const state: AppState = { ...base, exterior: { primary: 'oak:honey' },
       colors: { trim: { hex: '#622f39', finish: 'matte' }, [face]: { hex: '#a1aa93', finish: 'limewash' } } }
-    expect(decodeState(encodeState(state), HOMES)).toEqual(state)
+    const code = encodeState(state)
+    expect(decodeState(code, HOMES)).toEqual(state)
+    const legacy = code.replace(/@c(%7B.*)$/, '@top@c$1')
+    expect(legacy).not.toBe(code)
+    expect(decodeState(legacy, HOMES)).toEqual(state)
+    expect(decodeState(legacy.replace(/@c%7B.*$/, ''), HOMES)).toEqual({ ...state, colors: undefined })
   })
 
   it('share-links each design package with its matching furniture on every home', () => {

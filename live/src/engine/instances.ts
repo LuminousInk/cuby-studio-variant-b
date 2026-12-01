@@ -18,11 +18,18 @@ export function createInstanceBatch(
 ): InstancedMesh2 {
   const mesh = new InstancedMesh2(instanceGeometry(geometry), material, { capacity: count, renderer })
   mesh.addInstances(count)
+  releaseInstanceIndex(mesh, renderer)
   return mesh
 }
 
-export function isInstanceBatch(object: THREE.Object3D): object is InstancedMesh2 {
-  return (object as InstancedMesh2).isInstancedMesh2 === true
+/** This buffer is allocated before Three sees the geometry. Dispose it even on a canceled load. */
+export function releaseInstanceIndex(mesh: InstancedMesh2, renderer: THREE.WebGLRenderer): void {
+  const gl = renderer.getContext()
+  mesh.geometry.addEventListener('dispose', () => gl.deleteBuffer(mesh.instanceIndex.buffer))
+}
+
+export function isInstanceBatch(object: THREE.Object3D | null): object is InstancedMesh2 {
+  return (object as InstancedMesh2 | null)?.isInstancedMesh2 === true
 }
 
 // The path tracer and glTF exporter read ordinary geometry, independent of the last raster camera's culling.

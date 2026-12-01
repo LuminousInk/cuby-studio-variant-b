@@ -1,6 +1,6 @@
 import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
-import { createInstanceBatch } from '../engine/instances'
+import { createInstanceBatch, instanceGeometry, releaseInstanceIndex } from '../engine/instances'
 import { mulberry } from '../builder/geo'
 import type { GroundFn } from './terrain'
 import type { V2, ViewSpec } from '../model/spec'
@@ -19,6 +19,7 @@ export interface LawnOpts {
   foregrounds?: [V2, V2][]
   renderer?: THREE.WebGLRenderer
   compact?: boolean
+  phoneLod?: boolean
   movingView?: (camera: THREE.Camera) => boolean
   detailView?: ViewSpec
 }
@@ -66,6 +67,25 @@ function bladeClump(blades: number, pointedTip = false): THREE.BufferGeometry {
   g.setAttribute('h01', new THREE.Float32BufferAttribute(h01, 1))
   g.setIndex(idx)
   return g
+}
+
+/** The bend between the base and tip is subpixel at this distance. Keep each
+ * blade's position, width, material and wind and omit only its middle section. */
+function addFarBlades(batch: ReturnType<typeof createInstanceBatch>, source: THREE.BufferGeometry,
+  renderer: THREE.WebGLRenderer, pointed: boolean): void {
+  const geometry = instanceGeometry(source)
+  const stride = pointed ? 5 : 6
+  const indices = []
+  for (let start = 0; start < source.getAttribute('position').count; start += stride) {
+    indices.push(start, start + 1, start + 4)
+    if (!pointed) indices.push(start + 1, start + 5, start + 4)
+  }
+  geometry.setIndex(indices)
+  batch.addLOD(geometry, batch.material, 9)
+  const lower = batch.LODinfo.render.levels[1].object
+  lower.name = batch.name + ' (distance LOD)'
+  lower.receiveShadow = true
+  releaseInstanceIndex(lower, renderer)
 }
 
 export const windUniforms = { uTime: { value: 0 }, uWind: { value: 1 } }
@@ -160,12 +180,6 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
       const count = chunk.c.length / 3
       const batch = o.renderer ? createInstanceBatch(geo, mat, count, o.renderer) : null
       const im = batch ?? new THREE.InstancedMesh(geo, mat, count)
-      const gl = o.renderer?.getContext()
-      if (batch && gl) {
-        // Three only tracks geometry once it has rendered. This buffer already exists
-        // if the carousel cancels the opening scene before its first draw.
-        batch.geometry.addEventListener('dispose', () => gl.deleteBuffer(batch.instanceIndex.buffer))
-      }
       group.add(im)
       for (let i = 0; i < count; i++) {
         if (i % 256 === 0) yield
@@ -198,14 +212,28 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
       // sphere around this chunk's own instances, otherwise culling would use the whole lawn's extent
       im.computeBoundingSphere()
       im.name = 'lawnBlades'
+      if (batch && o.phoneLod) addFarBlades(batch, geo, o.renderer!, false)
     }
     if (!o.compact && o.detailView) {
-      const detail = new THREE.InstancedMesh(bladeClump(6, true), bladeMaterial(false, true), 8200)
+      const capacity = 8200
+      const geometry = bladeClump(6, true)
+      const material = bladeMaterial(false, true)
+      const batch = o.phoneLod && o.renderer ? createInstanceBatch(geometry, material, capacity, o.renderer) : null
+      const detail = batch ?? new THREE.InstancedMesh(geometry, material, capacity)
       detail.name = 'near lawn blades'
       detail.userData.ownsBatchGeometry = true
-      detail.addEventListener('dispose', () => detail.material.dispose())
+      if (batch) {
+        addFarBlades(batch, geometry, o.renderer!, true)
+        const eye = new THREE.Vector3(), position = new THREE.Vector3(), transform = new THREE.Matrix4()
+        batch.onFrustumEnter = (i, camera) => {
+          batch.getMatrixAt(i, transform)
+          position.setFromMatrixPosition(transform)
+          return position.distanceToSquared(eye.setFromMatrixPosition(camera.matrixWorld)) < 12 ** 2
+        }
+      }
+      detail.addEventListener('dispose', () => material.dispose())
       detail.receiveShadow = true
-      detail.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+      if (detail instanceof THREE.InstancedMesh) detail.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       group.add(detail)
       let station = ''
       function* setDetailView(view: ViewSpec | undefined) {
@@ -219,7 +247,7 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
         const direction = Math.atan2(view.target[2] - z, view.target[0] - x)
         const random = mulberry(9941)
         let n = 0
-        for (let i = 0; i < 12300 && n < 8200; i++) {
+        for (let i = 0; i < 12300 && n < capacity; i++) {
           if (i % 256 === 0) yield
           // Close blades are concentrated in the photographed half of the lawn.
           const a = direction + (random() - 0.5) * Math.PI * 1.36
@@ -235,9 +263,14 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
           const value = 0.79 + random() * 0.30
           detail.setColorAt(n++, col.setRGB(value * (0.88 + random() * 0.19), value, value * (0.84 + random() * 0.22)))
         }
-        detail.count = n
-        detail.instanceMatrix.needsUpdate = true
-        if (detail.instanceColor) detail.instanceColor.needsUpdate = true
+        if (batch) {
+          batch.userData.full = n
+          for (let i = 0; i < capacity; i++) batch.setActiveAt(i, i < n)
+        } else if (detail instanceof THREE.InstancedMesh) {
+          detail.count = n
+          detail.instanceMatrix.needsUpdate = true
+          if (detail.instanceColor) detail.instanceColor.needsUpdate = true
+        }
         detail.computeBoundingSphere()
       }
       group.setDetailView = (view) => finishSlices(setDetailView(view))

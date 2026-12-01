@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loade
 import { MeshoptDecoder as JsMeshopt } from './vendor/meshoptReference.js'
 import { assetUrl } from './materials'
 import modelLods from './modelLods.json'
+import phoneFurnitureLods from './phoneFurnitureLods.json'
 
 // Packed glTF meshes use inline buffers and WebP images. Decode buffers and
 // meshopt streams in JavaScript to comply with the artifact CSP.
@@ -39,7 +40,10 @@ loader.register((parser) => {
     if (!key) return original(index, imageLoader)
     let image = modelImages.get(key)
     if (!image) {
-      image = original(index, imageLoader).catch((error) => { modelImages.delete(key); throw error })
+      image = original(index, imageLoader).catch((error) => {
+        if (modelImages.get(key) === image) modelImages.delete(key)
+        throw error
+      })
       modelImages.set(key, image)
     }
     return image.then((source) => source.clone())
@@ -63,6 +67,9 @@ loader.register((parser: GLTFParser) => {
 const LOAD_TIMEOUT_MS = 90000
 
 const cache = new Map<string, Promise<THREE.Group>>()
+export interface FurnitureLod { error: number; index: string }
+const furnitureIndices: Record<string, Record<string, FurnitureLod>> = phoneFurnitureLods
+export const furnitureLod = new WeakMap<THREE.BufferGeometry, FurnitureLod>()
 interface ModelImage { uri?: string; source?: number }
 interface ModelDocument {
   images?: ModelImage[]
@@ -75,6 +82,17 @@ interface ModelLods { levels: number[]; primary: number }
 const packedFiles = new Map<string, Promise<PackedModel>>()
 let pending = 0
 export function modelsPending(): number { return pending }
+
+/** The HTTP cache can serve these files again without retaining parsed scenes, JSON or WebP data in JS. */
+export function clearModelCache(): void {
+  cache.clear()
+  packedFiles.clear()
+  modelImages.clear()
+  archiveFiles.clear()
+  archiveModels.clear()
+  archiveAbort.abort()
+  archiveAbort = new AbortController()
+}
 
 type ModelLod = 5 | 15 | 50
 const lods: Record<string, ModelLods> = modelLods
@@ -98,26 +116,46 @@ export function loadModelLod(key: string, level?: ModelLod): Promise<THREE.Group
   return loadScene(key, best).catch(() => loadModel(key))
 }
 
-const modelArchives: Record<string, string> = import.meta.env.CUBY_MODEL_ARCHIVES ?? {}
-const archiveRequests = new Map<string, Promise<Record<string, PackedModel>>>()
+type ArchiveRecord = [archive: string, offset: number, bytes: number]
+const modelArchives: Record<string, ArchiveRecord> = import.meta.env.CUBY_MODEL_ARCHIVES ?? {}
+const archiveFiles = new Map<string, Promise<Blob>>()
+const archiveModels = new Map<string, Promise<PackedModel>>()
+let archiveAbort = new AbortController()
+
+function loadArchiveModel(name: string, [archive, offset, bytes]: ArchiveRecord): Promise<PackedModel> {
+  const model = archiveModels.get(name)
+  if (model) return model
+  let file = archiveFiles.get(archive)
+  if (!file) {
+    const path = assetUrl(`models/${archive}`)
+    const timeout = AbortSignal.timeout(LOAD_TIMEOUT_MS)
+    const signal = AbortSignal.any?.([archiveAbort.signal, timeout]) ?? timeout
+    file = fetch(path, { signal }).then((response) => {
+      if (!response.ok) throw new Error(`Model archive ${path} returned ${response.status}`)
+      return response.blob()
+    }).catch((error) => {
+      if (archiveFiles.get(archive) === file) archiveFiles.delete(archive)
+      throw error
+    })
+    archiveFiles.set(archive, file)
+  }
+  // The build supplies the byte ranges. Keep the backing Blob for later rooms,
+  // and deserialize only requested records without materializing the archive text.
+  const record = file.then((blob) => {
+    if (offset + bytes > blob.size) throw new Error(`Model ${name} is missing from ${archive}`)
+    return new Response(blob.slice(offset, offset + bytes)).json() as Promise<PackedModel>
+  }).catch((error) => {
+    if (archiveModels.get(name) === record) archiveModels.delete(name)
+    throw error
+  })
+  archiveModels.set(name, record)
+  return record
+}
 
 async function fetchModelDocument(url: string): Promise<PackedModel> {
   const name = url.split('/').at(-1)!
   const archive = modelArchives[name]
-  if (archive) {
-    const path = assetUrl(`models/${archive}`)
-    let request = archiveRequests.get(path)
-    if (!request) {
-      request = fetch(path, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) }).then((response) => {
-        if (!response.ok) throw new Error(`Model archive ${path} returned ${response.status}`)
-        return response.json()
-      }).finally(() => { archiveRequests.delete(path) })
-      archiveRequests.set(path, request)
-    }
-    const model = (await request)[name]
-    if (!model) throw new Error(`Model ${name} missing from ${path}`)
-    return model
-  }
+  if (archive) return loadArchiveModel(name, archive)
   const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
   if (!response.ok) throw new Error(`Model ${url} returned ${response.status}`)
   return response.json()
@@ -150,7 +188,10 @@ function parseModelDocument(document: ModelDocument, url: string, sharedMaterial
 async function parsePackedModel(url: string, level: number, primary: number): Promise<GLTF> {
   let file = packedFiles.get(url)
   if (!file) {
-    file = fetchModelDocument(url).catch((error) => { packedFiles.delete(url); throw error })
+    file = fetchModelDocument(url).catch((error) => {
+      if (packedFiles.get(url) === file) packedFiles.delete(url)
+      throw error
+    })
     packedFiles.set(url, file)
   }
   const suffix = level === 0 ? 'full' : `lod${level}`
@@ -198,10 +239,14 @@ function loadScene(key: string, level = 0, sharedMaterials: readonly string[] = 
   // failure there leaves later callers waiting for a request that never started.
   const load = entry ? parsePackedModel(url, level, entry.primary)
     : fetchModelDocument(url).then((document) => parseModelDocument(document, url, sharedMaterials))
-  const scene = Promise.race([load, timeout]).then(({ scene }) => {
+  const scene = Promise.race([load, timeout]).then(({ scene, parser }) => {
+    const indices = furnitureIndices[level ? `${key}-lod${level}` : key]
     scene.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
+      const part = indices && parser.associations.get(m)
+      const lod = part && indices[`${part.meshes}:${part.primitives}`]
+      if (lod) furnitureLod.set(m.geometry, lod)
       m.castShadow = true
       m.receiveShadow = true
       const mat = m.material as THREE.MeshStandardMaterial
@@ -216,7 +261,7 @@ function loadScene(key: string, level = 0, sharedMaterials: readonly string[] = 
     })
     return scene
   }).catch((error) => {
-    cache.delete(cacheKey)
+    if (cache.get(cacheKey) === scene) cache.delete(cacheKey)
     throw error
   }).finally(() => {
     clearTimeout(timer)

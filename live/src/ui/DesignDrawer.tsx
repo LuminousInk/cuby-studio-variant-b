@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useIsPresent } from 'motion/react'
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { INTERIOR_COLORS, COLOR_TARGETS, PAINT_FINISHES, faceColorKey } from '../model/surfaceColor'
 import type { InteriorColorTarget, SurfaceColorEditor } from '../model/surfaceColor'
@@ -10,8 +11,9 @@ import type { ExteriorDesign } from '../model/exterior'
 import type { ComparisonStills, Engine } from '../engine/Engine'
 import { QUALITY_MODES, type QualityMode } from '../engine/quality'
 import { LOOKS, type Look } from '../engine/looks'
-import { CubyMark, IconClose, IconPrev, IconShare, IconSun } from './icons'
-import { PanelSurface, Selection } from './motion'
+import { CubyMark, IconClose, IconShare, IconSun } from './icons'
+import { Selection } from './motion'
+import { DesignSheet } from './DesignSheet'
 import { SkyControl } from './parts'
 import { ExteriorPalette } from './ExteriorPalette'
 import { StylePicker } from './StylePicker'
@@ -24,6 +26,12 @@ import './configurator.css'
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 const delta = (price: number) => price ? `+${usd.format(price)}` : 'Included'
+
+const tabs = [
+  ['exterior', 'Exterior'], ['packages', 'Packages'], ['settings', 'View'],
+  ['walls', 'Walls'], ['compare', 'Compare'], ['review', 'Review'],
+] as const
+type Screen = typeof tabs[number][0] | 'interior' | 'style'
 
 interface Props {
   home: HomeSpec
@@ -72,7 +80,7 @@ export function DesignDrawer({
   const { finishes, upgrades, look, exterior = EMPTY_EXTERIOR } = state
   const lookSelectionId = useId()
   const styled = hasInteriorPackages(home)
-  const [screen, setScreen] = useState<'overview' | 'style' | 'exterior' | 'interior' | 'packages' | 'settings' | 'walls' | 'review'>('overview')
+  const [screen, setScreen] = useState<Screen>('exterior')
   const [interiorTarget, setInteriorTarget] = useState<InteriorColorTarget>('walls')
   const feature = useRef<string>(undefined)
   const colorTarget = interiorTarget === 'feature' && feature.current ? faceColorKey(feature.current) : interiorTarget
@@ -85,7 +93,6 @@ export function DesignDrawer({
     const interval = setInterval(read, 700)
     return () => clearInterval(interval)
   }, [engine, screen])
-  const previousScreen = useRef<Exclude<typeof screen, 'review'>>('exterior')
   const [selectedRoom, setSelectedRoom] = useState<string>()
   const [active, setActive] = useState<PackageGroup['key'] | null>('interior')
   const [codeOpen, setCodeOpen] = useState(false)
@@ -93,7 +100,6 @@ export function DesignDrawer({
   const [compare, setCompare] = useState<{ stills?: ComparisonStills; error?: boolean; labels?: [string, string] } | null>(null)
   const body = useRef<HTMLDivElement>(null)
   const codeInput = useRef<HTMLInputElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const groups = packageGroups(home, finishes, upgrades)
   const base = baseEstimate(home)
   const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
@@ -104,17 +110,11 @@ export function DesignDrawer({
   })))
   const room = rooms.find(({ key }) => key === selectedRoom) ?? rooms.find(({ name }) => name === roomName) ?? rooms[0]
 
-  function goTo(next: typeof screen) {
-    if (screen !== 'review') previousScreen.current = screen
+  function goTo(next: Screen) {
     setScreen(next)
     setCodeOpen(false)
     setNotice('')
     body.current?.scrollTo(0, 0)
-    if (next === 'review' || screen === 'review') {
-      requestAnimationFrame(() => {
-        if (navigator.userActivation?.isActive ?? true) heading.current?.focus()
-      })
-    }
   }
 
   function choose(group: PackageGroup, id: string) {
@@ -129,8 +129,8 @@ export function DesignDrawer({
   }
 
   async function startCompare(other?: string) {
-    const labels: [string, string] | undefined = styled
-      ? [interiorPalette(other ?? home.finishes.interior).label, interiorPalette(finishes.interior).label] : undefined
+    const labels: [string, string] | undefined = styled && other
+      ? [interiorPalette(other).label, interiorPalette(finishes.interior).label] : undefined
     setCompare({ labels })
     try { setCompare({ stills: await onCompare(other), labels }) }
     catch { setCompare({ error: true, labels }) }
@@ -138,46 +138,26 @@ export function DesignDrawer({
 
   async function share() {
     setCodeOpen(true)
+    body.current?.scrollTo(0, 0)
     const copied = await onShare()
     setNotice(copied ? 'Link copied.' : 'Copy the link below, or use the viewer’s Share button.')
     if (navigator.userActivation?.isActive ?? true) codeInput.current?.focus()
   }
 
   return (
-    <PanelSurface id="design-panel" className={`drawer configurator glass${screen === 'style' ? ' style-screen' : ''} config-screen-${screen}`} label="Home configurator">
-      <header className="config-head">
-        <div>
-          {screen !== 'overview' && <p>{home.name}</p>}
-          <h2 ref={heading} tabIndex={-1}>{screen === 'review' ? 'Your configuration' : screen === 'style' ? 'Interior style' : 'Design'}</h2>
-        </div>
-        <button className="config-close" onClick={onClose} aria-label="Close design" data-panel-focus><IconClose /></button>
-      </header>
+    <DesignSheet homeName={home.name} screen={screen} engine={engine} onClose={onClose}>
+      <nav className="config-tabs" aria-label="Design controls">
+        {tabs.map(([key, label]) => <button type="button" key={key} aria-pressed={screen === key} onClick={() => goTo(key)}>{label}</button>)}
+        <button type="button" aria-pressed={screen === 'interior'} onClick={() => goTo('interior')}>Interior</button>
+        {styled && <button type="button" aria-pressed={screen === 'style'} onClick={() => goTo('style')}>Style</button>}
+      </nav>
 
-      {screen === 'review' ? (
-        <button className="config-back" onClick={() => goTo(previousScreen.current)}><IconPrev size={14} /> Back to design</button>
-      ) : (
-        <div className="config-toolbar">
-          <div className="config-tabs" role="group" aria-label="Design controls">
-            {styled && <button aria-pressed={screen === 'style'} onClick={() => goTo('style')}>Style</button>}
-            <button aria-pressed={screen === 'interior'} onClick={() => goTo('interior')}>Interior</button>
-            <button aria-pressed={screen === 'exterior'} onClick={() => goTo('exterior')}>Exterior</button>
-            <button aria-pressed={screen === 'packages'} onClick={() => goTo('packages')}>Packages</button>
-            <button aria-pressed={screen === 'settings'} onClick={() => goTo('settings')}>View</button>
-            <button aria-pressed={screen === 'walls'} onClick={() => goTo('walls')}>Walls</button>
-          </div>
-          {screen !== 'style' && screen !== 'overview' && <div className="config-toolbar-actions"><button className="config-compare-btn" disabled={!canCompare}
-            title={canCompare ? undefined : 'Choose a previewable option to compare'}
-            onClick={() => void startCompare()}><span aria-hidden="true" className="config-compare-icon" />Compare</button>
-          {screen === 'exterior' && <button className="config-review-btn" onClick={() => goTo('review')}>Review</button>}</div>}
-        </div>
-      )}
-
-      {screen !== 'overview' && <div className={screen === 'exterior' ? 'config-body exterior-body' : 'config-body'} ref={body}>
+      {screen === 'exterior' ? <ExteriorPalette body={body} engine={engine} home={home} finishes={finishes} design={exterior} colorEditor={colorEditor}
+        onDesign={onExterior} onFinish={(next) => onChange(next, upgrades)} undo={onUndo} redo={onRedo} canUndo={canUndo} canRedo={canRedo} />
+      : <div className="config-body" ref={body}>
         {screen === 'style' && <StylePicker home={home} active={finishes.interior} ready={ready} loading={loadingStyle}
           canUndo={canUndoInterior} canRedo={canRedoInterior} undo={onUndoInterior} redo={onRedoInterior}
           choose={(id) => onChange({ ...finishes, interior: id }, upgrades)} compare={(id) => void startCompare(id)} tour={onStyleTour} />}
-        {screen === 'exterior' && <ExteriorPalette engine={engine} home={home} finishes={finishes} design={exterior} colorEditor={colorEditor}
-          onDesign={onExterior} onFinish={(next) => onChange(next, upgrades)} undo={onUndo} redo={onRedo} canUndo={canUndo} canRedo={canRedo} />}
         {screen === 'interior' && <section className="interior-colours" aria-label="Interior colours">
           <label className="config-paint-target">Interior surface
             <select aria-label="Interior surface" value={interiorTarget} onChange={(event) => {
@@ -280,7 +260,15 @@ export function DesignDrawer({
           </section>
         </>}
 
+        {screen === 'compare' && <section className="group">
+          <h3 className="group-title">Standard and current</h3>
+          {!canCompare && <p className="config-estimate-note">Change a finish or option to compare it with the standard design.</p>}
+          <button className="config-action" type="button" disabled={!canCompare} onClick={() => void startCompare()}>Capture comparison</button>
+        </section>}
+
         {screen === 'review' && <>
+          {codeOpen && <input ref={codeInput} className="config-code" aria-label="Configuration link" readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()} />}
+          {notice && <p className="config-notice" role="status">{notice}</p>}
           <dl className="config-summary">
             <div><dt>Base estimate<small>{base.basis}</small></dt><dd>{usd.format(base.price)}</dd></div>
             {groups.map(({ key, name, selected }) => (
@@ -307,32 +295,31 @@ export function DesignDrawer({
             </li>)}</ul>
           </details>}
           <p className="config-estimate-note">Planning estimate in USD. Land, permits, taxes and site-specific work are separate.</p>
-          {hasSaved && <button className="config-load" onClick={() => setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')}>Restore saved configuration</button>}
+          {hasSaved && <button className="config-load" onClick={() => {
+            setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')
+            body.current?.scrollTo(0, 0)
+          }}>Restore saved configuration</button>}
         </>}
-        <button type="button" className="config-load perf-report-button" disabled={!ready}
-          onClick={onPerformanceReport}>Performance report</button>
+        {screen === 'settings' && <button type="button" className="config-load perf-report-button" disabled={!ready}
+          onClick={onPerformanceReport}>Performance report</button>}
       </div>}
 
-      {screen !== 'exterior' && screen !== 'interior' && screen !== 'overview' && <footer className="config-footer">
+      {screen === 'review' && <footer className="config-footer">
         <div className="config-total" aria-live="polite">
           <span>Estimated total</span>
           <strong>{usd.format(total)}</strong>
         </div>
-        {screen === 'review'
-          ? <div className="config-review-actions">
-              <button className="config-action secondary" onClick={() => setNotice(onSave() ? 'Saved on this device.' : 'Device storage is unavailable. Use Share to keep this configuration.')}>Save</button>
-              <button className="config-action" onClick={share}><IconShare size={15} /> Share</button>
-            </div>
-          : <button className="config-action" onClick={() => goTo('review')}>Review <span aria-hidden="true">→</span></button>}
-        {screen === 'review' && <>
-          {codeOpen && <input ref={codeInput} className="config-code" aria-label="Configuration link" readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()} />}
-          {notice && <p className="config-notice" role="status">{notice}</p>}
-        </>}
+        <div className="config-review-actions">
+          <button className="config-action secondary" onClick={() => {
+            setNotice(onSave() ? 'Saved on this device.' : 'Device storage is unavailable. Use Share to keep this configuration.')
+            body.current?.scrollTo(0, 0)
+          }}>Save</button>
+          <button className="config-action" onClick={share}><IconShare size={15} /> Share</button>
+        </div>
       </footer>}
 
-      {screen === 'overview' && <button className="config-overview-review" type="button" onClick={() => goTo('review')}>Review configuration <IconPrev size={12} /></button>}
       {compare && <Comparison {...compare} onClose={() => setCompare(null)} />}
-    </PanelSurface>
+    </DesignSheet>
   )
 }
 
@@ -342,11 +329,12 @@ export function Comparison({ stills, error, labels = ['Standard', 'Current'], on
   const dialog = useRef<HTMLDialogElement>(null)
   const [wipe, setWipe] = useState(50)
   const waiting = !stills && !error
-  useEffect(() => {
+  const present = useIsPresent()
+  useLayoutEffect(() => {
     const element = dialog.current
-    element?.showModal()
+    if (present) element?.showModal()
     return () => element?.close()
-  }, [])
+  }, [present])
 
   function close() {
     dialog.current?.close()
@@ -354,7 +342,7 @@ export function Comparison({ stills, error, labels = ['Standard', 'Current'], on
   }
 
   return (
-    <dialog className="config-comparison" ref={dialog} aria-labelledby="compare-title"
+    <dialog className="config-comparison" ref={dialog} inert={!present} aria-labelledby="compare-title"
       onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation() }}
       onCancel={(event) => { event.preventDefault(); if (!waiting) close() }}>
       <header>
@@ -363,7 +351,7 @@ export function Comparison({ stills, error, labels = ['Standard', 'Current'], on
       </header>
       {stills ? <>
         <div className="config-wipe" style={{
-          width: `min(${stills.width}px, ${72 * stills.width / stills.height}dvh, calc(100vw - 50px), 1094px)`,
+          width: `min(${stills.width}px, ${72 * stills.width / stills.height}dvh, calc((100dvh - 140px) * ${stills.width / stills.height}), calc(100vw - 50px), 1094px)`,
         }}>
           <img src={stills.after} alt={labels[1]} draggable={false} />
           <img className="config-before" src={stills.before} alt={labels[0]} draggable={false}

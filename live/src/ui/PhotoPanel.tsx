@@ -137,6 +137,16 @@ export function PhotoPanel({ engine, home, onClose, onToast }: { engine: Engine;
                 </label>
               </div>
               <label className="photo-focus"><input type="checkbox" checked={settings.depthOfField} onChange={(event) => setSettings({ ...settings, depthOfField: event.target.checked })} /> Depth of field</label>
+              {settings.depthOfField && (
+                <label className="photo-focus">Focus distance (m)
+                  <input type="number" min={0.65} max={400} step="any" placeholder="Auto" value={settings.focusDistance ?? ''}
+                    onChange={(event) => setSettings({ ...settings, focusDistance: event.target.valueAsNumber || undefined })} />
+                </label>
+              )}
+              <label className="photo-focus">
+                <input type="checkbox" checked={settings.filmicGrade ?? false}
+                  onChange={(event) => setSettings({ ...settings, filmicGrade: event.target.checked })} /> Filmic grade
+              </label>
               <div className="photo-actions">
                 <button className="primary" onClick={() => void render([shot])}>Render shot</button>
                 <button onClick={() => void render(presets)} disabled={presets.length === 0}>Render all</button>

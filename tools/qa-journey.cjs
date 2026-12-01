@@ -5,16 +5,17 @@ const path = require('node:path');
 const { openViewer } = require('./view-harness.cjs');
 const catalog = require('../live/src/ui/presentationCatalog.json');
 
-const homes = ['woodland-modern', 'aspen', 'modern-farmhouse', 'la-rebuild', 'desert-694', 'desert-1118'];
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes('--' + name);
 const option = (name, fallback) => flag(name) ? argv[argv.indexOf('--' + name) + 1] : fallback;
 const phone = flag('phone');
+const homes = ['woodland-modern', 'aspen', 'modern-farmhouse', 'la-rebuild', 'desert-694', 'desert-1118']
+  .filter((id) => !flag('public') || id !== 'la-rebuild');
 const dist = path.resolve(option('dist', 'live/dist'));
 const out = path.resolve(option('out', '/tmp/cuby-shots/qa-journey/' + (phone ? 'phone' : 'desktop')));
 // Exercise the same steps in separate invocations on CPU-limited runners.
 const phase = option('phase', 'all');
-assert.ok(['all', 'interactive', 'viewer', 'workspace', 'photo', 'brochure'].includes(phase), 'Invalid journey phase');
+assert.ok(['all', 'landing', 'interactive', 'viewer', 'workspace', 'photo', 'brochure'].includes(phase), 'Invalid journey phase');
 const viewerSteps = ['all', 'interactive', 'viewer'].includes(phase);
 const workspaceSteps = ['all', 'interactive', 'workspace'].includes(phase);
 const interactive = viewerSteps || workspaceSteps;
@@ -23,7 +24,8 @@ const sceneTimeout = 140_000;
 const full = !flag('switches-only');
 const startScene = flag('start-scene');
 const landscapeOnly = flag('landscape-only');
-const landingOnly = flag('landing-only');
+const landingOnly = phase === 'landing' || flag('landing-only');
+assert.ok(!landingOnly || !startScene, 'Landing checks require the landing entry');
 const measureSwitches = !landscapeOnly && !flag('skip-switches');
 const runHomes = option('home', '').split(',').filter(Boolean);
 const downloadTimeout = Number(option('download-timeout', '100000'));
@@ -32,7 +34,7 @@ const captureShots = !flag('no-shots');
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
 const renderGapMs = Number(option('render-gap-ms', '0'));
-const [width, height] = option('viewport', '1600x1000').split('x').map(Number);
+const [width, height] = option('viewport', phone ? '390x844' : '1600x1000').split('x').map(Number);
 
 async function run() {
   fs.mkdirSync(out, { recursive: true });
@@ -70,7 +72,7 @@ async function run() {
       }
     }, origin);
     page.on('crash', () => { results.events.push({ type: 'pagecrash' }); persist(); });
-    if (phone && landscapeOnly) await page.setViewportSize({ width: 844, height: 390 });
+    if (phone) await page.setViewportSize(landscapeOnly ? { width: 844, height: 390 } : { width, height });
     await viewer.navigate();
     if (!page.frames().some((frame) => frame.url().startsWith(origin))) {
       await page.waitForEvent('framenavigated', { predicate: (frame) => frame.url().startsWith(origin), timeout });
@@ -78,10 +80,19 @@ async function run() {
     const app = await viewer.app();
     const input = await context.newCDPSession(page);
     const button = (name, scope = app) => scope.getByRole('button', { name, exact: true });
+    const wakeChrome = async () => {
+      if (!await app.locator('.app[data-chrome-idle]').count()) return;
+      if (phone) {
+        await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 2, y: 80 }] });
+        await input.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      } else {
+        await page.mouse.move(2, 80);
+        await page.mouse.move(3, 80);
+      }
+      await app.locator('.app[data-chrome-idle]').waitFor({ state: 'detached', timeout });
+    };
     const click = async (locator, options = {}) => {
-      if (!renderGapMs) return phone ? locator.tap({ timeout, ...options }) : locator.click({ timeout, ...options });
-      // Resolve a visible hit target before dispatching a real pointer gesture.
-      // This avoids Playwright waiting on additional compositor frames.
+      // Hold scene submissions while the browser resolves and hits the control.
       const paused = await app.evaluate(() => {
         const engine = window.engine;
         if (!engine || engine.capturing || engine.photo) return false;
@@ -90,7 +101,13 @@ async function run() {
         return true;
       });
       try {
-        const point = await locator.evaluate((target, position) => {
+        await wakeChrome();
+        if (!renderGapMs || await locator.evaluate((target) => !!target.closest('[aria-modal="true"]'), null, { timeout })) {
+          return await (phone ? locator.tap({ timeout, ...options }) : locator.click({ timeout, ...options }));
+        }
+        // Resolve a visible hit target before dispatching a real pointer gesture
+        // when the compositor is already running at a diagnostic cadence.
+        const hitTarget = () => locator.evaluate((target, position) => {
           if (!position) target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
           const box = target.getBoundingClientRect();
           const x = box.left + (position?.x ?? box.width / 2);
@@ -98,7 +115,13 @@ async function run() {
           if (target.matches(':disabled,[aria-disabled="true"]') || !target.contains(document.elementFromPoint(x, y))) return null;
           return [x, y];
         }, options.position, { timeout });
-        assert.ok(point, 'The control is disabled or covered at its pointer target');
+        let point = await hitTarget();
+        if (!point) {
+          await wakeChrome();
+          await page.waitForTimeout(750);
+          point = await hitTarget();
+        }
+        assert.ok(point, `${locator} is disabled or covered at its pointer target`);
         await drag([point]);
       } finally {
         if (paused) await app.evaluate(() => {
@@ -201,6 +224,7 @@ async function run() {
       assert.equal(await button('Views').isVisible(), false);
     };
     const keepOpen = async (label) => {
+      await wakeChrome();
       const control = button(label);
       if (await control.isVisible()) await click(control);
     };
@@ -217,31 +241,62 @@ async function run() {
     if (startScene) {
       await step('initial-scene', async () => { await scene(homes[0]); await snapshot(0); });
     } else {
-      const landing = app.locator('.landing-action');
-      await step('landing', () => visible(landing));
-      const names = [await landing.getAttribute('aria-label')];
+      const landing = app.locator('.landing');
+      const explore = landing.getByRole('button', { name: /^Explore / });
+      const picker = landing.getByRole('navigation', { name: 'Choose a home' });
+      const selected = picker.locator('[aria-current="true"]');
+      const photo = (id) => wait((id) => {
+        const landing = document.querySelector('.landing');
+        const img = landing?.querySelector(`img[src$="/${id}-hero.webp"]`);
+        return landing?.dataset.home === id && img?.complete && img.naturalWidth > 0
+          && Number(getComputedStyle(img).opacity) > 0.98;
+      }, id);
+      const swipe = async (direction) => {
+        const box = await landing.boundingBox();
+        const y = box.y + box.height * 0.48;
+        const stops = [0.78, 0.64, 0.41, 0.2];
+        await drag(stops.map((point) => [box.x + box.width * (direction > 0 ? point : 1 - point), y]));
+      };
+      await step('landing', async () => {
+        await visible(landing.getByRole('heading', { level: 1, name: 'Cuby Studio' }));
+        await photo(homes[0]);
+        assert.equal(await picker.getByRole('button').count(), homes.length);
+        for (const control of [explore, ...await picker.getByRole('button').all()]) {
+          const { width, height } = await control.boundingBox();
+          assert.ok(width >= 44 && height >= 44, 'Landing target is smaller than 44 × 44 CSS px');
+        }
+        assert.equal(await landing.evaluate(({ clientWidth, scrollWidth }) => clientWidth === scrollWidth), true);
+      });
+      const names = [await selected.getAttribute('aria-label')];
       for (let i = 1; i <= homes.length; i++) {
         await step('landing-browse-' + i, async () => {
-          const prior = await landing.getAttribute('aria-label');
-          if (phone) {
-            const box = await landing.boundingBox();
-            const y = box.y + box.height * 0.48;
-            await drag([0.78, 0.64, 0.41, 0.2].map((x) => [box.x + box.width * x, y]));
-          } else await landing.press('ArrowRight', { timeout });
-          await wait(({ prior, id }) => document.querySelector('.landing-action')?.getAttribute('aria-label') !== prior
-            && [...document.querySelectorAll('.landing-shot img')].some((img) => img.src.endsWith('/' + id + '.webp')
-              && img.complete && img.naturalWidth > 0 && Number(getComputedStyle(img.closest('.landing-frames')).opacity) > 0.98),
-          { prior, id: homes[i % homes.length] });
-          names.push(await landing.getAttribute('aria-label'));
+          if (phone) await swipe(1);
+          else await selected.press('ArrowRight', { timeout });
+          await photo(homes[i % homes.length]);
+          names.push(await selected.getAttribute('aria-label'));
         });
       }
       assert.equal(new Set(names).size, homes.length);
       assert.equal(names.at(-1), names[0]);
       if (landingOnly) {
+        await step('landing-reverse', async () => {
+          if (phone) await swipe(-1);
+          else await selected.press('ArrowLeft', { timeout });
+          await photo(homes.at(-1));
+        });
+        await step('landing-select', async () => {
+          await click(picker.getByRole('button').nth(1));
+          await photo(homes[1]);
+          assert.match(await explore.getAttribute('aria-label'), /Aspen.*in 3D/i);
+        });
+        await step('landing-keyboard', async () => {
+          await selected.press('ArrowLeft', { timeout });
+          await photo(homes[0]);
+        });
         results.finished = true;
         return;
       }
-      await step('landing-explore', async () => { await click(landing); await scene(homes[0]); await snapshot(0); });
+      await step('landing-explore', async () => { await click(explore); await scene(homes[0]); await snapshot(0); });
     }
 
     for (let i = 1; measureSwitches && i <= homes.length; i++) {
@@ -264,7 +319,7 @@ async function run() {
       });
     }
 
-    if (phone && ((full && interactive) || landscapeOnly)) {
+    if (phone && ((full && interactive && !flag('skip-landscape')) || landscapeOnly)) {
       await page.setViewportSize({ width: 844, height: 390 });
       await step('phone-landscape-dock', async () => {
         await choose('Walk in');
@@ -278,10 +333,10 @@ async function run() {
       await step('phone-landscape-time', async () => {
         await press('Time of day');
         await press('Night');
-        await wait(() => new DOMMatrix(getComputedStyle(document.querySelector('#time-panel')).transform).m42 < 1);
+        await visible(app.locator('#time-panel'));
         const bounds = await app.evaluate(() => ({
           top: document.querySelector('.top').getBoundingClientRect().bottom,
-          panel: document.querySelector('#time-panel').getBoundingClientRect().top,
+          panel: document.querySelector('#time-panel').offsetTop,
         }));
         assert.ok(bounds.panel >= bounds.top, 'Time panel covers the header');
       });
@@ -299,7 +354,7 @@ async function run() {
         assert.ok(box && box.y >= 0 && box.y + box.height <= 390);
         if (!landscapeOnly) await press('Close editor');
       });
-      if (!landscapeOnly) await page.setViewportSize({ width: 390, height: 844 });
+      if (!landscapeOnly) await page.setViewportSize({ width, height });
     }
     if (!full || landscapeOnly) {
       results.finished = true;
@@ -310,7 +365,7 @@ async function run() {
     const stage = app.locator('canvas.stage');
     const inactive = (scope) => scope.locator('button[aria-pressed="false"]').first();
     const changeExterior = async (target) => {
-      await press('Surface colours', drawer);
+      if (await button('Surface colours', drawer).isVisible()) await press('Surface colours', drawer);
       await app.getByLabel('Exterior surface', { exact: true }).selectOption(target);
       await press('Earth', drawer);
       await press('Clay', drawer);
@@ -414,7 +469,6 @@ async function run() {
           await mode('orbit');
           await press('Design');
           await press('Exterior', drawer);
-          await press('Cladding materials', drawer);
           await click(inactive(app.locator('.exterior-materials')));
         });
         await at('design-secondary', async () => {
@@ -456,6 +510,7 @@ async function run() {
           await pickStyle();
           await wait((before) => window.engine.spec.finishes.interior !== before, before, sceneTimeout);
           await press('Close design');
+          await hidden(drawer);
         });
         await at('time-night', async () => { await closePanels(); await press('Time of day'); await press('Night'); });
         await at('time-day', async () => {
@@ -484,6 +539,7 @@ async function run() {
           const name = await button('Save PNG').isVisible() ? 'Save PNG' : 'Save preview';
           await download(id + '.png', () => press(name), (buf) => assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a'));
           await press('Close photo panel');
+          await hidden(button('Close photo panel'));
         });
       }
       if (phase === 'all' || phase === 'brochure') {
@@ -595,8 +651,7 @@ async function run() {
       await at('save-and-share', async () => {
         await closePanels();
         await press('Design');
-        if (await button('Review configuration', drawer).isVisible()) await press('Review configuration', drawer);
-        else await press('Review', drawer);
+        await press('Review', drawer);
         await press('Save', drawer);
         await press('Share', drawer);
         shared = await app.getByRole('textbox', { name: 'Configuration link' }).inputValue();
@@ -613,10 +668,11 @@ async function run() {
         assert.ok(paintedRoom, 'Expected an edited room finish');
         await app.getByLabel('Room', { exact: true }).selectOption(paintedRoom, { timeout });
         assert.equal(await app.getByLabel('Default finish').locator('option:checked').textContent(), 'Fluted walnut');
-        await press('Review', app.locator('.config-footer'));
+        await press('Review', drawer);
         await press('Restore saved configuration');
         await visible(app.getByText('Saved configuration restored.', { exact: true }));
         await press('Close design');
+        await hidden(drawer);
       });
       await at('plan-edit', async () => {
         await closePanels();

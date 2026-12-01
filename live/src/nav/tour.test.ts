@@ -37,6 +37,28 @@ it('fits a wide eye-level view with the lens and keeps the camera on its turf', 
   }
 })
 
+it('moves a close portrait station back when the widest lens still clips the house', () => {
+  const bounds = new Box3(new Vector3(-14, 0, -4), new Vector3(14, 4, 4))
+  const view: ViewSpec = {
+    id: 'hero', name: 'Terrace', mode: 'orbit', pos: [-3, 1.7, 10], target: [0, 2.5, 1], fov: 54, fitHouseInPortrait: true,
+  }
+  const aspect = 360 / 640
+  const fit = fitViewToAspect(view, aspect, bounds)
+  expect(fit.fov).toBe(95)
+  expect(fit.pos).not.toEqual(view.pos)
+  const camera = new PerspectiveCamera(fit.fov, aspect, 0.05, 150)
+  camera.position.set(...fit.pos)
+  camera.lookAt(...fit.target)
+  camera.updateMatrixWorld()
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const y of [bounds.min.y, bounds.max.y]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        expect(Math.abs(new Vector3(x, y, z).project(camera).x)).toBeLessThan(1)
+      }
+    }
+  }
+})
+
 for (const spec of HOMES) {
   it.each([1.6, 390 / 664])(`${spec.name} has clear tour stops at aspect %f`, (aspect) => {
     const ground = makeGround(spec.site)

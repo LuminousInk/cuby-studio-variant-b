@@ -10,3 +10,8 @@ it('replaces only the per-pixel rotation in the built 2D PCF shader', () => {
   expect(shader).toContain('float getPointShadow(')
   expect(shader).toContain('vogelDiskSample( i, 5, phi )')
 })
+
+it('skips the direct BRDF for point lights outside their range', () => {
+  const pointLights = ShaderChunk.lights_fragment_begin.split('getPointLightInfo(')[1]?.split('#pragma unroll_loop_end')[0]
+  expect(pointLights).toContain('if ( directLight.visible ) { RE_Direct(')
+})

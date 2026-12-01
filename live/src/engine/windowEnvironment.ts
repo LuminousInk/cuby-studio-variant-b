@@ -101,7 +101,7 @@ export class WindowEnvironment {
             #endif
             // Absorption through both panes increases with path length. The opaque
             // scene behind the pane supplies the actual parallax, furniture and lamps.
-            diffuseColor.a = 1.0 - (1.0 - fresnel) * mix(0.94, 0.72, uWindowDaylight);
+            diffuseColor.a = 1.0 - (1.0 - fresnel) * mix(0.95, 0.83, uWindowDaylight);
           } else {
             diffuseColor.a = 0.032 + 0.24 * grazing;
             if (uWindowInterior) {

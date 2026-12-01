@@ -5,7 +5,7 @@ import type { SolarSite } from './solar'
 import { analyzeSunDay, prepareSunTrace } from './sunHours'
 import type { DaySun, SunScene } from './sunHours'
 import type { SunTrace } from './sunTrace'
-import { StudyWorker } from './studyWorker'
+import type { StudyWorker } from './studyWorker'
 
 export interface StudySettings { site: SolarSite; year: number }
 export const DEFAULT_STUDY: StudySettings = { site: DEFAULT_SOLAR_SITE, year: 2026 }
@@ -78,6 +78,8 @@ export async function runSunStudy(
         try {
           if (!worker) {
             report?.(0.02, 'Preparing shade geometry')
+            const { StudyWorker } = await import('./studyWorker')
+            checkScene(engine, scene, signal)
             worker = new StudyWorker(scene)
             await worker.prepare(scene, signal)
             checkScene(engine, scene, signal)

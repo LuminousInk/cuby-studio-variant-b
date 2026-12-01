@@ -1,13 +1,12 @@
 import type { SurfaceColor, SurfaceColorEditor, SurfaceColors } from '../model/surfaceColor'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { AnimatePresence, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
-import { Engine } from '../engine/Engine'
+import { AnimatePresence, LayoutGroup, MotionConfig } from 'motion/react'
+import type { Engine } from '../engine/Engine'
 import { classifyGpu, readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
 import type { RoomInfo } from '../builder/buildHome'
 import { PerformancePanel } from './PerformancePanel'
 import type { NavSnapshot, NavMode } from '../nav/Navigator'
-import { isProjectionMode, PROJECTION_MODES } from '../nav/projections'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
 import type { Finishes, FloorZone, HomeSpec, LevelSpec, ViewSpec } from '../model/spec'
@@ -34,18 +33,21 @@ import { hourForHome } from '../engine/sky'
 import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
 import type { Look } from '../engine/looks'
 import {
-  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconHomes, IconMaterials, IconMoon, IconMore, IconNext, IconOptions, IconOrbit, IconPause, IconExpand,
+  CubyMark, IconBrochure, IconCamera, IconClose, IconCredits, IconDesign, IconEdit, IconExterior, IconHomes, IconMaterials, IconMoon, IconMore, IconNext, IconOptions, IconOrbit, IconPause, IconExpand,
   IconPlan, IconPlay, IconPrev, IconShare, IconSkip, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
-import { artifactConfiguration, artifactPage, ShareLinks, websiteLink } from './ShareLinks'
+import { GestureHints } from './GestureHints'
+import { useIdleChrome } from './idleChrome'
+import { useSceneTransition } from './sceneTransition'
+import { artifactConfiguration, artifactLink, artifactPage, ShareLinks, websiteLink } from './ShareLinks'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { DEFAULT_STUDY } from '../sun/study'
 import type { StudySettings } from '../sun/study'
-import { Landing, hasLandingRenders } from './Landing'
+import { Landing, hasLandingRenders, preloadLandingPhoto } from './Landing'
 import { LandingWork } from './landingWork'
 import { LoadingScene } from './LoadingScene'
 import { postStudioMessage, readSiteMessage, readStudioParams } from './embedProtocol'
@@ -71,8 +73,6 @@ const draftHome: HomeSpec = {
 }
 const featuredHomes = HOMES.filter(({ id }) => hasLandingRenders(id))
 const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
-const projectionNames = { top: 'Top', front: 'Front', side: 'Side', ortho: 'Ortho' } as const
-const projectionKeys = { KeyT: 'top', KeyF: 'front', KeyS: 'side', KeyI: 'ortho' } as const
 const perspectiveKeys = { KeyO: 'orbit', KeyW: 'walk', KeyP: 'plan' } as const
 const wallViews = [['up', 'Walls up'], ['cutaway', 'Cutaway'], ['down', 'Walls down']] as const
 interface HomeTool {
@@ -122,15 +122,20 @@ function artifactState(hash: string, homes: HomeSpec[]): AppState | null {
   return { ...(saved ?? startingState(home)), ...(viewOnly && { viewOnly: true }) }
 }
 
-function initialState(): AppState {
-  if (entry.startNew) return startingState(draftHome)
+export function prepareStudioOpening() {
   const homes = [...HOMES, ...getCustomHomes()]
-  return artifactState(location.hash, homes) ?? decodeState(location.hash, homes)
-    ?? decodeQueryState(location.search, homes)
-    ?? startingState(homeById(entry.home ?? HOMES[0].id), entry.view)
+  const queryState = decodeQueryState(location.search, homes)
+  const state = entry.startNew ? startingState(draftHome)
+    : artifactState(location.hash, homes) ?? decodeState(location.hash, homes) ?? queryState
+      ?? startingState(homeById(entry.home ?? HOMES[0].id), entry.view)
+  const queryEntry = queryState !== null
+  const landingHomeId = !entry.embed && !entry.startNew && !hideUi && !queryEntry && !location.hash && !entry.view
+    && hasLandingRenders(state.homeId) ? state.homeId : null
+  if (landingHomeId) preloadLandingPhoto(landingHomeId)
+  return { state, queryEntry, landingHomeId }
 }
 
-export function App() {
+export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpening> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
@@ -138,9 +143,9 @@ export function App() {
   const opener = useRef<HTMLElement | null>(null)
   const presentationReturn = useRef<Panel>(null)
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
-  const reduced = useReducedMotion()
-  const [state, setState] = useState<AppState>(initialState)
-  const [queryEntry] = useState(() => decodeQueryState(location.search, [...HOMES, ...getCustomHomes()]) !== null)
+  const { veil, changeScene, cancelSceneChange } = useSceneTransition()
+  const [state, setState] = useState(opening.state)
+  const { queryEntry } = opening
   const [routeRevision, setRouteRevision] = useState(0)
   const [embedHidden, setEmbedHidden] = useState(entry.preload)
   const hostHidden = useRef(entry.preload)
@@ -162,10 +167,7 @@ export function App() {
   const [eyedropper, setEyedropper] = useState(false)
   const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
   const [panel, setPanel] = useState<Panel>(entry.startNew ? 'edit' : null)
-  const [landingHomeId, setLandingHomeId] = useState(() =>
-    !entry.embed && !entry.startNew && !hideUi && !queryEntry && !location.hash && !entry.view && hasLandingRenders(state.homeId)
-      ? state.homeId : null,
-  )
+  const [landingHomeId, setLandingHomeId] = useState(opening.landingHomeId)
   const [landingEntering, setLandingEntering] = useState(false)
   const [landingSelection, setLandingSelection] = useState(landingHomeId)
   const [showLandingProgress, setShowLandingProgress] = useState(false)
@@ -192,7 +194,6 @@ export function App() {
   const [hasSaved, setHasSaved] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [chromeHidden, setChromeHidden] = useState(false)
-  const [chromeIdle, setChromeIdle] = useState(false)
   const [planLabels, setPlanLabels] = useState(false)
   const [tour, setTour] = useState<TourStatus | null>(null)
   const tourPause = useRef<HTMLButtonElement>(null)
@@ -213,40 +214,36 @@ export function App() {
   const pauseRender = (entry.embed && !ready) || landingOpen || landingEntering || (ready && (collectionOpen || presentationOpen))
   const paintActive = painting && !hideUi && !viewerCovered && !panel && !timeOpen && !touring && mode !== 'plan'
   const selectedMode = requestedMode ?? mode
-  const projection = state.projection
-  const wallControls = ready && !state.viewOnly && !projection && mode === 'orbit' && !touring && !paintActive && !brochureBusy
+  const wallControls = ready && !state.viewOnly && mode === 'orbit' && !touring && !paintActive && !brochureBusy
   const overlayAvailable = ready && !hideUi && !chromeHidden && !viewerCovered && !touring && !presenting && !panel && !timeOpen && !paintActive && !buy
+
+  const chromeIdle = useIdleChrome(!embedHidden && !hideUi && (overlayAvailable || touring || presenting))
 
   useEffect(() => {
     setPlanLabels(false)
-  }, [home.id, mode, projection])
+  }, [home.id, mode])
 
   useEffect(() => {
     if (!overlayAvailable) setPlanLabels(false)
   }, [overlayAvailable])
 
   useEffect(() => {
-    if (!overlayAvailable && !touring) return
-    let dimTimer = 0
-    let overlayTimer = 0
-    function activity() {
-      window.clearTimeout(dimTimer)
-      window.clearTimeout(overlayTimer)
-      setChromeIdle(false)
-      dimTimer = window.setTimeout(() => setChromeIdle(true), 4000)
-      if (planLabels) overlayTimer = window.setTimeout(() => setPlanLabels(false), 6000)
+    if (!overlayAvailable || !planLabels) return
+    let timer = 0
+    const activity = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setPlanLabels(false), 6000)
     }
     const events = ['pointerdown', 'pointermove', 'keydown', 'focusin', 'wheel'] as const
     activity()
     for (const event of events) window.addEventListener(event, activity, { passive: true })
     return () => {
-      window.clearTimeout(dimTimer)
-      window.clearTimeout(overlayTimer)
+      window.clearTimeout(timer)
       for (const event of events) window.removeEventListener(event, activity)
     }
-  }, [overlayAvailable, planLabels, touring])
+  }, [overlayAvailable, planLabels])
 
-  const buildAvailable = ready && !state.viewOnly && !projection && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
+  const buildAvailable = ready && !state.viewOnly && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
   const toolsOpen = panel === 'tools'
   const viewsMenuOpen = panel === 'views'
   const shareOpen = panel === 'share'
@@ -255,11 +252,9 @@ export function App() {
   const golden = hourForHome(home, 'golden')
   const storageKey = `cuby.configuration.${home.id}`
   const shareCode = encodeState(state)
-  const shareLink = artifact ? new URL(artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
-  if (artifact) {
-    shareLink.hash = state.colors ? shareCode : state.homeId
-    shareLink.search = ''
-  } else if (!queryEntry) shareLink.hash = shareCode
+  const shareLink = artifact ? artifactLink(state, artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
+  shareLink.searchParams.delete('projection')
+  if (!artifact && !queryEntry) shareLink.hash = shareCode
 
   useEffect(() => {
     try { setHasSaved(!!localStorage.getItem(storageKey)) }
@@ -289,15 +284,19 @@ export function App() {
     const start = async () => {
       const scheduled = landingWork.background
       if (scheduled && !await landingWork.next(lifetime.signal)) return
-      if (!canvasRef.current) return
       let engine: Engine
       try {
+        const { Engine } = await import('../engine/Engine')
+        // The module can finish loading after the user starts another swipe.
+        if (landingWork.background && !await landingWork.next(lifetime.signal)) return
+        if (lifetime.signal.aborted || !canvasRef.current) return
         engine = new Engine(canvasRef.current, {
           qualityMode: graphics,
           embed: entry.embed,
           resume: scheduled ? () => landingWork.next(lifetime.signal) : undefined,
         })
       } catch (error) {
+        if (lifetime.signal.aborted) return
         console.error('Graphics initialization failed', error)
         setProgress({ p: 0, label: 'WebGL 2 could not start' })
         if (entry.embed) postStudioMessage({ type: 'error', message: 'WebGL 2 could not start' })
@@ -307,7 +306,6 @@ export function App() {
       engine.renderPaused = hostHidden.current || canvasCovered.current || engine.canvas.clientWidth === 0
       engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
       engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
-      engine.events.onProjectionChange = (m) => setState((s) => (s.projection ?? null) === m ? s : { ...s, projection: m ?? undefined })
       engine.events.onRoomChange = (r) => setRoom(r)
       engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
       engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
@@ -411,7 +409,6 @@ export function App() {
           const v = cam.split(',').map(Number)
           engine.nav.jumpTo({ id: 'dbg', name: 'dbg', mode: (q.get('mode') as 'orbit' | 'walk') ?? 'orbit', pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], fov: v[6] || 50 })
         }
-        if (state.projection) engine.setProjection(state.projection)
         if (entry.embed) {
           setProgress({ p: 0.93, label: 'Preparing the first view' })
           await engine.prepareEmbeddedFrame(load.signal, reportEmbed)
@@ -453,13 +450,15 @@ export function App() {
   useEffect(() => {
     if (landingOpen || newBuild || !ready) return
     if (artifact) {
+      let hash = '#' + (state.viewOnly ? 'view-' : '') + shareCode
       if (!state.viewOnly) {
         try {
           localStorage.setItem(artifactConfiguration(state.homeId), shareCode)
           localStorage.setItem('cuby.artifact.last-home', state.homeId)
+          hash = '#' + state.homeId
         } catch { /* Continue with this session. */ }
       }
-      if (!entry.embed) history.replaceState(null, '', '#' + (state.viewOnly ? 'view-' : '') + state.homeId)
+      if (!entry.embed && location.hash !== hash) history.replaceState(null, '', hash)
     } else if (queryEntry) {
       const url = websiteLink(state, location.href, entry.embed)
       if (url.href !== location.href) history.replaceState(null, '', url)
@@ -592,9 +591,9 @@ export function App() {
     setSunOpen(false)
   }, [collectionOpen])
 
-  // During tracing, a focused render control can disappear as the panel updates.
+  // The sheet and photo panel can lose focus when the canvas is used.
   useEffect(() => {
-    if (panel !== 'photo') return
+    if (panel !== 'photo' && panel !== 'design') return
     const onEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) closePanel()
     }
@@ -605,7 +604,6 @@ export function App() {
   const togglePanel = (next: Panel, trigger: HTMLElement) => {
     if (panel === next) { closePanel(); return }
     opener.current = trigger
-    if (next === 'edit' || next === 'photo') engineRef.current?.setProjection(null)
     if (next !== 'tools') setBuy(false)
     setTimeOpen(false)
     setPanel(next)
@@ -677,8 +675,8 @@ export function App() {
 
   const goHome = useCallback((id: string, fromCollection = false, viewId: string | null = null) => {
     const h = homeById(id)
-    if (fromCollection && !reduced) setHandoffHome(h.id)
     if (h.id === home.id) { closePanel(); return }
+    setHandoffHome(fromCollection ? h.id : null)
     const next: AppState = {
       homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, wallPaint: emptyWallPaint(),
       hour: hourForHome(h), viewId, look: state.look, sky: state.sky, viewOnly: state.viewOnly,
@@ -695,7 +693,7 @@ export function App() {
       else history.pushState(null, '', location.pathname + search + '#' + encodeState(next))
     }
     loadRoute(next)
-  }, [closePanel, home.id, landingOpen, loadRoute, reduced, state.look, state.sky, state.viewOnly])
+  }, [closePanel, home.id, landingOpen, loadRoute, state.look, state.sky, state.viewOnly])
 
   useLayoutEffect(() => {
     if (!entry.embed || window.parent === window) return
@@ -714,10 +712,14 @@ export function App() {
           break
         }
         case 'switch-home':
-          if ([...HOMES, ...getCustomHomes()].some(({ id }) => id === message.home)) goHome(message.home)
+          if ([...HOMES, ...getCustomHomes()].some(({ id }) => id === message.home)) {
+            cancelSceneChange()
+            goHome(message.home)
+          }
           break
         case 'start-new':
           if (state.viewOnly) break
+          cancelSceneChange()
           draftHistory.current = null
           loadRoute(startingState(draftHome))
           setEditorModel(false)
@@ -738,7 +740,7 @@ export function App() {
       window.removeEventListener('message', receive)
       window.removeEventListener('keydown', escape, true)
     }
-  }, [goHome, loadRoute, presenting, state.viewOnly])
+  }, [cancelSceneChange, goHome, loadRoute, presenting, state.viewOnly])
 
   useEffect(() => {
     const onHashChange = () => {
@@ -746,6 +748,7 @@ export function App() {
       const next = artifactState(location.hash, homes) ?? decodeState(location.hash, homes) ?? (queryEntry ? decodeQueryState(location.search, homes) : null)
       if (!next) return
       pendingPhoto.current = null
+      cancelSceneChange()
       landingWork.explore()
       setLandingHomeId(null)
       setLandingEntering(false)
@@ -755,7 +758,7 @@ export function App() {
     const event = queryEntry ? 'popstate' : 'hashchange'
     window.addEventListener(event, onHashChange)
     return () => window.removeEventListener(event, onHashChange)
-  }, [landingWork, loadRoute, queryEntry])
+  }, [cancelSceneChange, landingWork, loadRoute, queryEntry])
 
   const displayLanding = useCallback((id: string) => {
     setLandingSelection(id)
@@ -776,12 +779,9 @@ export function App() {
     setLandingHomeId(null)
   }, [home.id, landingEntering, landingHomeId, landingSelection, ready])
 
-  const stepLanding = (step: number) => {
+  const selectLanding = (id: string) => {
     landingWork.activity()
-    setLandingHomeId((id) => {
-      const i = featuredHomes.findIndex((entry) => entry.id === id)
-      return featuredHomes[(i + step + featuredHomes.length) % featuredHomes.length].id
-    })
+    setLandingHomeId(id)
   }
 
   const explorePhoto = (homeId: string, view: ViewSpec, pose: PhotoPose) => {
@@ -798,7 +798,8 @@ export function App() {
   }
   const step = (d: number, trigger: HTMLButtonElement) => {
     opener.current = trigger
-    goHome(homes[(index + d + homes.length) % homes.length].id)
+    closePanel()
+    changeScene(() => goHome(homes[(index + d + homes.length) % homes.length].id))
   }
 
   const syncEditorHistory = useCallback((history: History) => {
@@ -966,10 +967,30 @@ export function App() {
     : category === 'cladding' ? !!exteriorHistory.current.past.length : !!editHistory.current?.canUndo
 
   const flyToView = useCallback((view: ViewSpec) => {
-    const engine = engineRef.current
-    engine?.flyTo(view)
-    setRequestedMode(engine?.nav.mode === view.mode ? null : view.mode)
-  }, [])
+    setRequestedMode(view.mode)
+    changeScene(() => {
+      engineRef.current?.flyTo(view, true)
+      setRequestedMode(null)
+    })
+  }, [changeScene])
+
+  const flyToRoom = (room: RoomInfo) => {
+    setRequestedMode('walk')
+    changeScene(() => {
+      engineRef.current?.flyToRoom(room, true)
+      setRequestedMode(null)
+    })
+  }
+
+  const goMode = useCallback((next: NavMode) => {
+    if (next === selectedMode) return
+    setBuy(false)
+    setRequestedMode(next)
+    changeScene(() => {
+      engineRef.current?.setMode(next, true)
+      setRequestedMode(null)
+    })
+  }, [changeScene, selectedMode])
 
   const stepView = (delta: number) => {
     const current = home.views.findIndex(({ id }) => id === state.viewId)
@@ -986,18 +1007,15 @@ export function App() {
       if (event.key === 'Escape' && presenting) { event.preventDefault(); setPresenting(false); return }
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
-        const parallel = projectionKeys[event.code as keyof typeof projectionKeys]
         const perspective = perspectiveKeys[event.code as keyof typeof perspectiveKeys]
-        const engine = engineRef.current
-        if (parallel) engine?.setProjection(parallel)
-        if (perspective) engine?.setMode(perspective)
-        if (parallel || perspective) event.preventDefault()
+        if (perspective) goMode(perspective)
+        if (perspective) event.preventDefault()
         return
       }
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, goMode])
 
   function saveConfiguration(): boolean {
     try {
@@ -1033,7 +1051,6 @@ export function App() {
       void engineRef.current?.setHour(saved.hour)
       const view = home.views.find(({ id }) => id === saved.viewId)
       if (view) flyToView(view)
-      engineRef.current?.setProjection(saved.projection ?? null)
       setState((current) => ({ ...saved, viewId: view?.id ?? current.viewId }))
       return true
     } catch { return false }
@@ -1046,20 +1063,12 @@ export function App() {
     engineRef.current?.queueHour(hour, commit)
   }, [])
 
-  const goMode = (m: NavMode) => {
-    if (m === selectedMode && !projection) return
-    const engine = engineRef.current
-    setBuy(false)
-    engine?.setMode(m)
-    setRequestedMode(engine?.nav.mode === m ? null : m)
-  }
-
   const startWallPainting = () => {
     engineRef.current?.preloadWallFinishes()
     setEyedropper(false)
     setPainting(true)
     closePanel()
-    if (mode !== 'walk' || projection) goMode('walk')
+    if (mode !== 'walk') goMode('walk')
   }
 
   const changeWallView = (next: WallView) => {
@@ -1145,13 +1154,13 @@ export function App() {
   const toolActions: HomeTool[] = ([
     { label: 'Views', Icon: IconOrbit, panel: 'views', disabled: !ready, run: (trigger) => togglePanel('views', trigger) },
     { label: 'Present', Icon: IconExpand, disabled: !ready, run: () => { closePanel(); setPresenting(true) } },
-    ...(mode === 'plan' || projection === 'top' ? [{
+    ...(mode === 'plan' ? [{
       label: 'Room labels', Icon: IconPlan, disabled: !ready, run: () => { closePanel(); setPlanLabels(true) },
     }] : []),
     { label: 'Previous home', Icon: IconPrev, run: (trigger) => step(-1, trigger) },
     { label: 'Next home', Icon: IconNext, run: (trigger) => step(1, trigger) },
     { label: 'Hide controls', Icon: IconExpand, run: () => { closePanel(); setChromeHidden(true) } },
-    { label: 'Credits', Icon: IconBrochure, run: (trigger) => togglePanel('credits', trigger) },
+    { label: 'Credits', Icon: IconCredits, run: (trigger) => togglePanel('credits', trigger) },
     { label: 'Render gallery', Icon: IconHomes, panel: 'gallery', run: (trigger) => openPresentation('gallery', trigger) },
     ...(hasPhotoTour(home.id) ? [{ label: '360° photo tour', Icon: IconOrbit, panel: 'photo-tour' as const, run: (trigger: HTMLElement) => openPresentation('photo-tour', trigger) }] : []),
     { label: 'Ray-traced photo', Icon: IconCamera, panel: 'photo', className: 'photo-btn', disabled: !ready || brochureBusy, run: (trigger) => togglePanel('photo', trigger) },
@@ -1164,7 +1173,8 @@ export function App() {
   ] satisfies HomeTool[]).filter(({ panel }) => !state.viewOnly || !panel || panel === 'views' || panel === 'gallery' || panel === 'photo-tour')
   const timeButton = (
     <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day" aria-description="Includes the Sun study">
-      {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
+      {state.hour < 6 || state.hour > 20.75 ? <IconMoon size={18} /> : <IconSun size={18} />}
+      <span>Time</span>
     </button>
   )
   const planLevel = (view: 'cutaway' | 'plan') => <select aria-label={view === 'cutaway' ? 'Cutaway level' : 'Live plan level'} value={plan.levelId} onChange={(event) => {
@@ -1180,26 +1190,12 @@ export function App() {
       closePanel()
     }} aria-pressed={wallView === value}>{label}</button>)}
   </div>
-  const projectionControl = <label className="projection-select">
-    <IconOrbit size={18} />
-    <span>{projection ? projectionNames[projection] : 'Orthographic views'}</span>
-    <select aria-label="Orthographic views" value={projection ?? ''} disabled={!ready} onChange={(event) => {
-      const value = event.target.value
-      setBuy(false)
-      engineRef.current?.setProjection(isProjectionMode(value) ? value : null)
-      closePanel()
-    }}>
-      <option value="">Perspective</option>
-      {PROJECTION_MODES.map((mode) => <option value={mode} key={mode}>{projectionNames[mode]}</option>)}
-    </select>
-  </label>
-
   return (
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
           inert={embedHidden} data-embed={entry.embed ? '' : undefined} data-new-build={newBuild ? '' : undefined}
-          data-projection={projection} data-present={presenting ? '' : undefined} data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
+          data-present={presenting ? '' : undefined} data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
           data-wall-paint={paintActive ? '' : undefined} data-chrome-idle={chromeIdle ? '' : undefined}
           data-chrome-hidden={chromeHidden ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
@@ -1226,7 +1222,7 @@ export function App() {
             </Suspense>}
 
             {/* ---------------- top bar ---------------- */}
-            <header className={`top${newBuild ? '' : ' luxury-top'}`} inert={modalToolsOpen}>
+            <header className={`top${newBuild ? '' : ' luxury-top'}`} inert={modalToolsOpen || chromeIdle}>
               {newBuild ? <>
                 <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog"><CubyMark size={20} /></button>
                 <div className="new-build-title glass">{designSpec?.id === draftHome.id ? designSpec.name : draftHome.name}</div>
@@ -1244,7 +1240,7 @@ export function App() {
             </header>
 
             {/* ---------------- bottom: modes + views ---------------- */}
-            {!newBuild && <nav className="bottom" aria-label="Scene controls" inert={modalToolsOpen}>
+            {!newBuild && <nav className="bottom" aria-label="Scene controls" inert={modalToolsOpen || chromeIdle}>
               {paintActive && (
                 <section className="wall-tray glass" aria-label="Paint walls">
                   <div className="wall-tray-head">
@@ -1268,7 +1264,7 @@ export function App() {
               <div className="dock glass">
                 <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
                   {modes.map(([m, label, Ico]) => (
-                    <button key={m} role="radio" aria-label={label} aria-checked={!projection && selectedMode === m} tabIndex={selectedMode === m ? 0 : -1}
+                    <button key={m} role="radio" aria-label={label} aria-checked={mode === m} tabIndex={selectedMode === m ? 0 : -1}
                       aria-keyshortcuts={m === 'orbit' ? 'Shift+O' : m === 'walk' ? 'Shift+W' : 'Shift+P'} onClick={() => goMode(m)}>
                       <Ico size={18} /><span>{label}</span>
                     </button>
@@ -1280,15 +1276,15 @@ export function App() {
               </div>
             </nav>}
 
+            {!hideUi && !newBuild && <GestureHints available={overlayAvailable} idle={chromeIdle} mode={mode} touch={isTouch} />}
             {/* ---------------- walk HUD ---------------- */}
-            {overlayAvailable && mode === 'walk' && !projection && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
-            {overlayAvailable && planLabels && (projection === 'top' || mode === 'plan') &&
-              <PlanLabels key={plan.levelId} engine={engineRef.current} levelId={plan.levelId} onRoom={(room) => {
-                engineRef.current?.flyToRoom(room)
+            {overlayAvailable && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
+            {overlayAvailable && planLabels && mode === 'plan' &&
+              <PlanLabels key={plan.levelId} idle={chromeIdle} engine={engineRef.current} levelId={plan.levelId} onRoom={(room) => {
+                flyToRoom(room)
                 setPlanLabels(false)
-                setRequestedMode('walk')
               }} />}
-            {presenting && <button type="button" className="present-exit glass" aria-label="Exit Present" autoFocus
+            {presenting && <button type="button" className="present-exit glass" aria-label="Exit Present" autoFocus inert={chromeIdle}
               onClick={() => { setPresenting(false); focusAfterRender(moreButton.current) }}><IconClose size={19} /></button>}
             {chromeHidden && <button type="button" className="restore-chrome glass" aria-label="Show controls" autoFocus
               onClick={() => { setChromeHidden(false); focusAfterRender(moreButton.current) }}><IconExpand size={18} /></button>}
@@ -1350,8 +1346,7 @@ export function App() {
                         {wallControlGroup}
                         {wallView !== 'up' && plan.levels.length > 1 && planLevel('cutaway')}
                       </>}
-                      {(projection === 'top' || (!projection && mode === 'plan')) && plan.levels.length > 1 && planLevel('plan')}
-                      {projectionControl}
+                      {mode === 'plan' && plan.levels.length > 1 && planLevel('plan')}
                     </div>
                     <div className="tool-rows">
                       {wallControls && !buy && <button type="button" onClick={() => { closePanel(); startBuying() }}>
@@ -1390,8 +1385,7 @@ export function App() {
                           {viewMode === 'walk' && engineRef.current?.home?.rooms.filter((room) => room.area > 2.5 && !home.views.some((view) =>
                             view.mode === 'walk' && (view.id === room.id || view.name === room.name))).map((room) =>
                             <li key={wallRoomKey(room.level, room.id)}><button type="button" onClick={() => {
-                              engineRef.current?.flyToRoom(room)
-                              setRequestedMode('walk')
+                              flyToRoom(room)
                               closePanel()
                             }}>{room.name}</button></li>)}
                         </ul>
@@ -1457,8 +1451,9 @@ export function App() {
             {modalToolsOpen && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
+          <div ref={veil} className="scene-transition" aria-hidden="true" inert />
           {!hideUi && tour && (
-            <section className="tour-card glass" aria-label="Guided tour">
+            <section className="tour-card glass" aria-label="Guided tour" inert={chromeIdle}>
               <progress className="tour-progress" value={tour.index + 1} max={tour.count} aria-label="Tour stops" />
               <div className="tour-controls">
                 <button ref={tourPause} aria-label={tour.paused ? 'Play' : 'Pause'} onClick={() => engineRef.current?.toggleTourPause()}>
@@ -1479,13 +1474,13 @@ export function App() {
             }
           }}>
             {collectionOpen && <Collection key="collection" homes={homes} current={home.id}
-              onPick={(id) => goHome(id, true)} onClose={closePanel}
+              onPick={(id) => { cancelSceneChange(); goHome(id, true) }} onClose={closePanel}
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} instant={entry.embed} />}
-            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering}
+            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} homes={featuredHomes} entering={landingEntering}
               progress={showLandingProgress ? (ready ? { p: 1, label: 'Opening the scene' } : progress) : null}
-              onDisplayed={displayLanding} onPointer={holdLanding} onStep={stepLanding} onExplore={(id) => {
+              onDisplayed={displayLanding} onPointer={holdLanding} onSelect={selectLanding} onExplore={(id) => {
                 opener.current = brandRef.current
                 setShowLandingProgress(!ready || state.homeId !== id)
                 setLandingHomeId(id)
@@ -1509,8 +1504,8 @@ export function App() {
 // ---------------------------------------------------------------------------------------------
 
 /** Room names follow the camera without triggering a React render per frame. */
-function PlanLabels({ engine, levelId, onRoom }: {
-  engine: Engine | null; levelId: string; onRoom: (room: RoomInfo) => void
+function PlanLabels({ engine, levelId, onRoom, idle }: {
+  engine: Engine | null; idle: boolean; levelId: string; onRoom: (room: RoomInfo) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const refs = useRef<(HTMLButtonElement | null)[]>([])
@@ -1551,7 +1546,7 @@ function PlanLabels({ engine, levelId, onRoom }: {
     return engine.observeSceneOverlay(draw)
   }, [engine, rooms])
   return (
-    <div className="plan-labels" ref={layer}>
+    <div className="plan-labels" ref={layer} inert={idle}>
       {rooms.map((room, i) => (
         <button type="button" key={room.id} className="plan-label glass" ref={(el) => { refs.current[i] = el }} onClick={() => onRoom(room)}>
           <b>{room.name}</b><span>{Math.round(room.area * 10.7639)} sq ft</span>

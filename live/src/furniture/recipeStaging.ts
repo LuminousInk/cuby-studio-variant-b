@@ -28,16 +28,24 @@ function measurement(lines: readonly string[], pattern: RegExp, fallback: number
   return range ? (Number(range[1]) + Number(range[2])) / 200 : fallback
 }
 
+const FLATWEAVE_FIELDS = {
+  'california-modern': '#c7a773',
+  'mountain-modern': '#bda07c',
+  'desert-modern': '#c8a078',
+  'modern-farmhouse': '#bb9575',
+  'palisades-coastal': '#c9bfae',
+} satisfies Record<RecipePackage['id'], string>
+
 function choose(item: FurnitureItem, kit: RecipePackage, home: HomeSpec): [string, string] {
   const type = item.type === 'model:lounge_chair' ? 'armchair' : item.type
-  let key = kit.pieces[type]
+  let key = kit.pieces[item.p?.outdoor && type === 'diningSet' ? 'outdoorDining' : type]
   if (type === 'sofa' && kit.id === 'desert-modern' && home.id === 'desert-1118') key = 'se_sofa_curved_boucle'
   if (key === 'se_sectional_chaise' && (home.id !== 'modern-farmhouse' || number(item.p?.len, 2.4) < 2.5)) key = 'se_sofa_compact'
   if (type === 'sectional' || key === 'se_sectional_chaise') return ['sectional', 'se_sectional_chaise']
   if (type === 'coffeeTable' && number(item.p?.len, 1) < 0.65) key = ''
   if (type === 'bed' && item.p?.size === 'twin') key = 'bb_painted_twin'
   if (type === 'curtain' && item.p?.kind === 'shade') key = ''
-  if (type === 'rug' && item.p?.kind === 'mat') key = ''
+  if (type === 'rug' && (item.p?.kind === 'mat' || item.p?.pattern === 'jute')) key = ''
   if (type === 'armchair' && item.type === 'armchair' && item.p?.procedural && kit.id === 'palisades-coastal') key = ''
   if (type === 'plantPot' && typeof item.y === 'number') key = ''
   return [type, key]
@@ -110,7 +118,7 @@ function scaledItem(item: FurnitureItem, type: string, key: string, room: Recipe
   // The authored clearance envelope caps the model. Keep round tables round and preserve
   // the model's aspect ratio wherever the plan permits it.
   const scale = Math.min(1, maxW / w, maxD / d)
-  const fillsEnvelope = type === 'rug' || type === 'curtain' || type === 'bed' || type === 'sectional' || type === 'nightstand'
+  const fillsEnvelope = type === 'rug' || type === 'outdoorRug' || type === 'curtain' || type === 'bed' || type === 'sectional' || type === 'nightstand'
   const width = fillsEnvelope || type === 'sofa' && maxW < 2.35 ? maxW : w * scale
   const depth = fillsEnvelope ? maxD : type === 'sofa' ? Math.min(maxD, Math.max(0.86, d * scale)) : d * scale
   delete p.procedural
@@ -140,6 +148,10 @@ export function stageRecipe(home: HomeSpec, kit: RecipePackage, inventory = home
     }
     if (['armchair', 'sofa'].includes(type) && roomAt(item, level)?.kind === 'office') return item
     const p = { ...next.p }
+    if (type === 'rug' && p.pattern === 'jute') {
+      p.field = FLATWEAVE_FIELDS[kit.id]
+      p.woven = true
+    }
     if (type === 'coffeeTable') {
       p.staging = kit.styling
       if (roomAt(item, level)?.kind === 'office' && typeof p.modelDepth === 'number' && p.modelDepth > 0.65) {
@@ -147,7 +159,7 @@ export function stageRecipe(home: HomeSpec, kit: RecipePackage, inventory = home
         p.modelDepth = 0.65
       }
     }
-    if (type === 'diningSet') {
+    if (type === 'diningSet' && !p.model) {
       p.tableModel = kit.pieces.diningTable
       p.chairModel = kit.pieces.diningChair
     }
@@ -158,6 +170,15 @@ export function stageRecipe(home: HomeSpec, kit: RecipePackage, inventory = home
       p.clearance = measurement(room?.rules ?? [], /pendant|bottom/i, 0.82)
     }
     if (type === 'tableLamp' || type === 'floorLamp') p.colorTemperature = kit.temperature
+    const artTv = kit.id === 'palisades-coastal' || kit.id === 'california-modern' || kit.id === 'desert-modern'
+    if (artTv && roomAt(item, level)?.kind === 'living' && (type === 'tv' || type === 'mediaConsole' && p.tv)) {
+      p.tvFrame ??= true
+      p.tvArt ??= kit.id === 'desert-modern' ? 'clay-relief' : 'california-gesture'
+    }
+    if (type === 'art' && home.id === 'woodland-modern' && item.id === 'living-art') {
+      delete p.centerY
+      return { ...next, y: undefined, p: { ...p, lean: 9 } }
+    }
     if (type === 'art' && typeof p.centerY === 'number') {
       p.centerY = Math.max(p.centerY, measurement(room?.art ?? [], /centre|center/i, 1.48))
     }

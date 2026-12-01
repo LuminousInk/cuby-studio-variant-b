@@ -29,6 +29,19 @@ The default source is 2400 × 1350 at 10 spp. `--preview` uses a 768 × 432 sour
 
 The delivery uses 1280 px masters. The encoder derives 2400, 1200 and 720 px WebPs. It lowers 2400 px quality as needed to stay within 380,000 bytes per image and validates the catalog against a 22,000,000 byte budget. Each landing strip uses the hero and authored alternate. The manifest uses paths relative to `img/`.
 
+## Landing portraits
+
+The compositions in [landing-shots.json](landing-shots.json) use a vertical 36 mm sensor fit. Each shot reserves sky above the roofline and ground below the house for the landing controls. The render uses the golden-hour Nishita setup, cloud sheets, site dressing, and CPU Open Image Denoise.
+
+```sh
+flock -w 600 /home/user/wt/night/cpu-heavy.lock \
+  node tools/stills/render.mjs woodland-modern --portrait --preview --spp 3 --threads 3
+flock -w 600 /home/user/wt/night/cpu-heavy.lock \
+  node tools/stills/render.mjs --portrait --spp 6 --threads 3
+```
+
+Omit the home ID to render all six with a private production build as the export source. Review the 1080 × 1920 WebPs in `$CUBY_STILLS_WORK/portraits/` and copy approved images into `live/public/assets/landing/`. The encoder uses quality 78–82. For a frame that exceeds 170,000 bytes at quality 78, it retries with gentle softening in the outer sky and foreground. The driver records timing and WebP settings beside the other render metrics. The existing public build filter excludes the private home's portrait.
+
 ## Author a shot
 
 - Under the home in [shots.json](shots.json), set a unique lowercase ID, scene kind, space, light, finish label and image description. A `gallery: false` shot is reserved for another page component.

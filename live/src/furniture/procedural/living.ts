@@ -19,6 +19,8 @@ import {
 } from '../kit'
 import { clothShell, pillow } from '../cloth'
 import { wovenRug } from './rugPattern'
+import { abstractArt } from './decor'
+import { tvScreenMaterial } from '../screens'
 
 // ---------------------------------------------------------------------------------------------
 // Living-room generators: sofa / armchair (shared carcass), coffee table, media console,
@@ -207,8 +209,8 @@ export function boucleFabric(fabric: THREE.Material): THREE.Material {
   material.normalScale.setScalar(0.82)
   material.roughness = 1
   if (material instanceof THREE.MeshPhysicalMaterial) {
-    material.sheen = 0.44
-    material.sheenRoughness = 0.81
+    material.sheen = 0.22
+    material.sheenRoughness = 0.88
     material.sheenColor.set('#e1cfb9')
   }
   boucleMaterials.set(fabric, material)
@@ -363,6 +365,45 @@ export function makeCoffeeTable(p: Params, m: FurnMats): THREE.Group {
   return mergeByMaterial(parts, 'coffeeTable')
 }
 
+const litPrints = new Map<THREE.Material, THREE.MeshStandardMaterial>()
+
+function screenParts(p: Params, m: FurnMats, centerY: number, back: number): Part[] {
+  const width = num(p, 'modelWidth', 1.45)
+  const height = num(p, 'modelHeight', 0.83)
+  const depth = num(p, 'modelDepth', 0.038)
+  const artwork = str(p, 'tvArt', '')
+  const framed = !!artwork || bool(p, 'tvFrame', false)
+  const bezel = framed ? 0.018 : 0.009
+  let screen = tvScreenMaterial(m.mirror)
+  if (artwork) {
+    const print = abstractArt(artwork, (width - 2 * bezel) / (height - 2 * bezel))
+    let lit = litPrints.get(print)
+    if (!lit) {
+      lit = print.clone()
+      lit.name = 'TV ambient art'
+      lit.color.set('#c5b7a0')
+      lit.emissive.set('#f4e3d0')
+      lit.emissiveMap = print.map
+      lit.emissiveIntensity = 0.17
+      lit.bumpMap = null
+      lit.roughness = 0.81
+      litPrints.set(print, lit)
+    }
+    screen = lit
+  }
+  return [
+    rbox(width, height, depth, 0.004, 0, centerY, back + depth / 2, framed ? m.wood : m.blackMetal),
+    { geo: new THREE.PlaneGeometry(width - 2 * bezel, height - 2 * bezel)
+      .translate(0, centerY, back + depth + 0.001), mat: screen },
+  ]
+}
+
+/** Wall-mounted 65-inch display. The origin is its lower back edge. */
+export function makeTv(p: Params, m: FurnMats): THREE.Group {
+  const height = num(p, 'modelHeight', 0.83)
+  return mergeByMaterial(screenParts(p, m, height / 2, 0), 'tv')
+}
+
 // ---------------------------------------------------------------------------------------------
 // 4) media console (+ optional wall TV)
 // ---------------------------------------------------------------------------------------------
@@ -407,12 +448,7 @@ export function makeMediaConsole(p: Params, m: FurnMats): THREE.Group {
     }
   }
 
-  // wall mounted TV, 1 mm off the wall plane
-  if (withTv) {
-    const wall = -d / 2
-    parts.push(rbox(1.45, 0.83, 0.03, 0.006, 0, 1.25, wall + 0.016, m.blackMetal))
-    parts.push(box(1.41, 0.79, 0.004, 0, 1.25, wall + 0.031, tinted(m.blackMetal, '#05070b')))
-  }
+  if (withTv) parts.push(...screenParts(p, m, 1.25, -d / 2 + 0.001))
 
   return mergeByMaterial(parts, 'mediaConsole')
 }

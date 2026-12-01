@@ -25,6 +25,12 @@ export interface InteriorPalette {
   metal: string
   rug: string
   leather?: string
+  surface?: {
+    upholsterySheen: number
+    leatherClearcoat: number
+    woodRoughness: number
+    plasterNormal: number
+  }
   wood?: { tex: TexKey; tint: string; albedo?: string }
   linen?: string
   ceramic?: string

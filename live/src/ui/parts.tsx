@@ -7,7 +7,8 @@ import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
 import { SKY_MODES, type SkyMode } from '../engine/weather'
 import { CubyMark, IconClose, IconNext, IconPlan } from './icons'
 import { homePoster, posterLayout } from './LoadingScene'
-import { fade, focusAfterRender, Selection, spring } from './motion'
+import { duration, fade, focusAfterRender, handoff, panelTransition, Selection } from './motion'
+import { Thumbnail } from './Thumbnail'
 
 /** hour setter shared by the floating time card and the Design drawer: live drags commit=false, releases commit=true */
 export type HourFn = (hour: number, commit: boolean) => void
@@ -95,8 +96,8 @@ export function Collection({ homes, current, onPick, onClose, onGallery }: {
   return (
     <motion.div ref={dialog} className="collection" id="collection" role="dialog" aria-modal="true"
       aria-labelledby="collection-title" inert={!present} onKeyDown={onKeyDown} layoutScroll
-      initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      transition={reduced ? { duration: 0 } : fade}>
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: handoff }}
+      transition={fade}>
       <div className="col-head">
         <div>
           <div className="col-brand"><CubyMark size={17} /> CUBY HOMES</div>
@@ -117,11 +118,11 @@ export function Collection({ homes, current, onPick, onClose, onGallery }: {
       <div className="grid">
         {list.map((h, i) => (
           <motion.button key={h.id} className="home-card" aria-current={h.id === current ? 'true' : undefined} onClick={() => onPick(h.id)}
-            initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
-            transition={{ ...spring, delay: reduced ? 0 : i * 0.045 }}>
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ ...panelTransition, delay: reduced ? 0 : Math.min(i, 3) * duration.stagger / 1000 }}>
             <div className="thumb">
-              {isCustomHome(h.id) ? <div className="custom-home-thumb" aria-hidden="true"><IconPlan size={46} /></div> : <motion.img src={homePoster(h.id)} alt="" draggable={false} loading={h.id === current ? 'eager' : 'lazy'}
-                layoutId={reduced ? undefined : posterLayout(h.id)} transition={{ layout: spring }} />}
+              {isCustomHome(h.id) ? <div className="custom-home-thumb" aria-hidden="true"><IconPlan size={46} /></div> : <Thumbnail src={homePoster(h.id)} alt="" draggable={false} loading={h.id === current ? 'eager' : 'lazy'}
+                layoutId={reduced ? undefined : posterLayout(h.id)} transition={{ layout: handoff }} />}
               {h.id === current && <span className="badge glass">Viewing</span>}
             </div>
             <div className="hc-body">

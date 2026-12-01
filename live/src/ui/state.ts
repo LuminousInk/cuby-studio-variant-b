@@ -1,5 +1,4 @@
 import { readSurfaceColors, type SurfaceColors } from '../model/surfaceColor'
-import { isProjectionMode, type ProjectionMode } from '../nav/projections'
 import { homeOptions, type HomeOptions } from '../model/options'
 import { readFloorFinishes, type FloorFinishes } from '../model/surfaceFinish'
 import { hasLaInteriors, LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
@@ -30,7 +29,6 @@ export interface AppState {
   furniture?: FurnitureEdits
   floors?: FloorFinishes
   variants?: HomeOptions
-  projection?: ProjectionMode
   viewOnly?: true
   /** time of day in hours (HOUR_MIN..HOUR_MAX from engine/sky) */
   hour: number
@@ -71,16 +69,17 @@ export function encodeState(s: AppState): string {
   const furniture = s.furniture?.length ? 'f' + encodeURIComponent(JSON.stringify(s.furniture)) : ''
   const floors = s.floors && Object.keys(s.floors).length ? 's' + encodeURIComponent(JSON.stringify(s.floors)) : ''
   const variants = s.variants && Object.keys(s.variants).length ? 'o' + encodeURIComponent(JSON.stringify(s.variants)) : ''
-  const extras = s.projection ? `${design || '@'}@${furniture}@${floors}@${variants}@${s.projection}`
-    : variants ? `${design || '@'}@${furniture}@${floors}@${variants}`
+  const extras = variants ? `${design || '@'}@${furniture}@${floors}@${variants}`
     : floors ? `${design || '@'}@${furniture}@${floors}` : furniture ? `${design || '@'}@${furniture}` : design
   const colors = s.colors && Object.keys(s.colors).length ? 'c' + encodeURIComponent(JSON.stringify(s.colors)) : ''
-  const complete = colors ? `@${design.slice(1)}@${furniture}@${floors}@${variants}@${s.projection ?? ''}@${colors}` : extras
+  const complete = colors ? `@${design.slice(1)}@${furniture}@${floors}@${variants}@${colors}` : extras
   return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${complete}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [configuration, design = '', furnitureField = '', floorField = '', variantField = '', projection, colorField = ''] = code.replace(/^#/, '').split('@', 7)
+  const [configuration, design = '', furnitureField = '', floorField = '', variantField = '', colorOrLegacyMode = '', legacyColors] = code.replace(/^#/, '').split('@', 7)
+  // Older codes reserved this position for a camera mode and put colours one slot later.
+  const colorField = legacyColors ?? colorOrLegacyMode
   const [legacy, packages = '', paint = ''] = configuration.split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
@@ -128,7 +127,7 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     try { colors = readSurfaceColors(JSON.parse(decodeURIComponent(colorField.slice(1)))) }
     catch { /* Keep the rest of the configuration when a colour field is damaged. */ }
   }
-  return { ...(colors && { colors }), ...(floors && { floors }), ...(variants && { variants }), ...(isProjectionMode(projection) && { projection }), homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }), ...(furniture && { furniture }),
+  return { ...(colors && { colors }), ...(floors && { floors }), ...(variants && { variants }), homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }), ...(furniture && { furniture }),
     hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
 }
 
@@ -212,7 +211,6 @@ export function encodeQueryState(state: AppState): URLSearchParams {
     hour: String(state.hour),
     view: state.viewId ?? '_',
   })
-  if (state.projection) params.set('projection', state.projection)
   if (state.viewOnly) params.set('viewOnly', '1')
   if (state.look !== 'Natural') params.set('look', state.look)
   if (state.sky !== DEFAULT_SKY) params.set('sky', state.sky)
@@ -232,7 +230,7 @@ function readObject(text: string | null): Record<string, unknown> {
 
 export function decodeQueryState(search: string, homes: HomeSpec[]): AppState | null {
   const params = new URLSearchParams(search)
-  if (!['finishes', 'options', 'hour', 'projection', 'viewOnly'].some((field) => params.has(field))) return null
+  if (!['finishes', 'options', 'hour', 'config', 'viewOnly'].some((field) => params.has(field))) return null
   const home = homes.find(({ id }) => id === params.get('home'))
   if (!home) return null
   const encoded = decodeState(params.get('config') ?? '', [home])
@@ -255,7 +253,6 @@ export function decodeQueryState(search: string, homes: HomeSpec[]): AppState | 
     if (typeof value === 'string' && validUpgrade(home, key, value)) Object.assign(upgrades, { [key]: value })
   }
   const hour = params.has('hour') && params.get('hour')?.trim() ? Number(params.get('hour')) : NaN
-  const projection = params.get('projection')
   const viewId = home.views.find(({ id }) => id === params.get('view'))?.id ?? null
   return {
     homeId: home.id, finishes, upgrades, viewId, wallPaint: encoded?.wallPaint ?? emptyWallPaint(),
@@ -264,7 +261,6 @@ export function decodeQueryState(search: string, homes: HomeSpec[]): AppState | 
     ...(encoded?.furniture && { furniture: encoded.furniture }),
     ...(encoded?.floors && { floors: encoded.floors }),
     ...(Object.keys(variants).length && { variants }),
-    ...(isProjectionMode(projection) && { projection }),
     ...(params.get('viewOnly') === '1' && { viewOnly: true }),
     hour: Number.isFinite(hour) ? Math.min(HOUR_MAX, Math.max(HOUR_MIN, hour)) : hourForHome(home),
     look: LOOKS.find((look) => look === params.get('look')) ?? 'Natural',

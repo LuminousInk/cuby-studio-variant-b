@@ -11,7 +11,7 @@ export function marineStrength(hour: number): number {
   return 1 - THREE.MathUtils.smoothstep(hour, 7.5, 11)
 }
 
-/** Pack the high cloud sheet and its lighting gradient into one mipmapped sample. */
+/** Pack cumulus, cirrus and the cumulus lighting gradient into one mipmapped texture. */
 function cloudDensityTexture(): THREE.DataTexture {
   const size = 256
   const data = new Uint8Array(size * size * 4)
@@ -35,13 +35,17 @@ function cloudDensityTexture(): THREE.DataTexture {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size, i = (y * size + x) * 4
-      // Wind shear stretches the ice filaments. A slower field gathers them into
-      // irregular banks with long open gaps and no high-frequency edge erosion.
+      const warp = noise(u, v, 4, 5, 67) - 0.5
+      const core = noise(u + warp * 0.07, v - warp * 0.09, 8, 10, 13)
+      const lobes = noise(u, v, 23, 24, 71)
+      const edge = noise(u, v, 51, 58, 31)
+      data[i] = Math.round(255 * (0.63 * core + 0.23 * lobes + 0.07 * edge + 0.07 * (warp + 0.5)))
+      // Wind shear stretches the ice filaments into irregular banks.
       const bend = v + 0.085 * (noise(u, v, 4, 6, 53) - 0.5)
       const bank = noise(u, v, 4, 5, 32)
       const filaments = 0.50 * noise(u, bend, 5, 18, 17) + 0.30 * noise(u, bend, 11, 40, 41)
         + 0.20 * noise(u, bend, 23, 82, 12)
-      data[i] = Math.round(255 * (0.43 * bank + 0.57 * filaments))
+      data[i + 1] = Math.round(255 * (0.43 * bank + 0.57 * filaments))
     }
   }
   const density = (x: number, y: number) => data[4 * ((y + size) % size * size + (x + size) % size)]
@@ -70,6 +74,7 @@ export class SkyWeather {
     weatherToWorld: new THREE.Uniform(new THREE.Matrix3()),
     weatherFair: new THREE.Uniform(0),
     weatherMarine: new THREE.Uniform(0),
+    weatherDrift: new THREE.Uniform(new THREE.Vector2()),
     // xy point offshore, z is the leading edge and w is sea level.
     weatherCoast: new THREE.Uniform(new THREE.Vector4()),
   }
@@ -89,9 +94,14 @@ export class SkyWeather {
     this.uniforms.weatherDirect.value.copy(direct)
     const daylight = THREE.MathUtils.smoothstep(elevation, -11, 1)
     const midday = THREE.MathUtils.smoothstep(elevation, 20, 49)
-    this.uniforms.weatherFair.value = this.mode === 'Clear' ? 0 : daylight * (1 - 0.46 * midday)
+    this.uniforms.weatherFair.value = this.mode === 'Clear' ? 0 : daylight * (1 - 0.26 * midday)
     this.uniforms.weatherMarine.value = this.mode === 'Marine layer' && this.coastal
       ? marineStrength(hour) * daylight : 0
+  }
+
+  advance(seconds: number): void {
+    const drift = this.uniforms.weatherDrift.value
+    drift.set((drift.x + 0.00028 * seconds) % 1, (drift.y + 0.00011 * seconds) % 1)
   }
 
   dispose(): void { this.uniforms.weatherDensity.value.dispose() }
@@ -104,24 +114,32 @@ uniform vec3 weatherDirect;
 uniform mat3 weatherToWorld;
 uniform float weatherFair;
 uniform float weatherMarine;
+uniform vec2 weatherDrift;
 uniform vec4 weatherCoast;
 
 vec3 fairClouds(vec3 sky, vec3 ray) {
   if (weatherFair <= 0.0 || ray.y <= 0.025) return sky;
 
-  // Project onto a high, gently curved sheet. Towards the horizon the sheet
-  // compresses in elevation and disappears into the coastal aerosol.
   mat2 shear = mat2(0.93, -0.37, 0.37, 0.93);
-  vec2 p = shear * ray.xz * (0.23 / (0.29 + ray.y)) + vec2(0.32, 0.43);
-  vec4 weather = texture(weatherDensity, p);
-  float density = smoothstep(0.50, 0.81, weather.r);
-  float alpha = 0.82 * density * smoothstep(0.025, 0.22, ray.y) * weatherFair;
-  float light = clamp(0.63 + dot(weather.ba * 2.0 - 1.0, shear * weatherSun.xz), 0.35, 0.94);
-  float daylight = smoothstep(-0.12, 0.32, weatherSun.y);
+  // Two projected decks share the packed texture. Curvature keeps the
+  // projection stable at grazing angles and compresses distant cloud banks.
+  vec2 p = shear * ray.xz * (0.16 / (0.25 + ray.y)) + vec2(0.32, 0.43);
+  vec4 weather = texture(weatherDensity, p + weatherDrift);
+  float ice = texture(weatherDensity, p * 0.68 + vec2(0.41, 0.12) + weatherDrift).g;
+  float altitude = smoothstep(0.025, 0.20, ray.y);
+  float mass = smoothstep(0.50, 0.75, weather.r);
+  float alpha = smoothstep(0.508, 0.647, weather.r) * altitude * weatherFair;
+  float gradient = dot(weather.ba * 2.0 - 1.0, shear * weatherSun.xz);
+  float daylight = smoothstep(-0.17, 0.24, weatherSun.y);
   float golden = (1.0 - smoothstep(0.16, 0.60, weatherSun.y)) * smoothstep(-0.10, 0.10, weatherSun.y);
-  vec3 ambient = mix(vec3(0.025, 0.036, 0.063), vec3(0.19, 0.23, 0.29), daylight);
-  vec3 sunlit = weatherDirect * mix(vec3(0.23), vec3(0.26, 0.19, 0.14), golden);
-  return mix(sky, ambient + sunlit * light, alpha);
+  float towardSun = max(dot(ray, weatherSun), 0.0);
+  float rim = smoothstep(0.50, 0.63, weather.r) * (1.0 - mass) * smoothstep(0.62, 1.0, towardSun);
+  vec3 ambient = mix(vec3(0.049, 0.052, 0.089), vec3(0.23, 0.29, 0.38), daylight);
+  vec3 sunlit = weatherDirect * mix(vec3(0.45), vec3(0.52, 0.39, 0.33), golden);
+  float light = clamp(0.53 + 1.50 * gradient - 0.40 * mass, 0.14, 0.92);
+  vec3 cloud = ambient + sunlit * (light + rim * (0.19 + 0.61 * golden));
+  sky = mix(sky, ambient + sunlit * 0.71, smoothstep(0.53, 0.76, ice) * altitude * weatherFair * 0.40);
+  return mix(sky, cloud, alpha);
 }
 
 vec3 marineClouds(vec3 behind, vec3 eye, vec3 ray, float sceneDistance) {
