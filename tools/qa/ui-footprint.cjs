@@ -13,7 +13,7 @@ const out = path.resolve(option('out', '/tmp/cuby-shots/ui-luxury-1'), phase);
 const dist = path.resolve(option('dist', 'live/dist'));
 const rows = [];
 
-function measure() {
+function measure(excludeDesign = false) {
   const stage = document.querySelector('.stage').getBoundingClientRect();
   const clip = (a, b) => ({
     left: Math.max(a.left, b.left), right: Math.min(a.right, b.right),
@@ -24,6 +24,7 @@ function measure() {
   const selectors = '.glass, .joystick, .joystick-ghost, .room-label, button, select, input, [data-footprint]';
   const boxes = [];
   for (const node of document.querySelectorAll(selectors)) {
+    if (excludeDesign && node.closest('#design-panel')) continue;
     if (getComputedStyle(node).visibility !== 'visible') continue;
     let rect = clip(node.getBoundingClientRect(), clip(stage, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }));
     for (let parent = node; parent && rect.right > rect.left && rect.bottom > rect.top; parent = parent.parentElement) {
@@ -117,6 +118,7 @@ async function capture(device, phone, width, height) {
       if (label !== 'exterior') await app.evaluate(() => window.engine.renderFrame(1 / 30));
       await app.evaluate(() => window.dispatchEvent(new Event('pointermove')));
       const data = await app.evaluate(measure);
+      if (label === 'design') data.chromePercent = (await app.evaluate(measure, true)).percent;
       assert.deepEqual(data.viewport, [width, height]);
       const frame = await app.evaluate(() => ({ ...window.qaFrame, fps: window.engine.fps }));
       const file = path.join(out, device + '-' + label + '.png');
@@ -179,7 +181,7 @@ async function capture(device, phone, width, height) {
         await app.getByRole('checkbox', { name: 'Snap to chips' }).evaluate((el) => el.click());
         await wheel.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
         const bounds = await wheel.boundingBox();
-        assert.ok(bounds.width >= 260);
+        assert.ok(bounds.width >= 240);
         const touch = await viewer.context.newCDPSession(viewer.page);
         const colors = [];
         const frames = [];

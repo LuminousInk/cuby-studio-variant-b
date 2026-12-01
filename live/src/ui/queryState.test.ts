@@ -5,10 +5,10 @@ import { decodeQueryState, decodeState, encodeQueryState, encodeState } from './
 import type { AppState } from './state'
 import { embedSnippet, websiteLink } from './ShareLinks'
 
-it('restores finishes, options, precise time, view, projection and local surface changes from a website URL', () => {
+it('restores finishes, options, precise time, view and local surface changes from a website URL', () => {
   const base = decodeState('cuby-woodland-modern', HOMES)!
   const state: AppState = { ...base, finishes: { ...base.finishes, siding: 'charcoal' }, upgrades: { kitchen: 'dark' },
-    hour: 18.2374, viewId: 'great', projection: 'top', viewOnly: true, look: 'Natural',
+    hour: 18.2374, viewId: 'great', viewOnly: true, look: 'Natural',
     colors: { roof: { hex: '#41423d', finish: 'matte' } },
     variants: { roof: 'alternate', kitchen: 'open' }, floors: { [wallRoomKey('main', 'great')]: 'stone' } }
   const shared = websiteLink(state, 'https://example.com/studio/app/?preload=1#old')
@@ -16,6 +16,9 @@ it('restores finishes, options, precise time, view, projection and local surface
   expect(shared.searchParams.get('home')).toBe(state.homeId)
   expect(shared.searchParams.has('preload')).toBe(false)
   expect(shared.searchParams.get('viewOnly')).toBe('1')
+  expect(decodeQueryState(shared.search, HOMES)).toEqual(state)
+  expect(shared.searchParams.has('projection')).toBe(false)
+  shared.searchParams.set('projection', 'top')
   expect(decodeQueryState(shared.search, HOMES)).toEqual(state)
   const { viewOnly: _, ...legacy } = state
   expect(decodeState(encodeState(legacy), HOMES)).toEqual(legacy)

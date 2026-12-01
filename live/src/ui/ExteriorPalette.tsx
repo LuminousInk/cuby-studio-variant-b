@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import type { Engine } from '../engine/Engine'
 import { authoredRef, authoredStyle, authoredZone, EXTERIOR_SLOT_LABELS, EXTERIOR_STYLES, exteriorStyle, exteriorZones, styleRef } from '../model/exterior'
 import type { ExteriorDesign, ExteriorSlot } from '../model/exterior'
@@ -10,8 +10,10 @@ import type { ExteriorColorTarget, SurfaceColorEditor } from '../model/surfaceCo
 import { SurfaceColorControl } from './LuxuryColorWheel'
 
 type Tool = 'paint' | 'pick'
+type Area = ExteriorSlot | 'roof' | 'trim' | 'accent'
 
 interface Props {
+  body: RefObject<HTMLDivElement | null>
   engine: Engine | null
   home: HomeSpec
   finishes: Finishes
@@ -25,34 +27,12 @@ interface Props {
   canRedo: boolean
 }
 
-const slots = Object.entries(EXTERIOR_SLOT_LABELS) as [ExteriorSlot, string][]
-
-export function ExteriorPalette(props: Props) {
-  const { engine, colorEditor, finishes, onFinish } = props
-  const [materials, setMaterials] = useState(false)
-  const [target, setTarget] = useState<ExteriorColorTarget>('siding')
-  const wood = target === 'siding' || target === 'doors'
-  return <>
-    <div className="exterior-slots" role="group" aria-label="Exterior design">
-      <button type="button" aria-pressed={!materials} onClick={() => setMaterials(false)}>Surface colours</button>
-      <button type="button" aria-pressed={materials} onClick={() => setMaterials(true)}>Cladding materials</button>
-    </div>
-    {materials ? <CladdingMaterials {...props} /> : <>
-      <label className="config-paint-target">Exterior surface
-        <select aria-label="Exterior surface" value={target} onChange={(event) => setTarget(event.currentTarget.value as ExteriorColorTarget)}>
-          {Object.entries(EXTERIOR_COLORS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-      </label>
-      <SurfaceColorControl key={target} editor={colorEditor} target={target} exterior wood={wood} original={{
-        hex: engine?.surfaceColorDefault(target) ?? '#b3a28a', finish: target === 'stucco' ? 'stucco' : target === 'siding' ? 'stain' : 'matte',
-      }} />
-      {target === 'trim' && <label className="config-paint-target">Window frame material
-        <select value={finishes.frames} onChange={(event) => onFinish({ ...finishes, frames: event.currentTarget.value as Finishes['frames'] })}>
-          {OPTIONS.frames.map((value) => <option key={value} value={value}>{finishLabel('frames', value)}</option>)}
-        </select>
-      </label>}
-    </>}
-  </>
+const areas: Record<Area, { label: string; target: ExteriorColorTarget }> = {
+  primary: { label: EXTERIOR_SLOT_LABELS.primary, target: 'siding' },
+  secondary: { label: EXTERIOR_SLOT_LABELS.secondary, target: 'stucco' },
+  roof: { label: 'Roof', target: 'roof' },
+  trim: { label: 'Trim / Frames', target: 'trim' },
+  accent: { label: 'Accent', target: 'doors' },
 }
 
 const icons = {
@@ -66,8 +46,11 @@ function ToolIcon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>
 }
 
-function CladdingMaterials({ engine, home, finishes, design, onDesign, undo, redo, canUndo, canRedo }: Props) {
-  const [slot, setSlot] = useState<ExteriorSlot>('primary')
+export function ExteriorPalette({ body, engine, home, finishes, design, colorEditor, onDesign, onFinish, undo, redo, canUndo, canRedo }: Props) {
+  const [area, setArea] = useState<Area>('primary')
+  const [materials, setMaterials] = useState(true)
+  const [target, setTarget] = useState<ExteriorColorTarget>('siding')
+  const slot = area === 'secondary' ? 'secondary' : 'primary'
   const [tool, setTool] = useState<Tool | null>(null)
   const [brush, setBrush] = useState<string | null>(null)
   const [balls, setBalls] = useState<Record<string, string>>({})
@@ -81,7 +64,7 @@ function CladdingMaterials({ engine, home, finishes, design, onDesign, undo, red
   const label = finish ? `${finish.style.name} · ${finish.tone.name}` : 'Original finish'
 
   useEffect(() => {
-    if (!engine) return
+    if (!engine || !materials) return
     let stopped = false
     let frame = 0
     async function generate() {
@@ -105,7 +88,7 @@ function CladdingMaterials({ engine, home, finishes, design, onDesign, undo, red
     return () => { stopped = true; cancelAnimationFrame(frame) }
     // The queue snapshots completed thumbnails, and only restarts when its active material changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engine, selected, finishes])
+  }, [engine, materials, selected, finishes])
 
   useEffect(() => {
     if (!engine || !tool) return
@@ -176,30 +159,59 @@ function CladdingMaterials({ engine, home, finishes, design, onDesign, undo, red
     setTool(next)
   }
 
+  function selectArea(next: Area) {
+    setArea(next)
+    setTarget(areas[next].target)
+    setMaterials(next === 'primary' || next === 'secondary')
+    setTool(null)
+    setBrush(null)
+    setStatus('')
+    body.current?.scrollTo(0, 0)
+  }
+
+  const toolHint = tool === 'paint' ? 'Tap a wall to paint it.' : 'Tap a wall to pick up its finish.'
   return <>
-    <div className="exterior-slots" role="group" aria-label="Exterior finish area">
-      {slots.map(([key, name]) => (
-        <button key={key} aria-pressed={slot === key} onClick={() => { setSlot(key); setTool(null); setBrush(null); setStatus('') }}>{name}</button>
-      ))}
+    <div className="exterior-categories">
+      <div className="exterior-slots" role="group" aria-label="Exterior finish area">
+        {(Object.entries(areas) as [Area, (typeof areas)[Area]][]).map(([key, { label: name }]) => (
+          <button key={key} aria-pressed={area === key} onClick={() => selectArea(key)}>{name}</button>
+        ))}
+      </div>
+      {materials ? <button className="exterior-switch" aria-label="Surface colours" onClick={() => {
+        setMaterials(false)
+        setTool(null)
+        setBrush(null)
+        setStatus('')
+        body.current?.scrollTo(0, 0)
+      }}>Colour wheel</button>
+      : <button className="exterior-switch" aria-label="Cladding materials" onClick={() => selectArea(slot)}>Materials</button>}
     </div>
-      <div className="exterior-tools" role="group" aria-label="Wall tools">
-        <button aria-pressed={tool === 'paint'} disabled={!engine} onClick={() => toggleTool('paint')}><ToolIcon name="paint" />Paint</button>
-        <button aria-pressed={tool === 'pick'} disabled={!engine} onClick={() => toggleTool('pick')}><ToolIcon name="pick" />Eyedropper</button>
-        <span className="exterior-history">
-          <button aria-label="Undo exterior change" title="Undo" disabled={!canUndo} onClick={undo}><ToolIcon name="undo" /></button>
-          <button aria-label="Redo exterior change" title="Redo" disabled={!canRedo} onClick={redo}><ToolIcon name="redo" /></button>
-        </span>
-      </div>
-      {tool && <p className="exterior-tool-hint">{tool === 'paint' ? 'Tap a wall to paint it. Drag to orbit.' : 'Tap a wall to pick up its finish.'}</p>}
-      <span className="exterior-announcement" role="status">{status}</span>
-      <div className="exterior-selection">
-        <div className="exterior-active">
-          <strong>{label}</strong>
-          {!tool && design[slot] && <button onClick={() => onDesign({ ...design, [slot]: undefined })}>Restore original</button>}
-          {!tool && !design[slot] && <span>Original</span>}
-        </div>
-      </div>
-      <div key={slot} className="exterior-materials" role="group" aria-label={tool ? 'Brush materials' : EXTERIOR_SLOT_LABELS[slot]}>
+    <div className="exterior-tools" role="group" aria-label={materials ? 'Wall tools' : 'Exterior colour tools'}>
+      {materials ? <>
+        <button className="exterior-icon" aria-label="Paint" title="Paint" aria-pressed={tool === 'paint'} disabled={!engine} onClick={() => toggleTool('paint')}><ToolIcon name="paint" /></button>
+        <button className="exterior-icon" aria-label="Eyedropper" title="Eyedropper" aria-pressed={tool === 'pick'} disabled={!engine} onClick={() => toggleTool('pick')}><ToolIcon name="pick" /></button>
+        <button className="exterior-icon" aria-label="Undo exterior change" title="Undo" disabled={!canUndo} onClick={undo}><ToolIcon name="undo" /></button>
+        <button className="exterior-icon" aria-label="Redo exterior change" title="Redo" disabled={!canRedo} onClick={redo}><ToolIcon name="redo" /></button>
+        <strong className="exterior-finish-name" title={tool ? toolHint : label}>{label}</strong>
+        <button className="exterior-restore" disabled={!!tool || !design[slot]} onClick={() => onDesign({ ...design, [slot]: undefined })}>Restore original</button>
+      </> : <>
+        <select className="exterior-colour-target" aria-label="Exterior surface" value={target} onChange={(event) => {
+          const next = event.currentTarget.value as ExteriorColorTarget
+          const entry = (Object.keys(areas) as Area[]).find((key) => areas[key].target === next)
+          setArea(entry ?? 'trim')
+          setTarget(next)
+          body.current?.scrollTo(0, 0)
+        }}>
+          {Object.entries(EXTERIOR_COLORS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        </select>
+        <button className="exterior-icon" aria-label="Undo colour" title="Undo" disabled={!colorEditor.canUndo} onClick={colorEditor.undo}><ToolIcon name="undo" /></button>
+        <button className="exterior-icon" aria-label="Redo colour" title="Redo" disabled={!colorEditor.canRedo} onClick={colorEditor.redo}><ToolIcon name="redo" /></button>
+        <button className="exterior-restore" disabled={!colorEditor.colors[target]} onClick={() => colorEditor.change(target)}>Restore original</button>
+      </>}
+    </div>
+    <span className="exterior-announcement" role="status">{status || (tool && toolHint)}</span>
+    <div className="config-body exterior-body" ref={body}>
+      {materials ? <div key={slot} className="exterior-materials" role="group" aria-label={tool ? 'Brush materials' : EXTERIOR_SLOT_LABELS[slot]}>
         {EXTERIOR_STYLES.map((style) => {
           const active = finish?.style.id === style.id
           const tone = active ? finish.tone : style.tones[0]
@@ -212,6 +224,16 @@ function CladdingMaterials({ engine, home, finishes, design, onDesign, undo, red
             <span>{style.name}</span>
           </button>
         })}
-      </div>
+      </div> : <>
+        <SurfaceColorControl key={target} editor={colorEditor} target={target} exterior wood={target === 'siding' || target === 'doors'} showHistory={false} original={{
+          hex: engine?.surfaceColorDefault(target) ?? '#b3a28a', finish: target === 'stucco' ? 'stucco' : target === 'siding' ? 'stain' : 'matte',
+        }} />
+        {target === 'trim' && <label className="config-paint-target">Window frame material
+          <select value={finishes.frames} onChange={(event) => onFinish({ ...finishes, frames: event.currentTarget.value as Finishes['frames'] })}>
+            {OPTIONS.frames.map((value) => <option key={value} value={value}>{finishLabel('frames', value)}</option>)}
+          </select>
+        </label>}
+      </>}
+    </div>
   </>
 }

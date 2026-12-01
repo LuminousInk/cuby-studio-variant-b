@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { Transition } from 'motion/react'
 
@@ -19,15 +19,18 @@ export function Selection({ id }: { id: string }) {
   return <motion.span className="selection" aria-hidden layoutId={reduced ? undefined : id} transition={spring} />
 }
 
-export function PanelSurface({ id, label, className, side = 'right', modal, children }: {
+export function PanelSurface({ id, label, className, side = 'right', modal, surfaceRef, style, children }: {
   id: string
   label: string
   className: string
   side?: 'left' | 'right' | 'bottom'
   modal?: boolean
+  surfaceRef?: RefObject<HTMLElement | null>
+  style?: CSSProperties
   children: ReactNode
 }) {
-  const ref = useRef<HTMLElement>(null)
+  const localRef = useRef<HTMLElement>(null)
+  const ref = surfaceRef ?? localRef
   const present = useIsPresent()
   const reduced = useReducedMotion()
   const sheet = matchMedia('(max-width: 760px)').matches && side !== 'left'
@@ -38,7 +41,7 @@ export function PanelSurface({ id, label, className, side = 'right', modal, chil
   }, [])
 
   return (
-    <motion.aside ref={ref} id={id} role="dialog" aria-label={label} aria-modal={modal} className={className} inert={!present}
+    <motion.aside ref={ref} id={id} role="dialog" aria-label={label} aria-modal={modal} className={className} style={style} inert={!present}
       onKeyDown={modal ? (event) => {
         if (event.key !== 'Tab') return
         const controls = event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]')

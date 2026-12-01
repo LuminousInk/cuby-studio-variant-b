@@ -278,10 +278,10 @@ async function run() {
       await step('phone-landscape-time', async () => {
         await press('Time of day');
         await press('Night');
-        await wait(() => new DOMMatrix(getComputedStyle(document.querySelector('#time-panel')).transform).m42 < 1);
+        await visible(app.locator('#time-panel'));
         const bounds = await app.evaluate(() => ({
           top: document.querySelector('.top').getBoundingClientRect().bottom,
-          panel: document.querySelector('#time-panel').getBoundingClientRect().top,
+          panel: document.querySelector('#time-panel').offsetTop,
         }));
         assert.ok(bounds.panel >= bounds.top, 'Time panel covers the header');
       });
@@ -310,7 +310,7 @@ async function run() {
     const stage = app.locator('canvas.stage');
     const inactive = (scope) => scope.locator('button[aria-pressed="false"]').first();
     const changeExterior = async (target) => {
-      await press('Surface colours', drawer);
+      if (await button('Surface colours', drawer).isVisible()) await press('Surface colours', drawer);
       await app.getByLabel('Exterior surface', { exact: true }).selectOption(target);
       await press('Earth', drawer);
       await press('Clay', drawer);
@@ -414,7 +414,6 @@ async function run() {
           await mode('orbit');
           await press('Design');
           await press('Exterior', drawer);
-          await press('Cladding materials', drawer);
           await click(inactive(app.locator('.exterior-materials')));
         });
         await at('design-secondary', async () => {
@@ -595,8 +594,7 @@ async function run() {
       await at('save-and-share', async () => {
         await closePanels();
         await press('Design');
-        if (await button('Review configuration', drawer).isVisible()) await press('Review configuration', drawer);
-        else await press('Review', drawer);
+        await press('Review', drawer);
         await press('Save', drawer);
         await press('Share', drawer);
         shared = await app.getByRole('textbox', { name: 'Configuration link' }).inputValue();
@@ -613,7 +611,7 @@ async function run() {
         assert.ok(paintedRoom, 'Expected an edited room finish');
         await app.getByLabel('Room', { exact: true }).selectOption(paintedRoom, { timeout });
         assert.equal(await app.getByLabel('Default finish').locator('option:checked').textContent(), 'Fluted walnut');
-        await press('Review', app.locator('.config-footer'));
+        await press('Review', drawer);
         await press('Restore saved configuration');
         await visible(app.getByText('Saved configuration restored.', { exact: true }));
         await press('Close design');

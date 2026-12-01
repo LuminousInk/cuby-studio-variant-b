@@ -31,7 +31,5 @@ Capabilities from the product pages and changelog (versions 3.4 to 3.7, 2025-202
 ## Gap versus Cuby Studio (as of v47)
 Have: walk/orbit/plan/dollhouse, gallery and guided tours, baked lightmaps (LA Rebuild), sky and clouds, time of day, finishes and furniture
 editing, comparison, photo mode, brochure, plan/DXF/IFC/PDF export, sun study, embed protocol with the website, deep links.
-Missing and in scope (see tools/agents/shapespark-parity-1.md): hotspots and points of interest with media, clickable room names with fly-to,
-a named-views bar, an on-object material picker with a material library, option switches, orthographic top/front/side modes, share link and
-embed snippet.
+The v47 comparison identified opportunities for room navigation, an on-object material picker, option switches, sharing, and embedding. See [the viewer audit](../ui-audit.md) for the current controls.
 Deferred: WebXR (cannot be verified without a headset), 3D video meetings (needs a realtime server), FBX animation, hosting and teams.

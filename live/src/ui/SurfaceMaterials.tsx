@@ -52,7 +52,7 @@ export function SurfaceMaterials(props: Props) {
     const { nav, canvas } = engine
     const previous = nav.interceptTap
     const pick = (x: number, y: number, material?: NonNullable<typeof armed>) => {
-      if (nav.mode === 'plan' && engine.activeCamera === engine.camera) return false
+      if (nav.mode === 'plan') return false
       const target = engine.pickSurface(x, y)
       if (!target) {
         if (material) latest.current.onToast('Choose a compatible surface.')

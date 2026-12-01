@@ -22,8 +22,8 @@ export function fitWalkView(view: ViewSpec, aspect: number): ViewSpec {
   return { ...view, fov: walkViewFov(view.fov ?? 50, aspect) }
 }
 
-export function setWalkLensShift(camera: PerspectiveCamera, shift = 0): void {
-  if (shift) camera.setViewOffset(camera.aspect, 1, 0, shift, camera.aspect, 1)
+export function setWalkLensShift(camera: PerspectiveCamera, shift = 0, horizontal = 0): void {
+  if (shift || horizontal) camera.setViewOffset(camera.aspect, 1, horizontal * camera.aspect, shift, camera.aspect, 1)
   else if (camera.view?.enabled) camera.clearViewOffset()
 }
 
