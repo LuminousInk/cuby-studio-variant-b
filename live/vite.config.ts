@@ -1,21 +1,50 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
+import { cpSync, readFileSync } from 'node:fs'
+import { relative } from 'node:path'
+
+const publicBuild = process.env.CUBY_PUBLIC === '1'
+const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
 
 export default defineConfig({
   base: './',
+  define: { 'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild) },
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
   plugins: [react(), {
-    // CUBY_PUBLIC=1 builds the public website version: the client's LA Rebuild plan and its solved furniture
-    // layouts are replaced by empty modules, so they never ship in public JS (the home auto-registers by glob).
+    // Public builds exclude the client's model, styling inventories and presentation files.
     name: 'cuby-public-build',
     enforce: 'pre',
+    config(_config, { command }) {
+      if (publicBuild && command === 'build') return { publicDir: false }
+    },
     load(id) {
-      if (process.env.CUBY_PUBLIC !== '1') return
+      if (!publicBuild) return
+      if (/[\\/]ui[\\/]presentationCatalog\.json$/.test(id)) {
+        const catalog = JSON.parse(readFileSync(id, 'utf8')) as Record<string, unknown>
+        delete catalog['la-rebuild']
+        return JSON.stringify(catalog)
+      }
       if (/[\\/]model[\\/]homes[\\/]laRebuild\.ts$/.test(id)) return 'export {}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildLayouts\.json$/.test(id)) return '{}'
+      if (/[\\/]model[\\/]homes[\\/]laRebuildStyles\.ts$/.test(id)) return `
+        export const LA_REBUILD_STYLES = [];
+        export const LA_DEFAULT_STYLE = '';
+        export const hasLaInteriors = () => false;
+        export const laStyledFurniture = () => [];
+        export const laStyleWallDefault = () => '';
+        export const laStyleWallPaint = (_home, _id, _faces, paint) => paint;
+        export const laSpecWithInterior = home => home;
+        export function laInteriorStyle() { throw new Error('Interior style unavailable'); }
+      `
+    },
+    writeBundle(output) {
+      if (publicBuild && output.dir) cpSync(publicAssets, output.dir, {
+        recursive: true,
+        filter: (path) => !/(?:^|[\\/])(?:la-rebuild(?:[-./\\]|$)|la-(?:styles|window)\.)/i.test(relative(publicAssets, path)),
+      })
     },
   }, {
     name: 'ez-tree-local-textures',

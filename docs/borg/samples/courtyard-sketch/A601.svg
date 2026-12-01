@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="841mm" height="594mm" viewBox="0 0 841 594" role="img" aria-labelledby="title" font-family="Arial, sans-serif" stroke-linejoin="round">
+<title id="title">A601 Schedules</title>
+<polygon points="0 0 841 0 841 594 0 594" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polygon points="12 12 829 12 829 582 12 582" fill="none" stroke="#202c32" stroke-width="0.23"/>
+<text x="24" y="30" fill="#265d62" font-size="5" text-anchor="start" font-weight="700">CUBY STUDIO</text>
+<text x="817" y="30" fill="#4c5c63" font-size="3.5" text-anchor="end" font-weight="400">ARCHITECTURAL DRAWINGS</text>
+<polyline points="24 37 817 37" fill="none" stroke="#202c32" stroke-width="0.35"/>
+<text x="24" y="55" fill="#202c32" font-size="10" text-anchor="start" font-weight="700">Schedules</text>
+<polyline points="12 544 829 544" fill="none" stroke="#202c32" stroke-width="0.35"/>
+<polyline points="478 544 478 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<polyline points="620 544 620 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<polyline points="726 544 726 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<polyline points="780 544 780 582" fill="none" stroke="#a5b1b1" stroke-width="0.23"/>
+<text x="24" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">PROJECT</text>
+<text x="24" y="572" fill="#202c32" font-size="6.8" text-anchor="start" font-weight="700">Courtyard Sketch</text>
+<text x="490" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">DRAWING</text>
+<text x="490" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">Schedules</text>
+<text x="632" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">SCALE AT A1</text>
+<text x="632" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">NTS</text>
+<text x="736" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">ISSUED</text>
+<text x="736" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">2026-12-01</text>
+<text x="790" y="557" fill="#4c5c63" font-size="3.25" text-anchor="start" font-weight="400">SHEET</text>
+<text x="790" y="572" fill="#202c32" font-size="5" text-anchor="start" font-weight="700">A601</text>
+<text x="24" y="67" fill="#4c5c63" font-size="3.7" text-anchor="start" font-weight="400">OPENING SIZES ARE NOMINAL. ROOM AREAS FOLLOW MODELED BOUNDARIES.</text>
+<text x="24" y="79" fill="#202c32" font-size="6" text-anchor="start" font-weight="700">Doors and passages</text>
+<polygon points="24 84 817 84 817 92.4 24 92.4" fill="#265d62" stroke="none" stroke-width="0.23"/>
+<text x="27" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">MARK</text>
+<text x="78" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LEVEL</text>
+<text x="208" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">TYPE</text>
+<text x="321" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">W mm</text>
+<text x="375" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">H mm</text>
+<text x="429" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">SILL mm</text>
+<text x="489" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">FRAME</text>
+<text x="565" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">HINGE / SWING</text>
+<text x="656" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LOCATION</text>
+<text x="743" y="89.712" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">WALL ID</text>
+<polygon points="24 92.4 817 92.4 817 100.8 24 100.8" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 100.8 817 100.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D01</text>
+<text x="78" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="208" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1000</text>
+<text x="375" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">End / in</text>
+<text x="656" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="743" y="98.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">perimeter-6</text>
+<polygon points="24 100.8 817 100.8 817 109.2 24 109.2" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 109.2 817 109.2" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">D02</text>
+<text x="78" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="208" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Hinged door</text>
+<text x="321" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">900</text>
+<text x="375" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">2100</text>
+<text x="429" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">0</text>
+<text x="489" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Start / out</text>
+<text x="656" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Interior</text>
+<text x="743" y="106.512" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">partition</text>
+<text x="24" y="118.2" fill="#202c32" font-size="6" text-anchor="start" font-weight="700">Windows</text>
+<polygon points="24 123.2 817 123.2 817 131.6 24 131.6" fill="#265d62" stroke="none" stroke-width="0.23"/>
+<text x="27" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">MARK</text>
+<text x="78" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LEVEL</text>
+<text x="208" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">TYPE</text>
+<text x="321" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">W mm</text>
+<text x="375" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">H mm</text>
+<text x="429" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">SILL mm</text>
+<text x="489" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">FRAME</text>
+<text x="565" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LOCATION</text>
+<text x="670" y="128.912" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">WALL ID</text>
+<polygon points="24 131.6 817 131.6 817 140 24 140" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 140 817 140" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W01</text>
+<text x="78" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="208" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="375" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="429" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">850</text>
+<text x="489" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="137.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">perimeter-1</text>
+<polygon points="24 140 817 140 817 148.4 24 148.4" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 148.4 817 148.4" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W02</text>
+<text x="78" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="208" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="375" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="429" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">850</text>
+<text x="489" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="145.712" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">perimeter-3</text>
+<polygon points="24 148.4 817 148.4 817 156.8 24 156.8" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 156.8 817 156.8" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">W03</text>
+<text x="78" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="208" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Window</text>
+<text x="321" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="375" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">1400</text>
+<text x="429" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">850</text>
+<text x="489" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Black</text>
+<text x="565" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Exterior</text>
+<text x="670" y="154.112" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">perimeter-7</text>
+<text x="24" y="165.8" fill="#202c32" font-size="6" text-anchor="start" font-weight="700">Rooms</text>
+<polygon points="24 170.8 817 170.8 817 179.2 24 179.2" fill="#265d62" stroke="none" stroke-width="0.23"/>
+<text x="27" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">MARK</text>
+<text x="78" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">ROOM</text>
+<text x="220" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">LEVEL</text>
+<text x="340" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">CLEAR SPANS mm</text>
+<text x="443" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">AREA m²</text>
+<text x="504" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">FLOOR</text>
+<text x="594" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">WALL FINISH</text>
+<text x="718" y="176.512" fill="#ffffff" font-size="3.8" text-anchor="start" font-weight="700">CEILING</text>
+<polygon points="24 179.2 817 179.2 817 187.6 24 187.6" fill="#edf1ef" stroke="none" stroke-width="0.23"/>
+<polyline points="24 187.6 817 187.6" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.01</text>
+<text x="78" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Living &amp; dining</text>
+<text x="220" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="340" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">4660 × 7160</text>
+<text x="443" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">36.3</text>
+<text x="504" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Light oak floor</text>
+<text x="594" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="184.912" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+<polygon points="24 187.6 817 187.6 817 196 24 196" fill="#ffffff" stroke="none" stroke-width="0.23"/>
+<polyline points="24 196 817 196" fill="none" stroke="#a5b1b1" stroke-width="0.14"/>
+<text x="27" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">R1.02</text>
+<text x="78" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Study</text>
+<text x="220" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Ground floor</text>
+<text x="340" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">3260 × 5360</text>
+<text x="443" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">19.6</text>
+<text x="504" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Travertine</text>
+<text x="594" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Signature plaster</text>
+<text x="718" y="193.312" fill="#202c32" font-size="3.8" text-anchor="start" font-weight="400">Flat / plaster</text>
+</svg>
