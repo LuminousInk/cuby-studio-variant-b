@@ -4,7 +4,6 @@ import type { FurnitureItem } from '../model/spec'
  * Models and finishes are resolved by the selected recipe package. */
 export const RECIPE_LAYOUTS: Record<string, readonly FurnitureItem[]> = {
   'woodland-modern': [
-    { id: 'window-nook-rug', type: 'rug', x: 0.33, z: -1.84, rot: 90, p: { pattern: 'jute', len: 4.47, wid: 2.20 } },
     { id: 'window-nook-chair', type: 'armchair', x: -0.52, z: -3.19, rot: 74, p: { len: 0.76, depth: 0.78 } },
     { id: 'window-nook-chair-pair', type: 'armchair', x: 0.79, z: -1.81, rot: -153, p: { len: 0.76, depth: 0.78 } },
     { id: 'window-nook-table', type: 'coffeeTable', x: 0.12, z: -2.65, p: { len: 0.80, wid: 0.55, undressed: true } },
@@ -14,6 +13,10 @@ export const RECIPE_LAYOUTS: Record<string, readonly FurnitureItem[]> = {
     { id: 'window-nook-bench', type: 'bench', x: -0.48, z: -1.04, rot: -17, p: { len: 0.76, d: 0.39, procedural: true } },
     { id: 'window-nook-plant', type: 'plantPot', x: 0.91, z: -0.90, p: { d: 0.48, h: 2.20 } },
     { id: 'dining-flatweave', type: 'rug', x: 5.52, z: 1.06, p: { pattern: 'jute', len: 3.85, wid: 3.10 } },
+    { id: 'great-aisle-bench', type: 'bench', x: 0.65, z: 1.33, rot: 180, p: { len: 1.29, d: 0.41, procedural: true } },
+    { id: 'great-aisle-console', type: 'consoleTable', x: 0.53, z: 1.69, rot: 180, p: { len: 1.18, d: 0.26 } },
+    { id: 'primary-reading-bench', type: 'bench', x: -7.70, z: 1.74, p: { len: 1.26, d: 0.41, procedural: true } },
+    { id: 'primary-reading-plant', type: 'plantPot', x: -9.57, z: 2.57, p: { d: 0.44, h: 1.46 } },
     { id: 'dining-drinks-cart', type: 'barCart', x: 7.91, z: -0.83, rot: -90 },
     { id: 'dining-window-plant', type: 'plantPot', x: 7.94, z: 2.94, p: { d: 0.47, h: 1.45 } },
   ],

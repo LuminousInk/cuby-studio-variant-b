@@ -67,6 +67,7 @@ import { photoProfile } from './photoSettings'
 import type { PhotoSettings, PhotoShot } from './photoSettings'
 import { panoramaStation } from './panoramaStation'
 import type { PanoramaStation } from './panoramaStation'
+import { prepareGLTFTextures } from './gltfTextures'
 import { runSlices } from './sceneWork'
 import type { OpeningProgress, SceneYield } from './sceneWork'
 
@@ -1848,6 +1849,7 @@ export class Engine {
       }
     })
     try {
+      prepareGLTFTextures(root)
       const out = await new GLTFExporter().parseAsync(root, {
         binary: true, onlyVisible: true, maxTextureSize: includeSite ? 768 : Infinity,
       })

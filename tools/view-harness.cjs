@@ -173,7 +173,9 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
         const start = performance.now();
         const renderer = e.renderer;
         const render = renderer.render;
+        const renderDirect = renderer.renderBufferDirect;
         const draws = {};
+        let furnitureDraws = 0;
         if (profile) renderer.render = function (scene, camera) {
           const before = info.render.calls;
           const target = this.getRenderTarget();
@@ -183,13 +185,24 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
             draws[key] = (draws[key] ?? 0) + info.render.calls - before;
           }
         };
+        if (profile) renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+          const before = info.render.calls;
+          renderDirect.call(this, camera, scene, geometry, material, object, group);
+          if (camera !== e.camera || before === info.render.calls) return;
+          for (let node = object; node; node = node.parent) {
+            if (node !== e.furnitureRoot) continue;
+            furnitureDraws += info.render.calls - before;
+            break;
+          }
+        };
         try {
           e.renderFrame(1 / 60);
           gl.finish();
           const { calls, triangles } = info.render;
-          return { calls, triangles, ms: performance.now() - start, ...(profile && { draws }) };
+          return { calls, triangles, ms: performance.now() - start, ...(profile && { draws, furnitureDraws }) };
         } finally {
           renderer.render = render;
+          renderer.renderBufferDirect = renderDirect;
         }
       };
       let motion;
