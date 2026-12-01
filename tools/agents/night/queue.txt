@@ -68,3 +68,11 @@ borg-plan-code-1
 borg-sun-1
 borg-editor-1
 borg-render-recipes-1
+desktop-perf-2
+shapespark-parity-1
+furniture-seating-2
+furniture-tables-2
+furniture-bedbath-2
+furniture-kitchen-2
+furniture-decor-2
+furniture-outdoor-2

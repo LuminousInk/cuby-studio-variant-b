@@ -70,3 +70,5 @@ tools/bake/bake.py, src/engine/bake/, src/engine/env/), its furniture (CC BY 4.0
 tools/fetch_objaverse.py, tools/objaverse.json, src/engine/interior/, in-app credits) and its landing page
 (src/ui/Landing.tsx, src/ui/site/). Port ideas, code and assets from it where your task says so (keep licences and
 attribution: CC BY models need visible credits). Never modify that checkout.
+
+6. Never deploy, upload or publish anything (no Netlify, no GitHub, no artifact publishing); the owner has limited hosting credits and decides when anything goes live. Work stays in the worktree.
