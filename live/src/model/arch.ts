@@ -1,7 +1,7 @@
 // ArchLang-compatible plan subset. Syntax and diagnostic categories follow
 // ChanMeng666/archlang (MIT, 1756dc3). This parser is implemented for Cuby Studio.
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from './spec'
-import type { FloorZone, HomeSpec, LevelSpec, OpeningSpec, PlanDimension, RoomKind, RoomSpec, StairSpec, V2, WallSpec } from './spec'
+import type { FloorZone, HomeSpec, LevelSpec, OpeningSpec, PlanDimension, RoofSpec, RoomKind, RoomSpec, StairSpec, V2, WallSpec } from './spec'
 import { insidePlan, planArea, planHome, PLAN_FINISHES, updatePlanGeometry } from './planHome'
 export const ARCH_MAX_LENGTH = 180_000
 const MAX_METRES = 500
@@ -55,6 +55,43 @@ const bounded = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_METRES ? value : undefined
 const metaId = (value: unknown, fallback: string) =>
   typeof value === 'string' && value.length > 0 && value.length <= 100 && !Object.hasOwn(Object.prototype, value) ? value : fallback
+
+const record = (value: unknown): Meta => value && typeof value === 'object' && !Array.isArray(value) ? value as Meta : {}
+
+function readRoof(value: unknown): RoofSpec | null {
+  const meta = record(value)
+  const id = metaId(meta.id, '')
+  const kind = checkEnum(meta.kind, ['flat', 'shed', 'gable'])
+  const dir = checkEnum(meta.dir, ['n', 's', 'e', 'w', 'ns', 'ew'])
+  const x = bounded(meta.x), z = bounded(meta.z), w = bounded(meta.w), d = bounded(meta.d)
+  const eave = bounded(meta.eave), ridge = bounded(meta.ridge)
+  const overhang = record(meta.overhang)
+  const n = bounded(overhang.n), s = bounded(overhang.s), e = bounded(overhang.e), west = bounded(overhang.w)
+  if (!id || !kind || !dir || x === undefined || z === undefined || !w || w < 0 || !d || d < 0 ||
+    eave === undefined || ridge === undefined || n === undefined || s === undefined || e === undefined || west === undefined) return null
+  const roof: RoofSpec = { id, kind, dir, x, z, w, d, eave, ridge, overhang: { n, s, e, w: west } }
+  for (const field of ['rot', 'ridgeAt', 'thickness', 'fascia', 'postSize'] as const) {
+    const number = bounded(meta[field])
+    if (number !== undefined) roof[field] = number
+  }
+  const soffit = checkEnum(meta.soffit, ['wood', 'dark', 'white'])
+  const flatSurface = checkEnum(meta.flatSurface, ['membrane', 'gravel'])
+  if (soffit) roof.soffit = soffit
+  if (flatSurface) roof.flatSurface = flatSurface
+  if (typeof meta.gutters === 'boolean') roof.gutters = meta.gutters
+  if (Array.isArray(meta.posts)) roof.posts = meta.posts.flatMap((p): V2[] => {
+    if (!Array.isArray(p) || p.length !== 2) return []
+    const x = bounded(p[0]), z = bounded(p[1])
+    return x === undefined || z === undefined ? [] : [[x, z]]
+  })
+  const solar = record(meta.solar)
+  const rows = bounded(solar.rows), cols = bounded(solar.cols)
+  if (rows && cols && Number.isInteger(rows) && Number.isInteger(cols) && rows > 0 && cols > 0 && rows <= 32 && cols <= 32) {
+    const fromTop = bounded(solar.fromTop), shift = bounded(solar.shift)
+    roof.solar = { rows, cols, ...(fromTop === undefined ? {} : { fromTop }), ...(shift === undefined ? {} : { shift }) }
+  }
+  return roof
+}
 
 class Reader {
   readonly diagnostics: ArchDiagnostic[] = []
@@ -230,6 +267,11 @@ class Reader {
     const finish = checkEnum(meta.interior, ['light-oak', 'walnut', 'ash', 'clay-oak'])
     const home = planHome(id, name, resolved, { ...PLAN_FINISHES, interior: finish ?? PLAN_FINISHES.interior })
     if (meta.interior !== undefined && !finish) this.warn(root.line, 'W_STYLE', 'Unknown interior palette. Light Oak & Limestone was applied.')
+    if (Array.isArray(meta.roofs)) {
+      const roofs = meta.roofs.map(readRoof)
+      if (roofs.every((roof) => roof !== null) && new Set(roofs.map((roof) => roof.id)).size === roofs.length) home.roofs = roofs
+      else this.warn(root.line, 'W_ROOF', 'Some roof footprints are invalid. Default roofs were applied.')
+    }
     return home
   }
 
@@ -439,7 +481,7 @@ class Reader {
     }
     const rooms = L.rooms.map((r): RoomSpec => {
       unique(r.id, r.line)
-      const { floorVisible, accent } = r.meta
+      const { floorVisible, accent, autoFromWalls } = r.meta
       const ceil = checkEnum(r.meta.ceiling, ['flat', 'vault', 'open'])
       const ceilingHeight = bounded(r.meta.ceilingHeight)
       if (planArea(r.poly) < 2 && r.kind !== 'closet') this.warn(r.line, 'W_ROOM_TOO_SMALL', `${r.label} is under 2 m². Check that there is room to move.`)
@@ -447,6 +489,7 @@ class Reader {
         id: metaId(r.meta.id, r.id), name: r.label, kind: r.kind, poly: r.poly.map(corner),
         ...(r.floor ? { floor: r.floor } : {}),
         ...(typeof floorVisible === 'boolean' ? { floorVisible } : {}),
+        ...(autoFromWalls === true ? { autoFromWalls } : {}),
         ...(ceil ? { ceiling: ceil } : {}),
         ...(ceilingHeight !== undefined && ceilingHeight > 0 && ceilingHeight <= 20 ? { ceilingHeight } : {}),
         ...(r.meta.ceilingFinish === 'wood' ? { ceilingFinish: 'wood' } : {}),
@@ -483,6 +526,7 @@ class Reader {
           ...(claddingFrom === undefined ? {} : { claddingFrom }),
           ...(top === undefined ? {} : { top }), ...(topEnd === undefined ? {} : { topEnd }),
           ...(typeof meta.low === 'boolean' ? { low: meta.low } : {}),
+          ...(meta.autoOutside === true ? { autoOutside: true } : {}),
           ...(meta.emptyOpenings === true ? { openings: [] } : {}),
         }
         walls.push(wall)
@@ -591,6 +635,7 @@ class Reader {
     const level: LevelSpec = {
       id: metaId(L.meta.id, L.number === 1 ? 'ground' : `level-${L.number}`), name: L.name, elevation, ceiling, corners, walls, rooms,
       ...(L.slab === undefined ? {} : { floorThickness: L.slab }),
+      ...(L.meta.autoRooms === true ? { autoRooms: true } : {}),
       ...(typeof L.meta.preserveWallThickness === 'boolean' ? { preserveWallThickness: L.meta.preserveWallThickness } : {}),
       ...(L.stairs.length ? { stairs: L.stairs } : {}), ...(L.dimensions.length ? { dimensions: L.dimensions } : {}),
     }
@@ -638,9 +683,9 @@ export function homeToArch(spec: HomeSpec) {
     for (const [j, w] of L.walls.entries()) {
       const wire = idFor(w.id, 'wall', j, seen)
       const thickness = w.thickness ?? (w.outside ? DEFAULT_EXT_THICKNESS : DEFAULT_INT_THICKNESS)
-      const { outside, cladding, top, topEnd, claddingFrom, low } = w
+      const { outside, cladding, top, topEnd, claddingFrom, low, autoOutside } = w
       lines.push(`    wall id=${wire} ${outside ? 'exterior' : 'partition'} thickness ${mm(thickness)} { ${pt(L.corners[w.a])} ${pt(L.corners[w.b])} }` +
-        comment({ id: wire !== w.id ? w.id : undefined, outside, cladding, top, topEnd, claddingFrom, low,
+        comment({ id: wire !== w.id ? w.id : undefined, outside, cladding, top, topEnd, claddingFrom, low, autoOutside,
           implicitThickness: w.thickness === undefined || undefined, emptyOpenings: w.openings?.length === 0 || undefined }))
       for (const [k, o] of (w.openings ?? []).entries()) {
         const oid = idFor(o.id, 'opening', k, seen)
@@ -657,9 +702,9 @@ export function homeToArch(spec: HomeSpec) {
     }
     for (const [j, r] of L.rooms.entries()) {
       const wire = idFor(r.id, 'room', j, seen)
-      const { floorVisible, ceiling, ceilingHeight, ceilingFinish, accent } = r
+      const { floorVisible, ceiling, ceilingHeight, ceilingFinish, accent, autoFromWalls } = r
       lines.push(`    room id=${wire} polygon ${r.poly.map((c) => pt(L.corners[c])).join(' ')} label ${JSON.stringify(r.name)} uses ${canonicalUses[r.kind] ?? r.kind}${r.floor ? ` floor ${canonicalFloors[r.floor] ?? r.floor}` : ''}` +
-        comment({ id: wire !== r.id ? r.id : undefined, floorVisible, ceiling, ceilingHeight, ceilingFinish, accent }))
+        comment({ id: wire !== r.id ? r.id : undefined, floorVisible, ceiling, ceilingHeight, ceilingFinish, accent, autoFromWalls }))
     }
     for (const [j, s] of (L.stairs ?? []).entries()) {
       const wire = idFor(s.id, 'stair', j, seen)
@@ -670,11 +715,12 @@ export function homeToArch(spec: HomeSpec) {
         comment({ id: wire !== s.id ? s.id : undefined, from: s.from, to: s.to, rail: s.rail }))
     }
     for (const d of L.dimensions ?? []) lines.push(`    dim ${pt(d.a)}->${pt(d.b)} offset ${mm(d.offset)}${d.text ? ` text ${JSON.stringify(d.text)}` : ''}`)
-    lines.push('  }' + comment({ id: L.id, elevation: L.elevation, order: reordered ? spec.levels.indexOf(L) : undefined, preserveWallThickness: L.preserveWallThickness }))
+    lines.push('  }' + comment({ id: L.id, elevation: L.elevation, order: reordered ? spec.levels.indexOf(L) : undefined,
+      preserveWallThickness: L.preserveWallThickness, autoRooms: L.autoRooms }))
   }
-  lines.push('}' + comment({ interior: spec.finishes.interior }), '')
+  lines.push('}' + comment({ interior: spec.finishes.interior, roofs: spec.roofs }), '')
   const losses = ['Corner IDs are regenerated from coordinates. Unused corners are omitted.',
-    'Roofs, camera views, site and exterior finishes use Cuby defaults. Furniture, lights, platforms and presentation settings are omitted.']
+    'Roof detailing, camera views, site and exterior finishes use Cuby defaults. Furniture, lights, platforms and presentation settings are omitted.']
   return { arch: lines.join('\n'), losses }
 }
 

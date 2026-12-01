@@ -47,6 +47,8 @@ describe('drawing tracing', () => {
     expect(saved.roofs).toHaveLength(1)
     expect(saved.facts.sqft).toBe(689)
     expect(home.levels[0].rooms).toHaveLength(0)
+    const authoredRoof = { ...saved.roofs[0], id: 'drawn', w: 6 }
+    expect(newCollectionHome({ ...spec, roofs: [authoredRoof] }, 'My plan', true).roofs).toEqual([authoredRoof])
   })
 })
 

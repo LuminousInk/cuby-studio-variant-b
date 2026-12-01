@@ -11,6 +11,11 @@ import { saveFile } from './save'
 import { FINISH_TITLES, finishLabel, finishSwatch } from './state'
 import { authoredStyle, EXTERIOR_SLOT_LABELS, exteriorStyle, exteriorZones } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
+import { stereographic, sunDiagram } from '../sun/diagram'
+import { SEASONS } from '../sun/solar'
+import { comparisonDates, compass, DEFAULT_STUDY, roomKey, runSunStudy } from '../sun/study'
+import type { StudySettings } from '../sun/study'
+import type { DaySun, WindowSun } from '../sun/sunHours'
 
 declare global {
   interface Window { __lastBrochure?: Uint8Array }
@@ -82,10 +87,9 @@ function hairline(doc: Doc, x0: number, y0: number, x1: number, y1: number): voi
 // page furniture
 // --------------------------------------------------------------------------------------------
 
-function footer(doc: Doc, home: HomeSpec, page: number): void {
+function footer(doc: Doc, home: HomeSpec, page: number, total: number): void {
   hairline(doc, M, 201.5, RIGHT, 201.5)
   text(doc, `CUBY STUDIO · ${home.collection.toUpperCase()} COLLECTION`, M, 205.6, { size: pt(6), color: MUTED, space: 0.4 })
-  const total = hasLaInteriors(home) ? 5 : 3
   text(doc, `${String(page).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, RIGHT, 205.6, { size: pt(6), color: MUTED, space: 0.4, align: 'right' })
 }
 
@@ -162,7 +166,6 @@ function drawCover(doc: Doc, home: HomeSpec, cover: string): void {
     text(doc, value, x, y + 8, { size: pt(11), style: 'bold', color: INK, space: 0.05 })
   })
 
-  footer(doc, home, 1)
 }
 
 // --------------------------------------------------------------------------------------------
@@ -550,7 +553,6 @@ function drawPlans(doc: Doc, home: HomeSpec): void {
     home.levels.forEach((lv, i) => label(M + i * (w + gap) + 6, top + 6, w - 12, lv.name.toUpperCase(), `${sf(levelArea(lv))} SF`))
   }
 
-  footer(doc, home, 2)
 }
 
 // --------------------------------------------------------------------------------------------
@@ -624,7 +626,6 @@ function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: Ex
     })
   }
 
-  footer(doc, home, 3)
 }
 
 function drawInteriorStyle(doc: Doc, home: HomeSpec, finishes: Finishes, upgrades: Upgrades,
@@ -660,7 +661,6 @@ function drawInteriorStyle(doc: Doc, home: HomeSpec, finishes: Finishes, upgrade
     text(doc, finish ?? materials[i], x + 16, 166, { size: pt(8.1), style: 'bold' })
   })
   text(doc, details, M, 182, { size: pt(8.1), color: MUTED })
-  footer(doc, home, 4)
 }
 
 async function drawOtherInteriors(doc: Doc, home: HomeSpec, selected: string): Promise<void> {
@@ -683,7 +683,6 @@ async function drawOtherInteriors(doc: Doc, home: HomeSpec, selected: string): P
     text(doc, style.palette.label, x, y + 61, { size: pt(10), style: 'bold' })
     position++
   }
-  footer(doc, home, 5)
 }
 
 // --------------------------------------------------------------------------------------------
@@ -716,7 +715,109 @@ async function scoreStill(url: string): Promise<number> {
   }
 }
 
-export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}): Promise<string> {
+const sunInk = ['#355d9f', '#057b69', '#a65d11', '#915086']
+
+function sunlightReading(days: DaySun[]): string {
+  const [winter, spring, summer] = days
+  const rows = winter.rooms.map(({ room, mean }) => {
+    const key = roomKey(room)
+    return { room, dec: mean, mar: spring.rooms.find((item) => roomKey(item.room) === key)?.mean ?? 0,
+      jun: summer.rooms.find((item) => roomKey(item.room) === key)?.mean ?? 0 }
+  })
+  const highlights = rows.filter(({ room }) => room.kind === 'living')
+  const row = (highlights.length ? highlights : rows).sort((a, b) => Math.max(b.dec, b.mar, b.jun) - Math.max(a.dec, a.mar, a.jun))[0]
+  if (!row) return 'The current plan has no rooms to sample.'
+  const { room, dec, mar, jun } = row
+  const summary = `The ${room.name.toLowerCase()} averages ${dec.toFixed(1)} h of direct sun on Dec 21, ${mar.toFixed(1)} h on Mar 20 and ${jun.toFixed(1)} h on Jun 21.`
+  const windowKey = (window: WindowSun) => JSON.stringify([window.level, window.id])
+  const winterWindows = new Map(winter.windows.map((window) => [windowKey(window), window]))
+  const shade = summer.windows.filter((window) => window.room === room.id && window.level === room.level)
+    .map((window) => ({ window, added: window.roofShade - (winterWindows.get(windowKey(window))?.roofShade ?? 0) }))
+    .sort((a, b) => b.added - a.added)[0]
+  if (shade && shade.added >= 0.25) {
+    return `${summary} The roof shades its ${compass(shade.window.bearing, true)}-facing glazing for ${shade.added.toFixed(1)} more hours in June than in December, weighted by glass area.`
+  }
+  if (Math.abs(dec - jun) < 0.15) return summary + ' December and June have similar exposure at the sampled points.'
+  return summary + `On these dates, ${jun > dec ? 'June' : 'December'} has more direct sunlight across the room.`
+}
+
+function drawSunlight(doc: Doc, home: HomeSpec, settings: StudySettings, days: DaySun[]): void {
+  const { site, year } = settings
+  const lines = sunDiagram(days[1].date, site)
+  const rows = days[0].rooms
+  const pageSize = 22
+  for (let offset = 0; offset < Math.max(1, rows.length); offset += pageSize) {
+    doc.addPage('a4', 'landscape')
+    header(doc, home, offset ? 'Sunlight study, continued' : 'Sunlight study', `${year}  |  ${site.latitude.toFixed(3)}°, ${site.longitude.toFixed(3)}°`)
+    hairline(doc, M, 37, RIGHT, 37)
+    const cx = M + 59, cy = 105, radius = 45
+    text(doc, 'SUN PATH', M, 46, { style: 'bold', size: 8.5, space: 0.25 })
+    text(doc, 'Stereographic projection · local civil time', M, 51, { color: MUTED, size: 7.4 })
+    doc.setDrawColor(HAIR)
+    doc.setLineWidth(0.2)
+    for (const altitude of [30, 60]) doc.circle(cx, cy, radius * Math.tan((90 - altitude) * Math.PI / 360))
+    let season = 0
+    const hourLabels: { hour: number; x: number; y: number }[] = []
+    for (const [index, path] of lines.entries()) {
+      if (path.points.length < 2) continue
+      const slot = SEASONS.findIndex(({ color }) => color === path.color)
+      doc.setDrawColor(slot >= 0 ? sunInk[slot] : index === 0 ? '#8f9aa6' : '#9c8f7c')
+      doc.setLineWidth(path.dashed || index === 0 ? 0.25 : 0.64)
+      doc.setLineDashPattern(path.dashed ? [1, 1.2] : [], 0)
+      poly(doc, path.points.map((point): Pt => {
+        const [x, y] = stereographic(point)
+        return [cx + radius * x, cy + radius * y]
+      }), false)
+      doc.stroke()
+      if (slot >= 0) season++
+      if (path.hour !== undefined) {
+        const [x, y] = stereographic(path.points[path.points.length - 1])
+        hourLabels.push({ hour: path.hour, x: cx + radius * x, y: cy + radius * y })
+      }
+    }
+    doc.setLineDashPattern([], 0)
+    for (const { hour, x, y } of hourLabels) {
+      text(doc, `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`, x, y - 1.5, { align: 'center', size: 6, color: MUTED })
+    }
+    for (const [direction, x, y] of [['N', cx, cy - radius - 3], ['E', cx + radius + 5, cy + 1],
+      ['S', cx, cy + radius + 5], ['W', cx - radius - 5, cy + 1]] as const) {
+      text(doc, direction, x, y, { align: 'center', style: 'bold', size: 8, color: MUTED })
+    }
+    if (!season) text(doc, 'Seasonal paths are below the horizon.', cx, cy + 2, { align: 'center', size: 8, color: MUTED })
+    for (const [index, { label }] of SEASONS.entries()) {
+      const x = M + 12 + index * 25
+      line(doc, [x, 163], [x + 5, 163], sunInk[index], 0.65)
+      text(doc, label, x + 6.7, 164, { size: 7.5, color: MUTED })
+    }
+
+    const x0 = M + 123
+    const columns = [RIGHT - 42, RIGHT - 22, RIGHT - 2]
+    text(doc, 'ROOM EXPOSURE (HOURS)', x0, 46, { style: 'bold', size: 8.5, space: 0.25 })
+    text(doc, 'Average across room samples at 0.9 m above the floor', x0, 51, { color: MUTED, size: 7.4 })
+    hairline(doc, x0, 61, RIGHT, 61)
+    text(doc, 'Room', x0 + 2, 58, { size: 8, style: 'bold' })
+    for (const [i, x] of columns.entries()) text(doc, SEASONS[i].label, x, 58, { align: 'right', style: 'bold', size: 8, color: sunInk[i] })
+    for (const [i, { room }] of rows.slice(offset, offset + pageSize).entries()) {
+      const y = 65 + i * 4.85
+      if (i % 2 === 0) { doc.setFillColor('#f5f4f0'); doc.rect(x0, y - 3.6, RIGHT - x0, 4.85, 'F') }
+      const level = home.levels.find(({ id }) => room.level === id)?.name
+      const name = level && home.levels.length > 1 ? `${level} · ${room.name}` : room.name
+      text(doc, name, x0 + 2, y, { size: 7.9 })
+      for (const [j, x] of columns.entries()) {
+        const roomResult = days[j].rooms.find((result) => roomKey(result.room) === roomKey(room))
+        text(doc, roomResult?.mean.toFixed(1) ?? '—', x, y, { align: 'right', size: 7.9 })
+      }
+    }
+    hairline(doc, M, 174, RIGHT, 174)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    const reading: string[] = doc.splitTextToSize(sunlightReading(days), RIGHT - M)
+    reading.forEach((value, i) => text(doc, value, M, 181 + i * 4, { size: 9 }))
+    text(doc, 'Clear-sky geometry · 10-minute intervals · glass treated as open', M, 195, { size: 7.4, color: MUTED })
+  }
+}
+
+export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}, study: StudySettings = DEFAULT_STUDY): Promise<string> {
   const originalScene = engine.home
   const activeHome = () => engine.home === originalScene && engine.spec?.id === home.id
   const checkHome = () => {
@@ -735,6 +836,11 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
       return ''
     }
   }
+  const { days } = await runSunStudy(engine, study.site, comparisonDates(study.year), new AbortController().signal, (progress, stage) => {
+    checkHome()
+    onStage?.(`Sunlight study · ${stage} · ${Math.round(progress * 100)}%`)
+  })
+  checkHome()
   const { jsPDF } = await import('jspdf')
 
   const hero = home.views.find((v) => v.id === 'hero') ?? home.views.find((v) => v.mode === 'orbit') ?? home.views[0]
@@ -799,6 +905,12 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
   }
 
   checkHome()
+  drawSunlight(doc, home, study, days)
+  const total = doc.getNumberOfPages()
+  for (let page = 1; page <= total; page++) {
+    doc.setPage(page)
+    footer(doc, home, page, total)
+  }
   const bytes = new Uint8Array(doc.output('arraybuffer'))
   window.__lastBrochure = bytes
   onStage?.('Saving the brochure…')

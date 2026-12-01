@@ -30,6 +30,9 @@ import { framed } from './save'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { ExportMenu } from './ExportMenu'
+import { SunPanel } from './SunPanel'
+import { DEFAULT_STUDY } from '../sun/study'
+import type { StudySettings } from '../sun/study'
 import { GestureHints, useGestureHints } from './GestureHints'
 import { Landing, hasLandingRenders } from './Landing'
 import { LandingWork } from './landingWork'
@@ -152,6 +155,8 @@ export function App() {
   const [progress, setProgress] = useState({ p: 0, label: 'Preparing scene' })
   const [toast, setToast] = useState<string | null>(null)
   const [timeOpen, setTimeOpen] = useState(false)
+  const [sunOpen, setSunOpen] = useState(false)
+  const [studyByHome, setStudyByHome] = useState<Record<string, StudySettings>>({})
   const [brochureStage, setBrochureStage] = useState('')
   const brochureBusy = !!brochureStage
   const [hasSaved, setHasSaved] = useState(false)
@@ -474,6 +479,7 @@ export function App() {
     if (collectionOpen && !opener.current) opener.current = brandRef.current
     setPanel(null)
     setTimeOpen(false)
+    setSunOpen(false)
   }, [collectionOpen])
 
   // During tracing, a focused render control can disappear as the panel updates.
@@ -514,6 +520,7 @@ export function App() {
     opener.current = trigger
     setBuy(false)
     setPanel(null)
+    setSunOpen(false)
     setTimeOpen(true)
   }
 
@@ -918,7 +925,7 @@ export function App() {
     setBrochureStage('Preparing the brochure…')
     try {
       const { exportBrochure } = await import('./brochure')
-      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades)
+      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades, studyByHome[home.id] ?? DEFAULT_STUDY)
       flash(msg)
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return
@@ -949,7 +956,7 @@ export function App() {
     </button>
   )
   const timeButton = (
-    <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day">
+    <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day" aria-description="Includes the Sun study">
       {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
     </button>
   )
@@ -1150,6 +1157,7 @@ export function App() {
                     canUndo={exteriorHistory.current.past.length > 0} canRedo={exteriorHistory.current.future.length > 0}
                     onUndo={() => stepExterior('undo')} onRedo={() => stepExterior('redo')}
                     onSky={skyEnabled ? setSky : undefined} onLook={setLook} onClose={closePanel}
+                    onSunStudy={ready ? () => { setPanel(null); setTimeOpen(true); setSunOpen(true) } : undefined}
                     onCompare={async (style) => {
                       const engine = engineRef.current
                       if (!engine || engine.spec?.id !== home.id) throw new Error('Scene unavailable')
@@ -1169,10 +1177,11 @@ export function App() {
                   if (isNew) { goHome(saved.id); flash('Saved to My homes') }
                   return true
                 }} />}
-                {timeOpen && (
+                {timeOpen && !sunOpen && (
                   <PanelSurface key="time" id="time-panel" className="timecard glass" label={skyEnabled ? 'Light' : 'Time of day'} side="bottom">
                     <TimeControl hour={state.hour} golden={golden} onHour={setHour} />
                     {skyEnabled && <SkyControl sky={state.sky} onSky={setSky} />}
+                    <button type="button" className="sun-open" disabled={!ready} onClick={() => setSunOpen(true)}><IconSun size={17} /> Sun study</button>
                   </PanelSurface>
                 )}
                 {toolsOpen && (
@@ -1244,7 +1253,12 @@ export function App() {
                 </div>
               </PanelSurface>
             </div>}
-            {timeOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
+            {timeOpen && !sunOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
+            {timeOpen && sunOpen && ready && !hideUi && !viewerCovered && !touring && engineRef.current && <SunPanel
+              key={home.id} engine={engineRef.current} mode={mode} level={plan.levelId}
+              settings={studyByHome[home.id] ?? DEFAULT_STUDY}
+              onSettings={(settings) => setStudyByHome((previous) => ({ ...previous, [home.id]: settings }))}
+              onMode={goMode} onBack={() => setSunOpen(false)} onClose={closePanel} />}
             {(modalToolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 

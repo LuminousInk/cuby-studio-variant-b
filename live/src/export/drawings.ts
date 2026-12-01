@@ -114,12 +114,13 @@ const clear = (box: Box, used: Box[]) => !used.some((obstacle) => overlaps(box, 
 
 function planSheet(model: ExportModel, level: ExportLevel, i: number): Sheet {
   const c = new Canvas(), id = 'A' + String(101 + i), name = level.spec.name + ' plan'
-  const { extents: { min, max }, shapes } = planGeometry(model, level)
+  const { extents: { min, max }, annotatedExtents, dimensions, shapes } = planGeometry(model, level)
   const structure = bounds(level.walls.flatMap(({ frame }) => wallFootprint(frame)))
-  const span = sub(max, min)
+  const span = sub(annotatedExtents.max, annotatedExtents.min)
   const scale = scaleFor(Math.max(span[0] * 1000 / 522, span[1] * 1000 / 382))
   const paper = 1000 / scale
-  const drawingAt: V2 = [341 - span[0] * paper / 2, 299 - span[1] * paper / 2]
+  const centre = mix(annotatedExtents.min, annotatedExtents.max, 0.5)
+  const drawingAt: V2 = [341 + (min[0] - centre[0]) * paper, 299 + (min[1] - centre[1]) * paper]
   const map: Mapper = ([x, z]) => [drawingAt[0] + (x - min[0]) * paper, drawingAt[1] + (z - min[1]) * paper]
   const unmap: Mapper = ([x, y]) => [min[0] + (x - drawingAt[0]) / paper, min[1] + (y - drawingAt[1]) / paper]
   title(c, model, id, name, '1:' + scale)
@@ -176,6 +177,9 @@ function planSheet(model: ExportModel, level: ExportLevel, i: number): Sheet {
       for (const shape of dimensionShapes(wallDim, 4.2 / paper, 2.3 / paper)) c.model(shape, map, paper)
     }
     for (const shape of dimensionShapes(dim, 4.7 / paper, 2.5 / paper)) c.model(shape, map, paper)
+  }
+  for (const dim of dimensions) {
+    for (const shape of dimensionShapes(dim, 4.2 / paper, 2.3 / paper)) c.model(shape, map, paper)
   }
   const occupied: Box[] = []
   const roomLabel = (at: V2, value: string, size: number, bold = false, fill = ink) =>
