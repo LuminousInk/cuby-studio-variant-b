@@ -39,13 +39,13 @@ import type { SunScene } from '../sun/sunHours'
 import { buildHome, buildHomeSlices, type BuiltHome, type RoomInfo } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
-import { FLOOR_KEY, roomCeilingAt } from '../builder/rooms'
+import { FLOOR_KEY } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
 import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
-import { itemMaterial, placeFurniture, resolvePendant } from '../furniture/catalog'
+import { itemMaterial, placeFurniture } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
@@ -1381,6 +1381,8 @@ export class Engine {
     if (openingView?.mode === 'walk' && this.nav.mode === 'walk') this.nav.jumpTo(openingView, { immediate: true })
     this.applyModeVisibility(this.nav.mode)
     this.shadowsDirty = true
+    this.buildLightPool(true)
+    this.setNightLights(this.nightMix)
     this.refreshRoomLight()
     this.updateLightmaps()
   }
@@ -2291,33 +2293,16 @@ export class Engine {
       this.spaWater.emissive.set('#56d9cd')
       this.spaWater.emissiveIntensity = 0
     }
-    const authored = (spec.lights ?? []).filter((light) => light.interior)
-    const lamps = (spec.furniture ?? []).filter((item) => ['pendant', 'floorLamp', 'tableLamp'].includes(item.type))
-      .map((item) => resolvePendant(item, spec))
-    const firstLevel = spec.levels[0].id
+    const lamps = (this.furnitureRoot?.userData.fixtureLights ?? []) as
+      { type: string; level: string; position: THREE.Vector3 }[]
     const laRebuild = hasLaInteriors(spec)
     const rooms = home.rooms.filter((r) => laRebuild || (r.area >= 3 && !['garage', 'closet'].includes(r.kind)))
       .sort((a, b) => b.area - a.area).slice(0, tier === 'high' || laRebuild ? 8 : 5)
     for (const r of rooms) {
-      const level = spec.levels.find(({ id }) => id === r.level)!
-      const room = level.rooms.find(({ id }) => id === r.id)
-      const ceiling = (x: number, z: number) => room
-        ? roomCeilingAt(level, room, spec.roofs, x, z)
-        : r.floorY + level.ceiling
-      const fixtures = lamps.filter((item) => (item.level ?? firstLevel) === r.level && pointInPoly(item.x, item.z, r.poly))
+      const fixtures = lamps.filter(({ level, position }) => level === r.level && pointInPoly(position.x, position.z, r.poly))
         .sort((a, b) => Number(b.type === 'floorLamp') - Number(a.type === 'floorLamp'))
-      const positions = fixtures.map(({ x, y, z, type, p }) => {
-        const height = typeof p?.h === 'number' ? p.h : type === 'floorLamp' ? 1.6 : 0.5
-        const sourceY = type === 'pendant'
-          ? Math.max(r.floorY + 1.5, ceiling(x, z) - (typeof p?.drop === 'number' ? p.drop : 0.9) - 0.15)
-          : (typeof y === 'number' ? y : r.floorY) + height * 0.85
-        return new THREE.Vector3(x, sourceY, z)
-      })
-      for (const { pos: [x, y, z] } of authored) {
-        if (y <= r.floorY || !pointInPoly(x, z, r.poly) || y > ceiling(x, z) + 0.35) continue
-        positions.push(new THREE.Vector3(x, Math.min(y, ceiling(x, z)) - 0.25, z))
-      }
-      if (!positions.length) positions.push(new THREE.Vector3(r.center[0], r.floorY + 1.75, r.center[1]))
+      const positions = fixtures.map(({ position }) => position)
+      if (!positions.length) continue
       const bedsidePair = laRebuild && fixtures.filter(({ type }) => type === 'tableLamp').length >= 2
       const limit = bedsidePair ? 2 : r.kind === 'living' && r.area > 38 ? (tier === 'high' ? 3 : 2) : 1
       const sources: THREE.Vector3[] = []
@@ -2331,21 +2316,14 @@ export class Engine {
       const reach = THREE.MathUtils.clamp(Math.sqrt(r.area) * 1.1, 2.5, 8)
       for (const [index, position] of sources.entries()) {
         const color = index === 0 ? principalColor : '#ffd09f'
-        const fixture = laRebuild && fixtures.find((item) => item.x === position.x && item.z === position.z)
+        const fixture = fixtures.find((item) => item.position === position)
         const pendant = fixture && fixture.type === 'pendant'
-        const tableLamp = fixture && fixture.type === 'tableLamp'
-        const floorLamp = fixture && fixture.type === 'floorLamp'
+        const tableLamp = laRebuild && fixture?.type === 'tableLamp'
+        const floorLamp = laRebuild && fixture?.type === 'floorLamp'
         const light = pendant || tableLamp || floorLamp
           ? new THREE.SpotLight(color, 0, reach, THREE.MathUtils.degToRad(50), 0.6, tableLamp ? -0.16 : floorLamp ? -0.36 : 2)
           : new THREE.PointLight(color, 0, reach, 2)
         light.position.copy(position)
-        if (floorLamp && fixture.p?.arc === true) {
-          const rotation = THREE.MathUtils.degToRad(fixture.rot ?? 0)
-          light.position.x += 0.55 * Math.cos(rotation)
-          light.position.z -= 0.55 * Math.sin(rotation)
-          const height = typeof fixture.p.h === 'number' ? fixture.p.h : 1.6
-          light.position.y += height * 0.15 - 0.32
-        }
         if (light instanceof THREE.SpotLight) {
           // Shade openings face vertically. The horizontal axis favors the
           // seating side and softens the spill toward the wall behind the lamp.

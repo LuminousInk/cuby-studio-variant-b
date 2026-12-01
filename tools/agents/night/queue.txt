@@ -78,3 +78,4 @@ furniture-decor-2
 furniture-outdoor-2
 interior-qa-1
 ui-luxury-1
+furniture-populate-3

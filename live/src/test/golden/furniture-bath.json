@@ -1,4 +1,30 @@
 {
+ "mirror": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "brass": {
+    "meshes": 1,
+    "tris": 588,
+    "verts": 1764,
+    "checksum": 787.644
+   },
+   "mirror": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 151.395
+   }
+  },
+  "bounds": [
+   -0.225,
+   0,
+   0,
+   0.225,
+   0.65,
+   0.026500000000000003
+  ]
+ },
  "shower": {
   "meshes": 7,
   "instances": 7,

@@ -605,7 +605,7 @@ export function App() {
     if (panel === next) { closePanel(); return }
     opener.current = trigger
     if (next === 'edit' || next === 'photo') engineRef.current?.setProjection(null)
-    setBuy(false)
+    if (next !== 'tools') setBuy(false)
     setTimeOpen(false)
     setPanel(next)
   }
@@ -1166,8 +1166,10 @@ export function App() {
       {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
     </button>
   )
-  const planLevel = (label: string) => <select aria-label={label} value={plan.levelId} onChange={(event) => {
-    engineRef.current?.setPlanLevel(event.target.value)
+  const planLevel = (view: 'cutaway' | 'plan') => <select aria-label={view === 'cutaway' ? 'Cutaway level' : 'Live plan level'} value={plan.levelId} onChange={(event) => {
+    const engine = engineRef.current
+    engine?.setPlanLevel(event.target.value)
+    if (view === 'cutaway') engine?.focusFurnitureLevel(buy)
   }}>
     {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
   </select>
@@ -1182,6 +1184,7 @@ export function App() {
     <span>{projection ? projectionNames[projection] : 'Orthographic views'}</span>
     <select aria-label="Orthographic views" value={projection ?? ''} disabled={!ready} onChange={(event) => {
       const value = event.target.value
+      setBuy(false)
       engineRef.current?.setProjection(isProjectionMode(value) ? value : null)
       closePanel()
     }}>
@@ -1344,18 +1347,20 @@ export function App() {
                     <div className="tool-view-controls">
                       {wallControls && <>
                         {wallControlGroup}
-                        {wallView !== 'up' && plan.levels.length > 1 && planLevel('Cutaway level')}
+                        {wallView !== 'up' && plan.levels.length > 1 && planLevel('cutaway')}
                       </>}
-                      {(projection === 'top' || (!projection && mode === 'plan')) && plan.levels.length > 1 && planLevel('Live plan level')}
+                      {(projection === 'top' || (!projection && mode === 'plan')) && plan.levels.length > 1 && planLevel('plan')}
                       {projectionControl}
                     </div>
                     <div className="tool-rows">
-                      {wallControls && <button type="button" onClick={() => { closePanel(); startBuying() }}>
+                      {wallControls && !buy && <button type="button" onClick={() => { closePanel(); startBuying() }}>
                         <IconDesign size={19} /><span>Edit interior</span>
                       </button>}
                       {toolActions.map(({ label, Icon, className, disabled, busy, run }) => (
                         <button key={label} className={className} disabled={disabled} aria-busy={busy} onClick={() => {
-                          if (moreButton.current) run(moreButton.current)
+                          if (!moreButton.current) return
+                          setBuy(false)
+                          run(moreButton.current)
                         }}><Icon size={19} /><span>{label}</span></button>
                       ))}
                     </div>

@@ -278,7 +278,9 @@ export function makeBed(p: Params, m: FurnMats): THREE.Group {
     const chY = headBottom + chH / 2 + 0.03
     const chZ = headZ - headT / 2 + backT + cushionT / 2 + 0.001
     for (let i = 0; i < channels; i++) {
-      parts.push(cushion(chW, cushionT, chH, -frameW / 2 + chW / 2 + i * (chW + gap), chY, chZ, m.fabric, 0.12))
+      const panel = cushion(chW, cushionT, chH, 0, 0, 0, m.fabric, 0.12)
+      panel.geo.rotateX(Math.PI / 2).translate(-frameW / 2 + chW / 2 + i * (chW + gap), chY, chZ)
+      parts.push(panel)
     }
     // rail under the channels so they don't float above the frame
     parts.push(rbox(frameW, 0.03, cushionT + backT, 0.006, 0, headBottom + 0.015, chZ - cushionT / 2 - backT / 2 + 0.002, m.fabric))

@@ -16,6 +16,15 @@ const TUB_PROFILE: [number, number][] = [
   [0.352, 0.545], [0.345, 0.42], [0.318, 0.22], [0.235, 0.145], [0.12, 0.125], [0, 0.122],
 ]
 
+/** Compact wall mirror for vanities set under a window. The mount origin is its lower back edge. */
+export function makeMirror(p: Params, m: FurnMats): THREE.Group {
+  const w = num(p, 'w', 0.45), h = num(p, 'h', 0.65)
+  return mergeByMaterial([
+    rbox(w, h, 0.024, 0.007, 0, h / 2, 0.012, m.brass),
+    rbox(w - 0.025, h - 0.025, 0.005, 0.002, 0, h / 2, 0.024, m.mirror),
+  ], 'wall mirror')
+}
+
 /** Floating wall-hung vanity: cabinet + undermount basins + wall faucets + mirrors + sconces. */
 export function makeVanity(p: Params, m: FurnMats): THREE.Group {
   const len = num(p, 'len', 1.2)
@@ -207,7 +216,9 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
     }
   }
 
-  return mergeByMaterial(parts, 'vanity')
+  const vanity = mergeByMaterial(parts, 'vanity')
+  vanity.userData.wallHung = style !== 'credenza' && style !== 'shaker'
+  return vanity
 }
 
 /** Modern one-piece rimless toilet: tank at -Z, bowl, closed soft seat + lid, chrome flush button. */
