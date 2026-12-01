@@ -6,10 +6,13 @@ import { ExteriorWalls } from './exteriorWalls'
 import { Cutaway } from './cutaway'
 import type { WallView } from './cutaway'
 import { MaterialBalls } from './materialBalls'
+import { EMPTY_OPTIONS, optionsExterior, withOptions } from '../model/options'
+import type { HomeOptions } from '../model/options'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
 import { hasLaInteriors, laInteriorStyle, laStyleWallPaint, laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import { isCustomHome } from '../model/homes/overrides'
-import type { Finishes, FurnitureItem, HomeSpec, V2, ViewSpec } from '../model/spec'
+import type { Finishes, FloorZone, FurnitureItem, HomeSpec, HotspotSpec, LevelSpec, V2, ViewSpec } from '../model/spec'
+import type { SurfaceCategory, SurfaceTarget } from '../model/surfaceFinish'
 import type { ItemBounds } from '../model/lint'
 import { emptyWallPaint } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
@@ -34,19 +37,20 @@ import type { SunScene } from '../sun/sunHours'
 import { buildHome, buildHomeSlices, type BuiltHome, type RoomInfo } from '../builder/buildHome'
 import { GeoBuilder, pointInPoly, signedArea } from '../builder/geo'
 import { buildRoofSolar } from '../builder/roofs'
-import { roomCeilingAt } from '../builder/rooms'
+import { FLOOR_KEY, roomCeilingAt } from '../builder/rooms'
 import { exteriorForegrounds } from '../landscape/coastalSite'
 import { groundSkyDiffuse, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
-import { placeFurniture, resolvePendant } from '../furniture/catalog'
+import { itemMaterial, placeFurniture, resolvePendant } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
 import { modelsPending } from './models'
 import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
-import { setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
+import { cabinetAt, setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
+import { ProjectionControls, type ProjectionMode } from '../nav/projections'
 import { fitWalkView, setWalkLensShift } from '../nav/walkSpawn'
 import { buildTour, type TourObstacle } from '../nav/tourPath'
 import { TourPlayer, type TourStatus } from '../nav/TourPlayer'
@@ -68,6 +72,7 @@ export interface EngineEvents {
   onQualityReduced?: () => void
   onProgress?: (p: number, label: string) => void
   onModeChange?: (m: NavMode) => void
+  onProjectionChange?: (mode: ProjectionMode | null) => void
   onPlanChange?: (levels: HomeSpec['levels'], levelId: string) => void
   onRoomChange?: (room: string | null) => void
   onViewChange?: (viewId: string | null) => void
@@ -149,7 +154,16 @@ export class Engine {
   private readonly staticBatchCuller: StaticBatchCuller | null
   private readonly furnitureOcclusion = new WallOcclusion()
   readonly nav: Navigator
+  private readonly projection: ProjectionControls
+  private readonly navigationPoses = new Map<NavMode, { pose: NavSnapshot; viewId: string | null }>()
+  private currentViewId: string | null = null
+  private renderPerspectiveCapture = false
+  private overlays?: Set<() => void>
+  private readonly projectionBackground = new THREE.Color('#313d43')
+  private readonly projectionFill = new THREE.HemisphereLight(0xf0f5ff, 0x7d7b76, 1.3)
   spec: HomeSpec | null = null
+  baseSpec: HomeSpec | null = null
+  private options: HomeOptions = EMPTY_OPTIONS
   home: BuiltHome | null = null
   terrain: TerrainResult | null = null
   ground: GroundFn = () => 0
@@ -341,6 +355,9 @@ export class Engine {
     this.wallFinishes = new WallFinishes(Math.min(this.quality.aniso, deviceAniso),
       (material) => this.probes?.projectRoomReflections(material))
     this.nav = new Navigator(this.camera, canvas, () => this.ground, this.quality)
+    this.projection = new ProjectionControls(canvas, this.invalidate)
+    this.projectionFill.visible = false
+    this.scene.add(this.projectionFill)
     this.nav.onInvalidate = this.invalidate
     this.nav.onModeChange = (m) => {
       if (m === 'plan') this.exteriorWalls?.clearFeedback()
@@ -354,6 +371,7 @@ export class Engine {
       if (!this.capturing) this.events.onRoomChange?.(r)
     }
     this.nav.onViewChange = (id) => {
+      if (!this.capturing && !this.tour && !this.nav.editingPlan) this.currentViewId = id
       if (id) {
         const station = this.spec?.views.find((view) => view.id === id)
         if (station) this.lawnObj?.setDetailView?.(this.nav.fitView(station))
@@ -387,9 +405,12 @@ export class Engine {
     this.performanceReport.restore()
     this.shadowsDirty = true
     this.post.clouds?.restoreContext()
-    const spec = this.spec
+    const spec = this.baseSpec ?? this.spec
     const hour = this.hour
-    if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, undefined, this.upgrades, null, this.exteriorDesign).then(() => {
+    const projection = this.projection.mode
+    if (spec) void this.loadHome(spec, this.comparisonOrigin ?? this.lib.finishes ?? undefined, this.currentViewId ?? undefined,
+      this.upgrades, null, this.exteriorDesign, this.wallPaint, undefined, this.options).then(() => {
+      this.setProjection(projection)
       this.applyHour(hour)
       this.updateSkyEnvironment()
       this.events.onContextLost?.(false)
@@ -413,7 +434,18 @@ export class Engine {
     }
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    if (this.home && this.projection.mode) this.projection.resize(this.home.bounds, w / h, this.frontSign)
     this.invalidate()
+  }
+
+  observeSceneOverlay(draw: () => void): () => void {
+    const observers = this.overlays ??= new Set()
+    observers.add(draw)
+    draw()
+    return () => {
+      observers.delete(draw)
+      if (!observers.size) this.overlays = undefined
+    }
   }
 
   invalidate = (): void => {
@@ -498,7 +530,9 @@ export class Engine {
     const previousFrame = this.rafTime
     const dt = this.rafTime ? Math.min(0.1, this.timer.getDelta()) : 1 / 60
     this.rafTime = now
-    const moving = !this.photo && !this.capturing && (this.frameMoving || this.nav.moving || !!this.tour?.moving || !!this.queuedHour && !this.queuedHour.commit)
+    const projected = this.projection.mode && !this.renderPerspectiveCapture && !this.photo?.active
+    const moving = !projected && !this.photo && !this.capturing &&
+      (this.frameMoving || this.nav.moving || !!this.tour?.moving || !!this.queuedHour && !this.queuedHour.commit)
     const query = this.quality.desktop && moving && !this.performanceReport.enabled ? this.governor.begin() : null
     this.performanceReport.startFrame(now, previousFrame)
     try { this.renderFrame(dt) }
@@ -506,15 +540,21 @@ export class Engine {
       this.performanceReport.endFrame()
       this.governor.end(query)
     }
+    this.overlays?.forEach((draw) => draw())
     const minStep = this.conservativeMediumBudget ? -1 : 0
     const measuredGpu = this.performanceReport.takeGpuSample()
     if (this.quality.desktop && moving &&
       this.governor.sample(now, this.autoQuality && now - this.loadedAt > 1800, this.performanceStages.length, minStep, measuredGpu)) {
       this.applyPerformanceStep()
     }
+    const lightingPending = this.queuedHour || !this.scrubbing && this.hourChangedAt || this.atmosphere.fading || this.probes?.fading
+    if (projected) {
+      if (this.projection.moving || lightingPending) this.requestFrame()
+      if (!this.raf) this.rafTime = 0
+      return
+    }
     const probesPending = this.pendingRoomProbe()
-    const animating = this.frameMoving || this.nav.moving || this.tour?.playing || this.queuedHour
-      || !this.scrubbing && this.hourChangedAt || this.atmosphere.fading || this.probes?.fading
+    const animating = this.frameMoving || this.nav.moving || this.tour?.playing || lightingPending
       || this.shadowsDirty || this.renderer.shadowMap.needsUpdate || probesPending
       || this.lightmapBlend !== Number(this.lightmapLayoutMatches) || !this.exposureSettled || this.exteriorWalls?.animating
     const accumulating = this.post.accum?.enabled
@@ -636,6 +676,7 @@ export class Engine {
     this.probes?.advance(dt)
     if (skyWasFading) this.syncSkyReflection()
     if (skyWasFading || this.probes?.fading) this.post.accum?.reset()
+    if (this.projection.mode && !this.renderPerspectiveCapture) { this.renderProjection(dt); return }
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!this.comparing && !(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
     if (!this.capturing) {
@@ -907,7 +948,7 @@ export class Engine {
 
   async loadHome(spec: HomeSpec, finishes?: Finishes, viewId?: string, upgrades: Upgrades = {}, siteEdit: typeof this.siteEdit = null,
     exterior: ExteriorDesign = EMPTY_EXTERIOR,
-    wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint(), opening?: OpeningWork): Promise<void> {
+    wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint(), opening?: OpeningWork, options: HomeOptions = EMPTY_OPTIONS): Promise<void> {
     if (opening && !await opening.resume()) return
     const report = opening?.report
     const landing = opening && 'preloading' in opening ? opening : undefined
@@ -940,6 +981,9 @@ export class Engine {
     progress(0.05, 'Preparing site')
     // clear the previous home
     this.clearWorld()
+    this.baseSpec = spec
+    this.options = options
+    spec = withOptions(spec, options)
     this.exteriorDesign = exterior
     if (this.spec?.id !== spec.id) { this.planLevelId = null; this.wallView = 'up' }
     this.spec = spec
@@ -973,7 +1017,7 @@ export class Engine {
     this.home = home
     this.setCutaway(home)
     this.exteriorWalls = new ExteriorWalls(this.home, spec, this.lib)
-    this.exteriorWalls.apply(this.exteriorDesign)
+    this.exteriorWalls.apply(this.configuredExterior(this.exteriorDesign))
     this.world.add(this.home.root)
     this.buildSolarUpgrade()
     this.buildLightPool()
@@ -1510,10 +1554,18 @@ export class Engine {
   }
 
   /** Rebuild the edited house, and reload the site if its terrain or planting inputs changed. */
-  async rebuild(spec: HomeSpec, finishes?: Finishes): Promise<void> {
+  async rebuild(base: HomeSpec, finishes?: Finishes): Promise<void> {
+    this.baseSpec = base
+    const spec = withOptions(base, this.options, this.spec)
+    const previous = this.spec
+    if (previous && previous.hotspots !== spec.hotspots &&
+        Object.keys({ ...previous, ...spec }).every((key) => key === 'hotspots' || previous[key as keyof HomeSpec] === spec[key as keyof HomeSpec])) {
+      this.spec = spec
+      return
+    }
     if (this.spec?.id === spec.id && (this.siteEdit || JSON.stringify(this.spec.site) !== JSON.stringify(spec.site))) {
       const siteEdit = this.siteEdit ??= { camera: this.nav.snapshot(), hour: this.hour, level: this.planLevelId }
-      const pending = this.loadHome(spec, finishes ?? this.lib.finishes ?? undefined, undefined, this.upgrades, siteEdit, this.exteriorDesign)
+      const pending = this.loadHome(base, finishes ?? this.lib.finishes ?? undefined, undefined, this.upgrades, siteEdit, this.exteriorDesign, this.wallPaint, undefined, this.options)
       const token = this.loadToken
       try { await pending }
       finally { if (token === this.loadToken) this.siteEdit = null }
@@ -1526,7 +1578,7 @@ export class Engine {
         current.plinth === spec.plinth && current.openingLight === spec.openingLight) {
       if (hasLaInteriors(spec) && spec.finishes.interior !== current.finishes.interior) {
         await this.setFinishes({ ...(this.lib.finishes ?? spec.finishes), interior: spec.finishes.interior }, this.upgrades, false, spec)
-      } else await this.setFurniture(spec)
+      } else await this.installFurniture(spec)
       return
     }
     this.stopTour()
@@ -1544,7 +1596,7 @@ export class Engine {
     this.home = next
     this.setCutaway(next)
     this.exteriorWalls = new ExteriorWalls(next, spec, this.lib)
-    this.exteriorWalls.apply(this.exteriorDesign)
+    this.exteriorWalls.apply(this.configuredExterior(this.exteriorDesign))
     this.windowEnvironment.setBounds(next.bounds)
     this.world.add(next.root)
     this.buildSolarUpgrade()
@@ -1584,7 +1636,12 @@ export class Engine {
   }
 
   /** Install prepared furniture in one frame, keeping the shell and the camera throughout the edit. */
-  setFurniture(next: HomeSpec, settle?: Promise<void>): Promise<void> {
+  setFurniture(base: HomeSpec, settle?: Promise<void>): Promise<void> {
+    this.baseSpec = base
+    return this.installFurniture(withOptions(base, this.options, this.spec), settle)
+  }
+
+  private installFurniture(next: HomeSpec, settle?: Promise<void>): Promise<void> {
     const token = this.loadToken
     const revision = ++this.interiorRevision
     this.interiorFade?.cancel()
@@ -1892,6 +1949,10 @@ export class Engine {
     this.exteriorWalls?.dispose()
     this.exteriorWalls = null
     this.stopTour()
+    this.projection.clear()
+    this.nav.setProjectionCamera()
+    this.navigationPoses.clear()
+    this.currentViewId = null
     this.nav.clearWorld()
     this.tourObstacles = []
     this.replaceContacts(null)
@@ -2349,7 +2410,22 @@ export class Engine {
     void this.applyExterior(design, !this.reducedMotion.matches)
   }
 
+  private configuredExterior(design: ExteriorDesign) {
+    return this.spec && this.options.siding ? optionsExterior(this.spec, this.options, design) : design
+  }
+
+  async setOptions(options: HomeOptions): Promise<void> {
+    const base = this.baseSpec
+    if (!base) return
+    const previous = this.options
+    this.options = options
+    if (previous.roof !== options.roof || previous.kitchen !== options.kitchen || previous.furniture !== options.furniture)
+      await this.rebuild(base)
+    if (this.baseSpec?.id === base.id && this.options === options) await this.applyExterior(this.exteriorDesign)
+  }
+
   private async applyExterior(design: ExteriorDesign, animate = false): Promise<void> {
+    design = this.configuredExterior(design)
     const walls = this.exteriorWalls
     const revision = ++this.exteriorRevision
     if (!walls) return
@@ -2359,13 +2435,13 @@ export class Engine {
     if (walls !== this.exteriorWalls || revision !== this.exteriorRevision) return
     walls.apply(design, animate)
     this.cutaway?.invalidate()
-    if (this.nav.mode === 'plan') this.applyModeVisibility('plan')
+    if (this.nav.mode === 'plan' || this.projection.mode === 'top') this.applyModeVisibility(this.nav.mode)
     this.invalidate()
   }
 
   pickExteriorWall(x: number, y: number) {
     return this.nav.mode !== 'plan' && !this.capturing && !this.photo
-      ? this.exteriorWalls?.pick(this.nav.pick(x, y), this.exteriorDesign) ?? null
+      ? this.exteriorWalls?.pick(this.nav.pick(x, y), this.configuredExterior(this.exteriorDesign)) ?? null
       : null
   }
 
@@ -2381,6 +2457,46 @@ export class Engine {
     if (this.disposed || this.contextLost || this.capturing || this.photo) return undefined
     const ball = this.materialBalls ??= new MaterialBalls(this.renderer)
     return ball.get(value) ?? ball.render(value, this.lib.exterior(value))
+  }
+
+  pickSurface(x: number, y: number): SurfaceTarget | undefined {
+    if (!this.home || !this.spec || this.capturing || this.photo) return
+    const hit = this.pickScene(x, y)
+    if (!hit) return
+    const face = pickedWall(this.home, hit)
+    if (face) return { category: 'wall', label: 'Interior wall', face }
+    const cladding = this.exteriorWalls?.pick(hit, this.configuredExterior(this.exteriorDesign))
+    if (cladding) return { category: 'cladding', label: 'Exterior cladding', ...cladding }
+    const item = cabinetAt(hit)
+    if (item) return { category: 'cabinet', label: 'Cabinet finish', item }
+    if (!this.home.walkables.includes(hit.object as THREE.Mesh) ||
+        !Object.values(FLOOR_KEY).some((key) => key === hit.object.userData.matKey) || (hit.face?.normal.y ?? 0) < 0.8) return
+    const { x: px, y: py, z: pz } = hit.point
+    const room = this.home.rooms.find((r) => r.level === hit.object.userData.planLevel &&
+      Math.abs(r.floorY - py) < 0.02 && pointInPoly(px, pz, r.poly))
+    if (room) return { category: 'floor', label: room.name + ' floor', level: room.level, room: room.id }
+  }
+
+  private surfaceMaterial(category: SurfaceCategory, id: string): THREE.MeshStandardMaterial {
+    switch (category) {
+      case 'wall': return this.wallFinishes.preview(Number(id))
+      case 'floor': return this.lib.m[FLOOR_KEY[id as FloorZone]]
+      case 'cabinet': return itemMaterial(this.lib.m.cabinet, 'wood', id) as THREE.MeshStandardMaterial
+      case 'cladding': return this.lib.exterior(id)
+    }
+  }
+
+  async prepareSurfaceBalls(category: SurfaceCategory, ids: string[]): Promise<void> {
+    if (category === 'wall') await this.wallFinishes.preload()
+    await this.sceneTextures?.prepareMaterials(ids.map((id) => this.surfaceMaterial(category, id)))
+  }
+
+  surfaceBall(category: SurfaceCategory, id: string): string | undefined {
+    if (this.disposed || this.contextLost || this.capturing || this.photo) return
+    if (category === 'cladding') return this.materialBall(id)
+    const ball = this.materialBalls ??= new MaterialBalls(this.renderer)
+    const key = `${category}:${id}:${this.lib.finishes?.interior ?? ''}:${this.upgrades.flooring ?? ''}`
+    return ball.get(key) ?? ball.render(key, this.surfaceMaterial(category, id))
   }
 
   private canonicalFinishes(spec: HomeSpec, finishes: Finishes): Finishes {
@@ -2441,6 +2557,7 @@ export class Engine {
       const old = this.furnitureRoot
       this.clearLightmaps(false)
       this.spec = next
+      this.baseSpec = next
       this.furnitureRoot = root
       this.furniturePoses = contacts.poses
       this.world.add(root)
@@ -2545,9 +2662,101 @@ export class Engine {
     return textures
   }
 
-  flyTo(view: ViewSpec): void { this.nav.flyTo(view) }
+  flyTo(view: ViewSpec): void {
+    if (this.nav.mode !== view.mode) this.rememberNavigation()
+    this.setProjection(null)
+    this.nav.flyTo(view)
+  }
 
-  setMode(m: NavMode): void { this.nav.setMode(m) }
+  flyToRoom(room: RoomInfo): void {
+    const views = this.spec?.views.filter(({ mode }) => mode === 'walk') ?? []
+    const preferred = views.find(({ id }) => id === room.id) ?? views.find(({ pos, eyeHeight }) =>
+      Math.abs(pos[1] - (eyeHeight ?? 1.62) - room.floorY) < 0.6 && pointInPoly(pos[0], pos[2], room.poly))
+    if (preferred) { this.flyTo(preferred); return }
+    let [x, z] = room.center
+    if (!pointInPoly(x, z, room.poly)) {
+      const shape = room.poly.map(([x, z]) => new THREE.Vector2(x, z))
+      const triangle = THREE.ShapeUtils.triangulateShape(shape, [])[0]
+      if (!triangle) return
+      const [a, b, c] = triangle.map((i) => room.poly[i])
+      x = (a[0] + b[0] + c[0]) / 3
+      z = (a[1] + b[1] + c[1]) / 3
+    }
+    const eye = room.floorY + 1.62
+    this.flyTo({ id: room.id, name: room.name, mode: 'walk', pos: [x, eye, z], target: [x, eye - 0.08, z - 3], fov: 58 })
+  }
+
+  setMode(m: NavMode): void {
+    this.setProjection(null)
+    if (m === this.nav.mode) { this.nav.setMode(m); return }
+    this.rememberNavigation()
+    const saved = this.navigationPoses.get(m)
+    if (saved) {
+      this.nav.restore(saved.pose)
+      this.currentViewId = saved.viewId
+      this.events.onViewChange?.(saved.viewId)
+    } else this.nav.setMode(m)
+  }
+
+  private rememberNavigation(): void {
+    if (this.nav.editingPlan) return
+    this.navigationPoses.set(this.nav.mode, { pose: this.nav.snapshot(), viewId: this.currentViewId })
+  }
+
+  get projectionMode(): ProjectionMode | null { return this.projection.mode }
+  get projectionAxes(): string[] { return this.projection.axes }
+
+  private get frontSign(): 1 | -1 {
+    const front = this.spec?.views.find(({ id, mode }) => id === 'front' && mode === 'orbit')
+    return front && front.pos[2] < front.target[2] ? -1 : 1
+  }
+
+  setProjection(mode: ProjectionMode | null): void {
+    if (!this.home || mode === this.projection.mode) return
+    this.stopTour()
+    this.projection.setMode(mode, this.home.bounds, this.camera.aspect, this.frontSign)
+    this.nav.setProjectionCamera(this.projection.camera)
+    this.applyModeVisibility(this.nav.mode)
+    this.events.onProjectionChange?.(mode)
+  }
+
+  private renderProjection(dt: number): void {
+    const camera = this.projection.camera
+    if (!camera) return
+    const { renderer, scene } = this
+    this.projection.update(dt)
+    if (!this.comparing && !this.scrubbing && this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
+      this.updateSkyEnvironment(true, this.releasedHour && this.quality.desktop)
+    }
+    const target = renderer.getRenderTarget()
+    const toneMapping = renderer.toneMapping
+    const exposure = renderer.toneMappingExposure
+    const autoClear = renderer.autoClear
+    const shadows = renderer.shadowMap.enabled
+    const background = scene.background
+    const hidden = [this.terrain?.group, this.vegObj, this.lawnObj, this.gardenUpgrade,
+      scene.getObjectByName('atmosphere'), this.contacts, this.nav.marker].filter((object): object is THREE.Object3D => !!object?.visible)
+    for (const object of hidden) object.visible = false
+    renderer.shadowMap.enabled = false
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = this.viewExposure(false)
+    renderer.autoClear = true
+    scene.background = this.projectionBackground
+    this.projectionFill.visible = true
+    try {
+      renderer.setRenderTarget(null)
+      this.performanceReport.time('Scene', () => renderer.render(scene, camera))
+    } finally {
+      this.projectionFill.visible = false
+      scene.background = background
+      renderer.setRenderTarget(target)
+      renderer.toneMapping = toneMapping
+      renderer.toneMappingExposure = exposure
+      renderer.autoClear = autoClear
+      renderer.shadowMap.enabled = shadows
+      for (const object of hidden) object.visible = true
+    }
+  }
 
   startTour(interior = false): boolean {
     if (!this.spec || !this.home || this.capturing || this.contextLost || this.tour) return false
@@ -2559,12 +2768,15 @@ export class Engine {
     ] } : this.spec
     const plan = buildTour(spec, this.home, (view) => this.nav.fitView(view), this.ground, this.tourObstacles)
     if (!plan) return false
+    this.setProjection(null)
     this.stopPhoto()
     this.tourOrigin = { camera: this.nav.snapshot(), hour: this.hour }
     this.nav.startTour()
     const golden = this.presetHour('golden')
     const startHour = golden - 0.8
-    this.tour = new TourPlayer(plan, {
+    const playback = this.reducedMotion.matches ? { ...plan,
+      shots: plan.shots.map((shot) => ({ ...shot, duration: 0, cut: false, hold: Math.max(3, shot.hold) })) } : plan
+    this.tour = new TourPlayer(playback, {
       pose: (pose, fade) => {
         this.nav.setTourPose(pose)
         const opacity = fade === 1 ? '' : String(fade)
@@ -2615,7 +2827,7 @@ export class Engine {
     const levels = this.spec?.levels
     if (!levels?.some((level) => level.id === levelId) || levelId === this.planLevelId) return
     this.planLevelId = levelId
-    if (this.nav.mode === 'plan' || this.cutaway?.group.visible) {
+    if (this.nav.mode === 'plan' || this.projection.mode === 'top' || this.cutaway?.group.visible) {
       this.shadowsDirty = true
       this.applyModeVisibility(this.nav.mode)
     }
@@ -2679,9 +2891,10 @@ export class Engine {
   private applyModeVisibility(m: NavMode): void {
     if (!this.home) return
     this.invalidate()
-    if (this.contacts) this.contacts.visible = m === 'walk'
-    const plan = m === 'plan'
-    const orbitCut = m === 'orbit' && this.wallView !== 'up' && !this.tour && !this.capturing && !this.photo
+    if (this.contacts) this.contacts.visible = !this.projection.mode && m === 'walk'
+    const projection = this.renderPerspectiveCapture ? null : this.projection.mode
+    const plan = projection ? projection === 'top' : m === 'plan'
+    const orbitCut = !projection && m === 'orbit' && this.wallView !== 'up' && !this.tour && !this.capturing && !this.photo
     const cut = plan || orbitCut
     if (this.home.roofs.visible === cut) this.shadowsDirty = true
     this.home.roofs.visible = !cut
@@ -2724,9 +2937,16 @@ export class Engine {
     }
     const upgrades = this.upgrades
     const initialSpec = this.spec
+    const options = this.options
+    const compareOptions = !compareStyle && Object.keys(options).length > 0
     const room = compareStyle ? initialSpec?.views.find((view) => view.id === 'great') : undefined
     const pose = room && this.nav.snapshot()
-    const token = this.loadToken
+    let token = this.loadToken
+    const switchOptions = async (next: HomeOptions) => {
+      const change = this.setOptions(next)
+      token = this.loadToken
+      await change
+    }
     const marker = this.nav.marker.visible
     const aspect = this.camera.aspect
     const width = Math.min(this.canvas.width, Math.round(1280 * Math.min(1, aspect)))
@@ -2768,6 +2988,7 @@ export class Engine {
       if (room) this.nav.jumpTo(room, { immediate: true })
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
+      if (compareOptions) { await switchOptions(EMPTY_OPTIONS); checkScene() }
       if (this.spec && hasLaInteriors(this.spec)) {
         await this.configureLaInterior(this.canonicalFinishes(this.spec, baseline), compareStyle ? upgrades : {}, ++this.interiorRevision, false)
       } else await this.applyConfiguration(baseline, {})
@@ -2782,6 +3003,7 @@ export class Engine {
     } finally {
       try {
         if (token === this.loadToken && !this.disposed) {
+          if (compareOptions) await switchOptions(options)
           if (this.spec && hasLaInteriors(this.spec)) {
             await this.configureLaInterior(finishes, upgrades, ++this.interiorRevision, false, initialSpec ?? undefined)
           } else this.applyConfiguration(finishes, upgrades)
@@ -2821,6 +3043,7 @@ export class Engine {
     this.nav.joy = { x: 0, y: 0 }
     this.nav.marker.visible = false
     this.capturing = true
+    this.renderPerspectiveCapture = true
     this.applyModeVisibility(this.nav.mode)
     this.canvas.style.visibility = 'hidden'
     try {
@@ -2846,6 +3069,7 @@ export class Engine {
       this.renderFrame(0)
       return this.canvas.toDataURL('image/jpeg', 0.94)
     } finally {
+      this.renderPerspectiveCapture = false
       this.nav.marker.visible = prevMarker
       if (load === this.loadToken) {
         this.nav.joy = joy
@@ -2862,10 +3086,34 @@ export class Engine {
     }
   }
 
+  get activeCamera(): THREE.Camera { return this.projection.camera ?? this.camera }
+
+  pickScene(x: number, y: number) {
+    return this.nav.pick(x, y, this.furnitureRoot)
+  }
+
+  pickHotspotOccluder(x: number, y: number, distance: number) {
+    const vegetation = this.projection.mode ? undefined : this.vegObj ?? undefined
+    return this.nav.pick(x, y, this.furnitureRoot, vegetation, distance)
+  }
+
+  placeHotspot(x: number, y: number, fallbackLevel: LevelSpec): Pick<HotspotSpec, 'position' | 'level' | 'room'> | undefined {
+    const hit = this.pickScene(x, y)
+    if (!hit || !this.home || !this.spec) return
+    let level = hit.object.userData.planLevel as string | undefined
+    for (let parent = hit.object.parent; parent && !level; parent = parent.parent) level = parent.userData.planLevel
+    level ||= fallbackLevel.id
+    const point = hit.point
+    const room = this.home.rooms.find((r) => r.level === level && pointInPoly(point.x, point.z, r.poly))?.id
+    // Offset slightly toward the visible face so the anchor sits in front of its own surface.
+    const position = point.clone().lerp(this.activeCamera.position, 0.045 / Math.max(point.distanceTo(this.activeCamera.position), 0.045))
+    return { position: position.toArray(), level, room }
+  }
+
   /** world -> normalised device coordinates (null when behind the camera) */
   project(p: { x: number; y: number; z: number }): THREE.Vector3 | null {
-    const v = new THREE.Vector3(p.x, p.y, p.z).project(this.camera)
-    if (v.z > 1) return null
+    const v = new THREE.Vector3(p.x, p.y, p.z).project(this.activeCamera)
+    if (v.z < -1 || v.z > 1) return null
     return v
   }
 

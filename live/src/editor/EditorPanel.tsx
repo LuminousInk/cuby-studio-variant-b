@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useIsPresent } from 'motion/react'
 import type { Engine } from '../engine/Engine'
 import { INTERIOR_PALETTES, textureSetImage } from '../engine/materials'
-import type { CladdingZone, FloorZone, FurnitureItem, HomeSpec, OpeningSpec, RoomKind, V2 } from '../model/spec'
+import type { CladdingZone, FloorZone, FurnitureItem, HomeSpec, HotspotSpec, OpeningSpec, RoomKind, V2 } from '../model/spec'
 import { ITEM_FINISHES, itemFinishKinds } from '../furniture/catalog'
 import type { CatalogEntry } from '../furniture/catalog'
 import { SURFACE_ITEMS } from '../model/lint'
 import { roomOfPoint } from '../layout/room'
 import { updatePlanGeometry } from '../model/planHome'
 import { WALL_HUNG } from '../furniture/snap'
+import { HotspotMarkers } from '../ui/Hotspots'
+import { HOTSPOT_KINDS, hotspotImage, hotspotLink, readHotspots } from '../model/hotspots'
 import { IconClose, IconEdit } from '../ui/icons'
 import { PlanCanvas, type DrawingAction, type Selection, type Tool } from './PlanCanvas'
 import { furnitureBounds } from './furnitureBounds'
@@ -34,9 +37,9 @@ import { PanelSurface } from '../ui/motion'
 import { ExportMenu } from '../ui/ExportMenu'
 import type { ExportOptions } from '../export/geometry'
 
-type Tab = 'layout' | 'levels' | 'site' | 'roof' | 'furniture' | 'file'
+type Tab = 'layout' | 'levels' | 'site' | 'roof' | 'furniture' | 'hotspots' | 'file'
 
-const TABS: Tab[] = ['layout', 'levels', 'site', 'roof', 'furniture', 'file']
+const TABS: Tab[] = ['layout', 'levels', 'site', 'roof', 'furniture', 'hotspots', 'file']
 
 const CLADDINGS: CladdingZone[] = ['siding', 'board', 'batten', 'metal', 'stucco', 'stone', 'panel', 'concrete']
 const FLOORS: FloorZone[] = ['wood', 'tile', 'stone', 'concrete', 'carpet']
@@ -92,6 +95,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const [spec, setSpec] = useState<HomeSpec>(initial)
   const [levelId, setLevelId] = useState(initial.levels[0].id)
   const present = useIsPresent()
+  const [hotspotId, setHotspotId] = useState<string>()
+  const [placingHotspot, setPlacingHotspot] = useState(false)
   const [tool, setTool] = useState<Tool>('select')
   const [armed, setArmed] = useState<CatalogEntry | null>(null)
   const [ghost, setGhost] = useState<FurniturePreview | null>(null)
@@ -161,6 +166,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     setArmed(null)
     setGhost(null)
     setSpec(s)
+    setPlacingHotspot(false)
     setLevelId((id) => s.levels.some((l) => l.id === id) ? id : s.levels[0].id)
     setTool('select')
     setRoomName(null)
@@ -208,6 +214,12 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const selectedPiece = sel?.kind === 'furniture' ? ctx.items.find(({ item }) => item.id === sel.id) : undefined
   const selectedHint = selectedPiece && showModel ? ctx.inspect(selectedPiece.item) : undefined
   const activeEntry = tool === 'furniture' ? armed : null
+  const hotspots = spec.hotspots ?? []
+  const selectedHotspot = hotspots.find(({ id }) => id === hotspotId)
+  const changeHotspot = (id: string, patch?: Partial<HotspotSpec>) => {
+    apply({ ...spec, hotspots: patch ? hotspots.map((spot) => spot.id === id ? { ...spot, ...patch } : spot)
+      : hotspots.filter((spot) => spot.id !== id) })
+  }
 
   useLayoutEffect(() => {
     const top = editorTop.current
@@ -399,6 +411,16 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   }
 
   const modelTap = (x: number, y: number) => {
+    if (tab === 'hotspots') {
+      if (!placingHotspot) return
+      const anchor = engine.placeHotspot(x, y, L)
+      if (!anchor) { onToast('Tap a visible surface to place the hotspot.'); return }
+      const id = crypto.randomUUID()
+      apply({ ...spec, hotspots: [...hotspots, { ...anchor, id, kind: 'info', title: 'New hotspot', body: '' }] })
+      setPlacingHotspot(false)
+      setHotspotId(id)
+      return
+    }
     if (activeEntry) { place(activeEntry, modelTarget(activeEntry, x, y), true); return }
     const ray = stageRay(engine, x, y)
     const picked = pickFurniture(ray, ctx)
@@ -546,6 +568,19 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     } catch { onToast('The .arch plan could not be saved.') }
   }
 
+  const importArch = async (file: File) => {
+    try {
+      const { archToHome, prepareImportedPlan } = await import('../model/arch')
+      const imported = archToHome(await file.text(), spec.id)
+      if (!imported.home) {
+        onToast(imported.diagnostics.find(({ severity }) => severity === 'error')?.message ?? 'The text plan could not be opened.')
+        return
+      }
+      loadArchPlan(prepareImportedPlan(imported.home, spec))
+      onToast('Text plan imported')
+    } catch { onToast('The text plan could not be opened.') }
+  }
+
   const exportJson = async () => onToast(await saveFile(`${spec.id}-plan.json`, JSON.stringify(spec, null, 1)))
 
   const openSweetHome = async (file: File) => {
@@ -588,6 +623,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
       const s = JSON.parse(t) as HomeSpec
       if (!Array.isArray(s.levels) || !s.levels.length || !Array.isArray(s.roofs)) throw new Error('not a Cuby home')
       s.id = home.id
+      if (s.hotspots !== undefined) s.hotspots = readHotspots(s.hotspots, s.levels)
       loadArchPlan(s); onToast('Imported')
     } catch (e) { onToast('That file is not a Cuby home (' + (e as Error).message + ')') }
   })
@@ -769,11 +805,12 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         </div>
         <div className="ed-workspace">
           <div className="ed-tabs">
-            {TABS.map((t) => <button key={t} className={tab === t ? 'on' : ''} aria-pressed={tab === t} onClick={() => {
+            {TABS.map((t) => <button key={t} data-hotspots={t === 'hotspots' ? '' : undefined} className={tab === t ? 'on' : ''} aria-pressed={tab === t} onClick={() => {
               cancelProposal()
               if (t === 'furniture') select(null)
               setCanvasExpanded(false)
-              setTab(t); changeTool('select'); setDrawingSettings(false)
+              setTab(t); changeTool('select'); setDrawingSettings(false); setPlacingHotspot(false)
+              if (t === 'hotspots' && !showModel && !traceOnly) onToggleView()
             }}>{t}</button>)}
           </div>
           {!siteMode && <div className="ed-workspace-pickers">
@@ -844,6 +881,13 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         onRotate={(rot) => {
           if (selectedPiece) apply(updateFurniture(spec, selectedPiece.item.id, { rot, x: selectedPiece.item.x, z: selectedPiece.item.z }))
         }} />}
+      {showModel && present && tab === 'hotspots' && hotspots.length > 0 && engine.canvas.parentElement &&
+        createPortal(<HotspotMarkers engine={engine} hotspots={hotspots} selected={hotspotId} onSelect={setHotspotId}
+          onMove={(id, x, y) => {
+            if (document.elementsFromPoint(x, y).find((el) => !el.closest('.hotspot-layer')) !== engine.canvas) return
+            const anchor = engine.placeHotspot(x, y, L)
+            if (anchor) { changeHotspot(id, anchor); setHotspotId(id) }
+          }} />, engine.canvas.parentElement)}
       <div className="ed-body" data-tracing-outline={newBuild && (drawingAction === 'room' || drawingAction === 'lot') ? '' : undefined}>
         {!showModel && drawingAction === 'calibrate' && drawing && <div className="ed-drawing-controls">
           <p className="ed-hint" role="status">{drawingPoints.length === 0 ? 'Tap the first end of a known distance.' :
@@ -964,6 +1008,25 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             ))}
           </div>
         )}
+        {tab === 'hotspots' && <section className="hotspot-editor" aria-label="Edit hotspots">
+          <div className="ed-buttons">
+            <button type="button" className="ed-primary" aria-pressed={placingHotspot} disabled={traceOnly} onClick={() => {
+              setPlacingHotspot(!placingHotspot)
+              if (!showModel && !placingHotspot) onToggleView()
+            }}>{placingHotspot ? 'Cancel placement' : 'Add hotspot'}</button>
+            {selectedHotspot && <button type="button" className="danger" onClick={() => {
+              changeHotspot(selectedHotspot.id)
+              setHotspotId(undefined)
+            }}>Delete hotspot</button>}
+          </div>
+          <p className="ed-hint">{placingHotspot ? 'Tap a surface in the 3D view.' : 'Drag a marker in the 3D view to move it.'}</p>
+          {!!hotspots.length && <label>Hotspot<select value={selectedHotspot?.id ?? ''} onChange={(e) => setHotspotId(e.target.value)}>
+            <option value="">Choose a hotspot</option>
+            {hotspots.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+          </select></label>}
+          {selectedHotspot && <HotspotFields key={selectedHotspot.id} spot={selectedHotspot} views={spec.views}
+            onApply={(patch) => changeHotspot(selectedHotspot.id, patch)} onToast={onToast} />}
+        </section>}
         {tab === 'file' && (
           <div className="ed-file">
             <div className="ed-save-home">
@@ -977,6 +1040,12 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             {!traceDraft && <button onClick={save}>Save on this device</button>}
             {!traceDraft && <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>}
             <button onClick={exportArch}>Save text plan (.arch)</button>
+            <label className="ed-import">Open text plan (.arch)<input type="file" accept=".arch,text/plain" onChange={(e) => {
+              const file = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (file) void importArch(file)
+            }} /></label>
+            {!newBuild && <ArchPlanInput spec={spec} onLoad={loadArchPlan} />}
             <button onClick={exportJson}>Save plan file (.json)</button>
             <ExportMenu home={traceDraft && homeName.trim() ? { ...spec, name: homeName.trim() } : spec}
               finishes={exportFinishes} options={{ ...exportOptions, measure: bounds }} engine={engine} onToast={onToast} />
@@ -1022,4 +1091,48 @@ function Range({ value, min, max, step, onChange, unit }: { value: number; min: 
       <em>{step >= 1 ? value : value.toFixed(2)}{unit ? ` ${unit}` : ''}</em>
     </span>
   )
+}
+
+function HotspotFields({ spot, views, onApply, onToast }: {
+  spot: HotspotSpec
+  views: HomeSpec['views']
+  onApply: (patch: Partial<HotspotSpec>) => void
+  onToast: (message: string) => void
+}) {
+  const [draft, setDraft] = useState(spot)
+  useEffect(() => { setDraft(spot) }, [spot])
+  const apply = () => {
+    if (draft.image && !hotspotImage(draft.image)) { onToast('Use a local assets path or add a photo.'); return }
+    if (draft.kind === 'link' && !hotspotLink(draft.link)) { onToast('Enter an HTTP or HTTPS link.'); return }
+    if (draft.kind === 'view' && !views.some(({ id }) => id === draft.view)) { onToast('Choose a camera view.'); return }
+    const { kind, title, body, image, link, view } = draft
+    onApply({ kind, title: title.trim() || 'Untitled hotspot', body, image: image || undefined, link: link || undefined, view: view || undefined })
+  }
+  return <div className="hotspot-fields">
+    <label>Title<input maxLength={120} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
+    <label>Text<textarea rows={3} maxLength={3000} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} /></label>
+    <label>Type<select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as HotspotSpec['kind'] })}>
+      {HOTSPOT_KINDS.map((kind) => <option key={kind} value={kind}>{kind[0].toUpperCase() + kind.slice(1)}</option>)}
+    </select></label>
+    {draft.kind === 'link' && <label>Link<input type="url" value={draft.link ?? ''} onChange={(e) => setDraft({ ...draft, link: e.target.value })} /></label>}
+    {draft.kind === 'view' && <label>Camera view<select value={draft.view ?? ''} onChange={(e) => setDraft({ ...draft, view: e.target.value })}>
+      <option value="">Choose a view</option>
+      {views.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+    </select></label>}
+    {draft.image?.startsWith('data:') ? <button type="button" onClick={() => setDraft({ ...draft, image: undefined })}>Remove attached photo</button>
+      : <label>Image path<input placeholder="assets/photo.webp" value={draft.image ?? ''} onChange={(e) => setDraft({ ...draft, image: e.target.value })} /></label>}
+    <label>Add photo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={(e) => {
+      const file = e.target.files?.[0]
+      if (!file) return
+      const reader = new FileReader()
+      reader.onload = () => {
+        const image = String(reader.result)
+        if (hotspotImage(image)) setDraft((current) => ({ ...current, image }))
+        else onToast('Choose a PNG, JPEG, WebP, GIF or AVIF image.')
+      }
+      reader.onerror = () => onToast('The photo could not be read.')
+      reader.readAsDataURL(file)
+    }} /></label>
+    <button type="button" className="ed-primary" onClick={apply}>Apply hotspot</button>
+  </div>
 }

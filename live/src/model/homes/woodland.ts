@@ -1,3 +1,4 @@
+import { standardVariants } from '../options'
 import { listingView } from './listingView'
 import type { HomeSpec } from '../spec'
 
@@ -248,6 +249,17 @@ export const woodland: HomeSpec = {
     { id: 'bvan', type: 'vanity', x: 13.8, z: -3.55, rot: 0, p: { len: 1.2, sinks: 1, mirror: false } },
     { id: 'bshower', type: 'shower', x: 13.7, z: -1.75, rot: 180, p: { w: 1, d: 0.9 } },
     { id: 'btoilet', type: 'toilet', x: 14.6, z: -1.65, rot: 180 },
+  ],
+  variants: standardVariants(
+    { label: 'Charcoal cedar', slot: 'secondary', finish: 'cedar:charcoal' },
+    { standard: 'Shed', alternate: 'Gable', changes: { 'roof-c': { kind: 'gable', dir: 'ew' } } },
+    ['island', 'stool1', 'stool2', 'stool3'],
+  ),
+  hotspots: [
+    { id: 'cedar-siding', level: 'main', position: [-4.45, 2.15, 3.67], kind: 'info',
+      title: 'Cedar siding', body: 'The great-room volume pairs cedar siding with charcoal standing-seam metal.' },
+    { id: 'terrace-slider', level: 'main', room: 'great', position: [-2.6, 1.55, 3.67], kind: 'view', view: 'great',
+      title: 'Terrace slider', body: 'A 2.9 metre sliding door connects the vaulted great room to the stone terrace.' },
   ],
   views: [
     { id: 'hero', name: 'Terrace', mode: 'orbit', pos: [-6.2, 1.55, 15.8], target: [0.6, 2.7, 2.6], fov: 54 },
