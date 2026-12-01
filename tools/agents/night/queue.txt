@@ -77,3 +77,4 @@ furniture-kitchen-2
 furniture-decor-2
 furniture-outdoor-2
 interior-qa-1
+ui-luxury-1
