@@ -1,3 +1,4 @@
+import { furnitureArchives } from './furniture-archives.ts'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +14,7 @@ export default defineConfig({
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
-  plugins: [react(), {
+  plugins: [react(), furnitureArchives(publicAssets), {
     // Public builds exclude the client's model, styling inventories and presentation files.
     name: 'cuby-public-build',
     enforce: 'pre',

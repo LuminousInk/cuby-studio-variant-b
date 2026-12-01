@@ -5,9 +5,10 @@ import { GeoBuilder, pointInPoly } from '../builder/geo'
 import { normalizeSpec } from '../builder/normalize'
 import { buildOpening } from '../builder/openings'
 import { makeGround } from '../landscape/terrain'
-import { MaterialLibrary, INTERIOR_PALETTES } from '../engine/materials'
+import { MaterialLibrary } from '../engine/materials'
 import { HOMES } from '../model/homes'
-import { LA_REBUILD_STYLES, hasLaInteriors, laSpecWithInterior } from '../model/homes/laRebuildStyles'
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
+import { interiorPackages, packageSpec } from './interiorPackages'
 import { doorSwing, faceRect, openingZones, overlap, rect, walls, PASSAGE } from '../model/lint'
 import type { ItemBounds, P, Wall } from '../model/lint'
 import type { FurnitureItem, HomeSpec, LevelSpec } from '../model/spec'
@@ -447,24 +448,17 @@ export async function auditInterior(authored: HomeSpec, tier: 'low' | 'high' = '
   }
 }
 
-/** Public palettes share placement; the private packages each get a full staging pass. */
+/** Each selectable package has its own furniture geometry and must pass independently. */
 export function interiorCases(publicOnly = false): HomeSpec[] {
-  return HOMES.flatMap((home) => {
-    if (hasLaInteriors(home)) return publicOnly ? [] : LA_REBUILD_STYLES.map(({ id }) => laSpecWithInterior(home, id))
-    return Object.keys(INTERIOR_PALETTES).map((interior) => ({ ...home, finishes: { ...home.finishes, interior } }))
-  })
+  return HOMES.filter((home) => !publicOnly || !hasLaInteriors(home))
+    .flatMap((home) => interiorPackages(home).map(({ id }) => packageSpec(home, id)))
 }
 
-/** Finish-only palettes reuse the geometry measurement. Package-specific layouts run separately. */
 export async function auditCollection(tier: 'low' | 'high' = 'low', publicOnly = false, home?: string) {
   const results: Awaited<ReturnType<typeof auditInterior>>[] = []
-  const measured = new Map<string, Awaited<ReturnType<typeof auditInterior>>>()
   for (const spec of interiorCases(publicOnly)) {
     if (home && spec.id !== home) continue
-    const shared = hasLaInteriors(spec) ? undefined : measured.get(spec.id)
-    const result = shared ? { ...shared, style: spec.finishes.interior } : await auditInterior(spec, tier)
-    measured.set(spec.id, result)
-    results.push(result)
+    results.push(await auditInterior(spec, tier))
   }
   return results
 }

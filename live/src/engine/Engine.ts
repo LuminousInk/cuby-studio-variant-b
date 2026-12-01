@@ -9,14 +9,15 @@ import { MaterialBalls } from './materialBalls'
 import { EMPTY_OPTIONS, optionsExterior, withOptions } from '../model/options'
 import type { HomeOptions } from '../model/options'
 import { OPTIONAL_SOLAR, type Upgrades } from '../model/configuration'
-import { hasLaInteriors, laInteriorStyle, laStyleWallPaint, laSpecWithInterior } from '../model/homes/laRebuildStyles'
+import { canonicalInterior, hasInteriorPackages, withInteriorPackage } from '../furniture/interiorPackages'
+import { hasLaInteriors, laStyleWallPaint } from '../model/homes/laRebuildStyles'
 import { isCustomHome } from '../model/homes/overrides'
 import type { Finishes, FloorZone, FurnitureItem, HomeSpec, HotspotSpec, LevelSpec, V2, ViewSpec } from '../model/spec'
 import type { SurfaceCategory, SurfaceTarget } from '../model/surfaceFinish'
 import type { ItemBounds } from '../model/lint'
 import { emptyWallPaint } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
-import { INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
+import { interiorPalette, INTERIOR_PALETTES, INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
 import { RoomProbes } from './probes'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
 import type { LightmapData, ShellLightmaps } from './lightmaps'
@@ -968,9 +969,9 @@ export class Engine {
     this.interiorRevision++
     this.interiorFade?.cancel()
     this.interiorFade = null
-    if (hasLaInteriors(spec)) {
+    if (hasInteriorPackages(spec)) {
       finishes = this.canonicalFinishes(spec, finishes ?? spec.finishes)
-      spec = laSpecWithInterior(spec, finishes.interior)
+      spec = withInteriorPackage(spec, finishes.interior)
     }
     const token = ++this.loadToken
     performance.clearMarks('scene-settled')
@@ -1338,7 +1339,10 @@ export class Engine {
     if (!home || !terrain) return
     const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
     const active = () => token === this.loadToken && !signal.aborted && !this.contextLost
-    const stream = openingView ? undefined : { active, pause: () => this.idle(active) }
+    const stream = openingView && this.quality.tier === 'high' ? undefined : {
+      active, pause: () => this.idle(active),
+      focus: openingView ? [openingView.pos[0], openingView.pos[2]] as [number, number] : undefined,
+    }
     let bake: LightmapData | null = null
     let furn: THREE.Group | undefined
     let prepared = false
@@ -1578,7 +1582,7 @@ export class Engine {
     if (current && current.id === spec.id && current.levels === spec.levels && current.site === spec.site &&
         current.roofs === spec.roofs && current.platforms === spec.platforms && current.roofDetails === spec.roofDetails &&
         current.plinth === spec.plinth && current.openingLight === spec.openingLight) {
-      if (hasLaInteriors(spec) && spec.finishes.interior !== current.finishes.interior) {
+      if (hasInteriorPackages(spec) && spec.finishes.interior !== current.finishes.interior) {
         await this.setFinishes({ ...(this.lib.finishes ?? spec.finishes), interior: spec.finishes.interior }, this.upgrades, false, spec)
       } else await this.installFurniture(spec)
       return
@@ -2283,7 +2287,7 @@ export class Engine {
       this.spaWater.emissiveIntensity = 0
     }
     const lamps = (this.furnitureRoot?.userData.fixtureLights ?? []) as
-      { type: string; level: string; position: THREE.Vector3 }[]
+      { type: string; level: string; position: THREE.Vector3; temperature?: number }[]
     const laRebuild = hasLaInteriors(spec)
     const rooms = home.rooms.filter((r) => laRebuild || (r.area >= 3 && !['garage', 'closet'].includes(r.kind)))
       .sort((a, b) => b.area - a.area).slice(0, tier === 'high' || laRebuild ? 8 : 5)
@@ -2304,8 +2308,9 @@ export class Engine {
       const intensity = THREE.MathUtils.clamp(r.area * 0.4 / sources.length, 3, 11)
       const reach = THREE.MathUtils.clamp(Math.sqrt(r.area) * 1.1, 2.5, 8)
       for (const [index, position] of sources.entries()) {
-        const color = index === 0 ? principalColor : '#ffd09f'
         const fixture = fixtures.find((item) => item.position === position)
+        const color = new THREE.Color(index === 0 ? principalColor : '#ffd09f')
+        if (fixture?.temperature) color.lerp(new THREE.Color('#ffeed3'), THREE.MathUtils.clamp((fixture.temperature - 2550) / 900, 0, 0.65))
         const pendant = fixture && fixture.type === 'pendant'
         const tableLamp = laRebuild && fixture?.type === 'tableLamp'
         const floorLamp = laRebuild && fixture?.type === 'floorLamp'
@@ -2478,12 +2483,13 @@ export class Engine {
   }
 
   private canonicalFinishes(spec: HomeSpec, finishes: Finishes): Finishes {
-    return hasLaInteriors(spec) ? { ...finishes, interior: laInteriorStyle(finishes.interior).id } : finishes
+    const manualPalette = !hasLaInteriors(spec) && Object.hasOwn(INTERIOR_PALETTES, finishes.interior)
+    return hasInteriorPackages(spec) && !manualPalette ? { ...finishes, interior: canonicalInterior(spec, finishes.interior) } : finishes
   }
 
   setFinishes(finishes: Finishes, upgrades = this.upgrades, animate = true, target?: HomeSpec): Promise<void> {
     const spec = this.spec
-    if (!spec || !hasLaInteriors(spec)) {
+    if (!spec || !hasInteriorPackages(spec)) {
       this.upgrades = upgrades
       const prepared = this.applyConfiguration(finishes, upgrades)
       if (this.home) this.probes?.invalidate(this.home.rooms)
@@ -2493,16 +2499,18 @@ export class Engine {
     const revision = ++this.interiorRevision
     const pending = Promise.all([this.furnishing, this.interiorChange]).then(async () => {
       if (token !== this.loadToken || revision !== this.interiorRevision) return
-      await this.configureLaInterior(this.canonicalFinishes(spec, finishes), upgrades, revision, animate, target)
+      await this.configureInterior(this.canonicalFinishes(spec, finishes), upgrades, revision, animate, target)
     })
     this.interiorChange = pending.catch(() => {})
     return pending
   }
 
-  private async configureLaInterior(finishes: Finishes, upgrades: Upgrades, revision: number, animate: boolean, target?: HomeSpec): Promise<void> {
+  private async configureInterior(finishes: Finishes, upgrades: Upgrades, revision: number, animate: boolean, target?: HomeSpec): Promise<void> {
     const { spec, home, sceneTextures } = this
     if (!spec || !home) return
-    const next = target ?? laSpecWithInterior(spec, finishes.interior)
+    const currentBase = this.baseSpec ?? spec
+    const base = target ?? withInteriorPackage(currentBase, finishes.interior)
+    const next = base === currentBase && !target ? spec : withOptions(base, this.options, spec)
     if (next === spec) {
       if (!this.comparing) this.upgrades = upgrades
       await this.applyConfiguration(finishes, upgrades)
@@ -2520,7 +2528,10 @@ export class Engine {
     let installed = false
     let fade: Animation | undefined
     try {
-      ({ root, bake } = await this.buildFurnishing(next, home, this.ground, contacts, manifest, signal))
+      const stream = this.quality.tier === 'high' ? undefined : {
+        active, pause: () => this.idle(active), focus: [this.camera.position.x, this.camera.position.z] as [number, number],
+      }
+      ;({ root, bake } = await this.buildFurnishing(next, home, this.ground, contacts, manifest, signal, stream))
       if (!active()) return
       await sceneTextures?.prepare(root)
       if (!active()) return
@@ -2535,7 +2546,7 @@ export class Engine {
       const old = this.furnitureRoot
       this.clearLightmaps(false)
       this.spec = next
-      this.baseSpec = next
+      this.baseSpec = base
       this.furnitureRoot = root
       this.furniturePoses = contacts.poses
       this.world.add(root)
@@ -2738,12 +2749,17 @@ export class Engine {
 
   startTour(interior = false): boolean {
     if (!this.spec || !this.home || this.capturing || this.contextLost || this.tour) return false
-    const title = laInteriorStyle(this.spec.finishes.interior).palette.label
-    const spec = interior ? { ...this.spec, tour: [
-      { view: 'great', title: 'Living Room', caption: title },
-      { view: 'kitchen', title: 'Kitchen', caption: title },
-      { view: 'master', title: 'Primary Suite', caption: title },
-    ] } : this.spec
+    const title = interiorPalette(this.spec.finishes.interior).label
+    const views = this.spec.views
+    const tour = [
+      { ids: ['great', 'living'], title: 'Living Room' },
+      { ids: ['kitchen'], title: 'Kitchen' },
+      { ids: ['master', 'primary', 'suite', 'bedroom'], title: 'Primary Suite' },
+    ].flatMap(({ ids, title: room }) => {
+      const view = views.find((view) => ids.includes(view.id))
+      return view ? [{ view: view.id, title: room, caption: title }] : []
+    })
+    const spec = interior ? { ...this.spec, tour } : this.spec
     const plan = buildTour(spec, this.home, (view) => this.nav.fitView(view), this.ground, this.tourObstacles)
     if (!plan) return false
     this.setProjection(null)
@@ -2917,7 +2933,7 @@ export class Engine {
     const initialSpec = this.spec
     const options = this.options
     const compareOptions = !compareStyle && Object.keys(options).length > 0
-    const room = compareStyle ? initialSpec?.views.find((view) => view.id === 'great') : undefined
+    const room = compareStyle ? initialSpec?.views.find((view) => (view.id === 'great' || view.id === 'living')) : undefined
     const pose = room && this.nav.snapshot()
     let token = this.loadToken
     const switchOptions = async (next: HomeOptions) => {
@@ -2967,8 +2983,8 @@ export class Engine {
       if (this.hourChangedAt) this.updateSkyEnvironment()
       const after = await still()
       if (compareOptions) { await switchOptions(EMPTY_OPTIONS); checkScene() }
-      if (this.spec && hasLaInteriors(this.spec)) {
-        await this.configureLaInterior(this.canonicalFinishes(this.spec, baseline), compareStyle ? upgrades : {}, ++this.interiorRevision, false)
+      if (this.spec && hasInteriorPackages(this.spec)) {
+        await this.configureInterior(this.canonicalFinishes(this.spec, baseline), compareStyle ? upgrades : {}, ++this.interiorRevision, false)
       } else await this.applyConfiguration(baseline, {})
       checkScene()
       if (!compareStyle) {
@@ -2982,8 +2998,8 @@ export class Engine {
       try {
         if (token === this.loadToken && !this.disposed) {
           if (compareOptions) await switchOptions(options)
-          if (this.spec && hasLaInteriors(this.spec)) {
-            await this.configureLaInterior(finishes, upgrades, ++this.interiorRevision, false, initialSpec ?? undefined)
+          if (this.spec && hasInteriorPackages(this.spec)) {
+            await this.configureInterior(finishes, upgrades, ++this.interiorRevision, false, initialSpec ?? undefined)
           } else this.applyConfiguration(finishes, upgrades)
         }
       } finally {

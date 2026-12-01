@@ -66,6 +66,7 @@ const cache = new Map<string, Promise<THREE.Group>>()
 interface ModelImage { uri?: string; source?: number }
 interface ModelDocument {
   images?: ModelImage[]
+  materials?: (Record<string, unknown> & { name?: string })[]
 }
 interface PackedModel extends ModelDocument {
   extras?: { cubyLevel?: number; cubyLods?: Record<number, ModelDocument> }
@@ -97,13 +98,51 @@ export function loadModelLod(key: string, level?: ModelLod): Promise<THREE.Group
   return loadScene(key, best).catch(() => loadModel(key))
 }
 
+const modelArchives: Record<string, string> = import.meta.env.CUBY_MODEL_ARCHIVES ?? {}
+const archiveRequests = new Map<string, Promise<Record<string, PackedModel>>>()
+
 async function fetchModelDocument(url: string): Promise<PackedModel> {
+  const name = url.split('/').at(-1)!
+  const archive = modelArchives[name]
+  if (archive) {
+    const path = assetUrl(`models/${archive}`)
+    let request = archiveRequests.get(path)
+    if (!request) {
+      request = fetch(path, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) }).then((response) => {
+        if (!response.ok) throw new Error(`Model archive ${path} returned ${response.status}`)
+        return response.json()
+      }).finally(() => { archiveRequests.delete(path) })
+      archiveRequests.set(path, request)
+    }
+    const model = (await request)[name]
+    if (!model) throw new Error(`Model ${name} missing from ${path}`)
+    return model
+  }
   const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
   if (!response.ok) throw new Error(`Model ${url} returned ${response.status}`)
   return response.json()
 }
 
-function parseModelDocument(document: ModelDocument, url: string): Promise<GLTF> {
+function parseModelDocument(document: ModelDocument, url: string, sharedMaterials: readonly string[] = []): Promise<GLTF> {
+  if (sharedMaterials.length && document.materials) {
+    // These surfaces are assigned the room's shared materials after loading. Leave
+    // the source maps available for the full-detail variant and individual edits.
+    const omitMaps = (properties: unknown) => properties && typeof properties === 'object'
+      ? Object.fromEntries(Object.entries(properties).filter(([key]) => !key.endsWith('Texture'))) : properties
+    document = {
+      ...document,
+      materials: document.materials.map((material) => {
+        if (!material.name || !sharedMaterials.includes(material.name)) return material
+        const { pbrMetallicRoughness, extensions, ...properties } = material
+        return {
+          ...omitMaps(properties) as Record<string, unknown>,
+          pbrMetallicRoughness: omitMaps(pbrMetallicRoughness),
+          extensions: extensions && typeof extensions === 'object'
+            ? Object.fromEntries(Object.entries(extensions).map(([key, value]) => [key, omitMaps(value)])) : extensions,
+        }
+      }),
+    }
+  }
   // Three accepts parsed glTF objects. The declaration only lists string and ArrayBuffer.
   return loader.parseAsync(document as unknown as string, THREE.LoaderUtils.extractUrlBase(url))
 }
@@ -133,18 +172,19 @@ async function parsePackedModel(url: string, level: number, primary: number): Pr
 }
 
 /** Load a cached scene root. Clone or instance it before modifying it. */
-export function loadModel(key: string): Promise<THREE.Group> {
+export function loadModel(key: string, sharedMaterials: readonly string[] = []): Promise<THREE.Group> {
   const variant = /^(.+)-lod(\d+)$/.exec(key)
   if (variant) {
     const level = Number(variant[2])
     if (lods[variant[1]]?.levels.includes(level)) return loadScene(variant[1], level)
   }
-  return loadScene(key)
+  return loadScene(key, 0, sharedMaterials)
 }
 
-function loadScene(key: string, level = 0): Promise<THREE.Group> {
+function loadScene(key: string, level = 0, sharedMaterials: readonly string[] = []): Promise<THREE.Group> {
   const url = assetUrl(`models/${key}.json`)
-  const cacheKey = `${url}:${level}`
+  const cacheKey = sharedMaterials.length
+    ? `${url}:${level}:${JSON.stringify([...sharedMaterials].sort())}` : `${url}:${level}`
   const cached = cache.get(cacheKey)
   if (cached) return cached
 
@@ -157,7 +197,7 @@ function loadScene(key: string, level = 0): Promise<THREE.Group> {
   // FileLoader registers a pending URL before constructing its Request. A synchronous URL
   // failure there leaves later callers waiting for a request that never started.
   const load = entry ? parsePackedModel(url, level, entry.primary)
-    : fetchModelDocument(url).then((document) => parseModelDocument(document, url))
+    : fetchModelDocument(url).then((document) => parseModelDocument(document, url, sharedMaterials))
   const scene = Promise.race([load, timeout]).then(({ scene }) => {
     scene.traverse((o) => {
       const m = o as THREE.Mesh

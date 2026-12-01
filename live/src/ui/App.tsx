@@ -14,7 +14,8 @@ import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, WA
 import type { WallPaint } from '../model/wallFinish'
 import { HOMES, homeById } from '../model/homes'
 import { CUSTOM_HOME_PREFIX, getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
-import { hasLaInteriors, laInteriorStyle, laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { canonicalInterior, hasInteriorPackages, packageSpec } from '../furniture/interiorPackages'
+import { interiorPalette } from '../engine/materials'
 import { History } from '../editor/ops'
 import { diffFurniture, switchFurnitureStyle, withFurnitureEdits } from '../editor/furnitureEdits'
 import type { WallView } from '../engine/cutaway'
@@ -757,8 +758,8 @@ export function App() {
     if (next.id === draftHome.id) { draftHistory.current = history; return }
     setState((s) => {
       if (s.homeId !== next.id) return s
-      const interior = hasLaInteriors(next) ? next.finishes.interior : s.finishes.interior
-      const base = hasLaInteriors(next) ? laStyledFurniture(interior) : homeById(next.id).furniture
+      const interior = hasInteriorPackages(next) ? next.finishes.interior : s.finishes.interior
+      const base = hasInteriorPackages(next) ? packageSpec(next, interior).furniture : homeById(next.id).furniture
       const furniture = diffFurniture(base, next.furniture)
       const floors = diffFloorFinishes(homeById(next.id), next)
       return { ...s, floors, finishes: s.finishes.interior === interior ? s.finishes : { ...s.finishes, interior },
@@ -780,7 +781,7 @@ export function App() {
     if (!history || !next) return
     syncEditorHistory(history)
     const engine = engineRef.current
-    const styleChanged = engine && hasLaInteriors(next) && next.finishes.interior !== engine.lib.finishes?.interior
+    const styleChanged = engine && hasInteriorPackages(next) && next.finishes.interior !== engine.lib.finishes?.interior
     const request = styleChanged
       ? loadInterior({ ...state.finishes, interior: next.finishes.interior }, state.upgrades, next)
       : engine?.rebuild(next)
@@ -791,7 +792,7 @@ export function App() {
     const engine = engineRef.current
     if (!engine) return
     const id = finishes.interior
-    const living = next.views.find((view) => view.id === 'great')
+    const living = next.views.find((view) => view.id === 'great' || view.id === 'living')
     if (engine.nav.mode !== 'walk' && living) flyToView(living)
     setLoadingStyle(id)
     try { await engine.setFinishes(finishes, upgrades, true, next) }
@@ -801,12 +802,12 @@ export function App() {
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades, keep?: boolean) => {
     const current = editHistory.current?.current
     const engine = engineRef.current
-    if (current && hasLaInteriors(current) && current.finishes.interior !== laInteriorStyle(finishes.interior).id) {
-      if (keep === undefined && diffFurniture(laStyledFurniture(current.finishes.interior), current.furniture).length) {
+    if (current && hasInteriorPackages(current) && current.finishes.interior !== canonicalInterior(current, finishes.interior)) {
+      if (keep === undefined && diffFurniture(packageSpec(current, current.finishes.interior).furniture, current.furniture).length) {
         setStylePrompt({ finishes, upgrades })
         return
       }
-      const next = switchFurnitureStyle(current, laInteriorStyle(finishes.interior).id, keep ?? true)
+      const next = switchFurnitureStyle(current, canonicalInterior(current, finishes.interior), keep ?? true)
       const history = editHistory.current!
       history.push(next)
       syncEditorHistory(history)
@@ -965,12 +966,12 @@ export function App() {
       exteriorHistory.current = { past: [], future: [] }
       const engine = engineRef.current
       const current = editHistory.current?.current ?? home
-      const base = hasLaInteriors(current)
+      const base = hasInteriorPackages(current)
         ? switchFurnitureStyle(current, saved.finishes.interior, false) : { ...current, furniture: home.furniture }
       const next = withFurnitureEdits(base, saved.furniture)
       editHistory.current = new History(next)
       setDesignSpec(next)
-      void (hasLaInteriors(next) ? engine?.setFinishes(saved.finishes, saved.upgrades, false, next)
+      void (hasInteriorPackages(next) ? engine?.setFinishes(saved.finishes, saved.upgrades, false, next)
         : engine?.setFinishes(saved.finishes, saved.upgrades).then(() => engine.setFurniture(next)))
         ?.catch(() => flash('The interior could not load'))
       wallUndo.current = []
@@ -1439,7 +1440,7 @@ export function App() {
             {stylePrompt && <div className="buy-style-scrim">
               <PanelSurface id="furniture-style-confirm" className="buy-style-confirm glass" label="Switch interior style" modal>
                 <h2>Switch interior style?</h2>
-                <p>You have custom furniture edits. Choose what to carry over to {laInteriorStyle(stylePrompt.finishes.interior).palette.label}.</p>
+                <p>You have custom furniture edits. Choose what to carry over to {interiorPalette(stylePrompt.finishes.interior).label}.</p>
                 <div>
                   <button data-panel-focus onClick={() => setStylePrompt(null)}>Cancel</button>
                   <button onClick={() => {
