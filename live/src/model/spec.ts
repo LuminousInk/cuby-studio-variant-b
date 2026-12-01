@@ -252,6 +252,20 @@ export interface ViewSpec {
   portrait?: { pos: V3; target: V3; fov?: number; horizontalFov?: number; lensShift?: number; eyeHeight?: number }
 }
 
+export interface HotspotSpec {
+  id: string
+  level: string
+  position: V3
+  room?: string
+  kind: 'info' | 'photo' | 'link' | 'view'
+  title: string
+  body: string
+  image?: string
+  link?: string
+  /** ID of a named camera view in this home. */
+  view?: string
+}
+
 export interface Mound {
   x: number
   z: number
@@ -351,6 +365,14 @@ export interface Finishes {
   interior: string
 }
 
+export interface HomeOption {
+  id: string
+  label: string
+  choices: { id: string; label: string; siding?: { slot: 'primary' | 'secondary'; finish: string };
+    roofs?: Record<string, Partial<Pick<RoofSpec, 'kind' | 'dir' | 'eave' | 'ridge' | 'flatSurface'>>>;
+    hideFurniture?: string[]; unfurnished?: boolean }[]
+}
+
 export interface HomeSpec {
   id: string
   name: string
@@ -385,6 +407,8 @@ export interface HomeSpec {
   furniture?: FurnitureItem[]
   lights?: LightSpec[]
   views: ViewSpec[]
+  hotspots?: HotspotSpec[]
+  variants?: HomeOption[]
   /** Optional guided tour in presentation order, using the home's named views. */
   tour?: { view: string; title: string; caption: string }[]
   /** height of the exposed foundation band */

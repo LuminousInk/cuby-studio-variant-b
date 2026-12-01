@@ -83,9 +83,6 @@ async function drawRoom(page, editor, phone) {
   const corners = [[-62, -42], [62, -42], [62, 42], [-62, 42]]
   await editor.getByRole('button', { name: 'Wall', exact: true }).click()
   await tap([...corners, corners[0]])
-  await editor.getByRole('button', { name: 'Room', exact: true }).click()
-  await tap(corners)
-  await editor.getByRole('button', { name: 'Close outline' }).click()
 }
 
 async function check(browser, origin, profile) {
@@ -212,12 +209,13 @@ async function check(browser, origin, profile) {
     const blank = direct.getByRole('dialog', { name: 'Floor plan editor' })
     const coach = blank.getByRole('region', { name: 'Start your new home' })
     await coach.waitFor()
-    assert.equal(await coach.getByRole('listitem').count(), 3)
+    assert.match(await coach.textContent(), /Choose Wall and close a loop to create a room/)
     assert.equal(await direct.evaluate(() => engine.spec.levels[0].rooms.length), 0)
     const tier = await direct.evaluate(() => engine.quality.tier)
     await shot(direct, 'new-build')
     await drawRoom(direct, blank, phone)
     await direct.waitForFunction(() => engine.home.rooms.length === 1 && engine.spec.levels[0].walls.length === 4, null, { timeout })
+    await blank.getByRole('button', { name: 'Select', exact: true }).click()
     await coach.getByRole('button', { name: 'Dismiss new home guide' }).click()
     assert.equal(await coach.count(), 0)
     await blank.getByRole('button', { name: '3D view' }).click()

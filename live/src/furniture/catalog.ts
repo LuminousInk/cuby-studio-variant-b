@@ -138,7 +138,7 @@ export function itemFinishKinds(it: FurnitureItem, proceduralNames: ReadonlySet<
 }
 
 const materialVariants = new WeakMap<THREE.Material, Map<string, THREE.MeshStandardMaterial>>()
-function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, scanned = false): THREE.Material {
+export function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, scanned = false): THREE.Material {
   if (!(source instanceof THREE.MeshStandardMaterial) || typeof key !== 'string' || !Object.hasOwn(ITEM_FINISHES[kind], key)) return source
   const option = ITEM_FINISHES[kind][key]
   let variants = materialVariants.get(source)
@@ -175,12 +175,13 @@ function itemMaterial(source: THREE.Material, kind: FinishKind, key: unknown, sc
 }
 
 function furnitureMaterials(it: FurnitureItem, base: FurnMats): FurnMats {
-  if (!finishKinds.some((kind) => it.p?.[`${kind}Finish`])) return base
+  if (!it.p?.cabinetFinish && !finishKinds.some((kind) => it.p?.[`${kind}Finish`])) return base
   const mats = { ...base }
   for (const kind of finishKinds) for (const key of finishKeys[kind]) {
     const material = base[key]
     if (material) mats[key] = itemMaterial(material, kind, it.p?.[`${kind}Finish`])
   }
+  if (it.p?.cabinetFinish) mats.cabinet = itemMaterial(mats.cabinet, 'wood', it.p.cabinetFinish)
   return mats
 }
 
@@ -678,6 +679,9 @@ function placeObject(it: FurnitureItem, obj: THREE.Object3D, spec: HomeSpec, hom
   holder.position.set(it.x, y, it.z)
   holder.rotation.y = THREE.MathUtils.degToRad(it.rot ?? 0)
   holder.add(obj)
+  obj.traverse((part) => {
+    if (part instanceof THREE.Mesh && !(Array.isArray(part.material)) && part.material.name === 'cabinet') part.userData.cabinetItem = it.id
+  })
   const chimney = obj.userData.chimney as { x: number; z: number; width: number; depth: number; bottom: number; material?: THREE.Material } | undefined
   if (chimney) {
     holder.updateMatrix()
