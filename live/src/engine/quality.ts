@@ -166,7 +166,7 @@ export function pickQuality(forced?: string | null, gpu: GpuClass = 'unknown', m
     ...q, desktop,
     msaa: query.has('msaa') ? Number(query.get('msaa')) : desktop && q.tier !== 'high' ? 0 : q.msaa,
     probe: query.has('probe') ? Number(query.get('probe')) : q.probe,
-    ao: query.has('ao') ? query.get('ao') === '1' : q.ao,
+    ao: q.ao && (!query.has('ao') || query.get('ao') === '1'),
   }
 }
 

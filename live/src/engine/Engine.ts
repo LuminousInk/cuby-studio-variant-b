@@ -253,6 +253,7 @@ export class Engine {
   private vegetationReady: Promise<void> = Promise.resolve()
   private furnishing: Promise<void> = Promise.resolve()
   private interiorChange: Promise<void> = Promise.resolve()
+  private shellChange: Promise<void> | null = null
   private interiorRevision = 0
   private interiorFade: Animation | null = null
 
@@ -735,7 +736,6 @@ export class Engine {
       updateLawnLod(this.lawnObj, this.lodEye, this.landscapeDensity)
     }
     const pending = texturesPending() + modelsPending()
-    if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
     // Refresh IBL on release, after the final shadow update has been submitted.
     if (!touring && !this.scrubbing && this.hourChangedAt &&
       (this.releasedHour ? !this.shadowsDirty && !this.renderer.shadowMap.needsUpdate : performance.now() - this.hourChangedAt > 280)) {
@@ -745,11 +745,9 @@ export class Engine {
     // Baked diffuse light is already available in empty rooms. Capture probes on demand for the occupied room.
     const probes = this.probes
     const capturePending = !this.hourChangedAt && pending === 0 && this.pendingRoomProbe()
-    if (this.shadowsDirty || pending > 0) {
-      this.post.invalidateLowAo()
-      this.post.accum?.reset()
-    }
+    if (this.shadowsDirty || pending > 0) this.post.accum?.reset()
     if (this.shadowsDirty) {
+      this.shadowFitPending = false
       this.renderer.shadowMap.needsUpdate = true
       if (this.farSun?.shadow.intensity) this.farSun.shadow.needsUpdate = true
       this.shadowsDirty = false
@@ -812,7 +810,6 @@ export class Engine {
     }
     if (this.quality.tier === 'low') {
       const refining = !movingFire && lowListing && this.stillFrames >= 3 && !touring && !this.comparing
-      this.post.setLowRefinement(refining)
       this.post.setAccumulationEnabled(refining)
     }
     if (movingFire && !this.quality.desktop) this.post.setAccumulationEnabled(false)
@@ -968,7 +965,6 @@ export class Engine {
   private slowWindows = 0
   private fastWindows = 0
   private loadedAt = 0
-  private lastPending = -1
   private dirtyShadows = true
   private get shadowsDirty(): boolean { return this.dirtyShadows }
   private set shadowsDirty(dirty: boolean) {
@@ -1009,6 +1005,7 @@ export class Engine {
     this.vegetationReady = Promise.resolve()
     this.furnishing = Promise.resolve()
     this.interiorChange = Promise.resolve()
+    this.shellChange = null
     this.interiorRevision++
     this.interiorFade?.cancel()
     this.interiorFade = null
@@ -1063,6 +1060,7 @@ export class Engine {
       : buildHome(spec, this.lib, this.ground, lightmapReceivers)
     if (!home || !active()) return
     this.home = home
+    this.post.setAoScale(spec.levels[0]?.ceiling)
     this.setCutaway(home)
     this.exteriorWalls = new ExteriorWalls(this.home, spec, this.lib)
     this.exteriorWalls.apply(this.configuredExterior(this.exteriorDesign))
@@ -1646,7 +1644,7 @@ export class Engine {
     }
     if (!this.home || !this.terrain) return
     const current = this.spec
-    if (current && current.id === spec.id && current.levels === spec.levels && current.site === spec.site &&
+    if (!this.shellChange && current && current.id === spec.id && current.levels === spec.levels && current.site === spec.site &&
         current.roofs === spec.roofs && current.platforms === spec.platforms && current.roofDetails === spec.roofDetails &&
         current.plinth === spec.plinth && current.openingLight === spec.openingLight) {
       if (hasInteriorPackages(spec) && spec.finishes.interior !== current.finishes.interior) {
@@ -1654,42 +1652,62 @@ export class Engine {
       } else await this.installFurniture(spec)
       return
     }
+    const pending = this.rebuildShell(spec, finishes)
+    this.shellChange = pending
+    this.furnishing = this.interiorChange = pending.catch(() => {})
+    try { await pending }
+    finally { if (this.shellChange === pending) this.shellChange = null }
+  }
+
+  private async rebuildShell(spec: HomeSpec, finishes?: Finishes): Promise<void> {
+    const old = this.home
+    const terrain = this.terrain
+    if (!old || !terrain) return
     this.stopTour()
     const token = ++this.loadToken
     this.interiorRevision++
     this.interiorFade?.cancel()
-    const old = this.home
+    const active = () => token === this.loadToken && !this.disposed && !this.contextLost
+    if (finishes) {
+      this.lib.applyFinishes(finishes, this.upgrades, spec.finishes.roof)
+      this.finishListingTrim()
+    }
+    const next = buildHome(spec, this.lib, this.ground, spec.id === 'la-rebuild')
+    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
+    let furn: THREE.Group | undefined
+    let ready = false
+    try {
+      furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
+      if (active()) await this.sceneTextures?.prepare(furn)
+      ready = active()
+    } finally {
+      if (!ready) {
+        next.dispose()
+        this.disposeContacts(contacts.mesh)
+        if (furn) this.disposeBatches(furn)
+      }
+    }
+    if (!ready) return
+
+    // Present the new shell and its furniture together so they share one shadow refresh.
     this.probes?.clear()
     this.clearLightmaps(false)
-    const next = buildHome(spec, this.lib, this.ground, spec.id === 'la-rebuild')
     this.spec = spec
     this.world.remove(old.root)
     this.exteriorWalls?.dispose()
     old.dispose()
     this.home = next
+    this.post.setAoScale(spec.levels[0]?.ceiling)
     this.setCutaway(next)
     this.exteriorWalls = new ExteriorWalls(next, spec, this.lib)
     this.exteriorWalls.apply(this.configuredExterior(this.exteriorDesign))
     this.windowEnvironment.setBounds(next.bounds)
     this.world.add(next.root)
     this.buildSolarUpgrade()
-    if (finishes) {
-      this.lib.applyFinishes(finishes, this.upgrades, spec.finishes.roof)
-      this.finishListingTrim()
-    }
     void this.sceneTextures?.prepare(next.root)
-    this.nav.setWorld({ home: next, terrain: this.terrain.mesh, spec })
+    this.nav.setWorld({ home: next, terrain: terrain.mesh, spec })
     this.applyWallPaint()
     this.syncPlanLevels()
-    this.applyModeVisibility(this.nav.mode)
-    const contacts: FurniturePlacement = { mesh: null, tourObstacles: [] }
-    const furn = await placeFurniture(spec, this.lib, next, this.ground, this.furnitureOptions(contacts))
-    if (token === this.loadToken) await this.sceneTextures?.prepare(furn)
-    if (token !== this.loadToken) {
-      this.disposeContacts(contacts.mesh)
-      this.disposeBatches(furn)
-      return
-    }
     if (this.furnitureRoot) {
       this.world.remove(this.furnitureRoot)
       this.disposeBatches(this.furnitureRoot)
@@ -1760,7 +1778,7 @@ export class Engine {
         this.setNightLights(this.nightMix)
         this.refreshRoomLight()
         this.probes?.invalidate(home.rooms)
-        this.shadowsDirty = true
+        if (old !== root) this.shadowsDirty = true
         await wallTextures
       } finally {
         if (!installed && !matches) {
@@ -2109,6 +2127,8 @@ export class Engine {
     this.interiorTaskLight.removeFromParent()
   }
 
+  private shadowFitPending = false
+
   /** shadow camera hugging the house + near landscape */
   private fitShadow(refresh = true): void {
     if (!this.home) return
@@ -2165,10 +2185,8 @@ export class Engine {
       }
     }
     cam.updateProjectionMatrix()
-    if (refresh) {
-      this.sun.shadow.needsUpdate = true
-      this.shadowsDirty = true
-    }
+    this.shadowFitPending = !refresh
+    if (refresh) this.shadowsDirty = true
   }
 
   /** Exposure for the current sky. Walk mode indoors opens up like a camera would. */
@@ -2260,7 +2278,7 @@ export class Engine {
       this.scrubbing = false
       this.scrubSteps = 0
       if (input.hour !== this.hour) this.applyHour(input.hour)
-      else if (wasScrubbing) this.fitShadow()
+      else if (wasScrubbing && this.shadowFitPending) this.fitShadow()
       this.releasedHour = Boolean(this.hourChangedAt)
     } else {
       this.scrubbing = true
@@ -2287,7 +2305,6 @@ export class Engine {
   private sunElevation = 0
 
   private updateLightmaps(): void {
-    this.post.invalidateLowAo()
     const goldenHour = this.presetHour('golden')
     this.lightmaps?.update(this.hour, this.sunElevation, goldenHour, this.nav.mode !== 'plan' && !this.cutaway?.group.visible,
       this.post.weather?.uniforms.weatherMarine.value, this.lightmapBlend,
@@ -2347,7 +2364,7 @@ export class Engine {
     this.probes?.setDaylight(THREE.MathUtils.smoothstep(elevation, -4, 18))
     this.post.setLight(elevation, look.lights)
     this.setNightLights(look.lights)
-    if (!this.moonActive || !wasMoon) this.fitShadow(refreshShadow)
+    if (!this.moonActive || !wasMoon) this.fitShadow(refreshShadow || wasMoon !== this.moonActive)
     this.hourChangedAt = performance.now()
     this.events.onHour?.(hour)
   }
@@ -2984,9 +3001,9 @@ export class Engine {
   }
 
   setWallView(view: WallView): void {
+    if (this.wallView === view) return
     this.wallView = view
     this.applyModeVisibility(this.nav.mode)
-    this.shadowsDirty = true
   }
 
   focusFurnitureLevel(buying: boolean): void {
@@ -3031,6 +3048,7 @@ export class Engine {
     this.home.ceilings.visible = !cut
     const levels = this.spec?.levels
     const level = cut ? levels?.find(({ id }) => id === this.planLevelId) ?? levels?.[0] : undefined
+    if (this.cutaway && this.cutaway.group.visible !== orbitCut) this.shadowsDirty = true
     this.cutaway?.setLevel(orbitCut ? level : undefined)
     this.updateLightmaps()
     for (const object of this.levelObjects()) {
@@ -3288,8 +3306,7 @@ export class Engine {
     if (request !== this.photoRequest || this.capturing) return null
     if (this.hourChangedAt) this.updateSkyEnvironment()
     const photo = new PhotoRenderer(this.renderer, this.scene, this.atmosphere.photoSky, {
-      ...profile, shots: cameras, depthOfField: settings.depthOfField,
-      tiles: settings.tiles, look: this.post.lookLut, sun: this.sun,
+      ...profile, ...settings, shots: cameras, look: this.post.lookLut, sun: this.sun,
       visible: shots[0].view ? [this.home.roofs, this.home.ceilings, ...this.levelObjects().filter((object) => !object.visible)] : [],
       planLevel: !shots[0].view && this.nav.mode === 'plan' ? this.planLevelId ?? undefined : undefined,
       glass: [this.lib.m.glass, this.lib.physicalGlass],
