@@ -4,6 +4,7 @@ shots/
 packed/
 assets-unused/
 studio/
+!/site/demo/public/studio/
 assets-pipeline/.cache/
 assets-pipeline/.glb-*/
 assets-pipeline/*.log

@@ -1,0 +1,386 @@
+{
+  "homes": [
+    {
+      "id": "woodland-modern",
+      "name": "Canyon Modern",
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "golden",
+          "style": "Natural Cedar",
+          "alt": "Canyon Modern, garden elevation, Natural Cedar",
+          "files": {
+            "720": "img/fallback/woodland-modern-hero-720.webp",
+            "1440": "img/fallback/woodland-modern-hero-1440.webp"
+          }
+        },
+        {
+          "id": "fallback-original",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "golden",
+          "style": "Natural Cedar",
+          "alt": "Canyon Modern, garden elevation, Natural Cedar",
+          "files": {
+            "720": "img/fallback/woodland-modern-original-720.webp",
+            "1200": "img/fallback/woodland-modern-original-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-alternate",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "golden",
+          "style": "Charcoal Stain",
+          "alt": "Canyon Modern, garden elevation, Charcoal Stain",
+          "files": {
+            "720": "img/fallback/woodland-modern-alternate-720.webp",
+            "1200": "img/fallback/woodland-modern-alternate-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-day",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "day",
+          "style": "Natural Cedar",
+          "alt": "Canyon Modern, garden elevation, Natural Cedar",
+          "files": {
+            "720": "img/fallback/woodland-modern-day-720.webp",
+            "1200": "img/fallback/woodland-modern-day-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-dusk",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "dusk",
+          "style": "Natural Cedar",
+          "alt": "Canyon Modern, garden elevation, Natural Cedar",
+          "files": {
+            "720": "img/fallback/woodland-modern-dusk-720.webp",
+            "1200": "img/fallback/woodland-modern-dusk-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-aerial",
+          "kind": "exterior",
+          "space": "Aerial view",
+          "light": "day",
+          "style": null,
+          "alt": "Canyon Modern, aerial view",
+          "files": {
+            "720": "img/fallback/woodland-modern-aerial-720.webp",
+            "1200": "img/fallback/woodland-modern-aerial-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Canyon Modern, great room, Light Oak & Limestone",
+          "files": {
+            "720": "img/fallback/woodland-modern-great-720.webp",
+            "1200": "img/fallback/woodland-modern-great-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-great-walnut",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Walnut & Travertine",
+          "alt": "Canyon Modern, great room, Walnut & Travertine",
+          "files": {
+            "720": "img/fallback/woodland-modern-great-walnut-720.webp",
+            "1200": "img/fallback/woodland-modern-great-walnut-1200.webp"
+          },
+          "gallery": false
+        }
+      ]
+    },
+    {
+      "id": "modern-farmhouse",
+      "name": "Modern Farmhouse",
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Front porch",
+          "light": "golden",
+          "style": "Oyster board and batten",
+          "alt": "Modern Farmhouse, front porch, Oyster board and batten",
+          "files": {
+            "720": "img/fallback/modern-farmhouse-hero-720.webp",
+            "1200": "img/fallback/modern-farmhouse-hero-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-original",
+          "kind": "exterior",
+          "space": "Front porch",
+          "light": "golden",
+          "style": "Oyster board and batten",
+          "alt": "Modern Farmhouse, front porch, Oyster board and batten",
+          "files": {
+            "720": "img/fallback/modern-farmhouse-original-720.webp",
+            "1200": "img/fallback/modern-farmhouse-original-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-alternate",
+          "kind": "exterior",
+          "space": "Front porch",
+          "light": "golden",
+          "style": "Sage board and batten",
+          "alt": "Modern Farmhouse, front porch, Sage board and batten",
+          "files": {
+            "720": "img/fallback/modern-farmhouse-alternate-720.webp",
+            "1200": "img/fallback/modern-farmhouse-alternate-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-kitchen",
+          "kind": "interior",
+          "space": "Kitchen",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Modern Farmhouse, kitchen, Light Oak & Limestone",
+          "files": {
+            "720": "img/fallback/modern-farmhouse-kitchen-720.webp",
+            "1200": "img/fallback/modern-farmhouse-kitchen-1200.webp"
+          }
+        }
+      ]
+    },
+    {
+      "id": "aspen",
+      "name": "Aspen",
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Hillside terrace",
+          "light": "golden",
+          "style": "Natural Cedar",
+          "alt": "Aspen, hillside terrace, Natural Cedar",
+          "files": {
+            "720": "img/fallback/aspen-hero-720.webp",
+            "1200": "img/fallback/aspen-hero-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-original",
+          "kind": "exterior",
+          "space": "Hillside terrace",
+          "light": "golden",
+          "style": "Natural Cedar",
+          "alt": "Aspen, hillside terrace, Natural Cedar",
+          "files": {
+            "720": "img/fallback/aspen-original-720.webp",
+            "1200": "img/fallback/aspen-original-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-alternate",
+          "kind": "exterior",
+          "space": "Hillside terrace",
+          "light": "golden",
+          "style": "Charcoal Stain",
+          "alt": "Aspen, hillside terrace, Charcoal Stain",
+          "files": {
+            "720": "img/fallback/aspen-alternate-720.webp",
+            "1200": "img/fallback/aspen-alternate-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": null,
+          "style": "Light Oak & Limestone",
+          "alt": "Aspen, great room, Light Oak & Limestone",
+          "files": {
+            "720": "img/fallback/aspen-great-720.webp",
+            "1200": "img/fallback/aspen-great-1200.webp"
+          }
+        }
+      ]
+    },
+    {
+      "id": "desert-694",
+      "name": "Palisades 694",
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Front elevation",
+          "light": "golden",
+          "style": "Natural ledgestone",
+          "alt": "Palisades 694, front elevation, Natural ledgestone",
+          "files": {
+            "720": "img/fallback/desert-694-hero-720.webp",
+            "1200": "img/fallback/desert-694-hero-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-original",
+          "kind": "exterior",
+          "space": "Front elevation",
+          "light": "golden",
+          "style": "Natural ledgestone",
+          "alt": "Palisades 694, front elevation, Natural ledgestone",
+          "files": {
+            "720": "img/fallback/desert-694-original-720.webp",
+            "1200": "img/fallback/desert-694-original-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-alternate",
+          "kind": "exterior",
+          "space": "Front elevation",
+          "light": "golden",
+          "style": "Slate ledgestone",
+          "alt": "Palisades 694, front elevation, Slate ledgestone",
+          "files": {
+            "720": "img/fallback/desert-694-alternate-720.webp",
+            "1200": "img/fallback/desert-694-alternate-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-great",
+          "kind": "interior",
+          "space": "Living room",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Palisades 694, living room, Light Oak & Limestone",
+          "files": {
+            "720": "img/fallback/desert-694-great-720.webp",
+            "1200": "img/fallback/desert-694-great-1200.webp"
+          }
+        }
+      ]
+    },
+    {
+      "id": "desert-1118",
+      "name": "Palisades 1118",
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Terrace elevation",
+          "light": "golden",
+          "style": "Sand stucco and ledgestone",
+          "alt": "Palisades 1118, terrace elevation, Sand stucco and ledgestone",
+          "files": {
+            "720": "img/fallback/desert-1118-hero-720.webp",
+            "1200": "img/fallback/desert-1118-hero-1200.webp"
+          }
+        },
+        {
+          "id": "fallback-original",
+          "kind": "exterior",
+          "space": "Terrace elevation",
+          "light": "golden",
+          "style": "Sand stucco and ledgestone",
+          "alt": "Palisades 1118, terrace elevation, Sand stucco and ledgestone",
+          "files": {
+            "720": "img/fallback/desert-1118-original-720.webp",
+            "1200": "img/fallback/desert-1118-original-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-alternate",
+          "kind": "exterior",
+          "space": "Terrace elevation",
+          "light": "golden",
+          "style": "Corten and chalk stucco",
+          "alt": "Palisades 1118, terrace elevation, Corten and chalk stucco",
+          "files": {
+            "720": "img/fallback/desert-1118-alternate-720.webp",
+            "1200": "img/fallback/desert-1118-alternate-1200.webp"
+          },
+          "gallery": false
+        },
+        {
+          "id": "fallback-great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Walnut & Travertine",
+          "alt": "Palisades 1118, great room, Walnut & Travertine",
+          "files": {
+            "720": "img/fallback/desert-1118-great-720.webp",
+            "1200": "img/fallback/desert-1118-great-1200.webp"
+          }
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "home": "woodland-modern",
+      "before": "fallback-original",
+      "after": "fallback-alternate",
+      "beforeLabel": "Natural Cedar",
+      "afterLabel": "Charcoal Stain"
+    },
+    {
+      "home": "woodland-modern",
+      "before": "fallback-original",
+      "after": "fallback-dusk",
+      "beforeLabel": "Golden hour",
+      "afterLabel": "Dusk",
+      "middle": "fallback-day"
+    },
+    {
+      "home": "woodland-modern",
+      "before": "fallback-great",
+      "after": "fallback-great-walnut",
+      "beforeLabel": "Light Oak & Limestone",
+      "afterLabel": "Walnut & Travertine"
+    },
+    {
+      "home": "modern-farmhouse",
+      "before": "fallback-original",
+      "after": "fallback-alternate",
+      "beforeLabel": "Oyster board and batten",
+      "afterLabel": "Sage board and batten"
+    },
+    {
+      "home": "aspen",
+      "before": "fallback-original",
+      "after": "fallback-alternate",
+      "beforeLabel": "Natural Cedar",
+      "afterLabel": "Charcoal Stain"
+    },
+    {
+      "home": "desert-694",
+      "before": "fallback-original",
+      "after": "fallback-alternate",
+      "beforeLabel": "Natural ledgestone",
+      "afterLabel": "Slate ledgestone"
+    },
+    {
+      "home": "desert-1118",
+      "before": "fallback-original",
+      "after": "fallback-alternate",
+      "beforeLabel": "Sand stucco and ledgestone",
+      "afterLabel": "Corten and chalk stucco"
+    }
+  ]
+}
