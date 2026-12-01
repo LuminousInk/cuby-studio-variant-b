@@ -1,6 +1,27 @@
 TASK=studio-renders-2. Read tools/agents/COMMON.md first and follow it. Start ONLY after studio-renders-1 has merged (it provides
 tools/stills/*, shots.json and the img manifest); build on it, do not redo it.
 
+## LATEST USER DIRECTIVE (highest priority, overrides anything below)
+"Don't make the sky look overcast, make it look as good as if it was rendered in UE5." Target the look of an Unreal Engine 5
+archviz still: SkyAtmosphere + Volumetric Clouds + Lumen GI + exponential height fog + cinematic post.
+- SKY: never grey, flat or overcast. A clear, deep, saturated gradient (rich blue at zenith, warm peach/amber at the horizon for
+  golden hour; deep indigo to orange at dusk), 20-45% sculpted cumulus/cirrus with lit edges and sun-side rim light, a visible
+  sun disk with glare/bloom, god rays through trees/haze when the sun is low, long raking shadows. Cloud shapes must be
+  volumetric (not a flat texture): Blender Nishita sky (sun elevation 5-12 deg golden, size ~0.5 deg, air ~1-1.5, dust ~0.4-1.2,
+  ozone ~1, altitude 50-100 m) plus a volumetric cloud layer (noise-driven Principled Volume in a bounded slab or alpha cloud
+  cards lit by the sun), or a CC0 Poly Haven clear-sky HDRI with sun for the base plus the cloud layer. Add depth haze (world
+  volume scatter, anisotropy ~0.6, density ~0.001-0.003) so hills recede in layers.
+- LIGHT: warm key, cool fill, strong contrast with protected highlights (AgX/Filmic high-contrast look or a custom ACES-like curve),
+  saturated warm highlights, slightly teal shadows, bloom/glare on the sun and bright glass (compositor Glare), subtle vignette and
+  film grain, DOF about f/4 with foreground blur on planting.
+- MEASURE IT: report, for every exterior still, the sky region's mean HSV saturation (>= 0.30 outside dusk), blue dominance,
+  zenith-to-horizon luminance gradient, cloud coverage, and the std of sky luma; reject and re-render any still whose sky reads
+  as flat/grey. Look at every image yourself, side by side with Variant A (/tmp/cuby-shots/ref-varA) and describe what a UE5
+  shot would have that ours lacks.
+- Interiors must show the SAME clear sky and sun through the windows (sun patches on floors, warm bounce).
+- Be honest in your report about what geometry/modeling limits stop it from looking like UE5 Nanite assets, and what you did to
+  hide them (composition, depth of field, planting, haze).
+
 ## Context
 The user: "Why do the gallery renders look so bad". Two layers:
 1. The live /studio/ gallery still shows the OLD real-time captures (site/demo/public/studio/img/fallback/*).

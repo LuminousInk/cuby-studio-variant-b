@@ -992,7 +992,7 @@ export function App() {
                 }}>
                 {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </select>}
-              {!buy && <button className="buy-launch glass" onClick={startBuying}>Buy furniture</button>}
+              {!buy && <button className="buy-launch glass" onClick={startBuying} aria-label="Edit furniture and interior">Edit interior</button>}
             </div>}
             {buildAvailable && buy && engineRef.current && designSpec && <Suspense fallback={null}>
               <BuildBuy key={plan.levelId} engine={engineRef.current} spec={designSpec}
