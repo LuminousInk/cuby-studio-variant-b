@@ -54,6 +54,17 @@ export default defineConfig({
         return fileURLToPath(new URL('./src/landscape/treeTextures.ts', import.meta.url))
       }
     },
+  }, {
+    name: 'asset-decode-blob-worker',
+    apply: 'build',
+    enforce: 'post',
+    transform(code, id) {
+      if (!id.endsWith('/assetDecode.worker.ts?worker&inline')) return
+      // Let the app's decoder handle failure when the host won't start a blob worker.
+      const fallback = /return new Worker\(\s*["']data:text\/javascript;charset=utf-8,["']\s*\+\s*encodeURIComponent\(jsContent\),\s*\{[^}]*\}\s*\);?/
+      if (!fallback.test(code)) throw new Error('The asset decode worker wrapper changed')
+      return code.replace(fallback, 'if (objURL) URL.revokeObjectURL(objURL); throw e;')
+    },
   }],
   server: { host: true, port: 5180 },
   preview: { host: true, port: 4180 },

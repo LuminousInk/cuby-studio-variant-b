@@ -16,6 +16,7 @@ import type { HomeSpec, SiteSpec } from '../model/spec'
 import { weatherGLSL } from './weather'
 import type { SkyWeather } from './weather'
 import type { VolumetricClouds } from './volumetricClouds'
+import { EnvironmentFade } from './environmentFade'
 
 export type TimeKey = 'golden' | 'evening' | 'day' | 'dusk' | 'night'
 
@@ -212,6 +213,7 @@ export class Atmosphere {
   private readonly pmrem: THREE.PMREMGenerator
   private environmentFaceSize = 0
   private environment: ReturnType<THREE.PMREMGenerator['fromCubemap']> | null = null
+  private environmentFade: EnvironmentFade | null = null
   private textures: PrecomputedTextures | null = null
   private stars: THREE.Points | null = null
   private starsRequest: Promise<void> | null = null
@@ -341,21 +343,37 @@ export class Atmosphere {
   }
 
   /** Sun disk excluded from the probe since direct irradiance is evaluated by the directional light. */
-  captureEnvironment(intensity = 2.1): void {
-    finishSlices(this.environmentSlices(intensity))
+  captureEnvironment(intensity = 2.1, fade = false): void {
+    finishSlices(this.environmentSlices(intensity, fade))
   }
 
-  *environmentSlices(intensity: number): Generator<void> {
+  *environmentSlices(intensity: number, fade = false): Generator<void> {
     if (!this.textures || this.disposed) return
     this.cubeCamera.update(this.renderer, this.captureScene)
     yield
     const reuse = this.environmentFaceSize === this.skyCube.width
     const previous = this.environment
-    this.environment = this.pmrem.fromCubemap(this.skyCube.texture, reuse ? previous : null)
-    if (!reuse) previous?.dispose()
+    this.finishEnvironmentFade()
+    const blend = fade && reuse && previous !== null
+    this.environment = this.pmrem.fromCubemap(this.skyCube.texture, reuse && !blend ? previous : null)
+    if (blend) this.environmentFade = new EnvironmentFade(this.renderer, previous, this.environment)
+    else if (!reuse) previous?.dispose()
     this.environmentFaceSize = this.skyCube.width
-    this.scene.environment = this.environment.texture
+    this.scene.environment = this.filteredReflection
     this.scene.environmentIntensity = intensity
+  }
+
+  get fading(): boolean { return this.environmentFade !== null }
+
+  advanceEnvironment(dt: number): void {
+    if (this.environmentFade && !this.environmentFade.step(dt)) this.finishEnvironmentFade()
+  }
+
+  private finishEnvironmentFade(): void {
+    if (!this.environmentFade) return
+    this.scene.environment = this.environment?.texture ?? null
+    this.environmentFade.dispose()
+    this.environmentFade = null
   }
 
   *upload(): Generator<void> {
@@ -371,7 +389,7 @@ export class Atmosphere {
   }
 
   get reflection(): THREE.CubeTexture { return this.skyCube.texture }
-  get filteredReflection(): THREE.CubeTexture | null { return this.environment?.texture ?? null }
+  get filteredReflection(): THREE.CubeTexture | null { return this.environmentFade?.target.texture ?? this.environment?.texture ?? null }
 
   /** Photo lighting uses the same scene-linear atmosphere, with a finite disk for direct sunlight. */
   get photoSky() {
@@ -392,6 +410,7 @@ export class Atmosphere {
     this.sky.dispose()
     this.ambientSky.dispose()
     this.pmrem.dispose()
+    this.finishEnvironmentFade()
     this.environment?.dispose()
     this.skyCube.dispose()
     if (this.textures) for (const texture of Object.values(this.textures)) texture?.dispose()

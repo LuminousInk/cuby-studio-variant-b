@@ -3,21 +3,42 @@ import { ShaderChunk } from 'three'
 // Three r187 uses per-pixel noise to rotate PCF taps. A fixed tent kernel keeps
 // sun patches smooth on moving frames, when temporal accumulation is disabled.
 const source = ShaderChunk.shadowmap_pars_fragment
-const patched = source.replace(
+const patched = source.replace('vec2 radius = shadowRadius * texelSize;', `
+  bool fastKernel = abs(shadowRadius) > 16.0;
+  if (fastKernel) shadowRadius -= sign(shadowRadius) * 16.0;
+  vec2 radius = shadowRadius * texelSize;`).replace(
   /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;[\s\S]*?\) \* 0\.2;/,
   `if ( shadowRadius < 0.0 ) {
                     // A separable five-tap tent with overlapping bilinear
                     // comparison samples for the low, wide LA sun.
                     vec2 stepSize = texelSize * ( -shadowRadius * 0.20 + 0.25 );
                     shadow = 0.0;
-                    for (int y = -2; y <= 2; ++y) {
-                        for (int x = -2; x <= 2; ++x) {
-                            float weight = (3.0 - abs(float(x))) * (3.0 - abs(float(y)));
-                            vec2 tap = vec2(float(x), float(y)) * stepSize;
-                            shadow += weight * texture(shadowMap, vec3(shadowCoord.xy + tap, shadowCoord.z));
+                    if (fastKernel) {
+                        for (int y = -1; y <= 1; ++y) {
+                            for (int x = -1; x <= 1; ++x) {
+                                vec2 tap = vec2(float(x), float(y)) * stepSize * (4.0 / 3.0);
+                                shadow += texture(shadowMap, vec3(shadowCoord.xy + tap, shadowCoord.z));
+                            }
                         }
+                        shadow *= 1.0 / 9.0;
+                    } else {
+                        for (int y = -2; y <= 2; ++y) {
+                            for (int x = -2; x <= 2; ++x) {
+                                float weight = (3.0 - abs(float(x))) * (3.0 - abs(float(y)));
+                                vec2 tap = vec2(float(x), float(y)) * stepSize;
+                                shadow += weight * texture(shadowMap, vec3(shadowCoord.xy + tap, shadowCoord.z));
+                            }
+                        }
+                        shadow *= 1.0 / 81.0;
                     }
-                    shadow *= 1.0 / 81.0;
+                } else if (fastKernel) {
+                    vec2 st = radius * 0.25 + texelSize * 0.375;
+                    shadow = (
+                        texture(shadowMap, vec3(shadowCoord.xy + st, shadowCoord.z)) +
+                        texture(shadowMap, vec3(shadowCoord.xy - st, shadowCoord.z)) +
+                        texture(shadowMap, vec3(shadowCoord.xy + vec2(st.x, -st.y), shadowCoord.z)) +
+                        texture(shadowMap, vec3(shadowCoord.xy + vec2(-st.x, st.y), shadowCoord.z))
+                    ) * 0.25;
                 } else {
 				vec2 st = radius * 0.5 + texelSize * 0.75;
 				shadow = (
