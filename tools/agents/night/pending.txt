@@ -11,3 +11,5 @@ studio-site-2: stills-3 ui-motion-1
 walkthrough-720-1: studio-site-2
 final-qa-1: ui-motion-1 interior-life-1 sky-landscape-3 terrain-real-1 panorama-pipeline-1
 contact-shadows-1:
+phone-budget-1: contact-shadows-1
+threejs-adopt-1: phone-budget-1
