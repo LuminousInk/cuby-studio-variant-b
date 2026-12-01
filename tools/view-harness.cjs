@@ -147,8 +147,8 @@ async function openViewer({
 }
 
 // Run the same frame path as RAF, including shadow refresh and sliced room probes.
-async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false, alreadySettled = false } = {}) {
-  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile, alreadySettled }) => {
+async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMotion = false, profile = false, alreadySettled = false, captureCanvas = false } = {}) {
+  return frame.evaluate(async ({ frames, maxSettleFrames, measureMotion, profile, alreadySettled, captureCanvas }) => {
     const e = window.engine;
     if (!e) return null;
     if (e.renderer.getContext().isContextLost()) throw new Error('WebGL context was lost before capture');
@@ -202,7 +202,7 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
       const measured = measuredFrame();
       if (gl.isContextLost()) throw new Error('WebGL context was lost during capture');
       return {
-        ...measured, motion, settledFrames, settled: !pending(), appliedProbe: e.probes?.applied ?? null,
+        ...measured, ...(captureCanvas && { png: e.canvas.toDataURL('image/png') }), motion, settledFrames, settled: !pending(), appliedProbe: e.probes?.applied ?? null,
         exposure: e.exposureNow, strength: e.lightmaps?.strength ?? 0, elevation: e.sunElevation,
         size: [gl.drawingBufferWidth, gl.drawingBufferHeight],
       };
@@ -210,7 +210,7 @@ async function settleViewer(frame, { frames = 8, maxSettleFrames = 10, measureMo
       info.autoReset = reset;
       e.renderPaused = paused;
     }
-  }, { frames, maxSettleFrames, measureMotion, profile, alreadySettled });
+  }, { frames, maxSettleFrames, measureMotion, profile, alreadySettled, captureCanvas });
 }
 
 module.exports = { openViewer, settleViewer };
