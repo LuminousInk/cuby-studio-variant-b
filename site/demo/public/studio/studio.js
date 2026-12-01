@@ -5,10 +5,12 @@ import { floorPlan, roomSize } from './studio-plan.js'
 const $ = id => document.getElementById(id)
 const defaultHome = 'woodland-modern'
 const number = new Intl.NumberFormat('en-US')
-const cardSizes = '(max-width: 680px) 92vw, (max-width: 900px) 45vw, 605px'
-const gallerySizes = '(max-width: 680px) 46vw, (max-width: 1350px) 29vw, 403px'
-const sliderSizes = '(max-width: 680px) 92vw, (max-width: 1200px) 86vw, 1040px'
-const smallSliderSizes = '(max-width: 680px) 92vw, (max-width: 1300px) 43vw, 614px'
+const phoneMediaSize = '(max-width: 430px) min(calc(100vw - 32px), 360px), (max-width: 680px) calc(100vw - 40px)'
+const cardSizes = `${phoneMediaSize}, (max-width: 900px) 45vw, 605px`
+const featureSizes = '(max-width: 330px) 90vw, (max-width: 680px) 46vw, (max-width: 1350px) 29vw, 403px'
+const gallerySizes = '(max-width: 680px) calc(100vw - 72px), (max-width: 900px) and (pointer: coarse) 88vw, (max-width: 1350px) 29vw, 403px'
+const sliderSizes = `${phoneMediaSize}, (max-width: 1200px) 86vw, 1040px`
+const smallSliderSizes = `${phoneMediaSize}, (max-width: 1300px) 43vw, 614px`
 
 function node(tag, className, ...children) {
   const element = document.createElement(tag)
@@ -34,7 +36,8 @@ function link(text, url, className, mark, studio = false) {
 function studioLink(text, home, view, className = 'button') {
   const params = new URLSearchParams({ home })
   if (view) params.set('view', view)
-  return link(text, `app/?${params}`, className, '↗', true)
+  // The embed can switch homes, while a camera-specific preview needs its URL.
+  return link(text, `app/?${params}`, className, '↗', !view || view === homeMap.get(home)?.view)
 }
 
 function setImage(image, shot, sizes, target) {
@@ -45,7 +48,7 @@ function setImage(image, shot, sizes, target) {
   image.src = sources.src
 }
 
-function picture(shot, { sizes = gallerySizes, width = 720, className = 'media', alt = '', eager = false } = {}) {
+function picture(shot, { sizes = featureSizes, width = 720, className = 'media', alt = '', eager = false } = {}) {
   const image = node('img', className)
   image.width = 1440
   image.height = 810
@@ -71,9 +74,46 @@ function chips(parent, options, selected, onChange) {
   parent.replaceChildren(...buttons)
 }
 
+function bindRange(surface, input, update, track = surface) {
+  let gesture
+  const setValue = (x, { left, width }) => {
+    const fraction = Math.max(0, Math.min(1, (x - left) / width))
+    input.value = String(Math.round(fraction * Number(input.max || 100)))
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  input.addEventListener('input', update)
+  update()
+
+  surface.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return
+    const drag = event.pointerType === 'mouse'
+    gesture = { x: event.clientX, y: event.clientY, drag, rect: track.getBoundingClientRect() }
+    surface.setPointerCapture(event.pointerId)
+    if (drag) setValue(event.clientX, gesture.rect)
+  })
+  surface.addEventListener('pointermove', event => {
+    if (!gesture || !event.isPrimary) return
+    const dx = Math.abs(event.clientX - gesture.x)
+    const dy = Math.abs(event.clientY - gesture.y)
+    gesture.drag ||= dx > 8 && dx > dy * 1.4
+    if (gesture.drag) setValue(event.clientX, gesture.rect)
+  })
+  surface.addEventListener('pointerup', event => {
+    if (!gesture || !event.isPrimary) return
+    if (gesture.drag || Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) <= 8) {
+      setValue(event.clientX, gesture.rect)
+      input.focus({ preventScroll: true })
+    }
+    gesture = null
+  })
+  surface.addEventListener('lostpointercapture', event => {
+    if (event.isPrimary) gesture = null
+  })
+}
+
 function comparison(pair, sizes = sliderSizes) {
   const el = node('div', 'comparison')
-  const slider = node('div', 'slider')
+  const slider = node('div', 'slider range-surface')
   const before = picture(pair.before, { sizes, className: 'slider-image' })
   const after = picture(pair.after, { sizes, className: 'slider-image slider-after' })
   const handle = node('div', 'slider-handle', symbol('‹ ›'))
@@ -85,9 +125,8 @@ function comparison(pair, sizes = sliderSizes) {
     slider.style.setProperty('--position', `${input.value}%`)
     input.setAttribute('aria-valuetext', `${input.value}% ${pair.beforeLabel}, ${100 - Number(input.value)}% ${pair.afterLabel}`)
   }
-  input.addEventListener('input', update)
-  update()
   slider.append(before, after, handle, input)
+  bindRange(slider, input, update)
   const label = (side, name) => node('div', '', node('small', 'eyebrow', side), name)
   el.append(slider, node('div', 'slider-labels', label('Before', pair.beforeLabel), label('After', pair.afterLabel)))
   return el
@@ -105,8 +144,11 @@ function timeSlider(shots) {
   input.step = '1'
   input.value = '0'
   input.setAttribute('aria-label', 'Change time of day')
+  const track = node('div', 'time-track')
+  const control = node('div', 'time-control range-surface', track, input)
   function update() {
     const value = Number(input.value)
+    track.style.setProperty('--position', `${value / 2}%`)
     // The golden-hour image remains the base. Daylight fades over it, then dusk.
     layers[1].style.opacity = Math.min(1, value / 100)
     layers[2].style.opacity = Math.max(0, (value - 100) / 100)
@@ -114,11 +156,10 @@ function timeSlider(shots) {
     indicator.textContent = light
     input.setAttribute('aria-valuetext', light)
   }
-  input.addEventListener('input', update)
-  update()
+  bindRange(control, input, update, track)
   const labels = node('div', 'slider-labels time-labels', ...shots.map(shot => node('span', '', lightName(shot.light))))
   labels.setAttribute('aria-hidden', 'true')
-  return [slider, input, labels]
+  return [slider, control, labels]
 }
 
 const homeMap = new Map()
@@ -303,7 +344,7 @@ function showCompare(id) {
 }
 
 function galleryCard(shot) {
-  const button = node('button', 'gallery-card', picture(shot))
+  const button = node('button', 'gallery-card', picture(shot, { sizes: gallerySizes }))
   button.type = 'button'
   button.setAttribute('aria-haspopup', 'dialog')
   const expand = node('span', 'gallery-expand', '⤢')
@@ -317,10 +358,42 @@ function galleryCard(shot) {
   return button
 }
 
+const galleryGrid = $('gallery-grid')
+const galleryNav = $('gallery-nav')
+const galleryPrev = $('gallery-prev')
+const galleryNext = $('gallery-next')
+let galleryIndex = 0
+
+function updateGalleryProgress() {
+  const first = galleryGrid.children[0]
+  const second = galleryGrid.children[1]
+  const step = second ? second.offsetLeft - first.offsetLeft : 0
+  galleryIndex = step > 0 ? Math.round(galleryGrid.scrollLeft / step) : 0
+  $('gallery-progress').textContent = `${galleryIndex + 1} / ${currentGallery.length}`
+  $('gallery-bar').value = galleryIndex + 1
+  galleryPrev.disabled = galleryIndex === 0
+  galleryNext.disabled = galleryIndex >= currentGallery.length - 1
+}
+
+function moveGallery(direction) {
+  const card = galleryGrid.children[galleryIndex + direction]
+  if (!card) return
+  galleryGrid.scrollTo({ left: card.offsetLeft, behavior: 'instant' })
+}
+
+galleryGrid.addEventListener('scroll', updateGalleryProgress, { passive: true })
+galleryPrev.addEventListener('click', () => moveGallery(-1))
+galleryNext.addEventListener('click', () => moveGallery(1))
+window.addEventListener('resize', updateGalleryProgress)
+
 function showGallery(filter) {
   currentGallery = galleryShots.filter(shot => filter === 'all' || shot.kind === filter || shot.home.id === filter)
   $('gallery-count').textContent = `${currentGallery.length} ${currentGallery.length === 1 ? 'image' : 'images'}`
-  $('gallery-grid').replaceChildren(...currentGallery.map(galleryCard))
+  galleryGrid.replaceChildren(...currentGallery.map(galleryCard))
+  galleryGrid.scrollTo({ left: 0, behavior: 'instant' })
+  galleryNav.hidden = currentGallery.length < 2
+  $('gallery-bar').max = currentGallery.length || 1
+  updateGalleryProgress()
 }
 
 let photoList
@@ -574,6 +647,20 @@ function renderHome(home) {
   return title
 }
 
+const pageHeader = document.querySelector('.header')
+const hero = document.querySelector('.hero')
+const mobileCta = document.querySelector('.mobile-cta')
+const landing = $('landing')
+
+function updateNavigation() {
+  const heroBottom = hero.getBoundingClientRect().bottom
+  pageHeader.classList.toggle('is-scrolled', landing.hidden ? scrollY > 24 : heroBottom <= pageHeader.offsetHeight)
+  mobileCta.classList.toggle('is-visible', landing.hidden || heroBottom <= 0)
+}
+
+window.addEventListener('scroll', updateNavigation, { passive: true })
+window.addEventListener('resize', updateNavigation)
+
 function syncRoute() {
   const hash = location.hash
   const photo = hash.startsWith('#image/') && shotMap.get(hash.slice(7))
@@ -609,6 +696,7 @@ function syncRoute() {
     if (section) section.scrollIntoView()
     else window.scrollTo(0, 0)
   }
+  updateNavigation()
 }
 
 async function json(path) {
