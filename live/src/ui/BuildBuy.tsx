@@ -440,7 +440,7 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
     {candidate && <div className="buy-placement glass" role="status" data-valid={candidate.valid}>
       <i aria-hidden="true" />{candidate.hint}
     </div>}
-    <section className="buy-tray glass" aria-label="Buy furniture" ref={sheet} data-expanded={expanded}>
+    <section className="buy-tray glass" aria-label="Edit furniture and interior" ref={sheet} data-expanded={expanded}>
       <button className="buy-handle" aria-label={expanded ? 'Collapse furniture catalog' : 'Expand furniture catalog'} aria-expanded={expanded}
         onPointerDown={(e) => { sheetStart.current = e.clientY; if (e.nativeEvent.isTrusted) e.currentTarget.setPointerCapture(e.pointerId) }}
         onPointerCancel={() => { sheetStart.current = null }}

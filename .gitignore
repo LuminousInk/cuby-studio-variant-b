@@ -17,3 +17,7 @@ tasks/*.log
 review*.md
 *.bundle
 live/.tmp/
+tools/stills/.work/
+.webp-*/
+__pycache__/
+.venv/

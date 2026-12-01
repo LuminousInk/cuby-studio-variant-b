@@ -58,10 +58,22 @@ function FinishSwatch({ color, texture }: { color: string; texture: string | nul
   return <i ref={ref} style={{ backgroundColor: color }} />
 }
 
-export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, showModel, onToggleView, onClose, onToast, onSaveHome }: {
+export function newBuildPlan(source: HomeSpec): HomeSpec {
+  return {
+    ...blankPlan(source),
+    views: [{ id: 'lot', name: 'Lot', mode: 'orbit', pos: [14, 18, 20], target: [0, 0, 0], fov: 45 }],
+  }
+}
+
+export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, showModel, onToggleView, onClose, onToast, onSaveHome,
+  newBuild, showCoach, onDismissCoach, embedded }: {
   engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => Promise<boolean>
   sharedHistory?: History
   onHistoryChange?: (history: History) => void
+  newBuild?: boolean
+  showCoach?: boolean
+  onDismissCoach?: () => void
+  embedded?: boolean
 }) {
   const [initialHistory] = useState(() => sharedHistory ?? new History(engine.spec?.id === home.id ? engine.spec : home))
   const initial = initialHistory.current
@@ -82,7 +94,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const [drawingAction, setDrawingAction] = useState<DrawingAction | null>(null)
   const [drawingPoints, setDrawingPoints] = useState<V2[]>([])
   const [fitVersion, setFitVersion] = useState(0)
-  const [traceDraft, setTraceDraft] = useState(false)
+  const [traceDraft, setTraceDraft] = useState(!!newBuild)
   const [homeName, setHomeName] = useState('')
   const [importingSweetHome, setImportingSweetHome] = useState(false)
   const originalHistory = useRef<History | null>(null)
@@ -92,6 +104,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const siteMode = tab === 'site'
   const drawingKey = siteMode ? 'site' : `floor:${levelId}`
   const drawing = drawings[drawingKey]
+  const traceOnly = traceDraft && !newBuild
   const [canvasExpanded, setCanvasExpanded] = useState(false)
   const [proposal, setProposal] = useState<{ spec: HomeSpec; added: FurnitureItem[]; requested: number } | null>(null)
   const [furnishMessage, setFurnishMessage] = useState('')
@@ -427,8 +440,11 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   }
 
   const saveNew = async () => {
-    if (traceDraft && !L.walls.length && !L.rooms.length) { onToast('Trace a wall or room before saving the home.'); return }
-    const next = newCollectionHome(spec, homeName.trim() || (traceDraft ? 'My traced home' : `${spec.name} copy`), traceDraft)
+    if (traceDraft && !L.walls.length && !L.rooms.length) {
+      onToast(newBuild ? 'Draw a wall or room before saving the home.' : 'Trace a wall or room before saving the home.')
+      return
+    }
+    const next = newCollectionHome(spec, homeName.trim() || (newBuild ? 'My new home' : traceOnly ? 'My traced home' : `${spec.name} copy`), traceDraft)
     if (!await onSaveHome(next, true)) onToast('The home could not be saved on this device.')
   }
 
@@ -490,7 +506,9 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
 
   // ---------- inspector for the current selection
   const inspector = (() => {
-    if (!sel) return <p className="ed-hint">{tool === 'select' ? 'Select an object to edit it. Drag a wall or an endpoint to reshape the plan.' : tool === 'wall' ? 'Tap to start a wall, tap again to finish each segment. Esc ends the chain.' : `Drag or tap on a wall to add a ${tool}.`}</p>
+    if (!sel) return <p className="ed-hint">{tool === 'select' ? 'Select an object to edit it. Drag a wall or an endpoint to reshape the plan.'
+      : tool === 'wall' ? `Tap to start a wall, tap again to finish each segment. ${embedded ? 'Choose Select to end the chain.' : 'Esc ends the chain.'}`
+      : `Drag or tap on a wall to add a ${tool}.`}</p>
     if (sel.kind === 'wall') {
       const w = L.walls.find((x) => x.id === sel.id)
       if (!w) return null
@@ -618,7 +636,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           <span className="ed-heading"><IconEdit size={16} /> Floor plan</span>
           <div className="ed-switch" role="group" aria-label="Editor view">
             <button aria-pressed={!showModel} onClick={() => { if (showModel) { setGhost(null); setCanvasExpanded(false); onToggleView() } }}>2D plan</button>
-            <button disabled={traceDraft} title={traceDraft ? 'Save the traced home to open its 3D view' : undefined} aria-pressed={showModel} onClick={() => { if (!showModel) { setGhost(null); onToggleView() } }}>3D view</button>
+            <button disabled={traceOnly} title={traceOnly ? 'Save the traced home to open its 3D view' : undefined} aria-pressed={showModel} onClick={() => { if (!showModel) { setGhost(null); onToggleView() } }}>3D view</button>
           </div>
           <div className="ed-head-actions">
             <button onClick={undo} disabled={!history.current.canUndo} aria-label="Undo">↶</button>
@@ -652,6 +670,15 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           </div>}
         </div>
       </div>
+      {newBuild && showCoach && tab === 'layout' && !showModel && <section className="ed-coach" aria-label="Start your new home">
+        <strong>Start your new home</strong>
+        <button aria-label="Dismiss new home guide" onClick={onDismissCoach}><IconClose size={16} /></button>
+        <ol>
+          <li>Draw walls on the grid.</li>
+          <li>Add rooms, doors and windows.</li>
+          <li>Choose finishes and furnish.</li>
+        </ol>
+      </section>}
       {!showModel && (tab === 'layout' || siteMode) && <div className="ed-drawing-bar">
         <label className="ed-drawing-upload" title="Import PNG or JPG. Export PDF pages as images first.">
           {drawing ? 'Replace drawing' : 'Import drawing'}
@@ -662,7 +689,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           }} />
         </label>
         {drawing && <button aria-expanded={drawingSettings} onClick={() => setDrawingSettings((open) => !open)}>Drawing settings</button>}
-        {traceDraft && tab === 'layout' && <button onClick={() => { changeTool('select'); setTab('file') }}>Save new home</button>}
+        {traceDraft && tab === 'layout' && <button className={newBuild ? 'ed-save-draft' : undefined}
+          onClick={() => { changeTool('select'); setTab('file') }}>{newBuild ? 'Save as new home' : 'Save new home'}</button>}
         {siteMode && <>
           <button aria-pressed={drawingAction === 'lot'} onClick={() => { setDrawingSettings(false); startDrawingAction('lot') }}>
             {spec.site.boundary ? 'Retrace lot' : 'Trace lot'}
@@ -675,7 +703,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         inspectFurniture={ctx.inspect} onPlaceFurniture={(p) => { if (activeEntry) place(activeEntry, { point: p }, true) }}
         onAimFurniture={(p) => { if (activeEntry) place(activeEntry, p ? { point: p } : null, false) }}
         onChange={apply} onPreview={preview} onTool={changeTool} onDelete={del} onRotate={rotate} bounds={bounds}
-        showTools={tab === 'layout'} roof={tab === 'roof'} site={siteMode}
+        showTools={tab === 'layout'} roof={tab === 'roof'} site={siteMode} highlightGrid={newBuild}
         drawing={tab === 'layout' || siteMode ? drawing : undefined} drawingAction={drawingAction} drawingPoints={drawingPoints}
         onDrawingPoint={drawingPoint} onDrawingMove={(centre) => changeDrawing({ centre })}
         onDrawingCancel={() => changeTool('select')} fitVersion={fitVersion} />
@@ -687,7 +715,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         onRotate={(rot) => {
           if (selectedPiece) apply(updateFurniture(spec, selectedPiece.item.id, { rot, x: selectedPiece.item.x, z: selectedPiece.item.z }))
         }} />}
-      <div className="ed-body">
+      <div className="ed-body" data-tracing-outline={newBuild && (drawingAction === 'room' || drawingAction === 'lot') ? '' : undefined}>
         {!showModel && drawingAction === 'calibrate' && drawing && <div className="ed-drawing-controls">
           <p className="ed-hint" role="status">{drawingPoints.length === 0 ? 'Tap the first end of a known distance.' :
             drawingPoints.length === 1 ? 'Tap the other end of that distance.' : 'Enter the real distance between the marks.'}</p>
@@ -775,13 +803,14 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         {tab === 'file' && (
           <div className="ed-file">
             <div className="ed-save-home">
-              <input aria-label="New home name" placeholder={traceDraft ? 'My traced home' : `${spec.name} copy`} value={homeName}
+              <input aria-label="New home name" placeholder={newBuild ? 'My new home' : traceOnly ? 'My traced home' : `${spec.name} copy`} value={homeName}
                 maxLength={64} onChange={(e) => setHomeName(e.target.value)} onKeyDown={(e) => {
                   if (e.key === 'Enter') { e.preventDefault(); saveNew() }
                 }} />
               <button className="primary" onClick={saveNew}>Save as new home</button>
             </div>
-            {traceDraft ? <button onClick={discardBlank}>Return to previous plan</button> : <button onClick={save}>Save on this device</button>}
+            {traceOnly && <button onClick={discardBlank}>Return to previous plan</button>}
+            {!traceDraft && <button onClick={save}>Save on this device</button>}
             {!traceDraft && <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>}
             <button onClick={exportJson}>Save plan file (.json)</button>
             <label className="ed-import">Open a plan file…<input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f) }} /></label>
@@ -795,7 +824,9 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
               }} />
             </label>
             {!traceDraft && !isCustomHome(home.id) && <button className="danger" onClick={reset}>Reset to the Cuby original</button>}
-            {traceDraft ? <p className="ed-hint">Save the traced geometry to open it in 3D. Reference images stay in this editor session.</p> : <p className="ed-hint">Edits rebuild the 3D model live. The .glb opens in Blender, SketchUp, Rhino or any glTF viewer; the plan file re-opens here.</p>}
+            {newBuild ? <p className="ed-hint">Find saved builds under My homes on this device.</p>
+              : traceDraft ? <p className="ed-hint">Save the traced geometry to open it in 3D. Reference images stay in this editor session.</p>
+              : <p className="ed-hint">Edits rebuild the 3D model live. The .glb opens in Blender, SketchUp, Rhino or any glTF viewer; the plan file re-opens here.</p>}
           </div>
         )}
       </div>

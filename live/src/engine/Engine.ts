@@ -52,14 +52,15 @@ import type { PhotoCamera, PhotoRenderer } from './photo'
 import { photoProfile } from './photoSettings'
 import type { PhotoSettings, PhotoShot } from './photoSettings'
 import { runSlices } from './sceneWork'
-import type { SceneYield } from './sceneWork'
+import type { OpeningProgress, SceneYield } from './sceneWork'
 
-interface OpeningWork {
+type OpeningWork = {
   signal: AbortSignal
   resume: SceneYield
-  preloading: () => boolean
-  revealed: Promise<void>
-}
+} & (
+  | { preloading: () => boolean; revealed: Promise<void>; report?: never }
+  | { report: OpeningProgress }
+)
 
 export interface EngineEvents {
   onQualityReduced?: () => void
@@ -236,17 +237,17 @@ export class Engine {
   private skyBrightness = 0
   private planLevelId: string | null = null
 
-  constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null; qualityMode?: QualityMode; resume?: SceneYield } = {}) {
+  constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null; qualityMode?: QualityMode; resume?: SceneYield; embed?: boolean } = {}) {
     this.canvas = canvas
     const query = new URLSearchParams(location.search)
-    const attributes = { antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false } as const
+    const attributes = { antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!opts.embed } as const
     const touch = isTouchDevice()
     const accelerated = touch ? null : canvas.getContext('webgl2', { ...attributes, failIfMajorPerformanceCaveat: true }) as WebGL2RenderingContext | null
     const context = accelerated ?? canvas.getContext('webgl2', attributes) as WebGL2RenderingContext | null
     if (!context) throw new Error('WebGL 2 is unavailable')
     this.gpu = detectGpu(context, !touch && !accelerated, query.get('gpu'))
-    this.quality = pickQuality(opts.quality, this.gpu.kind, opts.qualityMode)
-    this.autoQuality = (query.get('quality') ?? opts.quality ?? opts.qualityMode ?? 'auto') === 'auto'
+    this.quality = pickQuality(opts.quality, this.gpu.kind, opts.qualityMode, !opts.embed)
+    this.autoQuality = ((opts.embed ? null : query.get('quality')) ?? opts.quality ?? opts.qualityMode ?? 'auto') === 'auto'
     this.governor = new QualityGovernor(context)
     this.performanceStages = this.createPerformanceStages()
     this.staticBatchCuller = this.quality.tier !== 'high' ? new StaticBatchCuller() : null
@@ -393,6 +394,42 @@ export class Engine {
     if (this.openingFrameDrawn || this.disposed || this.contextLost || this.preparingScene) return
     this.renderFrame(0)
     this.openingFrameDrawn = true
+  }
+
+  /** Prepare the actual first view while the animation loop is paused. */
+  async prepareEmbeddedFrame(signal: AbortSignal, report: OpeningProgress): Promise<void> {
+    const active = () => !signal.aborted && !this.disposed
+    if (!active()) return
+    if (this.contextLost || this.preparingScene) throw new Error('The scene could not be prepared')
+    if (this.hourChangedAt) this.updateSkyEnvironment()
+    this.settleExposure()
+    await this.compileFirstView((done) => { if (active()) report('shaders', 83 + 5 * done) })
+    if (!await this.idle(active)) return
+    this.drawOpeningFrame()
+    // The shadow map must exist before capturing the occupied room.
+    if (this.probes?.currentPending && this.nav.mode === 'walk') {
+      for (let step = 1; step <= 7 && this.probes.currentPending; step++) {
+        if (!await this.idle(active)) return
+        this.captureRoomProbe(this.probes)
+        report('shaders', 93 + Math.floor(step / 2))
+      }
+      this.settleExposure()
+      this.renderFrame(0)
+    }
+    if (!active()) return
+    const gl = this.renderer.getContext() as WebGL2RenderingContext
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!fence) throw new Error('The first frame could not be prepared')
+    gl.flush()
+    try {
+      while (active()) {
+        const status = gl.clientWaitSync(fence, 0, 0)
+        if (status === gl.WAIT_FAILED) throw new Error('The first frame could not be prepared')
+        if (status !== gl.TIMEOUT_EXPIRED) break
+        await this.idle(active)
+      }
+    } finally { gl.deleteSync(fence) }
+    if (active()) report('shaders', 100)
   }
 
   private loop = (now: number): void => {
@@ -572,17 +609,7 @@ export class Engine {
       this.shadowsDirty = false
     }
     if (!this.comparing && !touring && !this.hourChangedAt && pending === 0 && !this.frameMoving) this.refreshWindowEnvironment()
-    if ((!this.comparing || this.comparingRoom) && probes && capturePending && !this.renderer.shadowMap.needsUpdate) {
-      const currentPending = probes.currentPending
-      const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights].filter((o): o is THREE.Object3D => !!o)
-      if (this.spec && hasLaInteriors(this.spec)) {
-        for (const name of ['atmosphere', 'stars']) {
-          const sky = this.scene.getObjectByName(name)
-          if (sky) hidden.push(sky)
-        }
-      }
-      if (probes.step(this.scene, hidden, 1, this.currentRoomOnly) && currentPending) this.post.accum?.reset()
-    }
+    if ((!this.comparing || this.comparingRoom) && probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes)
     const plan = this.nav.mode === 'plan'
     const windowView = laInterior && this.exposureRoom?.kind !== 'bath'
     this.setListingExterior(windowView)
@@ -660,6 +687,18 @@ export class Engine {
     // the sub-pixel shear belongs to the render only: raycasts, labels and photo mode see the true projection
     if (this.stillFrames > 2) this.camera.updateProjectionMatrix()
     if (!this.quality.desktop) this.adaptResolution(dt)
+  }
+
+  private captureRoomProbe(probes: RoomProbes): void {
+    const currentPending = probes.currentPending
+    const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights].filter((o): o is THREE.Object3D => !!o)
+    if (this.spec && hasLaInteriors(this.spec)) {
+      for (const name of ['atmosphere', 'stars']) {
+        const sky = this.scene.getObjectByName(name)
+        if (sky) hidden.push(sky)
+      }
+    }
+    if (probes.step(this.scene, hidden, 1, this.currentRoomOnly) && currentPending) this.post.accum?.reset()
   }
 
   private bathFacesAwayFromDoor(): boolean {
@@ -775,6 +814,8 @@ export class Engine {
     exterior: ExteriorDesign = EMPTY_EXTERIOR,
     wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint(), opening?: OpeningWork): Promise<void> {
     if (opening && !await opening.resume()) return
+    const report = opening?.report
+    const landing = opening && 'revealed' in opening ? opening : undefined
     if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
@@ -821,6 +862,7 @@ export class Engine {
     this.ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
     const manifest = await manifestRequest
     if (!active() || (resume && !await resume())) return
+    report?.('data', 8)
     progress(0.15, 'Building the house')
     const lightmapReceivers = manifest !== null || (builtIn && hasLaInteriors(spec))
     const home = resume ? await runSlices(buildHomeSlices(spec, this.lib, this.ground, lightmapReceivers), resume)
@@ -833,6 +875,7 @@ export class Engine {
     this.world.add(this.home.root)
     this.buildSolarUpgrade()
     this.buildLightPool()
+    report?.('scene', 15)
     // terrain (exclude footprint + platforms from the lawn)
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
@@ -843,6 +886,7 @@ export class Engine {
     if (!terrain || !active()) return
     this.terrain = terrain
     this.world.add(terrain.group)
+    report?.('scene', 22)
     const world = { home, terrain: terrain.mesh, spec }
     if (resume) {
       await runSlices(this.nav.setWorldSlices(world), resume)
@@ -858,12 +902,16 @@ export class Engine {
     this.syncPlanLevels()
     progress(0.52, 'Preparing textures')
     const openingFrustum = this.quality.desktop ? this.openingFrustum() : null
-    const initialTextures = textures.prepare(this.world, openingFrustum)
-    await Promise.all([this.atmosphere.ready, initialTextures, wallTextures, view.mode === 'walk' ? backplate?.prepare() : undefined]).catch((error) => {
+    const initialTextures = textures.prepare(this.world, openingFrustum, report
+      ? (done, total) => { if (active()) report('assets', 24 + Math.floor(14 * done / total)) }
+      : undefined)
+    const openingBackplate = view.mode === 'walk' ? backplate?.prepare() : undefined
+    await Promise.all([this.atmosphere.ready, initialTextures, wallTextures, openingBackplate]).catch((error) => {
       if (token === this.loadToken) this.preparingScene = false
       throw error
     })
     if (!active() || (resume && !await resume())) return
+    report?.('assets', 41)
     if (resume) {
       await runSlices(this.atmosphere.upload(), resume)
       if (!await resume()) return
@@ -874,7 +922,16 @@ export class Engine {
     else {
       this.setTime(spec.openingLight?.sky ?? spec.site.sky, !resume)
       if (resume) {
-        await runSlices(this.atmosphere.environmentSlices(this.scene.environmentIntensity), resume)
+        const probes = this.atmosphere.environmentSlices(this.scene.environmentIntensity)
+        if (report) {
+          await runSlices((function* () {
+            for (const step of probes) {
+              report('scene', 45)
+              yield step
+            }
+            report('scene', 49)
+          })(), resume)
+        } else await runSlices(probes, resume)
         if (!active()) return
         this.applySkyEnvironment(false)
         this.exposureNow = this.baseExposure
@@ -884,7 +941,13 @@ export class Engine {
     if (!active()) return
     this.refreshRoomLight()
     this.applyModeVisibility(this.nav.mode)
-    if (view.mode === 'walk') {
+    if (report) {
+      if (!this.quality.desktop) report('scene', 52)
+      this.furnishing = this.prepareFurniture(spec, textures, manifest, signal, token, view)
+      this.streaming = this.streamHome(spec, view, exteriorViews, textures, signal, active, Promise.resolve(true), this.furnishing, report)
+      await this.streaming
+      if (!active()) return
+    } else if (view.mode === 'walk') {
       progress(0.78, 'Furnishing')
       this.furnishing = this.prepareFurniture(spec, textures, manifest, signal, token, view).catch((error) => {
         if (token === this.loadToken) console.warn('furnishing failed', error)
@@ -895,13 +958,14 @@ export class Engine {
     if (resume) {
       progress(0.88, 'Finishing the scene')
       await runSlices(textures.upload(this.world, this.renderer), resume)
-      if (!this.quality.desktop && opening?.preloading()) await runSlices(this.compileOpeningMaterials(), async () => {
+      if (!this.quality.desktop && landing?.preloading()) await runSlices(this.compileOpeningMaterials(), async () => {
         const budget = await resume()
-        return opening.preloading() ? budget : 0
+        return landing.preloading() ? budget : 0
       })
       if (!active()) return
     }
-    if (this.quality.desktop && !this.gpu.software && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+    report?.('scene', 81)
+    if (!report && this.quality.desktop && !this.gpu.software && this.renderer.extensions.has('KHR_parallel_shader_compile')) {
       progress(0.91, 'Preparing the first view')
       await this.compileFirstView()
       if (!active()) return
@@ -910,8 +974,12 @@ export class Engine {
     this.shadowsDirty = true
     performance.mark('opening-textures', { detail: textures.openingFiles() })
     this.loadedAt = performance.now()
-    const afterOpening = opening
-      ? opening.revealed.then(() => this.afterOpening(active))
+    if (report) {
+      progress(1, 'Ready')
+      return
+    }
+    const afterOpening = landing
+      ? landing.revealed.then(() => this.afterOpening(active))
       : this.afterOpening(active)
     if (view.mode !== 'walk') {
       this.furnishing = afterOpening.then(async (ready) => {
@@ -951,7 +1019,7 @@ export class Engine {
     return new THREE.Frustum().setFromProjectionMatrix(projection)
   }
 
-  private async compileFirstView(): Promise<void> {
+  private async compileFirstView(onCompiled?: (done: number) => void): Promise<void> {
     const frustum = this.openingFrustum()
     const visible = new THREE.Group()
     this.scene.traverseVisible((object) => {
@@ -964,7 +1032,9 @@ export class Engine {
     let compilation: Promise<unknown>
     try { compilation = this.renderer.compileAsync(visible, this.camera, this.scene) }
     finally { this.renderer.setRenderTarget(target) }
-    await Promise.all([compilation, this.post.compileOpening()])
+    const work = [compilation, this.post.compileOpening()]
+    let done = 0
+    await Promise.all(onCompiled ? work.map((job) => job.then(() => onCompiled(++done))) : work)
     performance.measure('opening-programs', { start, end: performance.now() })
   }
 
@@ -1001,12 +1071,12 @@ export class Engine {
   }
 
   private async streamHome(spec: HomeSpec, view: ViewSpec, exteriorViews: ViewSpec[], textures: SceneTextures, signal: AbortSignal, active: () => boolean,
-    afterOpening: Promise<boolean>, furnishing: Promise<void>): Promise<void> {
+    afterOpening: Promise<boolean>, furnishing: Promise<void>, report?: OpeningProgress): Promise<void> {
     if (!await afterOpening || !active()) return
     this.probesDeferred = false
     this.invalidate()
     const refine = textures.refine(() => this.idle(active), this.quality.desktop ? this.world : undefined)
-    await Promise.all([
+    const work = [
       this.quality.desktop ? this.prepareLawn(spec, view, exteriorViews, active, async () => await this.idle(active) ? 5 : 0) : undefined,
       this.post.clouds?.prepare(),
       this.prepareVegetation(spec, textures, signal),
@@ -1014,10 +1084,16 @@ export class Engine {
       this.atmosphere.loadStars(),
       hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
       refine,
-    ])
+    ]
+    const tasks = work.filter((task) => task !== undefined)
+    let done = 0
+    await Promise.all(report ? tasks.map((task) => task.then(() => {
+      if (active()) report('assets', 54 + Math.floor(19 * ++done / tasks.length))
+    })) : work)
     if (!await this.idle(active) || !this.home) return
     this.windowProbePending = true
     if (!this.quality.desktop || this.paused) this.refreshWindowEnvironment()
+    report?.('scene', 76)
     this.shadowsDirty = true
     this.refreshRoomLight()
     performance.mark('scene-settled')
@@ -1441,7 +1517,7 @@ export class Engine {
   }
 
   /** binary glTF of the house + furniture (for CAD / other tools) */
-  async exportGLB({ includeSite = false } = {}): Promise<Blob> {
+  async exportGLB({ includeSite = false, offline = false } = {}): Promise<Blob> {
     await this.waitForScene()
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
     const root = new THREE.Group()
@@ -1468,7 +1544,7 @@ export class Engine {
           for (let i = 0; i < source.instancesCount; i++) {
             source.getMatrixAt(i, transform)
             position.setFromMatrixPosition(transform)
-            if (position.distanceToSquared(this.camera.position) < 40 ** 2) copy.setMatrixAt(count++, transform)
+            if (position.distanceToSquared(this.camera.position) < (offline ? 105 : 40) ** 2) copy.setMatrixAt(count++, transform)
           }
           copy.count = count
           copy.visible = count > 0
@@ -1483,18 +1559,43 @@ export class Engine {
       }
       if (this.vegObj) root.add(copyPlanting(this.vegObj))
     }
+    const offlineWater = offline ? new THREE.MeshStandardMaterial({ name: 'Cycles ocean', color: '#356377', roughness: 0.21 }) : null
     root.traverse((o) => {
       if (o.userData.planLevel) o.visible = true
       const mesh = o as THREE.Mesh
       if (mesh.isMesh && mesh.material === this.lib.m.glass) mesh.material = this.lib.physicalGlass
+      if (mesh.isMesh && offlineWater && mesh.name === 'ocean') mesh.material = offlineWater
       if (includeSite && mesh.isMesh && !Array.isArray(mesh.material) && mesh.material instanceof THREE.ShaderMaterial) {
         mesh.visible = false
       }
     })
-    const out = await new GLTFExporter().parseAsync(root, {
-      binary: true, onlyVisible: true, maxTextureSize: includeSite ? 768 : Infinity,
-    })
-    return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
+    try {
+      const out = await new GLTFExporter().parseAsync(root, {
+        binary: true, onlyVisible: true, maxTextureSize: includeSite ? 768 : Infinity,
+      })
+      return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
+    } finally { offlineWater?.dispose() }
+  }
+
+  /** Offline photo export uses the same finish selection and lighting layout as the configurator. */
+  async exportStillScene(exterior: ExteriorDesign, interior?: string) {
+    await this.waitForScene()
+    if (interior && this.lib.finishes) await this.setFinishes({ ...this.lib.finishes, interior }, this.upgrades, false)
+    this.exteriorDesign = exterior
+    await this.applyExterior(exterior)
+    const blob = await this.exportGLB({ includeSite: true, offline: true })
+    return {
+      blob,
+      ground: this.spec?.site.ground,
+      azimuth: this.spec?.site.sunAzimuth ?? -45,
+      openings: this.home?.daylightOpenings.map(({ pos, inward, width, height }) => ({
+        position: pos.toArray(), inward: inward.toArray(), width, height,
+      })) ?? [],
+      lamps: [...this.roomLights, ...this.sconceLights.map((light) => ({ light, intensity: 7.5 }))].map(({ light, intensity }) => ({
+        position: light.position.toArray(), color: light.color.toArray(), intensity,
+        ...(light instanceof THREE.SpotLight ? { target: light.target.position.toArray(), angle: light.angle } : {}),
+      })),
+    }
   }
 
   /** interior surfaces + every furniture material receive the captured room light */

@@ -1,4 +1,4 @@
-// NODE_USE_ENV_PROXY=1 node tools/gemini-ab.mjs [--model MODEL] [--jobs N] pair.jpg [pair.jpg ...]
+// NODE_USE_ENV_PROXY=1 node tools/gemini-ab.mjs [--model MODEL] [--jobs N] [--subject room|house] pair.jpg ...
 // Each line of stdout is one judgment. Keep the pairing key separate until scoring.
 import { readFile } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
@@ -6,19 +6,22 @@ import { parseArgs } from 'node:util'
 
 const { values, positionals: images } = parseArgs({
   allowPositionals: true,
-  options: { model: { type: 'string', default: 'gemini-3-flash-preview' }, jobs: { type: 'string', default: '1' } },
+  options: { model: { type: 'string', default: 'gemini-3-flash-preview' }, jobs: { type: 'string', default: '1' },
+    subject: { type: 'string', default: 'room' } },
 })
 const model = values.model
 const jobs = Number(values.jobs)
 const types = { '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp' }
-if (!images.length || !Number.isSafeInteger(jobs) || jobs < 1 || images.some((image) => !types[extname(image).toLowerCase()])) {
-  console.error('Usage: node tools/gemini-ab.mjs [--model MODEL] [--jobs N] pair.jpg [pair.jpg ...]')
+if (!images.length || !Number.isSafeInteger(jobs) || jobs < 1 || !['room', 'house'].includes(values.subject) || images.some((image) => !types[extname(image).toLowerCase()])) {
+  console.error('Usage: node tools/gemini-ab.mjs [--model MODEL] [--jobs N] [--subject room|house] pair.jpg ...')
   process.exit(2)
 }
 
 const prompt = [
-  'The left side A and right side B show the same room. Which side looks more like a real photograph of a real room?',
-  'Judge photographic plausibility from the visible evidence in both images. Consider how light falls across surfaces, how furnishings meet the floor, and how materials and reflections respond.',
+  `The left side A and right side B show the same ${values.subject}. Which side looks more like a photograph of a real ${values.subject}?`,
+  values.subject === 'house'
+    ? 'Judge photographic plausibility from the visible evidence in both images. Consider light, material detail, glazing, landscaping, shadows and perspective.'
+    : 'Judge photographic plausibility from the visible evidence in both images. Consider how light falls across surfaces, how furnishings meet the floor, and how materials and reflections respond.',
   'Choose the stronger side even if the difference is small. In one or two sentences identify the visible differences that decided your vote and where you see them.',
   'Return only a JSON object with "winner" equal to "A" or "B" and a nonempty string "reason".',
 ].join(' ')

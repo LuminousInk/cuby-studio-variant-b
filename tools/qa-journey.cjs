@@ -295,7 +295,7 @@ async function run() {
       await click(choice);
     };
     const addChair = async () => {
-      await press('Buy furniture');
+      await press('Edit interior');
       await app.getByRole('searchbox', { name: 'Search furniture' }).fill('armchair', { timeout });
       const tile = app.locator('.catalog-tile').first();
       await visible(tile);

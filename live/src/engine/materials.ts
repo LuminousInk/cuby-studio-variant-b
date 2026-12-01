@@ -190,8 +190,13 @@ export class SceneTextures {
     return used
   }
 
-  prepare(root: THREE.Object3D, frustum: THREE.Frustum | null = null): Promise<void> {
-    return Promise.all([...this.files(root, frustum)].map((file) => this.request(file))).then(() => undefined)
+  prepare(root: THREE.Object3D, frustum: THREE.Frustum | null = null, onFile?: (done: number, total: number) => void): Promise<void> {
+    const files = [...this.files(root, frustum)]
+    let done = 0
+    return Promise.all(files.map((file) => {
+      const work = this.request(file)
+      return onFile ? work.then(() => onFile(++done, files.length)) : work
+    })).then(() => undefined)
   }
 
   prepareMaterials(materials: Iterable<THREE.Material>): Promise<void> {
