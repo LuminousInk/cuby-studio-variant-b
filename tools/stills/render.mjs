@@ -18,14 +18,14 @@ const python = process.env.CYCLES_PYTHON ?? 'python3'
 const { homes, pairs } = JSON.parse(await readFile(resolve(here, 'shots.json'), 'utf8'))
 const sizes = [720, 1200, 2400]
 const publicIds = new Set(['woodland-modern', 'modern-farmhouse', 'aspen', 'desert-694', 'desert-1118'])
-const usage = 'Usage: node tools/stills/render.mjs <home> <shot-id> | [<home>] --all [--resume | --force] [--threads 1..3] [--spp N] [--width N] [--time-limit SECONDS] [--preview]'
+const usage = 'Usage: node tools/stills/render.mjs <home> <shot-id> | [<home>] --all | --publish-only [--resume | --force] [--threads 1..3] [--spp N] [--width N] [--time-limit SECONDS] [--preview]'
 const { positionals: [homeId, shotId, ...rest], values } = parseArgs({
   allowPositionals: true,
   options: {
     all: { type: 'boolean' }, resume: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean' },
     preview: { type: 'boolean' }, threads: { type: 'string', default: '3' }, spp: { type: 'string', default: '10' },
     width: { type: 'string' }, 'time-limit': { type: 'string', default: '0' },
-    'export-only': { type: 'boolean' },
+    'export-only': { type: 'boolean' }, 'publish-only': { type: 'boolean' },
   },
 })
 if (values.help) {
@@ -37,7 +37,9 @@ const samples = Number(values.spp)
 const width = Number(values.width ?? (values.preview ? 768 : 2400))
 const limit = Number(values['time-limit'])
 const selected = homes.filter(({ id }) => !homeId || id === homeId)
-if (rest.length || !selected.length || (values.all ? shotId : !homeId || !shotId)
+if (rest.length || !selected.length
+    || (values['publish-only'] ? homeId || values.all || values.preview || values['export-only']
+      : values.all ? shotId : !homeId || !shotId)
     || values.resume && values.force || !Number.isInteger(threads) || threads < 1 || threads > 3
     || !Number.isInteger(samples) || samples < 1 || !Number.isInteger(width) || width < 16 || width % 16
     || !Number.isFinite(limit) || limit < 0) throw new Error(usage)
@@ -45,8 +47,8 @@ if (rest.length || !selected.length || (values.all ? shotId : !homeId || !shotId
 const available = new Map()
 let cancelled = false
 const cancel = () => { cancelled = true }
-const queue = selected.flatMap((home) => home.shots.filter(({ id }) => !shotId || id === shotId).map((shot) => ({ home, shot })))
-if (!queue.length) throw new Error(`Unknown still ${homeId}/${shotId}`)
+const queue = (values['publish-only'] ? [] : selected).flatMap((home) => home.shots.filter(({ id }) => !shotId || id === shotId).map((shot) => ({ home, shot })))
+if (!queue.length && !values['publish-only']) throw new Error(`Unknown still ${homeId}/${shotId}`)
 if (homes.some(({ id, shots }) => !publicIds.has(id)
     || shots.some((shot) => !/^[a-z0-9-]+$/.test(shot.id))
     || new Set(shots.map(({ id }) => id)).size !== shots.length)) throw new Error('Invalid public shot catalog')
@@ -158,7 +160,8 @@ async function ensureExport(home, shot) {
   const plan = JSON.stringify(job)
   if (existsSync(prefix + '.glb') && existsSync(prefix + '.json')) {
     const prior = await readFile(stamp, 'utf8').catch(() => null)
-    if (prior === plan) return prefix
+    const meta = JSON.parse(await readFile(prefix + '.json', 'utf8'))
+    if (prior === plan && meta.site) return prefix
   }
   if (!existsSync(resolve(dist, 'index.html'))) {
     await run('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir'], { cwd: app })
@@ -184,23 +187,20 @@ const renderEnv = {
   XDG_CACHE_HOME: resolve(work, 'cache'),
 }
 
-async function ensureEveningSky() {
-  const directory = resolve(work, 'sky')
-  const asset = 'evening_road_01_puresky_1k.hdr'
-  const target = resolve(directory, asset)
-  const digest = 'f5523ccff787d3811eb88b1eba0b6aad12444a4af743710777c9c68ae2e3b81e'
-  const valid = async (path) => {
-    const bytes = await readFile(path).catch(() => null)
-    return bytes && createHash('sha256').update(bytes).digest('hex') === digest
-  }
-  if (await valid(target)) return target
-  await mkdir(directory, { recursive: true })
-  const partial = target + '.partial'
-  await run('curl', ['--fail', '--location', '--silent', '--show-error', '--max-time', '45', '--output', partial,
-    `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/${asset}`], { timeout: 50_000 })
-  if (!await valid(partial)) throw new Error('The cached Poly Haven HDRI did not match its expected content')
-  await rename(partial, target)
-  return target
+const plants = resolve(work, 'plants')
+const metrics = resolve(work, 'metrics')
+const receipts = resolve(work, 'completed')
+const renderer = createHash('sha256')
+for (const name of ['render.py', 'look.py', 'atmosphere.py', 'site_dressing.py', 'sky_qa.py', 'plant-library.mjs']) {
+  renderer.update(await readFile(resolve(here, name)))
+}
+const revision = renderer.digest('hex')
+
+async function ensurePlantLibrary() {
+  const stamp = resolve(plants, 'revision')
+  if (await readFile(stamp, 'utf8').catch(() => null) === revision) return
+  await run(process.execPath, [resolve(here, 'plant-library.mjs'), plants])
+  await writeFile(stamp, revision)
 }
 
 async function updateLanding(home) {
@@ -211,8 +211,12 @@ async function updateLanding(home) {
   const before = resolve(output, shotFiles(home.id, hero)[2400])
   const after = resolve(output, shotFiles(home.id, alt)[2400])
   const landing = resolve(app, 'public/assets/landing', home.id + '.webp')
-  const timestamps = await Promise.all([before, after, landing].map((path) => stat(path)))
-  if (timestamps[2].mtimeMs >= Math.max(timestamps[0].mtimeMs, timestamps[1].mtimeMs)) return
+  const [heroInfo, alternateInfo, landingInfo] = await Promise.all([
+    stat(before), stat(after), stat(landing).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    }),
+  ])
+  if (landingInfo?.mtimeMs >= Math.max(heroInfo.mtimeMs, alternateInfo.mtimeMs)) return
   await run(python, [resolve(here, 'landing.py'), before, after, landing, resolve(app, '.tmp')], { env: renderEnv })
 }
 
@@ -236,11 +240,20 @@ try {
   process.on('SIGINT', cancel)
   process.on('SIGTERM', cancel)
   let failures = 0
-  if (!values.preview && !values['export-only']) await publishManifest()
+  if (!values['export-only'] && !values['publish-only']) await ensurePlantLibrary()
+  if (!values.preview && !values['export-only']) {
+    await publishManifest()
+    if (values['publish-only']) {
+      for (const home of homes) await updateLanding(home)
+    } else await mkdir(receipts, { recursive: true })
+  }
   for (const { home, shot } of queue) {
     if (cancelled) break
     try {
-      if (!values.force && !values.preview && !values['export-only'] && await complete(home.id, shot.id)) {
+      const receipt = resolve(receipts, `${home.id}-${shot.id}.json`)
+      const recipe = JSON.stringify({ revision, shot, width, samples, limit })
+      if (!values.force && !values.preview && !values['export-only']
+          && await readFile(receipt, 'utf8').catch(() => null) === recipe && await complete(home.id, shot.id)) {
         console.log(`Skipped ${home.id}/${shot.id} (complete)`)
         await updateLanding(home)
         continue
@@ -250,14 +263,16 @@ try {
       const info = resolve(work, home.id + '-' + shot.id + '.json')
       await writeFile(info, JSON.stringify(shot))
       const target = resolve(values.preview ? resolve(work, 'preview') : output, home.id)
-      const env = shot.sky === 'evening' ? { ...renderEnv, CUBY_CYCLES_EVENING_SKY: await ensureEveningSky() } : renderEnv
       console.log(`Rendering ${home.id}/${shot.id} → ${relative(root, target)}`)
       await run(python, [resolve(here, 'render.py'), scene, info, target,
+        '--plants', plants, '--home', home.id,
+        '--metrics', resolve(metrics, home.id, values.preview ? `${shot.id}-preview.json` : `${shot.id}.json`),
         '--threads', String(threads), '--spp', String(samples), '--width', String(width),
         '--time-limit', String(limit), ...(values.preview ? ['--preview'] : [])], {
-        env, timeout: limit ? (limit + 180) * 1000 : 900_000,
+        env: renderEnv, timeout: limit ? (limit + 180) * 1000 : 900_000,
       })
       if (!values.preview) {
+        await writeFile(receipt, recipe)
         await publishManifest()
         await updateLanding(home)
       }

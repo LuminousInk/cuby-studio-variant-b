@@ -182,3 +182,15 @@ LA Rebuild uses original tileable normal and roughness maps for honed stone,
 polished stone, and bouclé. The oak relief follows the grain of the bundled
 `oak_floor.bin`. Run `python assets-pipeline/la_surface_detail.py` to rebuild
 the four CC0 1.0 packs.
+
+## Offline Studio still dressing
+
+The still renderer decodes and instances these existing assets. The source models and maps are [Poly Haven CC0 1.0](https://polyhaven.com/license).
+
+| Use | Poly Haven models |
+|---|---|
+| Grass and border shrubs | [Grass Medium 01](https://polyhaven.com/a/grass_medium_01), [Shrub 02](https://polyhaven.com/a/shrub_02), [Shrub 04](https://polyhaven.com/a/shrub_04) |
+| Low-water planting | [Didelta Spinosa](https://polyhaven.com/a/didelta_spinosa), [Othonna Cerarioides](https://polyhaven.com/a/othonna_cerarioides), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) |
+| Trees and stones | [Island Tree 01](https://polyhaven.com/a/island_tree_01), [Island Tree 02](https://polyhaven.com/a/island_tree_02), [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small), [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) |
+
+The paths reuse Sandy Gravel and the interior details use the existing staging bowl, book and potted plant credited above.

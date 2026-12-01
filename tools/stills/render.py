@@ -17,7 +17,10 @@ import bpy
 import numpy as np
 from PIL import Image, ImageFilter
 
-from look import apply_materials, lighting, scatter_groundcover, xyz
+from atmosphere import cloud_layer, ground_haze
+from look import apply_materials, lighting, xyz
+from site_dressing import Scans, dress_site, stage_interior
+from sky_qa import clear_sky, mask_output, measure_sky
 
 spec = importlib.util.spec_from_file_location('render_panoramas', Path(__file__).parents[1] / 'render-panoramas.py')
 panoramas = importlib.util.module_from_spec(spec)
@@ -26,37 +29,22 @@ spec.loader.exec_module(panoramas)
 SIZES = {2400: 80, 1200: 82, 720: 84}
 
 
-def atmospheric_perspective(scene, dusk):
-    """Variant A's depth-weighted aerial perspective, in scene-linear color."""
-    layer = scene.view_layers[0]
-    layer.use_pass_z = True
+def finish_compositor(scene, scratch, audit_sky):
+    scene.view_layers[0].use_pass_z = audit_sky
     scene.render.compositor_device = 'CPU'
-    graph = bpy.data.node_groups.new('Aerial perspective', 'CompositorNodeTree')
+    graph = bpy.data.node_groups.new('Still finishing', 'CompositorNodeTree')
     scene.compositing_node_group = graph
     graph.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
     nodes, links = graph.nodes, graph.links
     render = nodes.new('CompositorNodeRLayers')
-    haze = nodes.new('ShaderNodeMapRange')
-    haze.interpolation_type = 'SMOOTHSTEP'
-    for key, value in {'From Min': 26, 'From Max': 260, 'To Min': 0, 'To Max': 0.33 if dusk else 0.48}.items():
-        haze.inputs[key].default_value = value
-    links.new(render.outputs['Depth'], haze.inputs['Value'])
-    surface = nodes.new('ShaderNodeMath')
-    surface.operation = 'LESS_THAN'
-    surface.inputs[1].default_value = 12000
-    links.new(render.outputs['Depth'], surface.inputs[0])
-    mask = nodes.new('ShaderNodeMath')
-    mask.operation = 'MULTIPLY'
-    links.new(haze.outputs[0], mask.inputs[0])
-    links.new(surface.outputs[0], mask.inputs[1])
-    mix = nodes.new('ShaderNodeMix')
-    mix.data_type = 'RGBA'
-    weight, frame, air = (slot for slot in mix.inputs if slot.enabled)
-    air.default_value = (0.10, 0.13, 0.19, 1) if dusk else (0.36, 0.46, 0.56, 1)
-    links.new(mask.outputs[0], weight)
-    links.new(render.outputs['Image'], frame)
-    output = nodes.new('NodeGroupOutput')
-    links.new(next(slot for slot in mix.outputs if slot.enabled), output.inputs['Image'])
+    if audit_sky:
+        mask_output(graph, render.outputs['Depth'], scratch)
+    glare = nodes.new('CompositorNodeGlare')
+    glare.inputs['Type'].default_value = 'Fog Glow'
+    glare.inputs['Threshold'].default_value = 1.65
+    glare.inputs['Strength'].default_value = 0.24
+    links.new(render.outputs['Image'], glare.inputs['Image'])
+    links.new(glare.outputs['Image'], nodes.new('NodeGroupOutput').inputs['Image'])
 
 
 def configure_camera(scene, pose):
@@ -125,6 +113,9 @@ def main():
     parser.add_argument('export', type=Path)
     parser.add_argument('shot', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--plants', type=Path, required=True)
+    parser.add_argument('--home')
+    parser.add_argument('--metrics', type=Path)
     parser.add_argument('--spp', type=int, default=10)
     parser.add_argument('--threads', type=int, choices=range(1, 4), default=3)
     parser.add_argument('--width', type=int, default=2400)
@@ -144,32 +135,52 @@ def main():
     scene.cycles.diffuse_bounces = 6 if interior else 4
     scene.cycles.glossy_bounces = 3
     scene.cycles.transparent_max_bounces = 14
-    scene.cycles.sample_clamp_indirect = 8
+    scene.cycles.sample_clamp_indirect = shot.get('clampIndirect', 8)
+    scene.cycles.sample_clamp_direct = shot.get('clampDirect', 0)
     scene.cycles.adaptive_min_samples = min(args.spp, 3)
     scene.cycles.adaptive_threshold = 0.12
     is_desert = shot.get('ground', meta['ground']) in {'desert', 'gravel'}
+    scans = Scans(scene, args.plants)
+    print(f"Garden: {dress_site(scene, meta, args.home or args.export.stem.split('-material')[0], is_desert, scans)} linked instances", flush=True)
+    if interior:
+        print(f'Room staging: {stage_interior(scene, scans, pose)} tabletop details', flush=True)
     apply_materials(scene, is_desert, shot['light'])
-    lighting(scene, meta, shot)
+    sun = lighting(scene, meta, shot)
+    cloud_layer(scene, shot, sun)
+    if shot.get('skyTuning', {}).get('groundHaze', True):
+        ground_haze(scene, shot['light'])
+    scene.cycles.volume_bounces = 1
+    scene.cycles.volume_max_steps = 256
     configure_camera(scene, pose)
-    if not interior:
-        print(f'Foreground planting: {scatter_groundcover(scene, pose, is_desert)} linked tufts', flush=True)
-        atmospheric_perspective(scene, shot['light'] == 'dusk')
     look = scene.view_settings
-    look.look = 'AgX - Medium Low Contrast'
-    look.exposure = (2.9 if interior else {'golden': 0.55, 'day': 0.23, 'dusk': 0.68}[shot['light']]) + shot.get('ev', 0)
+    look.look = 'AgX - Medium High Contrast'
+    look.exposure = (2.45 if interior else {'golden': 1.32, 'day': 0.70, 'dusk': 1.55}[shot['light']]) + shot.get('ev', 0)
     look.use_white_balance = True
     look.white_balance_temperature = {'golden': 6250, 'day': 6550, 'dusk': 6800}[shot['light']]
     scene.render.resolution_x = args.width
     scene.render.resolution_y = args.width * 9 // 16
     scene.render.use_file_extension = False
-    started = monotonic()
-    print(f'{shot["id"]}: setup {started - start:.1f}s, Cycles {args.width}×{scene.render.resolution_y}, {args.spp} spp, {args.threads} threads', flush=True)
     with TemporaryDirectory(prefix='cuby-still-') as scratch:
-        scene.render.filepath = str(Path(scratch) / 'frame.png')
+        scratch = Path(scratch)
+        audit_sky = bool(args.metrics and not interior)
+        finish_compositor(scene, scratch, audit_sky)
+        baseline = clear_sky(scene, scratch) if audit_sky else None
+        started = monotonic()
+        print(f'{shot["id"]}: setup {started - start:.1f}s, Cycles {args.width}×{scene.render.resolution_y}, {args.spp} spp, {args.threads} threads', flush=True)
+        scene.render.filepath = str(scratch / 'frame.png')
         bpy.ops.render.render(write_still=True)
         with Image.open(scene.render.filepath) as raw:
             frame = finish_image(raw.convert('RGB'))
+        summary = {}
+        if audit_sky:
+            summary = measure_sky(frame, baseline, next(scratch.glob('sky*.png')), scene.camera.data)
         publish_frame(frame, args.output, shot['id'], args.preview)
+        if args.metrics:
+            summary.update(setup_seconds=round(started - start, 2),
+                           render_encode_seconds=round(monotonic() - started, 2), width=args.width,
+                           samples_cap=args.spp, threads=args.threads)
+            args.metrics.parent.mkdir(parents=True, exist_ok=True)
+            args.metrics.write_text(json.dumps(summary, indent=2) + '\n')
     print(f'{shot["id"]}: rendered and encoded in {monotonic() - started:.1f}s', flush=True)
 
 
