@@ -216,9 +216,10 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
         </div>
       </div>
       <div className="presentation-tour-footer">
-        <div className="presentation-stops" role="group" aria-label="Tour stops">
-          {stops.map(({ view }, i) => <button key={view.id} aria-pressed={i === index} onClick={() => onStop(i)}>{view.name}</button>)}
-        </div>
+        <select className="presentation-stop" aria-label="Tour stop" value={index}
+          onChange={(event) => onStop(Number(event.currentTarget.value))}>
+          {stops.map(({ view }, i) => <option key={view.id} value={i}>{view.name}</option>)}
+        </select>
         <button className="presentation-primary" onClick={() => onExplore({
           ...pose.current, fov: renderer.current?.displayFov(pose.current.fov) ?? pose.current.fov,
         })}>Explore in 3D <IconWalk size={17} /></button>

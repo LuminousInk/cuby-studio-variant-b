@@ -25,7 +25,7 @@ The viewports were 390 × 844 CSS pixels on phone and 1440 × 900 on desktop. Th
 
 | Overlay | Viewer behaviour |
 | --- | --- |
-| Hotspots and details | Removed the viewer markers, detail cards, and their controls. The floor-plan editor has no hotspot tool. Existing hotspot records still round-trip through imports and exports. The 360° photo tour changes stops from its footer controls. |
+| Hotspots and details | Removed the viewer markers, detail cards, and their controls. The floor-plan editor has no hotspot tool. Existing hotspot records still round-trip through imports and exports. The 360° photo tour uses one stop selector in its footer. |
 | Room names | The floating room-name chip is gone. More → Views lists named exterior viewpoints and interior rooms. |
 | Plan labels and room areas | Off on entry. More → Room labels shows them in Plan or the orthographic top view. Labels avoid the chrome and each other, clear on mode changes, and expire after six seconds idle. |
 | Gesture hints and navigation feedback | Removed passive viewer hints. The phone joystick appears only during a navigation gesture. The tap-to-walk landing ring remains a brief response to a tap. |

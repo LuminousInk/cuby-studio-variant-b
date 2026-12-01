@@ -520,9 +520,11 @@ async function run() {
           await press('360° tour');
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
           assert.equal(await app.locator('.presentation-hotspot').count(), 0);
-          const stop = app.getByRole('group', { name: 'Tour stops' }).getByRole('button').nth(1);
-          await click(stop);
-          assert.equal(await stop.getAttribute('aria-pressed'), 'true');
+          const stop = app.getByRole('combobox', { name: 'Tour stop', exact: true });
+          const second = await stop.locator('option').nth(1).textContent();
+          await stop.selectOption({ index: 1 }, { timeout });
+          assert.equal(await stop.inputValue(), '1');
+          assert.ok((await app.locator('.presentation-sphere').getAttribute('aria-label')).startsWith(`360 degree panorama of ${second}.`));
           await visible(app.locator('.presentation-panorama[data-status="ready"]'), sceneTimeout);
         });
         await at('360-explore', async () => { await press('Explore in 3D'); await scene(id); await mode('walk'); });
