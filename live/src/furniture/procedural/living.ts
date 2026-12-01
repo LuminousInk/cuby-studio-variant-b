@@ -209,8 +209,8 @@ export function boucleFabric(fabric: THREE.Material): THREE.Material {
   material.normalScale.setScalar(0.82)
   material.roughness = 1
   if (material instanceof THREE.MeshPhysicalMaterial) {
-    material.sheen = 0.44
-    material.sheenRoughness = 0.81
+    material.sheen = 0.22
+    material.sheenRoughness = 0.88
     material.sheenColor.set('#e1cfb9')
   }
   boucleMaterials.set(fabric, material)

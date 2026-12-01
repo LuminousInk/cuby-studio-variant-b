@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import type { FloorFurniture } from './contactShadows'
+import type { ContactSurface, FloorFurniture } from './contactShadows'
 import type { FurnitureItem, HomeSpec, V2 } from '../model/spec'
 import { hasLaInteriors } from '../model/homes/laRebuildStyles'
-import { copyPhysicalFinish, INTERIOR_PALETTES, METAL_FINISHES, pbr } from '../engine/materials'
+import { capTextileAlbedo, copyPhysicalFinish, INTERIOR_PALETTES, METAL_FINISHES, pbr, TEXTILE_ALBEDO_MAX } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
 import type { BuiltHome } from '../builder/buildHome'
 import type { GroundFn } from '../landscape/terrain'
@@ -13,7 +13,9 @@ import { loadModel, loadModelLod } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
 import { centroid, pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
-import { localPoint, snapAll, snapToWall, type LocalBox } from './snap'
+import { stairTreads } from '../builder/platforms'
+import { SURFACE_ITEMS } from '../model/lint'
+import { localPoint, snapAll, snapToWall, WALL_HUNG, type LocalBox } from './snap'
 import { makeDiningSet, pendantShadeDepth } from './procedural/dining'
 import { normalizeLevel } from '../builder/normalize'
 import { modelPlacement } from './modelPlacement'
@@ -189,6 +191,7 @@ export function itemMaterial(source: THREE.Material, kind: FinishKind, key: unkn
   if (mat) return mat
   mat = source.clone()
   mat.color.set(option.color)
+  if (kind === 'fabric') capTextileAlbedo(mat.color)
   if (mat instanceof THREE.MeshPhysicalMaterial && mat.sheen > 0) mat.sheenColor.copy(mat.color)
   if (kind === 'wood' && !scanned) {
     const maps = pbr(INTERIOR_PALETTES[key].cabinet ?? 'white_oak_veneer')
@@ -236,13 +239,27 @@ export function makeItem(type: string, p: Params, m: FurnMats, tier: Quality['ti
 export const BAKED_FIXTURES = new Set(['kitchenRun', 'fridge', 'island', 'fireplace', 'vanity', 'wardrobe'])
 const FIXTURE_RECEIVERS = new Set(['cabinet', 'counter', 'tile', 'wood', 'woodDark'])
 
-/** floor height for an item: room floor, platform top or terrain */
+function furnitureTreads(spec: HomeSpec, ground: GroundFn, level: HomeSpec['levels'][number]): ContactSurface[] {
+  const above = spec.levels.reduce<number>((y, candidate) =>
+    candidate.elevation > level.elevation ? Math.min(y, candidate.elevation) : y, Infinity)
+  const inside = Number.isFinite(above) ? (level.stairs ?? []).flatMap(({ from, to, width }) =>
+    stairTreads(from, to, width, above, level.elevation, true)) : []
+  const outside = (spec.platforms ?? []).flatMap((p) => !p.level || p.level === level.id
+    ? (p.stairs ?? []).flatMap(({ from, to, width }) =>
+      stairTreads(from, to, width, p.top, ground(...to), false, p.material === 'deck')) : [])
+  return [...inside, ...outside]
+}
+
+/** Floor height for an item on a room floor, platform, stair tread or terrain. */
 export function baseHeight(spec: HomeSpec, home: Pick<BuiltHome, 'rooms'>, ground: GroundFn, x: number, z: number, levelId?: string): number {
   const level = spec.levels.find((l) => l.id === levelId) ?? spec.levels[0]
-  for (const r of home.rooms) if (r.level === level.id && pointInPoly(x, z, r.poly)) return r.floorY
-  let best: number | null = null
-  for (const p of spec.platforms ?? []) {
-    if ((!p.level || p.level === level.id) && pointInPoly(x, z, p.poly)) best = Math.max(best ?? -Infinity, p.top)
+  const room = home.rooms.find((r) => r.level === level.id && pointInPoly(x, z, r.poly) &&
+    level.rooms.find(({ id }) => id === r.id)?.floorVisible !== false)
+  const platform = room ? [] : (spec.platforms ?? []).flatMap((p) =>
+    !p.level || p.level === level.id ? [{ outline: p.poly, y: p.top }] : [])
+  let best: number | null = room?.floorY ?? null
+  for (const surface of [...platform, ...furnitureTreads(spec, ground, level)]) {
+    if (pointInPoly(x, z, surface.outline)) best = Math.max(best ?? -Infinity, surface.y)
   }
   return best ?? ground(x, z)
 }
@@ -336,6 +353,15 @@ export async function placeFurniture(
     boxes.set(it, b && !b.isEmpty() ? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z } : null)
   })
   const floorFurniture: FloorFurniture[] = []
+  const contactSurfaces = new Map<string, ContactSurface[]>()
+  if (opts.onFloorFurniture) for (const level of spec.levels) {
+    const floors = home.rooms.flatMap((room) => room.level === level.id &&
+      level.rooms.find(({ id }) => id === room.id)?.floorVisible !== false
+      ? [{ outline: room.poly, y: room.floorY, baked: !!opts.lightmaps }] : [])
+    const platforms = (spec.platforms ?? []).flatMap((p) => !p.level || p.level === level.id
+      ? [{ outline: p.poly, y: p.top }] : [])
+    contactSurfaces.set(level.id, [...floors, ...platforms, ...furnitureTreads(spec, ground, level)])
+  }
   const final = snapAll(items, (it) => normalizeLevel(levelOf(it)), (it) => boxes.get(it) ?? null)
   const fixtureChildCounts = splitFixtures ? objs.map((object) => object?.children.length ?? 0) : []
   if (!opts.bakeOnly || bakedRugs) {
@@ -399,21 +425,26 @@ export async function placeFurniture(
     if (!box || box.isEmpty()) return
     opts.onFurnitureBounds?.(holder, box)
     if (!opts.onFloorFurniture || it.y === 'ceiling') return
-    const onFloor = home.rooms.some((r) => Math.abs(r.floorY - holder.position.y) < 0.008 && pointInPoly(it.x, it.z, r.poly))
-    if (onFloor) {
+    const floor = baseHeight(spec, home, ground, it.x, it.z, level)
+    const tabletop = holder.position.y > floor + 0.18 && (SURFACE_ITEMS.has(it.type) || it.type === 'plantPot')
+    if ((!WALL_HUNG.has(it.type) || it.p?.lean) && !object.userData.wallHung &&
+      (tabletop || Math.abs(holder.position.y - floor) < 0.18)) {
       const skirt = ((it.type === 'sofa' || it.type === 'sectional') && it.p?.style !== 'midcentury') ||
         (it.type === 'bed' && it.p?.base !== 'tapered')
-      const rugOutline = (object.userData.rugOutline as [number, number][] | undefined)?.map(([x, z]) => new THREE.Vector2(x, z))
-      floorFurniture.push({ holder, bounds: box, rug: it.type === 'rug', skirt, rugOutline })
+      floorFurniture.push({ id: it.id, holder, bounds: box, floor: tabletop ? undefined : floor, tabletop,
+        surfaces: contactSurfaces.get(level)!, rug: it.type === 'rug', skirt, rugOutline: object.userData.rugOutline,
+        baked: !!opts.lightmaps && (BAKED_FIXTURES.has(it.type) || it.type === 'rug'), bakedPile: rug })
     }
     holder.traverse((node) => {
       const size = node.userData.tabletopContact as [number, number, number] | undefined
       if (!size || !(node instanceof THREE.Group)) return
       const [w, h, d] = size
       floorFurniture.push({
+        id: it.id,
         holder: node,
         bounds: new THREE.Box3(new THREE.Vector3(-w / 2, 0, -d / 2), new THREE.Vector3(w / 2, h, d / 2)),
-        rug: false,
+        surfaces: [],
+        baked: false,
         tabletop: true,
       })
     })
@@ -556,6 +587,26 @@ function sofaFinish(source: THREE.MeshStandardMaterial, fabric: THREE.MeshStanda
 }
 
 const scannedTextiles = new WeakMap<THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial>()
+const matteTextiles = new WeakMap<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>()
+
+function matteTextile(source: THREE.Material): THREE.Material {
+  if (!(source instanceof THREE.MeshStandardMaterial)) return source
+  const bright = Math.max(source.color.r, source.color.g, source.color.b) > TEXTILE_ALBEDO_MAX
+  const glossySheen = source instanceof THREE.MeshPhysicalMaterial && source.sheen > 0 &&
+    (source.sheen > 0.24 || source.sheenRoughness < 0.8)
+  if (!bright && !glossySheen) return source
+  let finish = matteTextiles.get(source)
+  if (!finish) {
+    finish = source.clone()
+    capTextileAlbedo(finish.color)
+    if (finish instanceof THREE.MeshPhysicalMaterial && glossySheen) {
+      finish.sheen = Math.min(finish.sheen, 0.24)
+      finish.sheenRoughness = Math.max(finish.sheenRoughness, 0.8)
+    }
+    matteTextiles.set(source, finish)
+  }
+  return finish
+}
 
 /** Preserve the scan maps while tuning the response of saddle leather and woven linen. */
 function scannedTextile(source: THREE.MeshStandardMaterial, leather: boolean): THREE.MeshPhysicalMaterial {
@@ -563,7 +614,6 @@ function scannedTextile(source: THREE.MeshStandardMaterial, leather: boolean): T
   if (finish) return finish
   finish = new THREE.MeshPhysicalMaterial()
   copyPhysicalFinish(source, finish)
-  finish.color = source.color
   if (leather) {
     finish.roughness = Math.min(source.roughness, 0.63)
     finish.clearcoat = 0.26
@@ -571,9 +621,10 @@ function scannedTextile(source: THREE.MeshStandardMaterial, leather: boolean): T
     finish.clearcoatNormalMap = source.normalMap
     finish.clearcoatNormalScale.setScalar(0.16)
   } else {
-    finish.sheen = 0.24
-    finish.sheenRoughness = 0.70
-    finish.sheenColor.copy(source.color)
+    capTextileAlbedo(finish.color)
+    finish.sheen = 0.17
+    finish.sheenRoughness = 0.84
+    finish.sheenColor.copy(finish.color)
   }
   scannedTextiles.set(source, finish)
   return finish
@@ -763,7 +814,12 @@ export async function makeObject(it: FurnitureItem, m: FurnMats, tier?: Quality[
           if (pick.key === 'se_sofa_saddle_leather' && material.name === 'CouchFabric_mat') return scannedTextile(material, true)
           if (pick.key === 'se_sofa_deep_linen' && material.name === 'Material_2145965798') return scannedTextile(material, false)
         }
-        return kind ? itemMaterial(material, kind, p[`${kind}Finish`], true) : material
+        const resolved = kind ? itemMaterial(material, kind, p[`${kind}Finish`], true) : material
+        const textile = kind === 'fabric' ||
+          (it.type === 'bed' && /bedding|bolster|cotton|coverlet|duvet|flax|linen|mattress|pillow|quilt|sham|sheet|throw/i.test(material.name)) ||
+          (it.type === 'rug' && /rug:(flat|shag|stripe)|cloth:linen/i.test(material.name)) ||
+          (pick.key === 'se_chair_boucle_swivel' && material.name === 'leather_white')
+        return textile ? matteTextile(resolved) : resolved
       }
       node.material = Array.isArray(node.material) ? node.material.map(finish) : finish(node.material)
     })

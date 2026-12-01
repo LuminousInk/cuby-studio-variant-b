@@ -14,6 +14,14 @@ import { decodeOnWorker } from './assetDecodeClient'
 import type { InteriorPalette, TexKey } from './finishTypes'
 export type { InteriorPalette, TexKey } from './finishTypes'
 
+export const TEXTILE_ALBEDO_MAX = 0.84
+
+/** Limit textile reflectance in linear RGB while preserving the tint. */
+export function capTextileAlbedo(color: THREE.Color): THREE.Color {
+  const peak = Math.max(color.r, color.g, color.b)
+  return peak > TEXTILE_ALBEDO_MAX ? color.multiplyScalar(TEXTILE_ALBEDO_MAX / peak) : color
+}
+
 /** real-world size (m) covered by one texture tile */
 export const TEX_TILE: Record<TexKey, number> = {
   cedar: 2.4, oak_floor: 2.0, light_oak_floor: 2.0, walnut_veneer: 1.2, white_oak_veneer: 1.2, ash_veneer: 1.2,
@@ -848,8 +856,8 @@ export class MaterialLibrary {
     const sofaFabric = pbr('fabric_weave', {
       physical: true, color: '#e9e3d8', tile: 1 / 7, roughness: 0.9, normalScale: 0.48, aoIntensity: 0.24,
     }) as THREE.MeshPhysicalMaterial
-    sofaFabric.sheen = 0.4
-    sofaFabric.sheenRoughness = 0.6
+    sofaFabric.sheen = 0.22
+    sofaFabric.sheenRoughness = 0.83
     sofaFabric.sheenColor.copy(sofaFabric.color)
     m.sofaFabric = sofaFabric
     m.fabricAccent = pbr('fabric_weave', { color: '#7d8a6a', tile: 0.32, roughness: 1, normalScale: 0.6, aoIntensity: 0.3 })
@@ -869,6 +877,8 @@ export class MaterialLibrary {
     m.lampShade.emissive.set('#ffcf94')
     m.lampShade.emissiveIntensity = 0
     m.mattress = pbr('fabric_weave', { color: '#f6f4ef', tile: 0.3, normalScale: 0.45, aoIntensity: 0.25 })
+    capTextileAlbedo(m.linen.color)
+    capTextileAlbedo(m.mattress.color)
     m.wood = pbr('white_oak_veneer', { tile: 0.85, roughness: 0.66, normalScale: 0.45 })
     m.woodDark = pbr('walnut_veneer', { tile: 0.85, roughness: 0.7, normalScale: 0.5 })
     m.leaf = solid('#4f6b3a', 0.7, 0, { side: THREE.DoubleSide })
@@ -1146,26 +1156,26 @@ export class MaterialLibrary {
     finishStone(m.floorTile, coordinated ? p.tile : 'travertine', coordinated, 0.55, 0.75)
     m.floorTile.color.set(coordinated ? p.tileTint : '#ffffff')
     this.backsplash?.color.set(p.tileTint)
-    m.fabric.color.set(p.fabric)
+    capTextileAlbedo(m.fabric.color.set(p.fabric))
     swapTex(m.fabric, style ? key === 'california-modern' || key === 'coastal' ? 'linen' : 'wool_weave' : 'fabric_weave',
       0, style ? (key === 'california-modern' || key === 'coastal' ? 0.24 : 0.36) : 0.36)
     m.fabric.normalScale.setScalar(style ? 0.66 : 0.55)
     const sofa = m.sofaFabric as THREE.MeshPhysicalMaterial
-    sofa.color.set(p.fabric)
+    capTextileAlbedo(sofa.color.set(p.fabric))
     sofa.sheenColor.copy(sofa.color)
     swapTex(sofa, style ? 'linen' : 'fabric_weave', 0, style ? 0.24 : 1 / 7)
     sofa.normalScale.setScalar(style ? 0.65 : 0.48)
-    sofa.sheen = style ? 0.24 : p.surface?.upholsterySheen ?? 0.4
+    sofa.sheen = style ? 0.20 : Math.min(p.surface?.upholsterySheen ?? 0.22, 0.24)
     swapTex(m.fabricAccent, style ? 'wool_weave' : 'fabric_weave', 0, 0.32)
     m.fabricAccent.normalScale.setScalar(style ? 0.63 : 0.6)
     m.fabricAccent.color.set(key === 'warm-minimal-organic' ? '#b9a18a' : p.fabricAccent)
     m.brass.color.set(p.metal)
     const jute = key === 'japandi'
     if (jute) m.rug.color.copy(albedoMultiplier(p.rug, new THREE.Color(ALBEDO_AVERAGES.jute)))
-    else m.rug.color.set(p.rug)
+    else capTextileAlbedo(m.rug.color.set(p.rug))
     m.rug.map = jute ? texSet('jute', 0.7).map : this.wovenRug
     m.rug.normalScale.setScalar(key === 'warm-minimal-organic' ? 1.0 : 0.66)
-    m.linen.color.set(p.linen ?? '#f6f3ee')
+    capTextileAlbedo(m.linen.color.set(p.linen ?? '#f6f3ee'))
     const linen = texSet('linen', style ? 0.23 : 0.35, 0, style ? 'linen' : 'fabric_weave')
     for (const material of [m.linen, m.lampShade]) {
       material.map = linen.map
@@ -1177,7 +1187,7 @@ export class MaterialLibrary {
     m.linen.normalScale.setScalar(style ? 0.43 : 0.32)
     swapTex(m.mattress, style ? 'cotton_percale' : 'fabric_weave', 0, style ? 0.11 : 0.30)
     m.mattress.normalScale.setScalar(style ? 0.23 : 0.45)
-    m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0)
+    capTextileAlbedo(m.mattress.color.set(p.linen ?? '#f6f4ef').lerp(new THREE.Color('#ffffff'), p.linen ? 0.12 : 0))
     m.ceramic.color.set(p.ceramic ?? '#e8e2d6')
     m.lampShade.color.set(p.lampShade ?? '#f1e9dc')
     swapTex(m.wood, p.wood?.tex ?? 'white_oak_veneer', 0, 0.85)

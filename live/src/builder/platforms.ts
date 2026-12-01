@@ -30,15 +30,35 @@ export function buildPlatform(gb: GeoBuilder, p: PlatformSpec, groundAt: (x: num
 }
 
 /** straight stair from `from` (top, at platform edge) to `to` (bottom) */
-export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop: number, yBot: number, key: string, railing: boolean | 'both', interior = false): void {
+function stairRun(from: V2, to: V2, yTop: number, yBot: number) {
   const dx = to[0] - from[0], dz = to[1] - from[1]
   const run = Math.hypot(dx, dz)
-  const d: V2 = [dx / run, dz / run]
   const rise = yTop - yBot
-  if (rise < 0.05) return
+  if (rise < 0.05 || run < 1e-6) return
   const n = Math.max(1, Math.round(rise / 0.175))
-  const rh = rise / n
-  const tread = run / n
+  return { d: [dx / run, dz / run] as V2, n, rh: rise / n, tread: run / n }
+}
+
+/** The horizontal receiver of each tread, including the small nosing. */
+export function stairTreads(from: V2, to: V2, width: number, yTop: number, yBot: number, interior: boolean, deck = false) {
+  const run = stairRun(from, to, yTop, yBot)
+  if (!run) return []
+  const { d, n, rh, tread } = run
+  const side: V2 = [d[1] * width / 2, -d[0] * width / 2]
+  const nose = deck ? 0.015 : 0.01
+  const point = (along: number, across: number): V2 =>
+    [from[0] + along * d[0] + across * side[0], from[1] + along * d[1] + across * side[1]]
+  return Array.from({ length: n }, (_, i) => {
+    const a = i * tread - nose, b = (i + 1) * tread + nose
+    return { outline: [point(a, -1), point(a, 1), point(b, 1), point(b, -1)],
+      y: interior ? yBot + rh * (i + 1) : yTop - rh * i }
+  })
+}
+
+export function buildStair(gb: GeoBuilder, from: V2, to: V2, width: number, yTop: number, yBot: number, key: string, railing: boolean | 'both', interior = false): void {
+  const run = stairRun(from, to, yTop, yBot)
+  if (!run) return
+  const { d, n, rh, tread } = run
   const rotY = Math.atan2(d[0], d[1])
   const deck = key === 'deck' || key === 'deckIpe'
   for (let i = 0; i < n; i++) {
