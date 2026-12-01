@@ -4,6 +4,7 @@ from base64 import b64encode
 from hashlib import file_digest, sha256
 from io import BytesIO
 import json
+import os
 import math
 from mmap import mmap, ACCESS_READ
 from pathlib import Path
@@ -270,7 +271,8 @@ def main():
     scene = None
     exterior = None
     failures = 0
-    for station in catalog[home][:1] if args.proof else catalog[home]:
+    only = {x for x in os.environ.get('CUBY_PANOS_ONLY', '').split(',') if x}
+    for station in catalog[home][:1] if args.proof else [x for x in catalog[home] if not only or x['id'] in only]:
         key = f"{home}/{station['id']}"
         pose = jobs[key]
         fingerprint = fingerprints[key]
