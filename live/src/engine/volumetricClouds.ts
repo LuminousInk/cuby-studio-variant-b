@@ -46,11 +46,12 @@ export class VolumetricClouds extends CloudsEffect {
     this.resolutionScale = 0.65
     this.temporalUpscale = true
     this.haze = false
-    this.coverage = 0.21
+    this.coverage = 0.18
     this.localWeatherTexture = this.weatherMap
     this.stbnTexture = aerial.stbnTexture = this.jitter
-    this.localWeatherRepeat.set(95, 170)
+    this.localWeatherRepeat.set(116, 142)
     this.localWeatherOffset.set(0.18, 0.57)
+    this.localWeatherVelocity.set(0.00016, 0.00008)
     this.shapeRepeat.set(0.00016, 0.0008, 0.00038)
     this.shapeDetailRepeat.setScalar(0.002)
     this.cloudLayers.reset().set([
