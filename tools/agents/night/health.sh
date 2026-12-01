@@ -18,6 +18,7 @@ if ! pgrep -f "tools/agents/night/promote.sh" > /dev/null; then
 fi
 
 # agents
+merged=0
 for t in $(grep -vE '^\s*(#|$)' "$QUEUE"); do
   s=$(state "$t")
   case "$s" in
@@ -34,9 +35,10 @@ for t in $(grep -vE '^\s*(#|$)' "$QUEUE"); do
         elif [ -z "$sid" ]; then echo "  $t DEAD, no session id: needs attention"
         else echo $((n+1)) > "$N/$t.resumes"; "$AG/resume.sh" "$t" "$sid" > /dev/null; echo "  $t was dead: resumed (#$((n+1)))"; fi
       fi ;;
-    integrating|waiting|merged|failed) echo "  $t $s" ;;
+    merged) merged=$((merged+1)) ;;
     *) echo "  $t $s" ;;
   esac
 done
+echo "  ($merged tasks merged so far)"
 echo "-- pending (deps not yet merged):"; grep -vE '^\s*(#|$)' "$AG/night/pending.txt" 2>/dev/null | while IFS= read -r l; do tsk=${l%%:*}; grep -qx "$tsk" "$QUEUE" || echo "  $l"; done
 echo "-- last events:"; tail -n 4 "$N/events.log"
