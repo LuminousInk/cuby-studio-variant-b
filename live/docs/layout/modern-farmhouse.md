@@ -117,35 +117,35 @@ legend: a=foyer-console(mediaConsole), b=foyer-plant(plantPot)
  -5.4  DD.................................
  -5.2  DD.................................
  -5.0  DD.................................
- -4.8  DD.............................ee..
- -4.6  DD.............................ee..
- -4.4 ###..................dd.............
- -4.2  ##................ddddd............
- -4.0  ##.................dddd...........###
- -3.8  ##.................dddd...........##
- -3.6  ##ggg.............addddaaaaaaaaa..##
- -3.4 h##ggg.............aaaaaaaaaaaaaa..##
- -3.2 h##ggg.............aaaaaaaaaaaaaa..##
- -3.0  ##ggg.............aaaaaaaaaaaaaa..##i
- -2.8  ##ggg.............aaaaaaaaaaaaaa..##i
- -2.6  ##ggg.............aaaaccccaaaaaa..##i
- -2.4  ##ggg.............aaaaccccaaaaaa..##i
- -2.2  ##................aaaaccccaaaaaa..##i
- -2.0  ##................aaaaccccaaaaaa..##
- -1.8  ##................aaaaccccaaaaaa..##
- -1.6  ##................aaaaaaaaaaaaaa..##
- -1.4  ##.ff.............aaaaaaaaaaaaaa..DD
- -1.2  ##.ff.............aaaaaaaaaaaaaa..DD
- -1.0  ##.ff.............................DD
- -0.8  ##................................DD
+ -4.8  DDbbbbbbbbbbbbbbbaaaaaaaaaaaaaaffa.
+ -4.6  DDbbbbbbbbbbbbbbbaaaaaaaaaaaaaaffa.
+ -4.4 ###bbbbbbbbbbbbbbbaaaeeaaaaaaaaaaaa.
+ -4.2  ##bbbbbbbbbbbbbbbaeeeeeaaaaaaaaaaa.
+ -4.0  ##bbbbbbbbbbbbbbbaaeeeeaaaaaaaaaaa###
+ -3.8  ##bbbbbbbbbbbbbbbaaeeeeaaaaaaaaaaa##
+ -3.6  ##hhhbbbbbbbbbbbbaaeeeeaaaaaaaaaaa##
+ -3.4 i##hhhbbbbbkkbbbbbaaaaaaaaaaaaaaaaa##
+ -3.2 i##hhhbbbbbkkkkbbbaaaaaaaaaaaaaaaaa##
+ -3.0  ##hhhbbbbkkkkbbbbaaaaaaaaaaaaaaaaa##j
+ -2.8  ##hhhbbbbkkkkbbbbaaaaaaaaaaaaaaaaa##j
+ -2.6  ##hhhbbbbbbkbbbbbaaaaaddddaaaaaaaa##j
+ -2.4  ##hhhbbbbbbbbbbbbaaaaaddddaaaaaaaa##j
+ -2.2  ##bbbbbbbbbbbbbbbaaaaaddddaaaaaaaa##j
+ -2.0  ##bbbbbbbbbbbbbbbaaaaaddddaaaaaaaa##
+ -1.8  ##bbbmmblllbbbbbbaaaaaddddaaaaaaaa##
+ -1.6  ##bbbmmbllllbbbbbaaaaaaaaaaaaaaaaa##
+ -1.4  ##bggbbbllllbbbbbaaaaaaaaaaaaaaaaaDD
+ -1.2  ##bggbbbblllbbbbbaaaaaaaaaaaaaaaaaDD
+ -1.0  ##bggbbbbbbbbbbbbaaaaaaaaaaaaaaaaaDD
+ -0.8  ##bbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaDD
  -0.6  ##................................DD
  -0.4  ##................................##
  -0.2  ##................................##
   0.0 ###                                ###
-  0.2  ##bb                              ##
-  0.4  ##bb                              ##
+  0.2  ##cc                              ##
+  0.4  ##cc                              ##
 ```
-legend: a=great-rug(rug), b=foyer-plant(plantPot), c=great-coffee(coffeeTable), d=great-chair(armchair), e=great-lamp(floorLamp), f=great-plant(plantPot), g=great-fireplace(fireplace), h=bed3-ns(nightstand), i=bed4-dresser(dresser)
+legend: a=great-rug(rug), b=hearth-reading-rug(rug), c=foyer-plant(plantPot), d=great-coffee(coffeeTable), e=great-chair(armchair), f=great-lamp(floorLamp), g=great-plant(plantPot), h=great-fireplace(fireplace), i=bed3-ns(nightstand), j=bed4-dresser(dresser), k=hearth-reading-chair(armchair), l=hearth-reading-chair-pair(armchair), m=hearth-reading-lamp(floorLamp)
 
 ### Dining (level main) — map x -3.80..3.80, z -10.40..-5.30; column ticks at whole metres (last digit of x shown)
 ```
@@ -154,31 +154,31 @@ legend: a=great-rug(rug), b=foyer-plant(plantPot), c=great-coffee(coffeeTable), 
 -10.3
 -10.1 ###########DDDDDDDDDDDDDDD###########W
  -9.9 ###########DDDDDDDDDDDDDDD###########W
- -9.7  ##.................................jj
- -9.5  ##.................................jj
- -9.3  ##.................................jj
- -9.1  ##.................................
- -8.9 k##........aaaaaaaaaaaaaaaa.........
- -8.7 k##........aaaaaaaaaaaaaaaa.........
- -8.5 k##ii......aaaaeeeaagggaaaa.........
- -8.3 k##ii......aaaaeeeaagggaaaa.........
- -8.1 k##ii......aaabbbbbbbbbbaaa.........
- -7.9 k##ii......adddbbbbbbbbccca.........
- -7.7  ##ii......adddbbbbbbbbccca.........
- -7.5 ###ii......aaabbbbbbbbbbaaa.........
- -7.3  ##ii......aaabfffbbhhhbaaa.........
- -7.1  ##ii......aaaafffaahhhaaaa.........
- -6.9  ##........aaaaaaaaaaaaaaaa.........
- -6.7  ##........aaaaaaaaaaaaaaaa.........
- -6.5  ##........aaaaaaaaaaaaaaaa.........
- -6.3  ##.................................
- -6.1  ##.................................
+ -9.7  ##.............................mmm.kk
+ -9.5  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaammm.kk
+ -9.3  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaammm.kk
+ -9.1  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa... b
+ -8.9 l##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa... b
+ -8.7 l##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa... b
+ -8.5 l##jjaaaaaaaaaafffaahhhaaaaaaaaaa... b
+ -8.3 l##jjaaaaaaaaaafffaahhhaaaaaaaaaa... b
+ -8.1 l##jjaaaaaaaaaccccccccccaaaaaaaaa...
+ -7.9 l##jjaaaaaaaeeeccccccccdddaaaaaaa...
+ -7.7  ##jjaaaaaaaeeeccccccccdddaaaaaaa...
+ -7.5 ###jjaaaaaaaaaccccccccccaaaaaaaaa...
+ -7.3  ##jjaaaaaaaaacgggcciiicaaaaaaaaa...
+ -7.1  ##jjaaaaaaaaaagggaaiiiaaaaaaaaaa...
+ -6.9  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
+ -6.7  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
+ -6.5  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
+ -6.3  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
+ -6.1  ##.aaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
  -5.9  ##.................................
  -5.7 D##
  -5.5  ##
  -5.3  DD
 ```
-legend: a=dining-rug(rug), b=dining-table(diningTable), c=dining-ch1(diningChair), d=dining-ch2(diningChair), e=dining-ch3(diningChair), f=dining-ch4(diningChair), g=dining-ch5(diningChair), h=dining-ch6(diningChair), i=dining-sideboard(mediaConsole), j=kitchen-run(kitchenRun), k=primary-shower(shower)
+legend: a=dining-rug(rug), b=kitchen-prep-runner(rug), c=dining-table(diningTable), d=dining-ch1(diningChair), e=dining-ch2(diningChair), f=dining-ch3(diningChair), g=dining-ch4(diningChair), h=dining-ch5(diningChair), i=dining-ch6(diningChair), j=dining-sideboard(mediaConsole), k=kitchen-run(kitchenRun), l=primary-shower(shower), m=dining-serving-plant(plantPot)
 
 ### Kitchen (level main) — map x 3.00..7.40, z -10.40..-3.60; column ticks at whole metres (last digit of x shown)
 ```
@@ -187,71 +187,71 @@ legend: a=dining-rug(rug), b=dining-table(diningTable), c=dining-ch1(diningChair
 -10.3
 -10.1 ###WWWWWWWWW#########
  -9.9 ###WWWWWWWWW#########
- -9.7   aaaaaaaaaaaabbbbb##
- -9.5   aaaaaaaaaaaabbbbb##
- -9.3   aaaaaaaaaaaabbbbb##
- -9.1   .................###
- -8.9   .................###
- -8.7   .................##
- -8.5   .................##
- -8.3   .................##
+ -9.7 k ddddddddddddeeeee##
+ -9.5 k ddddddddddddeeeee##
+ -9.3 k ddddddddddddeeeee##
+ -9.1   .bbbbbbbbbbbbbbb.###
+ -8.9   .bbbbbbbbbbbbbbb.###
+ -8.7   .bbbbbbbbbbbbbbb.##
+ -8.5   .bbbbbbbbbbbbbbb.##
+ -8.3   .bbbbbbbbbbbbbbb.##
  -8.1   .................##
  -7.9   .................##
- -7.7   ...cccccccccccc..##
- -7.5   ...cccccccccccc..##
- -7.3   ...cccccccccccc..##
- -7.1   ...cccccccccccc..##
- -6.9   ...cccccccccccc..##
- -6.7   .....d..ee..ff...##
- -6.5   .................##
- -6.3   .................##
- -6.1   .................##
- -5.9   .................##
- -5.7   .................##
- -5.5   .................##
- -5.3   .................DD
- -5.1   .................DD
- -4.9   .................DD
- -4.7   .................DD
- -4.5   .................##
- -4.3   .................##
- -4.1  ####################
- -3.9  ####################
- -3.7  ##     gg         ##
+ -7.7   ...ffffffffffff..##
+ -7.5   ...ffffffffffff..##
+ -7.3   ...ffffffffffff..##
+ -7.1   ...ffffffffffff..##
+ -6.9   ...ffffffffffff..##
+ -6.7   ..cccgcchhcciicc.##
+ -6.5   ..cccccccccccccc.##
+ -6.3   ..cccccccccccccc.##
+ -6.1   ..cccccccccccccc.##
+ -5.9   ..cccccccccccccc.##
+ -5.7   ..cccccccccccccc.##
+ -5.5   ..cccccccccccccc.##
+ -5.3   ..cccccccccccccc.DD
+ -5.1   ..cccccccccccccc.DD
+ -4.9 a ..cccccccccccccc.DD
+ -4.7 a ..cccccccccccccc.DD
+ -4.5 a ..cccccccccccccc.##
+ -4.3 a .................##
+ -4.1 a####################
+ -3.9 a####################
+ -3.7 a##     jj         ##
 ```
-legend: a=kitchen-run(kitchenRun), b=kitchen-fridge(fridge), c=kitchen-island(island), d=kitchen-stool1(barStool), e=kitchen-stool2(barStool), f=kitchen-stool3(barStool), g=bed4-ns(nightstand)
+legend: a=great-rug(rug), b=kitchen-prep-runner(rug), c=kitchen-island-flatweave(rug), d=kitchen-run(kitchenRun), e=kitchen-fridge(fridge), f=kitchen-island(island), g=kitchen-stool1(barStool), h=kitchen-stool2(barStool), i=kitchen-stool3(barStool), j=bed4-ns(nightstand), k=dining-serving-plant(plantPot)
 
 ### Bedroom 4 (level main) — map x 3.00..7.40, z -4.40..0.40; column ticks at whole metres (last digit of x shown)
 ```
       3    4    5    6    7
       |    |    |    |    |
- -4.3                    ##
- -4.1  ##                ##
- -3.9  ####################
- -3.7  ##.....cc.........##
- -3.5  ##................##
- -3.3  ##.......bbbbbbbbb##
- -3.1  ##dd.....bbbbbbbbb##
- -2.9  ##dd..aaabbbbbbbbb##
- -2.7  ##dd..aaabbbbbbbbb##
- -2.5  ##dd..aaabbbbbbbbb##
- -2.3  ##dd..aaabbbbbbbbb##
- -2.1  ##....aaabbbbbbbbb##
- -1.9  ##....aaabbbbbbbbb##
- -1.7  ##....aaabbbbbbbbb##
- -1.5  ##....aaabbbbbbbbb##
- -1.3  DD....aaabbbbbbbbb##
- -1.1  DD....aaaaaaaaaaaa##
- -0.9  DD................##
- -0.7  DD................##
- -0.5  ##................##
- -0.3  ##................##
+ -4.3 a                  ##
+ -4.1 a##                ##
+ -3.9 a####################
+ -3.7 a##.....dd.........##
+ -3.5 a##.bbbbbbbbbbbbbbb##
+ -3.3 a##.bbbbbbccccccccc##
+ -3.1 a##eebbbbbccccccccc##
+ -2.9 a##eebbbbbccccccccc##
+ -2.7 a##eebbbbbccccccccc##
+ -2.5 a##eebbbbbccccccccc##
+ -2.3 a##eebbbbbccccccccc##
+ -2.1 a##.bbbbbbccccccccc##
+ -1.9 a##.bbbbbbccccccccc##
+ -1.7 a##.bbbbbbccccccccc##
+ -1.5 a##.bbbbbbccccccccc##
+ -1.3 aDD.bbbbbbccccccccc##
+ -1.1 aDD.bbbbbbbbbbbbbbb##
+ -0.9 aDD.bbbbbbbbbbbbbbb##
+ -0.7 aDD.bbbbbbbbbbbbbbb##
+ -0.5  ##.bbbbbbbbbbbbbbb##
+ -0.3  ##.bbbbbbbbbbbbbbb##
  -0.1  #####WWWWWWWW########
   0.1  #####WWWWWWWW########
   0.3  ##
   0.5  ##
 ```
-legend: a=bed4-rug(rug), b=bed4-bed(bed), c=bed4-ns(nightstand), d=bed4-dresser(dresser)
+legend: a=great-rug(rug), b=bed4-rug(rug), c=bed4-bed(bed), d=bed4-ns(nightstand), e=bed4-dresser(dresser)
 
 ### Bedroom 2 (level main) — map x -11.40..-6.80, z -4.90..0.40; column ticks at whole metres (last digit of x shown)
 ```
@@ -260,26 +260,26 @@ legend: a=bed4-rug(rug), b=bed4-bed(bed), c=bed4-ns(nightstand), d=bed4-dresser(
  -4.8  WW
  -4.6  ##
  -4.4  #########DDDD#########
- -4.2  ##..................
- -4.0  ##..................
- -3.8  ##....aaaaaaaaaa....
- -3.6  ##....aaaaaaaaaa....
- -3.4  ##bbbbbbbbbbbbaa....
- -3.2  WWbbbbbbbbbbbbaa....
- -3.0  WWbbbbbbbbbbbbaa....
- -2.8  WWbbbbbbbbbbbbaa....
- -2.6  WWbbbbbbbbbbbbaa....
- -2.4  WWbbbbbbbbbbbbaa....
- -2.2  WWbbbbbbbbbbbbaa....
- -2.0  WWbbbbbbbbbbbbaa....
- -1.8  ##bbbbbbbbbbbbaa....
- -1.6  ##....aaaaaaaaaa....
- -1.4  ##dd..aaaaaaaaaa....
- -1.2  ##dd................
- -1.0  ##dd..............cc
- -0.8  ##dd..............cc
- -0.6  ##dd................
- -0.4  ##..................
+ -4.2  ##.aaaaaaaaaaaaaaa..
+ -4.0  ##.aaaaaaaaaaaaaaa..
+ -3.8  ##.aaaaaaaaaaaaaaa..
+ -3.6  ##.aaaaaaaaaaaaaaa..
+ -3.4  ##bbbbbbbbbbbbaaaa..
+ -3.2  WWbbbbbbbbbbbbaaaa..
+ -3.0  WWbbbbbbbbbbbbaaaa..
+ -2.8  WWbbbbbbbbbbbbaaaa..
+ -2.6  WWbbbbbbbbbbbbaaaa..
+ -2.4  WWbbbbbbbbbbbbaaaa..
+ -2.2  WWbbbbbbbbbbbbaaaa..
+ -2.0  WWbbbbbbbbbbbbaaaa..
+ -1.8  ##bbbbbbbbbbbbaaaa..
+ -1.6  ##.aaaaaaaaaaaaaaa..
+ -1.4  ##ddaaaaaaaaaaaaaa..
+ -1.2  ##ddaaaaaaaaaaaaaa..
+ -1.0  ##ddaaaaaaaaaaaaaacc
+ -0.8  ##ddaaaaaaaaaaaaaacc
+ -0.6  ##ddaaaaaaaaaaaaaa..
+ -0.4  ##.aaaaaaaaaaaaaaa..
  -0.2  ##..................
   0.0  ########WWWWWWWW######
   0.2  ##
@@ -291,53 +291,53 @@ legend: a=bed2-rug(rug), b=bed2-bed(bed), c=bed2-ns(nightstand), d=bed2-dresser(
 ```
          7    6    5    4
          |    |    |    |
- -4.8                     DD
- -4.6                     DD
- -4.4 ###########DDDD#######
- -4.2   ...ggggg..........##
- -4.0   ...ggggg..........##
- -3.8   ..................##
- -3.6   ..................##c
- -3.4   ................ff##c
- -3.2   ...aaaaaaaaaaa..ff##c
- -3.0   ...aaaaaaaaaaa....##c
- -2.8   ...aaeeeeeeeeeee..##c
- -2.6   ...aaeeeeeeeeeee..##c
- -2.4   ...aaeeeeeeeeeee..##c
- -2.2   ...aaeeeeeeeeeee..##
- -2.0   ...aaeeeeeeeeeee..##
- -1.8   ...aaeeeeeeeeeee..##
- -1.6   ...aaeeeeeeeeeee..##
- -1.4   ...aaeeeeeeeeeee..##
- -1.2   ...aaeeeeeeeeeee..##
- -1.0 dd...aaaaaaaaaaa....##
- -0.8 dd...aaaaaaaaaaa....##
- -0.6   ..................##
- -0.4   ..................##
+ -4.8                     DDb
+ -4.6                     DDb
+ -4.4 ###########DDDD#######b
+ -4.2   ...hhhhh..........##b
+ -4.0   ..ahhhhhaaaaaaaaa.##b
+ -3.8   ..aaaaaaaaaaaaaaa.##b
+ -3.6   ..aaaaaaaaaaaaaaa.##d
+ -3.4   ..aaaaaaaaaaaaaagg##d
+ -3.2   ..aaaaaaaaaaaaaagg##d
+ -3.0   ..aaaaaaaaaaaaaaa.##d
+ -2.8   ..aaafffffffffffa.##d
+ -2.6   ..aaafffffffffffa.##d
+ -2.4   ..aaafffffffffffa.##d
+ -2.2   ..aaafffffffffffa.##b
+ -2.0   ..aaafffffffffffa.##b
+ -1.8   ..aaafffffffffffa.##b
+ -1.6   ..aaafffffffffffa.##b
+ -1.4   ..aaafffffffffffa.##b
+ -1.2   ..aaafffffffffffa.##b
+ -1.0 ee..aaaaaaaaaaaaaaa.##b
+ -0.8 ee..aaaaaaaaaaaaaaa.##b
+ -0.6   ..aaaaaaaaaaaaaaa.##
+ -0.4   ..aaaaaaaaaaaaaaa.##
  -0.2   ..................##
   0.0 #######WWWWWWWW#######
-  0.2                     ##b
-  0.4            hhhhhhh  ##b
+  0.2                     ##c
+  0.4            iiiiiii  ##c
 ```
-legend: a=bed3-rug(rug), b=foyer-plant(plantPot), c=great-fireplace(fireplace), d=bed2-ns(nightstand), e=bed3-bed(bed), f=bed3-ns(nightstand), g=bed3-dresser(dresser), h=porch-planter(planterUrn)
+legend: a=bed3-rug(rug), b=hearth-reading-rug(rug), c=foyer-plant(plantPot), d=great-fireplace(fireplace), e=bed2-ns(nightstand), f=bed3-bed(bed), g=bed3-ns(nightstand), h=bed3-dresser(dresser), i=porch-planter(planterUrn)
 
 ### Hall (level main) — map x -11.40..-3.00, z -6.10..-4.10; column ticks at whole metres (last digit of x shown)
 ```
         1    0    9    8    7    6    5    4
         |    |    |    |    |    |    |    |
- -6.0  ##                   aa#ccccc         ##
+ -6.0  ##                   dd#fffff         ##
  -5.8  ##                     #              ##
  -5.6  #########DDDD#####################DDDD##
  -5.4  WW....................................DD
  -5.2  WW....................................DD
  -5.0  WW....................................DD
- -4.8  WW....................................DD
- -4.6  ##....................................DD
- -4.4  #########DDDD################DDDD#######
- -4.2  ##                     bbbbb          ##
- -4.0  ##                     bbbbb          ##
+ -4.8  WW....................................DDc
+ -4.6  ##....................................DDc
+ -4.4  #########DDDD################DDDD#######c
+ -4.2  ## aaaaaaaaaaaaaaa     eeeee          ##c
+ -4.0  ## aaaaaaaaaaaaaaa    beeeeebbbbbbbbb ##c
 ```
-legend: a=primary-plant(plantPot), b=bed3-dresser(dresser), c=hall-shower(shower)
+legend: a=bed2-rug(rug), b=bed3-rug(rug), c=hearth-reading-rug(rug), d=primary-plant(plantPot), e=bed3-dresser(dresser), f=hall-shower(shower)
 
 ### Primary Suite (level main) — map x -11.40..-6.00, z -10.40..-5.30; column ticks at whole metres (last digit of x shown)
 ```
@@ -346,25 +346,25 @@ legend: a=primary-plant(plantPot), b=bed3-dresser(dresser), c=hall-shower(shower
 -10.3
 -10.1  ############WWWWWWWW######
  -9.9  ############WWWWWWWW######
- -9.7  ##fdaaaaaaagggggg......#
- -9.5  ##fdaaaaaaagggggg......#
- -9.3  ##..aaaaaaaaaaaaa......D
- -9.1  ##..bbbbbbbbbbbaa......D
- -8.9  ##..bbbbbbbbbbbaa......D
- -8.7  ##..bbbbbbbbbbbaa......D
- -8.5  ##..bbbbbbbbbbbaa......#
- -8.3  ##..bbbbbbbbbbbaa......#
- -8.1  WW..bbbbbbbbbbbaa......#
- -7.9  WW..bbbbbbbbbbbaa......#
- -7.7  WW..bbbbbbbbbbbaa......#
- -7.5  WW..bbbbbbbbbbbaa......###
- -7.3  WW..bbbbbbbbbbbaa......#ii
- -7.1  WWccaaaaaaaaaaaaa......#ii
- -6.9  WWecaaaaaaaaaaaaa......#ii
- -6.7  ##cc...................#ii
- -6.5  ##.....................#ii
- -6.3  ##...................hh#ii
- -6.1  ##...................hh#ii
+ -9.7  ##fdaaaaaaaggggggaaaaa.#
+ -9.5  ##fdaaaaaaaggggggaaaaa.#
+ -9.3  ##.aaaaaaaaaaaaaaaaaaa.D
+ -9.1  ##.abbbbbbbbbbbaaaaaaa.D
+ -8.9  ##.abbbbbbbbbbbaaaaaaa.D
+ -8.7  ##.abbbbbbbbbbbaaaaaaa.D
+ -8.5  ##.abbbbbbbbbbbaaaaaaa.#
+ -8.3  ##.abbbbbbbbbbbaaaaaaa.#
+ -8.1  WW.abbbbbbbbbbbaaaaaaa.#
+ -7.9  WW.abbbbbbbbbbbaaaaaaa.#
+ -7.7  WW.abbbbbbbbbbbaaaaaaa.#
+ -7.5  WW.abbbbbbbbbbbaaaaaaa.###
+ -7.3  WW.abbbbbbbbbbbaaaaaaa.#ii
+ -7.1  WWccaaaaaaaaaaaaaaaaaa.#ii
+ -6.9  WWecaaaaaaaaaaaaaaaaaa.#ii
+ -6.7  ##ccaaaaaaaaaaaaaaaaaa.#ii
+ -6.5  ##.aaaaaaaaaaaaaaaaaaa.#ii
+ -6.3  ##.aaaaaaaaaaaaaaaaaahh#ii
+ -6.1  ##.aaaaaaaaaaaaaaaaaahh#ii
  -5.9  ##...................hh#ii
  -5.7  #########DDDD#############
  -5.5  WW
@@ -379,43 +379,43 @@ legend: a=primary-rug(rug), b=primary-bed(bed), c=primary-ns1(nightstand), d=pri
 -10.3
 -10.1 ####################
  -9.9 ####################
- -9.7   #....bbbbbbbb.##
- -9.5   #....bbbbbbbb.##
- -9.3   D....bbbbbbbb.##
- -9.1   D.............##
- -8.9   D.........cccc##
- -8.7   D.........cccc##
- -8.5   #.........cccc##aa
- -8.3   #.........cccc##aa
- -8.1   #..dd.....cccc##aa
- -7.9   #..dd.....cccc##aa
- -7.7   #..dd.........##aa
- -7.5   ################aa
- -7.3   #ffff ggeeeee ##aa
- -7.1   #ffff ggeeeee ##aa
+ -9.7   #....cccccccc.##
+ -9.5   #....cccccccc.## a
+ -9.3   D....cccccccc.## a
+ -9.1   D.............## a
+ -8.9   D.........dddd## a
+ -8.7   D.........dddd## a
+ -8.5   #.........dddd##bb
+ -8.3   #.........dddd##bb
+ -8.1   #..ee.....dddd##bb
+ -7.9   #..ee.....dddd##bb
+ -7.7   #..ee.........##bb
+ -7.5   ################bb
+ -7.3   #gggg hhfffff ##bb
+ -7.1   #gggg hhfffff ##bb
 ```
-legend: a=dining-sideboard(mediaConsole), b=primary-vanity(vanity), c=primary-shower(shower), d=primary-toilet(toilet), e=hall-vanity(vanity), f=hall-shower(shower), g=hall-toilet(toilet)
+legend: a=dining-rug(rug), b=dining-sideboard(mediaConsole), c=primary-vanity(vanity), d=primary-shower(shower), e=primary-toilet(toilet), f=hall-vanity(vanity), g=hall-shower(shower), h=hall-toilet(toilet)
 
 ### Hall Bath (level main) — map x -6.80..-3.00, z -8.00..-5.30; column ticks at whole metres (last digit of x shown)
 ```
           6    5    4    3
           |    |    |    |
- -7.9   #  dd     cccc##aa
- -7.7   #  dd         ##aa
- -7.5   ################aa
- -7.3   #ffff.ggeeeee.##aa
- -7.1   #ffff.ggeeeee.##aa
- -6.9   #ffff.........##
- -6.7   #ffff.........##
- -6.5   #ffff.........##
- -6.3 b #ffff.........##
- -6.1 b #ffff.........##
- -5.9 b #ffff.........##
+ -7.9   #  ee     dddd##bb
+ -7.7   #  ee         ##bb
+ -7.5   ################bb
+ -7.3   #gggg.hhfffff.##bb
+ -7.1   #gggg.hhfffff.##bb
+ -6.9   #gggg.........## a
+ -6.7   #gggg.........## a
+ -6.5   #gggg.........## a
+ -6.3 c #gggg.........## a
+ -6.1 c #gggg.........## a
+ -5.9 c #gggg.........##
  -5.7 ############DDDD##
  -5.5                 ##
  -5.3                 DD
 ```
-legend: a=dining-sideboard(mediaConsole), b=primary-plant(plantPot), c=primary-shower(shower), d=primary-toilet(toilet), e=hall-vanity(vanity), f=hall-shower(shower), g=hall-toilet(toilet)
+legend: a=dining-rug(rug), b=dining-sideboard(mediaConsole), c=primary-plant(plantPot), d=primary-shower(shower), e=primary-toilet(toilet), f=hall-vanity(vanity), g=hall-shower(shower), h=hall-toilet(toilet)
 
 ### Garage (level main) — map x 6.60..14.40, z -9.40..0.40; column ticks at whole metres (last digit of x shown)
 ```
@@ -450,7 +450,7 @@ legend: a=dining-sideboard(mediaConsole), b=primary-plant(plantPot), c=primary-s
  -4.1 ###.................................WW
  -3.9 ###.................................WW
  -3.7  ##.................................##
- -3.5  ##.................................##
+ -3.5 a##.................................##
  -3.3 c##.................................##
  -3.1 c##.................................##
  -2.9 c##.................................##
@@ -463,10 +463,10 @@ legend: a=dining-sideboard(mediaConsole), b=primary-plant(plantPot), c=primary-s
  -1.5 c##.................................##
  -1.3 c##.................................##
  -1.1 a##.................................##
- -0.9  ##.................................##
- -0.7  ##.................................##
- -0.5  ##.................................##
- -0.3  ##.................................##
+ -0.9 a##.................................##
+ -0.7 a##.................................##
+ -0.5 a##.................................##
+ -0.3 a##.................................##
  -0.1 #######DDDDDDDDDDDDDDDDDDDDDDDDD######
   0.1 #######DDDDDDDDDDDDDDDDDDDDDDDDD######
   0.3
@@ -480,7 +480,7 @@ legend: a=bed4-rug(rug), b=kitchen-fridge(fridge), c=bed4-bed(bed), d=garage-she
 - great-sofa sectional at (2.58, -2.95) rot -90 p {"style":"track","len":2.58,"seats":3,"fabricFinish":"linen","model":"se_sectional_chaise","modelWidth":2.58,"modelDepth":1.18,"modelHeight":0.9}
 - great-coffee coffeeTable at (1.21, -2.27) rot 90 p {"style":"plinth","shape":"round","len":0.95,"wid":0.95,"model":"tb_coffee_turned_wood","modelWidth":0.9500000000000001,"modelDepth":0.423046875,"modelHeight":0.42,"staging":3} → footprint (0.74, -1.80) (0.74, -2.74) (1.68, -2.74) (1.68, -1.80), height 0.36
 - great-chair armchair at (0.60, -3.94) rot 18 p {"model":"se_chair_olive_oak","modelWidth":0.73,"modelDepth":0.79,"modelHeight":0.78} → footprint (0.05, -4.26) (0.86, -4.52) (1.15, -3.62) (0.34, -3.36), height 0.84
-- great-rug rug at (1.45, -2.45) rot 0 p {"len":2.8,"wid":2.619,"model":"dc_rug_persian_8x10","modelWidth":2.8,"modelDepth":2.619,"modelHeight":0.0091} → footprint (0.05, -3.76) (2.85, -3.76) (2.85, -1.14) (0.05, -1.14), height 0.01
+- great-rug rug at (1.49, -2.80) rot 0 p {"len":3.23,"wid":4.23,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (-0.13, -4.92) (3.11, -4.92) (3.11, -0.68) (-0.13, -0.68), height 0.01
 - great-art art at (3.24, -2.86) rot -90 y 1.57 p {"w":1.62,"h":0.76,"seed":22,"model":"dc_art_field","modelWidth":0.85,"modelDepth":0.043,"modelHeight":0.65} → footprint (3.24, -3.37) (3.24, -2.34) (3.21, -2.34) (3.21, -3.37), height 0.76
 - great-lamp floorLamp at (2.83, -4.65) rot 0 p {"model":"dc_floor_tripod","modelWidth":0.422780759702725,"modelDepth":0.45,"modelHeight":1.606,"colorTemperature":2650} → footprint (2.64, -4.84) (3.02, -4.84) (3.02, -4.46) (2.64, -4.46), height 1.60
 - great-plant plantPot at (-2.82, -1.18) rot 0 p {"h":1.62,"model":"dc_pampas_plant","modelWidth":0.48,"modelDepth":0.44891280947255113,"modelHeight":1.189} → footprint (-3.09, -1.48) (-2.61, -1.48) (-2.61, -0.96) (-3.09, -0.96), height 1.38
@@ -492,7 +492,7 @@ legend: a=bed4-rug(rug), b=kitchen-fridge(fridge), c=bed4-bed(bed), d=garage-she
 - dining-ch4 diningChair at (-0.48, -7.18) rot 180 p {"fabric":"main","model":"se_dining_padded_oak","modelWidth":0.48,"modelDepth":0.4474576271186441,"modelHeight":0.79} → footprint (-0.26, -6.90) (-0.70, -6.90) (-0.70, -7.39) (-0.26, -7.39), height 0.78
 - dining-ch5 diningChair at (0.48, -8.31) rot 0 p {"fabric":"main","model":"se_dining_padded_oak","modelWidth":0.48,"modelDepth":0.4474576271186441,"modelHeight":0.79} → footprint (0.26, -8.60) (0.70, -8.60) (0.70, -8.11) (0.26, -8.11), height 0.78
 - dining-ch6 diningChair at (0.48, -7.18) rot 180 p {"fabric":"main","model":"se_dining_padded_oak","modelWidth":0.48,"modelDepth":0.4474576271186441,"modelHeight":0.79} → footprint (0.70, -6.90) (0.26, -6.90) (0.26, -7.39) (0.70, -7.39), height 0.78
-- dining-rug rug at (0.00, -7.75) rot 0 p {"len":3.1,"wid":2.5,"model":"dc_rug_persian_8x10","modelWidth":3.1,"modelDepth":2.5,"modelHeight":0.0091} → footprint (-1.55, -9.00) (1.55, -9.00) (1.55, -6.50) (-1.55, -6.50), height 0.01
+- dining-rug rug at (-0.10, -7.84) rot 0 p {"len":5.78,"wid":3.58,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (-2.99, -9.63) (2.79, -9.63) (2.79, -6.05) (-2.99, -6.05), height 0.01
 - dining-light pendant at (0.00, -7.75) rot 0 y ceiling p {"style":"bell","dia":0.52,"drop":1.26,"finish":"plaster","colorTemperature":2650,"clearance":0.835} → footprint (-0.26, -8.01) (0.26, -8.01) (0.26, -7.49) (-0.26, -7.49), height 1.56
 - dining-sideboard mediaConsole at (-3.02, -7.78) rot 90 p {"len":1.7,"tv":false} → footprint (-3.23, -6.93) (-3.23, -8.64) (-2.82, -8.64) (-2.82, -6.93), height 0.50
 - dining-art art at (-3.23, -7.78) rot 90 y 1.59 p {"w":1.24,"h":0.72,"seed":4,"model":"dc_art_field","modelWidth":0.85,"modelDepth":0.043,"modelHeight":0.65} → footprint (-3.24, -7.30) (-3.24, -8.27) (-3.21, -8.27) (-3.21, -7.30), height 0.72
@@ -510,21 +510,21 @@ legend: a=bed4-rug(rug), b=kitchen-fridge(fridge), c=bed4-bed(bed), d=garage-she
 - primary-ns2 nightstand at (-10.61, -9.60) rot 90 p {"w":0.43,"model":"tb_nightstand_oak_taper","modelWidth":0.43,"modelDepth":0.4,"modelHeight":0.52} → footprint (-10.81, -9.38) (-10.81, -9.82) (-10.41, -9.82) (-10.41, -9.38), height 0.52
 - primary-lamp1 tableLamp at (-10.61, -6.92) rot 0 y 0.97 p {"model":"dc_table_ceramic","modelWidth":0.23199999999999998,"modelDepth":0.23199999999999998,"modelHeight":0.31792592592592595,"colorTemperature":2650} → footprint (-10.71, -7.02) (-10.51, -7.02) (-10.51, -6.82) (-10.71, -6.82), height 0.55
 - primary-lamp2 tableLamp at (-10.61, -9.60) rot 0 y 0.97 p {"model":"dc_table_ceramic","modelWidth":0.23199999999999998,"modelDepth":0.23199999999999998,"modelHeight":0.31792592592592595,"colorTemperature":2650} → footprint (-10.71, -9.70) (-10.51, -9.70) (-10.51, -9.50) (-10.71, -9.50), height 0.55
-- primary-rug rug at (-9.06, -8.23) rot 90 p {"len":2.95,"wid":2.65,"model":"dc_rug_persian_8x10","modelWidth":2.95,"modelDepth":2.65,"modelHeight":0.0091} → footprint (-10.39, -6.75) (-10.39, -9.71) (-7.73, -9.71) (-7.73, -6.75), height 0.01
+- primary-rug rug at (-8.68, -7.88) rot 90 p {"len":3.65,"wid":3.94,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (-10.65, -6.05) (-10.65, -9.71) (-6.71, -9.71) (-6.71, -6.05), height 0.01
 - primary-art art at (-7.31, -5.77) rot 180 y 1.84 p {"centerY":1.485,"w":1.62,"h":0.68,"seed":7,"model":"dc_art_field","modelWidth":0.85,"modelDepth":0.043,"modelHeight":0.65} → footprint (-6.87, -5.77) (-7.75, -5.77) (-7.75, -5.79) (-6.87, -5.79), height 0.68
 - primary-dresser dresser at (-8.35, -9.57) rot 0 p {"len":1.23,"model":"tb_chest_brass_pulls","modelWidth":1.0304000000000002,"modelDepth":0.46,"modelHeight":0.78} → footprint (-8.97, -9.81) (-7.73, -9.81) (-7.73, -9.33) (-8.97, -9.33), height 0.78
 - primary-plant plantPot at (-6.78, -6.08) rot 0 p {"h":1.4,"model":"dc_pampas_plant","modelWidth":0.48,"modelDepth":0.44891280947255113,"modelHeight":1.189} → footprint (-7.02, -6.36) (-6.60, -6.36) (-6.60, -5.86) (-7.02, -5.86), height 1.20
 - bed2-bed bed at (-9.55, -2.65) rot 90 p {"size":"queen","headH":0.82,"lowProfile":true,"model":"bb_oak_platform_queen","modelWidth":1.76,"modelDepth":2.19,"modelHeight":0.82} → footprint (-10.73, -1.77) (-10.73, -3.53) (-8.47, -3.53) (-8.47, -1.77), height 0.82
 - bed2-ns nightstand at (-7.48, -0.99) rot -90 p {"w":0.42,"model":"tb_nightstand_oak_taper","modelWidth":0.42,"modelDepth":0.4,"modelHeight":0.52} → footprint (-7.28, -1.20) (-7.28, -0.78) (-7.68, -0.78) (-7.68, -1.20), height 0.52
-- bed2-rug rug at (-9.05, -2.65) rot 90 p {"len":2.5,"wid":2.1,"model":"dc_rug_persian_8x10","modelWidth":2.5,"modelDepth":2.1,"modelHeight":0.0091} → footprint (-10.10, -1.40) (-10.10, -3.90) (-8.00, -3.90) (-8.00, -1.40), height 0.01
+- bed2-rug rug at (-9.10, -2.27) rot 90 p {"len":3.88,"wid":3.15,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (-10.68, -0.33) (-10.68, -4.21) (-7.52, -4.21) (-7.52, -0.33), height 0.01
 - bed2-dresser dresser at (-10.60, -1.07) rot 90 p {"len":1.05,"model":"tb_chest_brass_pulls","modelWidth":1.0304000000000002,"modelDepth":0.46,"modelHeight":0.78} → footprint (-10.84, -0.55) (-10.84, -1.59) (-10.36, -1.59) (-10.36, -0.55), height 0.78
 - bed3-bed bed at (-5.19, -2.06) rot -90 p {"size":"queen","model":"bb_oak_platform_queen","modelWidth":1.76,"modelDepth":2.19,"modelHeight":0.95} → footprint (-4.00, -2.94) (-4.00, -1.18) (-6.27, -1.18) (-6.27, -2.94), height 1.16
 - bed3-ns nightstand at (-3.76, -3.22) rot -90 p {"w":0.42,"model":"tb_nightstand_oak_taper","modelWidth":0.42,"modelDepth":0.4,"modelHeight":0.52} → footprint (-3.56, -3.43) (-3.56, -3.01) (-3.97, -3.01) (-3.97, -3.43), height 0.52
-- bed3-rug rug at (-5.52, -2.06) rot -90 p {"len":2.65,"wid":2.1,"model":"dc_rug_persian_8x10","modelWidth":2.65,"modelDepth":2.1,"modelHeight":0.0091} → footprint (-4.47, -3.39) (-4.47, -0.73) (-6.57, -0.73) (-6.57, -3.39), height 0.01
+- bed3-rug rug at (-5.29, -2.23) rot -90 p {"len":3.88,"wid":3.15,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (-3.71, -4.17) (-3.71, -0.29) (-6.87, -0.29) (-6.87, -4.17), height 0.01
 - bed3-dresser dresser at (-6.17, -4.19) rot 0 p {"len":1.05,"model":"tb_chest_brass_pulls","modelWidth":1.0304000000000002,"modelDepth":0.46,"modelHeight":0.78} → footprint (-6.70, -4.43) (-5.65, -4.43) (-5.65, -3.95) (-6.70, -3.95), height 0.78
 - bed4-bed bed at (5.93, -2.31) rot 0 p {"size":"queen","model":"bb_oak_platform_queen","modelWidth":1.76,"modelDepth":2.19,"modelHeight":0.95} → footprint (5.05, -3.50) (6.80, -3.50) (6.80, -1.23) (5.05, -1.23), height 1.16
 - bed4-ns nightstand at (4.77, -3.73) rot 0 p {"w":0.42,"model":"tb_nightstand_oak_taper","modelWidth":0.42,"modelDepth":0.4,"modelHeight":0.52} → footprint (4.56, -3.94) (4.98, -3.94) (4.98, -3.53) (4.56, -3.53), height 0.52
-- bed4-rug rug at (5.58, -1.98) rot 0 p {"len":2.55,"wid":2.1,"model":"dc_rug_persian_8x10","modelWidth":2.55,"modelDepth":2.1,"modelHeight":0.0091} → footprint (4.30, -3.03) (6.85, -3.03) (6.85, -0.93) (4.30, -0.93), height 0.01
+- bed4-rug rug at (5.22, -1.98) rot 0 p {"len":2.99,"wid":3.38,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (3.72, -3.67) (6.72, -3.67) (6.72, -0.29) (3.72, -0.29), height 0.01
 - bed4-dresser dresser at (3.81, -2.63) rot 90 p {"len":1.02,"model":"tb_chest_brass_pulls","modelWidth":1.02,"modelDepth":0.45535714285714285,"modelHeight":0.78} → footprint (3.57, -2.12) (3.57, -3.14) (4.05, -3.14) (4.05, -2.12), height 0.78
 - primary-vanity vanity at (-4.66, -9.55) rot 0 p {"len":1.36,"depth":0.5,"sinks":2,"fixture":"black","mirrorShape":"round"} → footprint (-5.46, -9.81) (-3.86, -9.81) (-3.86, -9.30) (-5.46, -9.30), height 1.58
 - primary-shower shower at (-4.01, -8.43) rot -90 p {"w":1.3,"d":0.93} → footprint (-3.54, -9.08) (-3.54, -7.78) (-4.48, -7.78) (-4.48, -9.08), height 2.13
@@ -542,6 +542,22 @@ legend: a=bed4-rug(rug), b=kitchen-fridge(fridge), c=bed4-bed(bed), d=garage-she
 - porch-planter planterUrn at (-4.65, 0.91) rot 0 p {"h":0.91,"seed":3} → footprint (-5.30, 0.30) (-4.08, 0.30) (-4.08, 1.46) (-5.30, 1.46), height 1.87
 - entry-planter1 planterUrn at (-2.69, 3.82) rot 0 p {"h":0.95,"seed":4} → footprint (-3.30, 3.21) (-2.05, 3.21) (-2.05, 4.45) (-3.30, 4.45), height 1.89
 - entry-planter2 planterUrn at (2.69, 3.82) rot 0 p {"h":0.95,"seed":5} → footprint (2.12, 3.17) (3.27, 3.17) (3.27, 4.46) (2.12, 4.46), height 1.90
+- porch-dining-flatweave outdoorRug at (-7.08, 1.29) rot 0 p {"len":2.85,"wid":1.63,"model":"od_woven_terrace_rug","modelWidth":2.85,"modelDepth":1.63,"modelHeight":0.013}
+- hearth-reading-rug rug at (-1.68, -2.81) rot 0 p {"len":2.97,"wid":4.23,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (-3.17, -4.93) (-0.19, -4.93) (-0.19, -0.69) (-3.17, -0.69), height 0.01
+- hearth-reading-chair armchair at (-1.36, -3.02) rot -27 p {"len":0.72,"depth":0.77,"model":"se_chair_olive_oak","modelWidth":0.7115189873417721,"modelDepth":0.77,"modelHeight":0.78} → footprint (-1.49, -3.56) (-0.85, -3.24) (-1.21, -2.51) (-1.86, -2.84), height 0.84
+- hearth-reading-chair-pair armchair at (-1.64, -1.50) rot -155 p {"len":0.72,"depth":0.77,"model":"se_chair_olive_oak","modelWidth":0.7115189873417721,"modelDepth":0.77,"modelHeight":0.78} → footprint (-1.13, -1.27) (-1.79, -0.96) (-2.13, -1.70) (-1.48, -2.00), height 0.84
+- hearth-reading-table sideTable at (-2.05, -2.23) rot 0 p {"model":"tb_side_open_oak","modelWidth":0.52,"modelDepth":0.43,"modelHeight":0.53}
+- hearth-reading-lamp floorLamp at (-2.40, -1.68) rot 0 p {"d":0.36,"model":"dc_floor_tripod","modelWidth":0.33822460776218,"modelDepth":0.36,"modelHeight":1.606,"colorTemperature":2650} → footprint (-2.59, -1.87) (-2.21, -1.87) (-2.21, -1.49) (-2.59, -1.49), height 1.60
+- dining-serving-console consoleTable at (2.97, -7.64) rot -90 p {"len":1.48,"model":"tb_console_walnut_rail","modelWidth":1.48,"modelDepth":0.3428248587570621,"modelHeight":0.81}
+- dining-serving-plant plantPot at (2.90, -9.45) rot 0 p {"d":0.5,"h":1.6,"model":"dc_pampas_plant","modelWidth":0.5,"modelDepth":0.46761750986724077,"modelHeight":1.189} → footprint (2.63, -9.75) (3.10, -9.75) (3.10, -9.23) (2.63, -9.23), height 1.36
+- kitchen-prep-runner rug at (5.15, -8.65) rot 0 p {"len":2.93,"wid":0.95,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (3.68, -9.12) (6.62, -9.12) (6.62, -8.18) (3.68, -8.18), height 0.01
+- kitchen-island-flatweave rug at (5.19, -5.53) rot 0 p {"len":2.91,"wid":2.4,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} → footprint (3.73, -6.73) (6.65, -6.73) (6.65, -4.33) (3.73, -4.33), height 0.01
 - design-curtain-primary-rear-window curtain at (-8.00, -9.82) rot 0 level main p {"w":1.84,"h":2.44,"open":0.78,"model":"dc_curtain_flax","modelWidth":1.9400000000000002,"modelDepth":0.13,"modelHeight":2.44} → footprint (-9.02, -9.92) (-6.98, -9.92) (-6.98, -9.78) (-9.02, -9.78), height 2.46
 
-## Lint violations now (0)
+## Lint violations now (6)
+- [overlap] porch-table (diningTable at -7.13, 1.30) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)
+- [overlap] porch-chair1 (diningChair at -7.56, 0.80) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)
+- [overlap] porch-chair2 (diningChair at -6.70, 0.80) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)
+- [overlap] porch-chair3 (diningChair at -7.56, 1.82) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)
+- [overlap] porch-chair4 (diningChair at -6.70, 1.82) overlaps porch-dining-flatweave (outdoorRug at -7.08, 1.29)
+- [circulation] hearth-reading-chair-pair (armchair at -1.64, -1.50): its front (local +z side, rot -155°) cannot be reached; leave ≥ 0.6 m of open floor in front of it, connected to the room's door
