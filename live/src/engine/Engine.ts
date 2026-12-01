@@ -1620,6 +1620,35 @@ export class Engine {
     }
   }
 
+  /** Sample the settled app tour for a short, edited, offline walkthrough. */
+  sampleStillTour(frameCount: number, fps: number) {
+    if (!this.spec || !this.home) throw new Error('Load a home before sampling its tour')
+    const plan = buildTour(this.spec, this.home, view => this.nav.fitView(view), this.ground, this.tourObstacles)
+    if (!plan) throw new Error('This home has no walkable tour')
+    const pose = { ...plan.shots[0].end, position: new THREE.Vector3() }
+    const shots = plan.shots.map((shot, index) => ({
+      shot, index,
+      // A short edit uses the closing part of long moves, where the camera settles.
+      weight: shot.duration ? Math.min(2.6, shot.duration) : 1,
+    }))
+    const total = shots.reduce((sum, shot) => sum + shot.weight, 0)
+    const scale = Math.min(1, frameCount / (fps * total))
+    let end = 0
+    let first = 0
+    return shots.flatMap(({ shot, index, weight }) => {
+      end += weight
+      const count = Math.round(end / total * frameCount) - first
+      first += count
+      return Array.from({ length: count }, (_, frame) => {
+        const tail = shot.duration ? Math.min(1, weight * scale / shot.duration) : 0
+        const progress = count > 1 ? frame / (count - 1) : 1
+        shot.sample(1 - tail * (1 - progress), pose)
+        return { shot: index, title: shot.title, position: pose.position.toArray(),
+          yaw: pose.yaw, pitch: pose.pitch, fov: pose.fov, interior: pose.mode === 'walk' && !shot.title.endsWith('Deck') }
+      })
+    })
+  }
+
   /** interior surfaces + every furniture material receive the captured room light */
   private refreshRoomLight(): void {
     if (!this.home) return

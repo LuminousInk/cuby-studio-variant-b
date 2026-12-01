@@ -44,3 +44,16 @@ The frame uses a Nishita scattering sky with a directional color grade, a separa
 The sky audit uses the depth pass to exclude surfaces and restricts samples to sky above the level camera's horizon. The reported measurements are mean HSV saturation, mean blue minus the larger of red and green, mean upper-sky luminance minus mean near-horizon luminance, and luminance standard deviation. Cloud coverage is a screen-space estimate based on the pixel color difference from a camera-matched cloud-free render. Haze, glare and leaf edges can affect the estimate. [Blender sky texture manual](https://docs.blender.org/manual/en/5.0/render/shader_nodes/textures/sky.html)
 
 The dressing adapts the owner-provided Variant A workflows for path ribbons, clearance-aware planting, folded hills and aerial perspective. Decoded planting and tabletop details reuse the catalog's CC0 scans. [Asset credits](../../assets-pipeline/CREDITS.md)
+
+## Walkthrough videos
+
+```sh
+node tools/stills/video.mjs woodland-modern
+node tools/stills/video.mjs aspen --seconds 8 --fps 6 --width 640 --interpolate
+```
+
+Use the same Blender venv and Chromium setup as the stills, plus Linux `taskset`, `nice` and FFmpeg with libx264, libvpx-vp9 and libwebp. Set `CUBY_FFMPEG` to use an external FFmpeg binary. The default source is eight seconds at 960 px and 12 fps, with three Cycles samples and CPU OIDN. The export samples the settled app's tour, with short edits of longer moves. The video sky uses two shaded noise sheets so nearby surfaces and the camera can move without the cost of the stills' cloud volume.
+
+The renderer caps render and encode work at three logical CPUs with niceness 10 and a conservative aggregate budget of 90 CPU minutes per render configuration. The scratch `video/<home>/<configuration>/timing.json` records stage times and core limits. Re-run the same command to reuse validated PNGs. The render inputs, scene and Blender build are fingerprinted. Changed inputs get a new frame cache. Use a fresh build/work directory after changing the app or the exported asset inputs.
+
+`--interpolate` uses FFmpeg motion compensation within each tour shot. `--blend` uses lighter frame blending with scene-change detection. Both formats deliver 24 fps without audio. The driver checks each clip against the 6 MB ceiling, writes the WebP poster, and updates the published still catalog with the media paths. Desktop playback loads only while the hero is visible and eligible. The static hero image remains available through the still catalog.

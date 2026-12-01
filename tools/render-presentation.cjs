@@ -64,10 +64,10 @@ async function exportScene(page, home, stops) {
 }
 
 async function exportStills(page, home, jobs) {
-  for (const { key, shots, exterior, interior } of jobs) {
+  for (const { key, shots, exterior, interior, tourOptions } of jobs) {
     const start = performance.now()
     sceneOutput = resolve(output, `${key}.glb`)
-    const meta = await page.evaluate(async ({ shots, exterior, interior }) => {
+    const meta = await page.evaluate(async ({ shots, exterior, interior, tourOptions }) => {
       const poses = Object.fromEntries(shots.map(({ id, camera }) => {
         const view = engine.spec.views.find(({ id }) => id === camera.view)
         if (camera.view && !view) throw new Error(`Unknown camera view ${camera.view}`)
@@ -79,10 +79,11 @@ async function exportStills(page, home, jobs) {
       }))
       engine.camera.position.fromArray(Object.values(poses)[0].position)
       const { blob, ...scene } = await engine.exportStillScene(exterior, interior)
+      const tour = tourOptions ? engine.sampleStillTour(tourOptions.frames, tourOptions.fps) : undefined
       const response = await fetch('/__scene__', { method: 'PUT', body: blob })
       if (!response.ok) throw new Error(`Scene export failed (${response.status})`)
-      return { ...scene, poses, site: engine.spec.site }
-    }, { shots, exterior, interior })
+      return { ...scene, poses, site: engine.spec.site, tour }
+    }, { shots, exterior, interior, tourOptions })
     sceneOutput = undefined
     const metadata = resolve(output, `${key}.json`)
     writeFileSync(metadata + '.partial', JSON.stringify(meta))

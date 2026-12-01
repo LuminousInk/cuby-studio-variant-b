@@ -29,6 +29,7 @@ import { Joystick } from './Joystick'
 import { framed } from './save'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
+import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { DEFAULT_STUDY } from '../sun/study'
 import type { StudySettings } from '../sun/study'
@@ -77,7 +78,6 @@ interface HomeTool {
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
 const loadEditor = () => import('../editor/EditorPanel')
 const EditorPanel = lazy(() => loadEditor().then((m) => ({ default: m.EditorPanel })))
-const ExportMenu = lazy(() => import('./ExportMenu').then((m) => ({ default: m.ExportMenu })))
 const BuildBuy = lazy(() => import('./BuildBuy').then((m) => ({ default: m.BuildBuy })))
 const PhotoPanel = lazy(() => import('./PhotoPanel').then((m) => ({ default: m.PhotoPanel })))
 const Presentation = lazy(() => import('./Presentation').then((m) => ({ default: m.Presentation })))

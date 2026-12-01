@@ -28,3 +28,13 @@ export function lightName(value) {
 export function heroShot(shots = []) {
   return shots.find(shot => shot.kind === 'exterior' && shot.id === 'hero' && shotFiles(shot.files).length)
 }
+
+export function heroVideo(entry) {
+  const media = entry?.video
+  if (!media || !/^[a-z0-9-]+$/.test(entry.id)) return null
+  const base = entry.id + '/walkthrough'
+  if (media.mp4 !== base + '.mp4' || media.webm !== base + '.webm'
+      || media.poster !== base + '-poster.webp') return null
+  return Object.fromEntries(Object.entries({ mp4: media.mp4, webm: media.webm, poster: media.poster })
+    .map(([key, path]) => [key, 'img/' + path]))
+}
