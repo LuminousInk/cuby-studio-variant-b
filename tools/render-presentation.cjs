@@ -4,7 +4,7 @@
 // Use --lighting-metrics for daylight measurements, --realism-metrics for support
 // and golden-hour measurements, and --style-sprite on the final high tier.
 const { chromium } = require('playwright')
-const { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } = require('node:fs')
+const { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } = require('node:fs')
 const { createServer } = require('node:http')
 const { tmpdir } = require('node:os')
 const { extname, resolve } = require('node:path')
@@ -15,10 +15,11 @@ const catalog = require('../live/src/ui/presentationCatalog.json')
 const dist = resolve(process.argv[2] || 'live/dist')
 const args = process.argv.slice(3)
 const stillJobs = args.includes('--stills') ? JSON.parse(readFileSync(resolve(args[args.indexOf('--stills') + 1]), 'utf8')) : null
+const panoJobs = args.includes('--panos') ? JSON.parse(readFileSync(resolve(args[args.indexOf('--panos') + 1]), 'utf8')) : null
 const exportScenes = args.includes('--cycles-export')
 const requested = args.filter((arg) => !arg.startsWith('--'))
-const homes = stillJobs ? [...new Set(stillJobs.map(({ home }) => home))] : requested.length ? requested : Object.keys(catalog)
-const defaultOutput = exportScenes || stillJobs ? resolve(tmpdir(), 'cuby-presentation-scenes') : resolve(__dirname, '../live/public/assets/presentation')
+const homes = panoJobs ? Object.keys(panoJobs) : stillJobs ? [...new Set(stillJobs.map(({ home }) => home))] : requested.length ? requested : Object.keys(catalog)
+const defaultOutput = exportScenes || stillJobs || panoJobs ? resolve(tmpdir(), 'cuby-presentation-scenes') : resolve(__dirname, '../live/public/assets/presentation')
 const output = resolve(process.env.CUBY_CAPTURE_OUTPUT || defaultOutput)
 const stillSize = Number(process.env.CUBY_CAPTURE_STILL_SIZE || 2100)
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' }
@@ -61,6 +62,29 @@ async function exportScene(page, home, stops) {
   }, stops)
   sceneOutput = undefined
   writeFileSync(resolve(output, `${home}.json`), JSON.stringify({ poses, sun }))
+}
+
+async function exportPanos(page, home) {
+  const start = performance.now()
+  sceneOutput = resolve(output, `${home}.glb`)
+  const pending = page.evaluate(async ({ home, stations }) => {
+    if (engine.spec.id !== home) throw new Error(`Expected ${home}, loaded ${engine.spec.id}`)
+    const { blob, ...scene } = await engine.exportPanoramaScene(stations)
+    const response = await fetch('/__scene__', { method: 'PUT', body: blob })
+    if (!response.ok) throw new Error(`Scene export failed (${response.status})`)
+    return scene
+  }, { home, stations: panoJobs[home] })
+  let timer
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Timed out waiting for settled panorama export')), 300000)
+  })
+  let meta
+  try { meta = await Promise.race([pending, deadline]) }
+  finally { clearTimeout(timer); sceneOutput = undefined }
+  const file = resolve(output, `${home}.json`)
+  writeFileSync(file + '.partial', JSON.stringify(meta))
+  renameSync(file + '.partial', file)
+  console.log(`Exported ${home} / ${Object.keys(meta.poses).length} stations in ${((performance.now() - start) / 1000).toFixed(1)}s`)
 }
 
 async function exportStills(page, home, jobs) {
@@ -124,26 +148,36 @@ async function captureStill(page, home, id, file) {
 async function run() {
   if (homes.some((id) => !Object.hasOwn(catalog, id))) throw new Error('Unknown home ID')
   mkdirSync(output, { recursive: true })
+  if (panoJobs) {
+    for (const home of homes) rmSync(resolve(output, `${home}.json`), { force: true })
+  }
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   let browser
   try {
     browser = await chromium.launch({
-      headless: !!stillJobs && process.env.CUBY_CAPTURE_HEADED !== '1',
-      args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl', '--disable-gpu-watchdog'],
+      headless: !!(stillJobs || panoJobs) && process.env.CUBY_CAPTURE_HEADED !== '1',
+      args: ['--ignore-gpu-blocklist', '--use-gl=angle',
+        ...(panoJobs ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'] : ['--use-angle=gl']),
+        '--disable-gpu-watchdog'],
     })
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
     // Keep scene streaming and captureView active while suppressing the ordinary preview frames.
-    await page.addInitScript(() => {
+    await page.addInitScript((panorama) => {
       let instance
       Object.defineProperty(window, 'engine', {
         get: () => instance,
         set: (engine) => {
           instance = engine
+          if (panorama) engine.renderPaused = true
           Object.defineProperty(engine, 'renderPaused', { get: () => true, set: () => {} })
         },
       })
-    })
+    }, Boolean(panoJobs))
     page.on('pageerror', (error) => console.error(error.message))
+    if (panoJobs) page.on('console', (message) => {
+      if (message.type() === 'error') console.error(message.text())
+    })
+    let exportFailures = 0
     for (const home of homes) {
       const jobs = stillJobs?.filter(({ home: id, key }) => id === home &&
         (!existsSync(resolve(output, `${key}.json`)) || !existsSync(resolve(output, `${key}.glb`))))
@@ -151,18 +185,31 @@ async function run() {
       const views = [exterior, ...(interior ? [interior] : [])]
         .map((id) => ({ id, file: resolve(output, `${home}-still-${id}.webp`) }))
         .filter(({ file }) => !existsSync(file))
-      if (jobs ? !jobs.length : exportScenes ? existsSync(resolve(output, `${home}.json`)) : !views.length) continue
+      if (!panoJobs && (jobs ? !jobs.length : exportScenes ? existsSync(resolve(output, `${home}.json`)) : !views.length)) continue
       const query = new URLSearchParams({ home, view: exterior, q: 'low', ui: '0' })
       const skip = process.env.CUBY_CAPTURE_SKIP ?? (exportScenes ? 'vegforest' : '')
       if (skip) query.set('skip', skip)
-      if (jobs) console.log(`Preparing still scene for ${home}`)
-      await page.goto(`http://127.0.0.1:${server.address().port}/index.html?${query}`)
-      await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 180000 })
-      await page.evaluate(() => engine.whenSettled())
-      if (jobs) await exportStills(page, home, jobs)
-      else if (exportScenes) await exportScene(page, home, stops)
-      else for (const { id, file } of views) await captureStill(page, home, id, file)
+      if (jobs || panoJobs) console.log(`Preparing ${panoJobs ? 'panorama' : 'still'} scene for ${home}`)
+      try {
+        await page.goto(`http://127.0.0.1:${server.address().port}/index.html?${query}`,
+          panoJobs ? { waitUntil: 'domcontentloaded' } : undefined)
+        await page.waitForFunction(() => document.body.dataset.ready === '1', null,
+          panoJobs ? { timeout: 240000, polling: 250 } : { timeout: 180000 })
+        if (panoJobs) {
+          await exportPanos(page, home)
+        } else {
+          await page.evaluate(() => engine.whenSettled())
+          if (jobs) await exportStills(page, home, jobs)
+          else if (exportScenes) await exportScene(page, home, stops)
+          else for (const { id, file } of views) await captureStill(page, home, id, file)
+        }
+      } catch (error) {
+        if (!panoJobs) throw error
+        console.error(`Panorama export failed for ${home}`, error)
+        exportFailures++
+      }
     }
+    if (exportFailures) throw new Error(`${exportFailures} panorama scene exports failed`)
   } finally {
     await browser?.close()
     server.close()

@@ -33,7 +33,7 @@ export function Presentation({ initialTour, onClose, onExplore }: {
     && (category === 'All renders' || shot.category === category))
   const shot = screen.type === 'render' ? shots.find(({ id }) => id === screen.id) : undefined
   const shotIndex = shot ? visibleShots.indexOf(shot) : -1
-  const tour = screen.type === 'tour' ? presentationHomes.find(({ id }) => id === screen.homeId) : undefined
+  const tour = screen.type === 'tour' ? presentationHomes.find(({ id, stops }) => id === screen.homeId && stops.length) : undefined
 
   useLayoutEffect(() => {
     const element = dialog.current!
@@ -128,7 +128,7 @@ export function Presentation({ initialTour, onClose, onExplore }: {
             <span>{shotIndex + 1} / {visibleShots.length}</span>
             <button aria-label="Next render" disabled={shotIndex >= visibleShots.length - 1} onClick={() => step(1)}><IconNext size={19} /></button>
           </div>
-          <button ref={tourReturn} className="presentation-primary" onClick={() => openTour(shot)}><IconOrbit size={19} /> 360° tour</button>
+          <button ref={tourReturn} disabled={!presentationHomes.find(({ id }) => id === shot.homeId)?.stops.length} className="presentation-primary" onClick={() => openTour(shot)}><IconOrbit size={19} /> 360° tour</button>
         </div>
       </div>}
       {tour && screen.type === 'tour' && <div className="presentation-view presentation-tour">

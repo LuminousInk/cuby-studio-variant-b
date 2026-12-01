@@ -104,7 +104,7 @@
 .presentation-stepper, .presentation-zoom-controls, .presentation-pano-actions { display: flex; align-items: center; gap: 2px; }
 .presentation-stepper button, .presentation-zoom-controls button, .presentation-pano-actions button { min-width: 44px; min-height: 44px; border-radius: 99px; }
 .presentation-stepper span { font-size: 12px; white-space: nowrap; }
-.presentation-zoom-controls, .presentation-pano-actions {
+.presentation-zoom-controls {
   position: absolute;
   z-index: 1;
   padding: 2px;
@@ -117,11 +117,27 @@
 }
 .presentation-zoom-controls button, .presentation-pano-actions button { font-size: 21px; }
 .presentation-zoom-controls button:nth-child(2) { min-width: 58px; font-size: 12px; }
-.presentation-pano-actions { left: auto; bottom: 12px; right: 12px; transform: none; }
+/* Tour navigation and controls sit below the image. */
+.presentation-tour-footer { gap: 12px; border-top: 1px solid var(--presentation-rule); padding-top: 3px; }
 .presentation-sphere { display: block; width: 100%; height: 100%; touch-action: none; }
+.presentation-sphere:focus-visible { outline-offset: -4px !important; }
+.presentation-sphere-outgoing { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.presentation-tour-picker, .presentation-tour-actions { display: flex; align-items: center; min-width: 0; }
+.presentation-tour-picker { flex: 1; gap: 2px; }
+.presentation-tour-picker > button { flex: none; }
+.presentation-stops { display: flex; align-items: center; gap: 12px; overflow-x: auto; scrollbar-width: none; touch-action: pan-y; }
+.presentation-stop { flex: none; width: clamp(92px, 30%, 160px); margin-inline-start: 6px; text-overflow: ellipsis; }
+.presentation-stops button, .presentation-walk { flex: none; min-height: 44px; font-size: 13px; white-space: nowrap; }
+.presentation-stops button { color: var(--presentation-muted); padding: 0 8px; border-bottom: 2px solid transparent; }
+.presentation-stops button[aria-pressed='true'] { color: var(--presentation-ink); border-bottom-color: currentColor; }
+.presentation-stops button:focus-visible { outline-offset: -3px !important; }
+.presentation-tour-actions { flex: none; gap: 10px; }
+.presentation-pano-actions .presentation-gyro { font-size: 12px; padding-inline: 9px; }
+.presentation-gyro[aria-pressed='true'] { background: #f3f0e828; }
+.presentation-walk { display: flex; align-items: center; gap: 5px; padding-inline: 9px; border-radius: 99px; }
 
 @media (hover: hover) {
-  .presentation-icon:hover, .presentation-stepper button:not(:disabled):hover, .presentation-zoom-controls button:not(:disabled):hover, .presentation-pano-actions button:hover { background: #f3f0e828; }
+  .presentation-icon:hover, .presentation-stepper button:not(:disabled):hover, .presentation-zoom-controls button:not(:disabled):hover, .presentation-pano-actions button:hover, .presentation-walk:hover { background: #f3f0e828; }
   .presentation-tile:hover .presentation-expand { background: var(--presentation-ink); color: var(--presentation-bg); }
   .presentation-primary:hover { background: #dce2d1; }
 }
@@ -136,10 +152,9 @@
   .presentation-filters { flex-wrap: wrap; gap: 8px; }
   .presentation-filters button, .presentation-stop { padding-inline: 11px; }
   .presentation-zoom-controls { bottom: calc(var(--safe-b) + 65px); }
-  .presentation-tour-footer { flex-wrap: wrap; }
-}
-@media (max-width: 370px) {
-  .presentation-tour-footer .presentation-primary { width: 100%; }
+  .presentation-tour-footer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .presentation-tour-actions { justify-content: space-between; border-top: 1px solid var(--presentation-rule); }
+  .presentation-stops { gap: 5px; }
 }
 @media (761px <= width <= 850px) {
   .top .actions { display: none; }

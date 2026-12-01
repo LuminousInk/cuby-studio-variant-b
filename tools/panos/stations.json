@@ -1,0 +1,47 @@
+{
+  "woodland-modern": [
+    {"id":"great","name":"Great room","view":"great","room":"great"},
+    {"id":"kitchen","name":"Kitchen","view":"kitchen"},
+    {"id":"primary","name":"Primary suite","view":"primary","room":"primary"},
+    {"id":"bath","name":"Primary bath","room":"pbath"},
+    {"id":"bedroom","name":"Guest bedroom","view":"bedroom","room":"bed2"},
+    {"id":"terrace","name":"Terrace","platform":"terrace"}
+  ],
+  "aspen": [
+    {"id":"great","name":"Great room","view":"great","room":"great"},
+    {"id":"kitchen","name":"Kitchen","view":"kitchen"},
+    {"id":"primary","name":"Primary suite","view":"master","room":"master"},
+    {"id":"bath","name":"Primary bath","room":"mbath"},
+    {"id":"office","name":"Office","room":"office"},
+    {"id":"deck","name":"Deck","view":"deckwalk","platform":"deck"}
+  ],
+  "modern-farmhouse": [
+    {"id":"great","name":"Great room","view":"great","room":"great"},
+    {"id":"kitchen","name":"Kitchen & dining","view":"kitchen"},
+    {"id":"primary","name":"Primary suite","view":"primary","room":"primary"},
+    {"id":"bath","name":"Primary bath","room":"primary-bath"},
+    {"id":"porch","name":"Porch","view":"porch","platform":"porch-deck"}
+  ],
+  "desert-694": [
+    {"id":"living","name":"Great room","view":"living","room":"living"},
+    {"id":"kitchen","name":"Kitchen","view":"kitchen","room":"living"},
+    {"id":"primary","name":"Bedroom","view":"bedroom","room":"bed"},
+    {"id":"bath","name":"Bath","room":"bath"},
+    {"id":"deck","name":"Deck","platform":"deck-west"}
+  ],
+  "desert-1118": [
+    {"id":"great","name":"Great room","view":"great","room":"great"},
+    {"id":"kitchen","name":"Kitchen","view":"kitchen"},
+    {"id":"primary","name":"Primary suite","view":"primary","room":"primary"},
+    {"id":"bath","name":"Primary bath","room":"ensuite"},
+    {"id":"bedroom","name":"Guest bedroom","view":"bed2","room":"bed2"},
+    {"id":"terrace","name":"Terrace","platform":"back-terrace"}
+  ],
+  "la-rebuild": [
+    {"id":"great","name":"Great room & dining","view":"great","room":"great"},
+    {"id":"primary","name":"Primary suite","view":"master","room":"master"},
+    {"id":"bath","name":"Bath","view":"bath","room":"bath"},
+    {"id":"bedroom","name":"Guest bedroom","view":"bedroom","room":"bedroom"},
+    {"id":"deck","name":"Deck","view":"deckwalk","platform":"deck"}
+  ]
+}
