@@ -4,6 +4,7 @@ shots/
 packed/
 assets-unused/
 studio/
+!/site/demo/public/studio/
 assets-pipeline/.cache/
 assets-pipeline/.glb-*/
 assets-pipeline/*.log
@@ -16,3 +17,7 @@ tasks/*.log
 review*.md
 *.bundle
 live/.tmp/
+tools/stills/.work/
+.webp-*/
+__pycache__/
+.venv/

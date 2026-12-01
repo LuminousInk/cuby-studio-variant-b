@@ -14,10 +14,11 @@ const catalog = require('../live/src/ui/presentationCatalog.json')
 
 const dist = resolve(process.argv[2] || 'live/dist')
 const args = process.argv.slice(3)
+const stillJobs = args.includes('--stills') ? JSON.parse(readFileSync(resolve(args[args.indexOf('--stills') + 1]), 'utf8')) : null
 const exportScenes = args.includes('--cycles-export')
 const requested = args.filter((arg) => !arg.startsWith('--'))
-const homes = requested.length ? requested : Object.keys(catalog)
-const defaultOutput = exportScenes ? resolve(tmpdir(), 'cuby-presentation-scenes') : resolve(__dirname, '../live/public/assets/presentation')
+const homes = stillJobs ? [...new Set(stillJobs.map(({ home }) => home))] : requested.length ? requested : Object.keys(catalog)
+const defaultOutput = exportScenes || stillJobs ? resolve(tmpdir(), 'cuby-presentation-scenes') : resolve(__dirname, '../live/public/assets/presentation')
 const output = resolve(process.env.CUBY_CAPTURE_OUTPUT || defaultOutput)
 const stillSize = Number(process.env.CUBY_CAPTURE_STILL_SIZE || 2100)
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' }
@@ -62,6 +63,34 @@ async function exportScene(page, home, stops) {
   writeFileSync(resolve(output, `${home}.json`), JSON.stringify({ poses, sun }))
 }
 
+async function exportStills(page, home, jobs) {
+  for (const { key, shots, exterior, interior } of jobs) {
+    const start = performance.now()
+    sceneOutput = resolve(output, `${key}.glb`)
+    const meta = await page.evaluate(async ({ shots, exterior, interior }) => {
+      const poses = Object.fromEntries(shots.map(({ id, camera }) => {
+        const view = engine.spec.views.find(({ id }) => id === camera.view)
+        if (camera.view && !view) throw new Error(`Unknown camera view ${camera.view}`)
+        const pos = camera.position ?? view?.pos
+        const target = camera.target ?? view?.target
+        if (!pos || !target) throw new Error(`Camera ${id} requires a view or a position and target`)
+        const position = camera.eye === undefined ? pos : [pos[0], engine.ground(pos[0], pos[2]) + camera.eye, pos[2]]
+        return [id, { ...camera, position, target }]
+      }))
+      engine.camera.position.fromArray(Object.values(poses)[0].position)
+      const { blob, ...scene } = await engine.exportStillScene(exterior, interior)
+      const response = await fetch('/__scene__', { method: 'PUT', body: blob })
+      if (!response.ok) throw new Error(`Scene export failed (${response.status})`)
+      return { ...scene, poses }
+    }, { shots, exterior, interior })
+    sceneOutput = undefined
+    const metadata = resolve(output, `${key}.json`)
+    writeFileSync(metadata + '.partial', JSON.stringify(meta))
+    renameSync(metadata + '.partial', metadata)
+    console.log(`Exported ${home} / ${key} in ${((performance.now() - start) / 1000).toFixed(1)}s`)
+  }
+}
+
 async function captureStill(page, home, id, file) {
   console.log(`Capturing ${home} / ${id}`)
   const dataUrl = await page.evaluate(async ({ id, stillSize }) => {
@@ -98,7 +127,7 @@ async function run() {
   let browser
   try {
     browser = await chromium.launch({
-      headless: false,
+      headless: !!stillJobs,
       args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl', '--disable-gpu-watchdog'],
     })
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } })
@@ -115,18 +144,21 @@ async function run() {
     })
     page.on('pageerror', (error) => console.error(error.message))
     for (const home of homes) {
+      const jobs = stillJobs?.filter(({ home: id, key }) => id === home &&
+        (!existsSync(resolve(output, `${key}.json`)) || !existsSync(resolve(output, `${key}.glb`))))
       const { exterior, interior, stops } = catalog[home]
       const views = [exterior, ...(interior ? [interior] : [])]
         .map((id) => ({ id, file: resolve(output, `${home}-still-${id}.webp`) }))
         .filter(({ file }) => !existsSync(file))
-      if (exportScenes ? existsSync(resolve(output, `${home}.json`)) : !views.length) continue
+      if (jobs ? !jobs.length : exportScenes ? existsSync(resolve(output, `${home}.json`)) : !views.length) continue
       const query = new URLSearchParams({ home, view: exterior, q: 'low', ui: '0' })
       const skip = process.env.CUBY_CAPTURE_SKIP ?? (exportScenes ? 'vegforest' : '')
       if (skip) query.set('skip', skip)
       await page.goto(`http://127.0.0.1:${server.address().port}/index.html?${query}`)
       await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 180000 })
       await page.evaluate(() => engine.whenSettled())
-      if (exportScenes) await exportScene(page, home, stops)
+      if (jobs) await exportStills(page, home, jobs)
+      else if (exportScenes) await exportScene(page, home, stops)
       else for (const { id, file } of views) await captureStill(page, home, id, file)
     }
   } finally {

@@ -1,0 +1,808 @@
+{
+  "homes": [
+    {
+      "id": "woodland-modern",
+      "name": "Canyon Modern",
+      "landing": [
+        "hero",
+        "day"
+      ],
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "golden",
+          "style": "Natural cedar",
+          "alt": "Canyon Modern. Low sun reaches the cedar gable and planted terrace.",
+          "camera": {
+            "position": [
+              -5,
+              0,
+              26
+            ],
+            "target": [
+              0.7,
+              2.4,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 31,
+            "shift": 0.025,
+            "fStop": 4
+          },
+          "sunAzimuth": -52,
+          "sky": "evening"
+        },
+        {
+          "id": "material",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "golden",
+          "style": "Charcoal-stained cedar",
+          "alt": "Canyon Modern. The same elevation with charcoal-stained cedar.",
+          "camera": {
+            "position": [
+              -5,
+              0,
+              26
+            ],
+            "target": [
+              0.7,
+              2.4,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 31,
+            "shift": 0.025,
+            "fStop": 4
+          },
+          "exterior": {
+            "secondary": "cedar:charcoal"
+          },
+          "sunAzimuth": -52,
+          "sky": "evening"
+        },
+        {
+          "id": "dusk",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "dusk",
+          "style": "Natural cedar",
+          "alt": "Canyon Modern. Warm room lights glow behind the glazing at blue hour.",
+          "camera": {
+            "position": [
+              -5,
+              0,
+              26
+            ],
+            "target": [
+              0.7,
+              2.4,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 31,
+            "shift": 0.025,
+            "fStop": 4
+          }
+        },
+        {
+          "id": "day",
+          "kind": "exterior",
+          "space": "Exterior approach",
+          "light": "day",
+          "style": "Natural cedar",
+          "alt": "Canyon Modern. The garden elevation opens onto a stone terrace.",
+          "camera": {
+            "position": [
+              14,
+              0,
+              24
+            ],
+            "target": [
+              1.7,
+              2,
+              1.8
+            ],
+            "eye": 1.55,
+            "lens": 33,
+            "shift": 0.018,
+            "fStop": 5.6
+          },
+          "sunAzimuth": 25
+        },
+        {
+          "id": "great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Canyon Modern. The furnished great room in afternoon window light.",
+          "camera": {
+            "view": "great",
+            "lens": 24,
+            "shift": -0.03
+          }
+        },
+        {
+          "id": "primary",
+          "kind": "interior",
+          "space": "Primary suite",
+          "light": "golden",
+          "style": "Light Oak & Limestone",
+          "alt": "Canyon Modern. The primary suite in late-afternoon window light.",
+          "camera": {
+            "view": "primary",
+            "lens": 25,
+            "shift": -0.03
+          }
+        },
+        {
+          "id": "day-match",
+          "kind": "exterior",
+          "space": "Garden elevation",
+          "light": "day",
+          "style": "Natural cedar",
+          "gallery": false,
+          "alt": "Canyon Modern. Afternoon light from the same viewpoint used for the golden-hour and dusk comparison.",
+          "camera": {
+            "position": [
+              -5,
+              0,
+              26
+            ],
+            "target": [
+              0.7,
+              2.4,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 31,
+            "shift": 0.025,
+            "fStop": 4
+          },
+          "sunAzimuth": 25
+        }
+      ]
+    },
+    {
+      "id": "modern-farmhouse",
+      "name": "Modern Farmhouse",
+      "landing": [
+        "hero",
+        "day"
+      ],
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Front porch",
+          "light": "golden",
+          "style": "Oyster board and batten",
+          "alt": "Modern Farmhouse. Standing-seam gables and a covered porch catch the late sun.",
+          "camera": {
+            "position": [
+              -10,
+              0,
+              24
+            ],
+            "target": [
+              0.9,
+              2.4,
+              -2.6
+            ],
+            "eye": 1.5,
+            "lens": 33,
+            "shift": 0.01,
+            "fStop": 4
+          },
+          "sunAzimuth": -28
+        },
+        {
+          "id": "material",
+          "kind": "exterior",
+          "space": "Front porch",
+          "light": "golden",
+          "style": "Sage board and batten",
+          "alt": "Modern Farmhouse. The same elevation with sage board and batten.",
+          "camera": {
+            "position": [
+              -10,
+              0,
+              24
+            ],
+            "target": [
+              0.9,
+              2.4,
+              -2.6
+            ],
+            "eye": 1.5,
+            "lens": 33,
+            "shift": 0.01,
+            "fStop": 4
+          },
+          "exterior": {
+            "primary": "batten:sage"
+          },
+          "sunAzimuth": -28
+        },
+        {
+          "id": "dusk",
+          "kind": "exterior",
+          "space": "Front porch",
+          "light": "dusk",
+          "style": "Oyster board and batten",
+          "alt": "Modern Farmhouse. Warm room lights glow behind the glazing at blue hour.",
+          "camera": {
+            "position": [
+              -10,
+              0,
+              24
+            ],
+            "target": [
+              0.9,
+              2.4,
+              -2.6
+            ],
+            "eye": 1.5,
+            "lens": 33,
+            "shift": 0.01,
+            "fStop": 4
+          }
+        },
+        {
+          "id": "day",
+          "kind": "exterior",
+          "space": "Exterior approach",
+          "light": "day",
+          "style": "Oyster board and batten",
+          "alt": "Modern Farmhouse. The entry walk leads to the projecting front gable.",
+          "camera": {
+            "position": [
+              10,
+              0,
+              24
+            ],
+            "target": [
+              0.7,
+              2.5,
+              -2.5
+            ],
+            "eye": 1.55,
+            "lens": 34,
+            "shift": 0.018,
+            "fStop": 5.6
+          },
+          "sunAzimuth": 28
+        },
+        {
+          "id": "great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Modern Farmhouse. The furnished great room in afternoon window light.",
+          "camera": {
+            "view": "great",
+            "lens": 24,
+            "shift": -0.03
+          }
+        },
+        {
+          "id": "kitchen",
+          "kind": "interior",
+          "space": "Kitchen",
+          "light": "golden",
+          "style": "Light Oak & Limestone",
+          "alt": "Modern Farmhouse. The kitchen in late-afternoon window light.",
+          "camera": {
+            "view": "kitchen",
+            "lens": 25,
+            "shift": -0.03
+          }
+        }
+      ]
+    },
+    {
+      "id": "aspen",
+      "name": "Aspen",
+      "landing": [
+        "hero",
+        "day"
+      ],
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Hillside terrace",
+          "light": "golden",
+          "style": "Natural cedar",
+          "alt": "Aspen. The hillside elevation shows both levels below the long deck.",
+          "camera": {
+            "position": [
+              -12,
+              0,
+              32
+            ],
+            "target": [
+              -3,
+              0.6,
+              4
+            ],
+            "eye": 1.5,
+            "lens": 28,
+            "shift": 0.044,
+            "fStop": 4
+          },
+          "sunAzimuth": -47,
+          "sky": "evening"
+        },
+        {
+          "id": "material",
+          "kind": "exterior",
+          "space": "Hillside terrace",
+          "light": "golden",
+          "style": "Charcoal-stained cedar",
+          "alt": "Aspen. The same elevation with charcoal-stained cedar.",
+          "camera": {
+            "position": [
+              -12,
+              0,
+              32
+            ],
+            "target": [
+              -3,
+              0.6,
+              4
+            ],
+            "eye": 1.5,
+            "lens": 28,
+            "shift": 0.044,
+            "fStop": 4
+          },
+          "exterior": {
+            "secondary": "cedar:charcoal"
+          },
+          "sunAzimuth": -47,
+          "sky": "evening"
+        },
+        {
+          "id": "dusk",
+          "kind": "exterior",
+          "space": "Hillside terrace",
+          "light": "dusk",
+          "style": "Natural cedar",
+          "alt": "Aspen. Warm room lights glow behind the glazing at blue hour.",
+          "camera": {
+            "position": [
+              -12,
+              0,
+              32
+            ],
+            "target": [
+              -3,
+              0.6,
+              4
+            ],
+            "eye": 1.5,
+            "lens": 28,
+            "shift": 0.044,
+            "fStop": 4
+          }
+        },
+        {
+          "id": "day",
+          "kind": "exterior",
+          "space": "Exterior approach",
+          "light": "day",
+          "style": "Natural cedar",
+          "alt": "Aspen. The deck and walk-out level from the garden.",
+          "camera": {
+            "position": [
+              13,
+              0,
+              32
+            ],
+            "target": [
+              -2.2,
+              1.2,
+              5.1
+            ],
+            "eye": 1.55,
+            "lens": 32,
+            "shift": 0.018,
+            "fStop": 5.6
+          },
+          "sunAzimuth": 32
+        },
+        {
+          "id": "great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Aspen. The furnished great room in afternoon window light.",
+          "camera": {
+            "view": "great",
+            "lens": 24,
+            "shift": -0.03
+          }
+        },
+        {
+          "id": "master",
+          "kind": "interior",
+          "space": "Primary suite",
+          "light": "golden",
+          "style": "Light Oak & Limestone",
+          "alt": "Aspen. The primary suite in late-afternoon window light.",
+          "camera": {
+            "view": "master",
+            "lens": 25,
+            "shift": -0.03
+          }
+        }
+      ]
+    },
+    {
+      "id": "desert-694",
+      "name": "Palisades 694",
+      "landing": [
+        "hero",
+        "day"
+      ],
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Front elevation",
+          "light": "golden",
+          "style": "Natural ledgestone",
+          "alt": "Palisades 694. Cedar and ledgestone face a garden of low-water planting.",
+          "camera": {
+            "position": [
+              -9.5,
+              0,
+              15.8
+            ],
+            "target": [
+              -1.2,
+              1.85,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 29,
+            "shift": 0.03,
+            "fStop": 4
+          },
+          "sunAzimuth": -27,
+          "ground": "desert"
+        },
+        {
+          "id": "material",
+          "kind": "exterior",
+          "space": "Front elevation",
+          "light": "golden",
+          "style": "Slate ledgestone",
+          "alt": "Palisades 694. The same elevation with slate ledgestone.",
+          "camera": {
+            "position": [
+              -9.5,
+              0,
+              15.8
+            ],
+            "target": [
+              -1.2,
+              1.85,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 29,
+            "shift": 0.03,
+            "fStop": 4
+          },
+          "exterior": {
+            "primary": "ledgestone:slate"
+          },
+          "sunAzimuth": -27,
+          "ground": "desert"
+        },
+        {
+          "id": "dusk",
+          "kind": "exterior",
+          "space": "Front elevation",
+          "light": "dusk",
+          "style": "Natural ledgestone",
+          "alt": "Palisades 694. Warm room lights glow behind the glazing at blue hour.",
+          "camera": {
+            "position": [
+              -9.5,
+              0,
+              15.8
+            ],
+            "target": [
+              -1.2,
+              1.85,
+              1.5
+            ],
+            "eye": 1.5,
+            "lens": 29,
+            "shift": 0.03,
+            "fStop": 4
+          },
+          "ground": "desert"
+        },
+        {
+          "id": "day",
+          "kind": "exterior",
+          "space": "Exterior approach",
+          "light": "day",
+          "style": "Natural ledgestone",
+          "alt": "Palisades 694. The approach reveals the shade under the front overhang.",
+          "camera": {
+            "position": [
+              12,
+              0,
+              13.2
+            ],
+            "target": [
+              0,
+              1.7,
+              0
+            ],
+            "eye": 1.55,
+            "lens": 31,
+            "shift": 0.018,
+            "fStop": 5.6
+          },
+          "sunAzimuth": 38,
+          "ground": "desert"
+        },
+        {
+          "id": "great",
+          "kind": "interior",
+          "space": "Living room",
+          "light": "day",
+          "style": "Light Oak & Limestone",
+          "alt": "Palisades 694. The furnished great room in afternoon window light.",
+          "camera": {
+            "view": "living",
+            "lens": 24,
+            "shift": -0.03
+          },
+          "ground": "desert"
+        },
+        {
+          "id": "kitchen",
+          "kind": "interior",
+          "space": "Kitchen",
+          "light": "golden",
+          "style": "Light Oak & Limestone",
+          "alt": "Palisades 694. The kitchen in late-afternoon window light.",
+          "camera": {
+            "view": "kitchen",
+            "lens": 25,
+            "shift": -0.03
+          },
+          "ground": "desert"
+        }
+      ]
+    },
+    {
+      "id": "desert-1118",
+      "name": "Palisades 1118",
+      "landing": [
+        "hero",
+        "day"
+      ],
+      "shots": [
+        {
+          "id": "hero",
+          "kind": "exterior",
+          "space": "Terrace elevation",
+          "light": "golden",
+          "style": "Ledgestone & cedar",
+          "alt": "Palisades 1118. Evening light traces the low roofline above the planted entry.",
+          "camera": {
+            "position": [
+              -2,
+              0,
+              21.5
+            ],
+            "target": [
+              -0.4,
+              1.85,
+              2.05
+            ],
+            "eye": 1.5,
+            "lens": 36,
+            "shift": 0.024,
+            "fStop": 4
+          },
+          "sunAzimuth": 31,
+          "ground": "desert"
+        },
+        {
+          "id": "material",
+          "kind": "exterior",
+          "space": "Terrace elevation",
+          "light": "golden",
+          "style": "Ivory limestone ashlar",
+          "alt": "Palisades 1118. The same elevation with ivory limestone ashlar.",
+          "camera": {
+            "position": [
+              -2,
+              0,
+              21.5
+            ],
+            "target": [
+              -0.4,
+              1.85,
+              2.05
+            ],
+            "eye": 1.5,
+            "lens": 36,
+            "shift": 0.024,
+            "fStop": 4
+          },
+          "exterior": {
+            "secondary": "ashlar:natural"
+          },
+          "sunAzimuth": 31,
+          "ground": "desert"
+        },
+        {
+          "id": "dusk",
+          "kind": "exterior",
+          "space": "Terrace elevation",
+          "light": "dusk",
+          "style": "Ledgestone & cedar",
+          "alt": "Palisades 1118. Warm room lights glow behind the glazing at blue hour.",
+          "camera": {
+            "position": [
+              -2,
+              0,
+              21.5
+            ],
+            "target": [
+              -0.4,
+              1.85,
+              2.05
+            ],
+            "eye": 1.5,
+            "lens": 36,
+            "shift": 0.024,
+            "fStop": 4
+          },
+          "ground": "desert"
+        },
+        {
+          "id": "day",
+          "kind": "exterior",
+          "space": "Exterior approach",
+          "light": "day",
+          "style": "Ledgestone & cedar",
+          "alt": "Palisades 1118. The front terrace and stucco volumes in afternoon light.",
+          "camera": {
+            "position": [
+              10,
+              0,
+              23.5
+            ],
+            "target": [
+              0.1,
+              1.85,
+              2.1
+            ],
+            "eye": 1.55,
+            "lens": 34,
+            "shift": 0.018,
+            "fStop": 5.6
+          },
+          "sunAzimuth": -30,
+          "ground": "desert"
+        },
+        {
+          "id": "great",
+          "kind": "interior",
+          "space": "Great room",
+          "light": "day",
+          "style": "Walnut & Travertine",
+          "alt": "Palisades 1118. The furnished great room in afternoon window light.",
+          "camera": {
+            "view": "great",
+            "lens": 24,
+            "shift": -0.03
+          },
+          "ground": "desert"
+        },
+        {
+          "id": "primary",
+          "kind": "interior",
+          "space": "Primary suite",
+          "light": "golden",
+          "style": "Walnut & Travertine",
+          "alt": "Palisades 1118. The primary suite in late-afternoon window light.",
+          "camera": {
+            "view": "primary",
+            "lens": 25,
+            "shift": -0.03
+          },
+          "ground": "desert"
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "home": "woodland-modern",
+      "before": "hero",
+      "after": "material",
+      "beforeLabel": "Natural cedar",
+      "afterLabel": "Charcoal-stained cedar"
+    },
+    {
+      "home": "woodland-modern",
+      "before": "hero",
+      "after": "dusk",
+      "beforeLabel": "Golden hour",
+      "afterLabel": "Dusk"
+    },
+    {
+      "home": "modern-farmhouse",
+      "before": "hero",
+      "after": "material",
+      "beforeLabel": "Oyster board and batten",
+      "afterLabel": "Sage board and batten"
+    },
+    {
+      "home": "modern-farmhouse",
+      "before": "hero",
+      "after": "dusk",
+      "beforeLabel": "Golden hour",
+      "afterLabel": "Dusk"
+    },
+    {
+      "home": "aspen",
+      "before": "hero",
+      "after": "material",
+      "beforeLabel": "Natural cedar",
+      "afterLabel": "Charcoal-stained cedar"
+    },
+    {
+      "home": "aspen",
+      "before": "hero",
+      "after": "dusk",
+      "beforeLabel": "Golden hour",
+      "afterLabel": "Dusk"
+    },
+    {
+      "home": "desert-694",
+      "before": "hero",
+      "after": "material",
+      "beforeLabel": "Natural ledgestone",
+      "afterLabel": "Slate ledgestone"
+    },
+    {
+      "home": "desert-694",
+      "before": "hero",
+      "after": "dusk",
+      "beforeLabel": "Golden hour",
+      "afterLabel": "Dusk"
+    },
+    {
+      "home": "desert-1118",
+      "before": "hero",
+      "after": "material",
+      "beforeLabel": "Ledgestone & cedar",
+      "afterLabel": "Ivory limestone ashlar"
+    },
+    {
+      "home": "desert-1118",
+      "before": "hero",
+      "after": "dusk",
+      "beforeLabel": "Golden hour",
+      "afterLabel": "Dusk"
+    }
+  ]
+}
