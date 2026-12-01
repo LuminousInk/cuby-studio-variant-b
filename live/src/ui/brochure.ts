@@ -1,5 +1,6 @@
-import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from '../model/homes/laRebuildStyles'
-import { assetUrl } from '../engine/materials'
+import { COLOR_TARGETS, PAINT_FINISHES, type SurfaceColors } from '../model/surfaceColor'
+import { DESIGNER_CHIPS } from './luxuryColorMath'
+import { canonicalInterior, hasInteriorPackages, interiorPackages } from '../furniture/interiorPackages'
 import { packageGroups } from '../model/configuration'
 import type { Upgrades } from '../model/configuration'
 import type { Engine } from '../engine/Engine'
@@ -575,19 +576,29 @@ function drawSwatch(doc: Doc, hexes: string[], x: number, y: number, size: numbe
   doc.rect(x, y, size, size, 'S')
 }
 
-function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, stills: { view: ViewSpec; img: string }[]): void {
+function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, stills: { view: ViewSpec; img: string }[], colours: SurfaceColors): void {
   header(doc, home, 'Finishes & Materials', 'AS SELECTED')
 
   const zones = exteriorZones(home)
   const styles = (['primary', 'secondary'] as const).map((slot, index) => {
     const value = exteriorStyle(exterior[slot] ?? authoredStyle(zones[index], finishes))
-    return { title: EXTERIOR_SLOT_LABELS[slot], label: value ? `${value.style.name} · ${value.tone.name}` : 'Original', colors: value ? [value.tone.swatch] : [] }
+    const id = value?.style.id
+    const coating = id === 'stucco' || id === 'limewash' ? colours.stucco
+      : id && ['cedar', 'charred', 'oak', 'ipe', 'batten', 'shiplap', 'standing-seam', 'galvalume'].includes(id) ? colours.siding : undefined
+    return { title: EXTERIOR_SLOT_LABELS[slot],
+      label: coating && value ? value.style.name + ' · ' + PAINT_FINISHES[coating.finish] : value ? `${value.style.name} · ${value.tone.name}` : 'Original',
+      colors: coating ? [coating.hex] : value ? [value.tone.swatch] : [] }
   })
   const rows = [
     ...styles,
-    ...(['roof', 'trim', 'frames', 'door', 'interior'] as const).map((key) => ({
-      title: key === 'interior' && hasLaInteriors(home) ? 'Interior style' : FINISH_TITLES[key], label: finishLabel(key, finishes[key]), colors: swatchHexes(key, finishes[key]),
-    })),
+    ...(['roof', 'trim', 'frames', 'door', 'interior'] as const).map((key) => {
+      const coating = key === 'door' ? colours.doors : key === 'roof' || key === 'trim' ? colours[key] : undefined
+      return {
+        title: key === 'interior' && hasInteriorPackages(home) ? 'Interior design' : FINISH_TITLES[key],
+        label: coating ? PAINT_FINISHES[coating.finish] + ' · ' + coating.hex.toUpperCase() : finishLabel(key, finishes[key]),
+        colors: coating ? [coating.hex] : swatchHexes(key, finishes[key]),
+      }
+    }),
   ]
   const painted = Object.keys(exterior.walls ?? {}).length
   if (painted) rows.push({ title: 'Wall paint', label: `${painted} individual ${painted === 1 ? 'wall' : 'walls'}`, colors: [] })
@@ -630,7 +641,8 @@ function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: Ex
 
 function drawInteriorStyle(doc: Doc, home: HomeSpec, finishes: Finishes, upgrades: Upgrades,
   stills: { view: ViewSpec; img: string }[]): void {
-  const { palette, description, materials, details } = laInteriorStyle(finishes.interior)
+  const choices = interiorPackages(home)
+  const { palette, description, materials, details } = choices.find(({ id }) => id === canonicalInterior(home, finishes.interior)) ?? choices[0]
   header(doc, home, palette.label, 'SELECTED INTERIOR')
   text(doc, description, M, 39, { size: pt(9), color: MUTED })
   stills.forEach(({ view, img }, i) => {
@@ -663,26 +675,18 @@ function drawInteriorStyle(doc: Doc, home: HomeSpec, finishes: Finishes, upgrade
   text(doc, details, M, 182, { size: pt(8.1), color: MUTED })
 }
 
-async function drawOtherInteriors(doc: Doc, home: HomeSpec, selected: string): Promise<void> {
-  header(doc, home, 'Other interior styles', 'INTERIOR DESIGN')
-  const atlas = new Image()
-  atlas.src = assetUrl('la-styles.webp')
-  const loaded = await atlas.decode().then(() => true, () => false)
-  let position = 0
-  for (const [index, style] of LA_REBUILD_STYLES.entries()) {
-    if (style.id === selected) continue
-    const x = M + position % 2 * 132
-    const y = 42 + Math.floor(position / 2) * 72
-    if (loaded) {
-      const canvas = document.createElement('canvas')
-      canvas.width = atlas.width / LA_REBUILD_STYLES.length
-      canvas.height = atlas.height
-      canvas.getContext('2d')?.drawImage(atlas, index * canvas.width, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height)
-      doc.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', x, y, 88, 55)
-    }
-    text(doc, style.palette.label, x, y + 61, { size: pt(10), style: 'bold' })
-    position++
-  }
+function drawOtherInteriors(doc: Doc, home: HomeSpec, selected: string): void {
+  header(doc, home, 'Interior design packages', 'INTERIOR DESIGN')
+  interiorPackages(home).filter(({ id }) => id !== selected).forEach(({ palette, description, details }, index) => {
+    const x = M + index % 2 * 132
+    const y = 48 + Math.floor(index / 2) * 65
+    const swatches = [palette.wall, palette.floorAlbedo?.color ?? palette.wall, palette.cabinetTint, palette.counterTint]
+    swatches.forEach((color, i) => drawSwatch(doc, [color], x + i * 17, y, 15))
+    text(doc, palette.label, x, y + 22, { size: pt(11), style: 'bold' })
+    doc.setTextColor(MUTED)
+    doc.setFontSize(pt(8.1))
+    doc.text(doc.splitTextToSize(description + ' ' + details, 116), x, y + 29)
+  })
 }
 
 // --------------------------------------------------------------------------------------------
@@ -817,7 +821,25 @@ function drawSunlight(doc: Doc, home: HomeSpec, settings: StudySettings, days: D
   }
 }
 
-export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}, study: StudySettings = DEFAULT_STUDY): Promise<string> {
+function drawSurfaceColours(doc: Doc, home: HomeSpec, colours: SurfaceColors) {
+  const entries = Object.entries(colours)
+  const pageSize = 9
+  for (let offset = 0; offset < entries.length; offset += pageSize) {
+    doc.addPage('a4', 'landscape')
+    header(doc, home, 'Surface Colours', 'AS SELECTED')
+    for (const [index, [key, finish]] of entries.slice(offset, offset + pageSize).entries()) {
+      if (!finish) continue
+      const y = 48 + index * 16
+      const palette = DESIGNER_CHIPS.find(({ hex }) => hex === finish.hex)
+      drawSwatch(doc, [finish.hex], M, y - 5, 12)
+      text(doc, COLOR_TARGETS[key as keyof typeof COLOR_TARGETS] ?? 'Feature wall', M + 18, y, { size: pt(10), style: 'bold', color: INK })
+      text(doc, [palette?.name, PAINT_FINISHES[finish.finish], finish.hex.toUpperCase()].filter(Boolean).join(' · '),
+        M + 18, y + 5, { size: pt(8.5), color: MUTED })
+    }
+  }
+}
+
+export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}, study: StudySettings = DEFAULT_STUDY, colours: SurfaceColors = {}): Promise<string> {
   const originalScene = engine.home
   const activeHome = () => engine.home === originalScene && engine.spec?.id === home.id
   const checkHome = () => {
@@ -881,10 +903,14 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
   doc.addPage('a4', 'landscape')
   drawPlans(doc, home)
   doc.addPage('a4', 'landscape')
-  drawFinishes(doc, home, finishes, exterior, stills)
+  drawFinishes(doc, home, finishes, exterior, stills, colours)
+  drawSurfaceColours(doc, home, colours)
 
-  if (hasLaInteriors(home)) {
-    const views = ['great', 'kitchen', 'dining', 'master', 'bath'].flatMap((id) => home.views.find((view) => view.id === id) ?? [])
+  if (hasInteriorPackages(home)) {
+    const roles = [
+      ['great', 'living'], ['kitchen'], ['dining'], ['master', 'primary', 'suite'], ['bath', 'primary-bath'],
+    ]
+    const views = roles.flatMap((ids) => home.views.find((view) => view.mode === 'walk' && ids.includes(view.id)) ?? [])
     const previousHour = engine.hour
     const styleStills: { view: ViewSpec; img: string }[] = []
     checkHome()
@@ -901,7 +927,7 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
     doc.addPage('a4', 'landscape')
     drawInteriorStyle(doc, home, finishes, upgrades, styleStills)
     doc.addPage('a4', 'landscape')
-    await drawOtherInteriors(doc, home, laInteriorStyle(finishes.interior).id)
+    drawOtherInteriors(doc, home, canonicalInterior(home, finishes.interior))
   }
 
   checkHome()

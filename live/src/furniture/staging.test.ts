@@ -1,6 +1,7 @@
 import '../test/domStub'
 import * as THREE from 'three'
 import { expect, it, vi } from 'vitest'
+import { authoredHome } from './interiorPackages'
 import { HOMES } from '../model/homes'
 import { laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import { lightmapFingerprint } from '../engine/lightmapFormat'
@@ -13,7 +14,7 @@ import artworks from './artworks.json'
 // Use the procedural prop fallbacks under Node. The sandboxed browser loads the packed scans.
 vi.mock('../engine/models', () => ({ loadModelLod: vi.fn(async () => { throw new Error('scans unavailable in test') }) }))
 
-it.each(HOMES)('stages the indoor supports in $id', async (spec) => {
+it.each(HOMES.map(authoredHome))('stages the indoor supports in $id', async (spec) => {
   const lib = new MaterialLibrary()
   const ground = makeGround(spec.site)
   const home = buildHome(spec, lib, ground)
@@ -92,7 +93,7 @@ it('keeps the framed print at the source image aspect ratio', () => {
 })
 
 it('keeps Coastal rug receivers unique and consistent across bake and runtime batches', async () => {
-  const spec = laSpecWithInterior(HOMES.find(({ id }) => id === 'la-rebuild')!, 'coastal')
+  const spec = laSpecWithInterior(authoredHome(HOMES.find(({ id }) => id === 'la-rebuild')!), 'coastal')
   const renderer = {
     getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
   } as unknown as THREE.WebGLRenderer

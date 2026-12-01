@@ -1,7 +1,6 @@
 import type { HomeSpec, HotspotSpec, V3, ViewSpec } from './spec'
 
 export const HOTSPOT_KINDS = ['info', 'photo', 'link', 'view'] as const
-export const MAX_HOTSPOT_DISTANCE = 25
 
 export function hotspotImage(value?: string): string | undefined {
   if (!value) return
@@ -54,9 +53,4 @@ export function readHotspots(input: unknown, levels: HomeSpec['levels']): Hotspo
       ...(level.rooms.some(({ id }) => id === h.room) && { room: h.room }),
       ...(image && { image }), ...(link && { link }), ...(typeof h.view === 'string' && { view: h.view }) }]
   })
-}
-
-export function hotspotOpacity(distance: number, depth: number, obstruction?: number): number {
-  if (distance >= MAX_HOTSPOT_DISTANCE || depth < -1 || depth > 1 || (obstruction !== undefined && obstruction < distance - 0.065)) return 0
-  return 1 - 0.65 * Math.max(0, (distance - 12) / (MAX_HOTSPOT_DISTANCE - 12))
 }

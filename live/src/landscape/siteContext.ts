@@ -6,7 +6,7 @@ import { assetTexture, setTextureDependencies } from '../engine/materials'
 import type { GroundFn } from './terrain'
 
 export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean,
-  daylight: THREE.Uniform<number>, parcel: readonly V2[][], windowDetail?: THREE.Uniform<number>) {
+  daylight: THREE.Uniform<number>, parcel: readonly V2[][], windowDetail?: THREE.Uniform<number>, backdrop?: GroundFn) {
   const group = new THREE.Group()
   group.name = 'hillside neighbourhood'
   const rnd = mulberry(Math.round(coast.phase * 7413))
@@ -149,6 +149,22 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
         const pavement = coast.street(garageU) + row * (STREET_HALF_WIDTH - 0.45)
         addStrip(Array.from({ length: 10 }, (_, i) =>
           coast.point(garageU, THREE.MathUtils.lerp(garageV - row, pavement, i / 9))), w * 0.20, '#a69b8e', 0.045)
+      }
+    }
+  }
+  if (backdrop) {
+    // A few houses on the lower ridges reuse the existing neighborhood instances.
+    // Keep the authored road and foreground row on their existing grade.
+    const random = mulberry(Math.round(coast.phase * 27217))
+    for (const [across, inland] of [[-350, -217], [312, -242], [558, -390]]) {
+      for (let i = -2; i <= 2; i++) {
+        const [x, z] = coast.point(across + i * 22, inland + (random() - 0.5) * 24)
+        const y = backdrop(x, z)
+        const dx = backdrop(x + 6, z) - backdrop(x - 6, z)
+        const dz = backdrop(x, z + 6) - backdrop(x, z - 6)
+        if (Math.hypot(dx, dz) > 2.6) continue
+        const yaw = Math.atan2(dz, dx)
+        homes.push({ x, y, z, yaw, w: 7 + random() * 3, d: 6 + random() * 2, h: 3.1 + random(), garage: false })
       }
     }
   }

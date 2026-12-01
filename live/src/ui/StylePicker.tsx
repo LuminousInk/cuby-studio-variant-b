@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
-import { assetUrl } from '../engine/materials'
-import { LA_REBUILD_STYLES, laInteriorStyle } from '../model/homes/laRebuildStyles'
+import { canonicalInterior, interiorPackages } from '../furniture/interiorPackages'
+import type { HomeSpec } from '../model/spec'
+import './style-packages.css'
 
 interface Props {
+  home: HomeSpec
   active: string
   loading: string | null
   ready: boolean
@@ -15,25 +17,26 @@ interface Props {
   redo: () => void
 }
 
-export function StylePicker({ active, loading, ready, canUndo, canRedo, choose, compare, tour, undo, redo }: Props) {
-  const selected = laInteriorStyle(active)
+export function StylePicker({ home, active, loading, ready, canUndo, canRedo, choose, compare, tour, undo, redo }: Props) {
+  const packages = interiorPackages(home)
+  const selected = packages.find(({ id }) => id === canonicalInterior(home, active)) ?? packages[0]
   const [other, setOther] = useState('')
   const list = useRef<HTMLDivElement>(null)
-  const alternate = LA_REBUILD_STYLES.filter(({ id }) => id !== selected.id)
+  const alternate = packages.filter(({ id }) => id !== selected?.id)
   const comparison = alternate.find(({ id }) => id === other) ?? alternate[0]
   const disabled = !ready || loading !== null
+  if (!selected || !comparison) return null
   return (
-    <section className="style-picker" aria-label="Interior styles">
+    <section className="style-picker interior-packages" aria-label="Interior design packages">
       <div className="style-card-list" ref={list} role="group" aria-label="Choose an interior style" aria-busy={loading !== null}>
-        {LA_REBUILD_STYLES.map(({ id, palette, description, materials }, i) => {
+        {packages.map(({ id, palette, description, materials }) => {
           const colors = [palette.wall, palette.floorAlbedo?.color, palette.cabinetTint, palette.counterTint]
           return (
             <button key={id} type="button" className="style-card" disabled={disabled} aria-pressed={selected.id === id}
               onClick={() => { if (selected.id !== id) choose(id) }}>
               <span className="style-card-photo" style={{
                 backgroundColor: palette.wall,
-                backgroundImage: `url("${assetUrl('la-styles.webp')}")`,
-                backgroundPosition: `${i * 25}% center`,
+                backgroundImage: `linear-gradient(120deg, ${palette.wall} 0 30%, ${palette.floorAlbedo?.color ?? palette.wall} 30% 52%, ${palette.cabinetTint} 52% 75%, ${palette.counterTint} 75%)`,
               }}>
                 {loading === id ? <span className="style-card-spinner" role="status" aria-label="Loading style" />
                   : selected.id === id && <span className="style-card-check" aria-hidden="true">✓</span>}
@@ -42,7 +45,7 @@ export function StylePicker({ active, loading, ready, canUndo, canRedo, choose, 
                 <strong>{palette.label}</strong>
                 <small>{description}</small>
                 <span className="style-card-swatches" aria-label={materials.join(', ')}>
-                  {colors.map((color, index) => <span key={materials[index]} title={materials[index]} style={{ backgroundColor: color }} />)}
+                  {colors.map((color, index) => <span key={index} title={materials[index]} style={{ backgroundColor: color }} />)}
                 </span>
               </span>
             </button>

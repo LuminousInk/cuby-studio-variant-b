@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { exportSweetHome } from '../editor/sweetHomeExport'
 import { archToHome, homeToArch } from './arch'
 import { HOMES } from './homes'
-import { hotspotImage, hotspotLink, hotspotOpacity, readHotspots } from './hotspots'
+import { hotspotImage, hotspotLink, readHotspots } from './hotspots'
 import type { HotspotSpec } from './spec'
 
 describe('hotspots', () => {
@@ -28,16 +28,6 @@ describe('hotspots', () => {
     expect(hotspotImage('data:image/png;base64,YQ==')).toBe('data:image/png;base64,YQ==')
     expect(hotspotImage('../assets/terrace.webp')).toBeUndefined()
     expect(hotspotLink('https://example.com/')).toBe('https://example.com/')
-  })
-
-  it('depth-fades distant anchors and rejects occluded, off-camera and far anchors', () => {
-    expect(hotspotOpacity(10, 0)).toBe(1)
-    expect(hotspotOpacity(24, 0)).toBeLessThan(0.45)
-    expect(hotspotOpacity(25, 0)).toBe(0)
-    expect(hotspotOpacity(2, -1.2)).toBe(0)
-    expect(hotspotOpacity(2, 1.2)).toBe(0)
-    expect(hotspotOpacity(10, 0, 9.5)).toBe(0)
-    expect(hotspotOpacity(10, 0, 9.97)).toBe(1)
   })
 
   it('exports titles and escaped body text as Sweet Home plan labels', () => {

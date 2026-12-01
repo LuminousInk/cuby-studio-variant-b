@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { hasLaInteriors, laInteriorStyle } from '../model/homes/laRebuildStyles'
+import { authoredHome, hasRegisteredPackage, packageSpec } from '../furniture/interiorPackages'
+import { hasLaInteriors, laInteriorStyle, laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import type { HomeSpec } from '../model/spec'
 import { assetUrl } from './materials'
 import { decodeOnWorker } from './assetDecodeClient'
@@ -19,14 +20,22 @@ export async function fetchLightmapManifest(spec: HomeSpec, signal: AbortSignal)
     const document: LightmapManifest & { styles?: Record<string, LightmapManifest> } = await response.json()
     const style = hasLaInteriors(spec) ? laInteriorStyle(spec.finishes.interior).id : undefined
     const manifest = style ? document.styles?.[style] : document
-    if (manifest?.version !== LIGHTMAP_VERSION || manifest.style !== style || !!manifest.uv !== !!style
-      || manifest.shell !== lightmapShellKey(spec)) return null
+    if (manifest?.version !== LIGHTMAP_VERSION || manifest.style !== style || !!manifest.uv !== !!style) return null
+    const signature = lightmapShellKey(spec)
+    let shellOnly = false
+    if (manifest.shell !== signature) {
+      if (!hasRegisteredPackage(spec) || signature !== lightmapShellKey(packageSpec(spec, spec.finishes.interior))) return null
+      const authored = authoredHome(spec)
+      const source = style ? laSpecWithInterior(authored, style) : authored
+      if (manifest.shell !== lightmapShellKey(source)) return null
+      shellOnly = true
+    }
     const { environmentBlend, irradianceScale } = manifest
     if (environmentBlend !== undefined
       && (!Number.isFinite(environmentBlend) || environmentBlend < 0 || environmentBlend > 1)) return null
     if (irradianceScale !== undefined
       && (!Number.isFinite(irradianceScale) || irradianceScale <= 0 || irradianceScale > 16)) return null
-    return manifest
+    return { ...manifest, shellOnly }
   } catch {
     return null
   }
@@ -133,6 +142,12 @@ export class LightmapData {
       for (const { id, meshes: entries } of this.manifest.levels) {
         for (const { id: meshId, fingerprint, vertices, indices } of entries) {
           const mesh = byId.get(meshId)
+          if (this.manifest.shellOnly && /\/(?:fixtures|rugs)[/|]/.test(meshId)) {
+            cursor += vertices * 8 + indices * 4
+            if (cursor > view.byteLength) return null
+            byId.delete(meshId)
+            continue
+          }
           if (!mesh || mesh.userData.lightmapLevel !== id || !mesh.geometry.index
               || !Number.isInteger(vertices) || vertices < 1 || indices !== mesh.geometry.index.count
               || cursor + vertices * 8 + indices * 4 > view.byteLength
@@ -172,7 +187,8 @@ export class LightmapData {
           staged.push({ mesh, level: id, geometry: mapped })
         }
       }
-      if (byId.size || cursor !== view.byteLength || staged.length === 0) return null
+      const extraReceiver = [...byId.keys()].some((id) => !this.manifest.shellOnly || !/\/(?:fixtures|rugs)[/|]/.test(id))
+      if (extraReceiver || cursor !== view.byteLength || staged.length === 0) return null
       lightmaps = new ShellLightmaps(this.textures, this.manifest.environmentBlend, this.manifest.irradianceScale, !!this.manifest.style)
       const bindings = staged.map((entry) => ({ ...entry, material: lightmaps!.variant(entry.mesh.material, entry.level) }))
       for (const { mesh, geometry, material } of bindings) {

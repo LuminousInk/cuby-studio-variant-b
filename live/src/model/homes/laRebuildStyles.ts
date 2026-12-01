@@ -28,13 +28,13 @@ export const LA_REBUILD_STYLES: Style[] = [
   {
     id: LA_DEFAULT_STYLE,
     palette: {
-      label: 'California Modern', wall: '#f7f5f0', ceiling: '#fcfbf8', floor: 'light_oak_floor', floorAlbedo: { color: '#e4cba6', tile: 2.0, grain: 0.85, roughness: 0.72 },
+      label: 'Palisades Coastal', wall: '#f4f1e8', ceiling: '#fcfbf7', floor: 'light_oak_floor', floorAlbedo: { color: '#e8ddc4', tile: 2.0, grain: 0.85, roughness: 0.72 },
       cabinet: 'white_oak_veneer', cabinetTint: '#f8efe0', counter: 'travertine', counterTint: '#f9f1e3',
       tile: 'travertine', tileTint: '#ebd6bc', fabric: '#efe9de', leather: '#653c24', fabricAccent: '#6f7650', metal: '#a8834f', rug: '#cfc3ab', linen: '#e6dccb',
     },
     kitchen: { hood: 'plaster', fascia: 'slab', bowl: '#a65d3c', fruit: 'lemon', backsplash: 'limestone', woodBase: true },
-    description: 'Honeyed oak, honed limestone tones and linen and bouclé with olive and terracotta accents.',
-    materials: ['Warm chalk plaster', 'Natural white oak', 'Oak veneer', 'Honed limestone tones'],
+    description: 'Ivory plaster, whitewashed oak flooring, pale oak cabinetry and honed travertine.',
+    materials: ['Ivory plaster', 'Whitewashed oak', 'Pale oak', 'Honed travertine'],
     details: 'Travertine, cane-backed oak chairs, sculptural plaster pendants a cognac sling chair, a vintage wool rug and a potted olive tree.',
     walls: { rooms: { bath: 'ivory-zellige' } },
     furniture: {

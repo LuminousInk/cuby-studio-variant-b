@@ -4,6 +4,7 @@ import { UnsignedInt5999Type } from 'three'
 import type { Mesh, MeshStandardMaterial, WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildHome } from '../builder/buildHome'
+import { authoredHome, packageSpec } from '../furniture/interiorPackages'
 import { placeFurniture } from '../furniture/catalog'
 import { makeGround } from '../landscape/terrain'
 import { HOMES } from '../model/homes'
@@ -43,8 +44,8 @@ describe('shipped daylight atlases', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  const la = HOMES.find(({ id }) => id === 'la-rebuild')!
-  const scenes = [...HOMES.filter((spec) => spec !== la),
+  const la = authoredHome(HOMES.find(({ id }) => id === 'la-rebuild')!)
+  const scenes = [...HOMES.filter(({ id }) => id !== la.id).map(authoredHome),
     ...LA_REBUILD_STYLES.map(({ id }) => laSpecWithInterior(la, id))]
 
   for (const spec of scenes) {
@@ -127,6 +128,24 @@ describe('shipped daylight atlases', () => {
     }
   })
 
+  it('reuses verified shell lighting with the recipe inventory and rejects edited geometry', async () => {
+    const spec = HOMES[0]
+    const signal = new AbortController().signal
+    const manifest = await fetchLightmapManifest(spec, signal)
+    expect(manifest?.shellOnly).toBe(true)
+    const ground = makeGround(spec.site)
+    const library = new MaterialLibrary()
+    const home = buildHome(spec, library, ground, true)
+    const data = await fetchLightmapData(spec.id, manifest!, signal)
+    const bake = data?.apply(home.lightmapMeshes)
+    expect(bake).toBeTruthy()
+    bake?.dispose()
+    const edited = structuredClone(spec)
+    edited.levels[0].corners[Object.keys(edited.levels[0].corners)[0]][0] += 0.25
+    expect(await fetchLightmapManifest(edited, signal)).toBeNull()
+    home.dispose()
+  })
+
   it('rejects malformed atlas dimensions', async () => {
     const spec = HOMES[0]
     const signal = new AbortController().signal
@@ -153,7 +172,7 @@ describe('shipped daylight atlases', () => {
     { id: 'la-rebuild', roomId: 'great', wall: ['w-back-living', 'left'], sides: 1 },
   ])('keeps the same baked UVs and triangle count after regrouping wall finishes in $id', async ({ id, roomId, wall, sides }) => {
     const authored = HOMES.find((home) => home.id === id)!
-    const spec = id === 'la-rebuild' ? laSpecWithInterior(authored, 'japandi') : authored
+    const spec = id === 'la-rebuild' ? packageSpec(authored, 'japandi') : authored
     const signal = new AbortController().signal
     const manifest = (await fetchLightmapManifest(spec, signal))!
     const lib = new MaterialLibrary()

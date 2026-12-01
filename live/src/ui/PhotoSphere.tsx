@@ -409,6 +409,10 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
               onClick={(event) => { if (!event.detail || performance.now() - lastSwipe.current > 400) onStop(i) }}>{view.name}</button>)}
           </div>
           {stops.length > 1 && <button className="presentation-icon" aria-label="Next room" onClick={() => changeStation(1)}><IconNext size={17} /></button>}
+          {stops.length > 1 && <select className="presentation-stop" aria-label="Tour stop" value={index}
+            onChange={(event) => onStop(Number(event.currentTarget.value))}>
+            {stops.map(({ view }, i) => <option key={view.id} value={i}>{view.name}</option>)}
+          </select>}
         </div>
         <div className="presentation-tour-actions">
           <div className="presentation-pano-actions" role="group" aria-label="Panorama controls">

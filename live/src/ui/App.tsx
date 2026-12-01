@@ -1,6 +1,7 @@
+import type { SurfaceColor, SurfaceColorEditor, SurfaceColors } from '../model/surfaceColor'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, MotionConfig, useReducedMotion } from 'motion/react'
 import { Engine } from '../engine/Engine'
 import { classifyGpu, readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
 import type { RoomInfo } from '../builder/buildHome'
@@ -10,11 +11,12 @@ import { isProjectionMode, PROJECTION_MODES } from '../nav/projections'
 import type { TourStatus } from '../nav/TourPlayer'
 import type { Upgrades } from '../model/configuration'
 import type { Finishes, FloorZone, HomeSpec, LevelSpec, ViewSpec } from '../model/spec'
-import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, WALL_FINISHES } from '../model/wallFinish'
+import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, wallRoomKey, WALL_FINISHES } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
 import { HOMES, homeById } from '../model/homes'
 import { CUSTOM_HOME_PREFIX, getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
-import { hasLaInteriors, laInteriorStyle, laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { canonicalInterior, hasInteriorPackages, packageSpec } from '../furniture/interiorPackages'
+import { interiorPalette } from '../engine/materials'
 import { History } from '../editor/ops'
 import { diffFurniture, switchFurnitureStyle, withFurnitureEdits } from '../editor/furnitureEdits'
 import type { WallView } from '../engine/cutaway'
@@ -32,34 +34,29 @@ import { hourForHome } from '../engine/sky'
 import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
 import type { Look } from '../engine/looks'
 import {
-  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconHomes, IconInfo, IconMaterials, IconMoon, IconMore, IconNext, IconOptions, IconOrbit, IconPause,
+  CubyMark, IconBrochure, IconCamera, IconClose, IconDesign, IconEdit, IconExterior, IconHomes, IconMaterials, IconMoon, IconMore, IconNext, IconOptions, IconOrbit, IconPause, IconExpand,
   IconPlan, IconPlay, IconPrev, IconShare, IconSkip, IconSun, IconWalk,
 } from './icons'
 import { Joystick } from './Joystick'
 import { artifactConfiguration, artifactPage, ShareLinks, websiteLink } from './ShareLinks'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
-import { ViewerHotspots } from './Hotspots'
-
-// Owner request (v53): no floating "i" dots or info cards, and no Views box above the dock. Interim switches until the chrome redesign replaces them.
-const SHOW_HOTSPOTS = false
-const SHOW_VIEWS_BOX = false
 import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { DEFAULT_STUDY } from '../sun/study'
 import type { StudySettings } from '../sun/study'
-import { GestureHints, useGestureHints } from './GestureHints'
 import { Landing, hasLandingRenders } from './Landing'
 import { LandingWork } from './landingWork'
 import { LoadingScene } from './LoadingScene'
 import { postStudioMessage, readSiteMessage, readStudioParams } from './embedProtocol'
 import type { OpeningProgress } from '../engine/sceneWork'
-import { fade, focusAfterRender, handoffMs, PanelSurface, Selection, spring } from './motion'
+import { focusAfterRender, handoffMs, PanelSurface } from './motion'
 import { hasPhotoTour, viewFromPose } from './presentationData'
 import type { PhotoPose } from './presentationData'
 import modelCredits from '../furniture/modelCredits.json'
 import './styles.css'
 import './explore.css'
+import './luxury.css'
 
 const isTouch = matchMedia('(pointer: coarse)').matches
 const hideUi = new URLSearchParams(location.search).get('ui') === '0'
@@ -78,21 +75,14 @@ const projectionNames = { top: 'Top', front: 'Front', side: 'Side', ortho: 'Orth
 const projectionKeys = { KeyT: 'top', KeyF: 'front', KeyS: 'side', KeyI: 'ortho' } as const
 const perspectiveKeys = { KeyO: 'orbit', KeyW: 'walk', KeyP: 'plan' } as const
 const wallViews = [['up', 'Walls up'], ['cutaway', 'Cutaway'], ['down', 'Walls down']] as const
-const feet = (value: string) => value.replace(/'(?=\d)/g, '′ ').replace(/'/g, '′').replace(/"/g, '″')
-
-function updateViewEdges(strip: HTMLDivElement) {
-  strip.toggleAttribute('data-scroll-start', strip.scrollLeft > 1)
-  strip.toggleAttribute('data-scroll-end', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1)
-}
-
 interface HomeTool {
   label: string
-  Icon: typeof IconInfo
+  Icon: typeof IconOrbit
   panel?: NonNullable<Panel>
   className?: string
   disabled?: boolean
   busy?: boolean
-  run: (trigger: HTMLElement) => void
+  run: (trigger: HTMLButtonElement) => void
 }
 
 // the heavy panels stream in on demand so their code (PlanCanvas, fflate) stays out of the first bundle
@@ -121,6 +111,10 @@ function artifactState(hash: string, homes: HomeSpec[]): AppState | null {
     try { route = localStorage.getItem('cuby.artifact.last-home') ?? '' } catch { /* Local storage can be unavailable. */ }
   }
   const viewOnly = route.startsWith('view-')
+  if (viewOnly && route.startsWith('view-cuby-')) {
+    const saved = decodeState(route.slice(5), homes)
+    return saved && { ...saved, viewOnly: true }
+  }
   const home = homes.find(({ id }) => id === (viewOnly ? route.slice(5) : route))
   if (!home) return null
   let saved: AppState | null = null
@@ -140,10 +134,7 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
-  const viewStrip = useRef<HTMLDivElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
-  const desktopInfo = useRef<HTMLButtonElement>(null)
-  const infoClose = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const presentationReturn = useRef<Panel>(null)
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
@@ -163,9 +154,11 @@ export function App() {
   const [stylePrompt, setStylePrompt] = useState<{ finishes: Finishes; upgrades: Upgrades } | null>(null)
   const [loadingStyle, setLoadingStyle] = useState<string | null>(null)
   const wallPaint = useRef(state.wallPaint)
+  const surfaceColors = useRef(state.colors ?? {})
+  const colorHistory = useRef<{ past: SurfaceColors[]; future: SurfaceColors[] }>({ past: [], future: [] })
   const wallUndo = useRef<WallPaint[]>([])
   const [painting, setPainting] = useState(false)
-  const [wallSwatch, setWallSwatch] = useState(1)
+  const [wallSwatch, setWallSwatch] = useState(9)
   const [eyedropper, setEyedropper] = useState(false)
   const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
   const [panel, setPanel] = useState<Panel>(entry.startNew ? 'edit' : null)
@@ -198,10 +191,11 @@ export function App() {
   const brochureBusy = !!brochureStage
   const [hasSaved, setHasSaved] = useState(false)
   const [presenting, setPresenting] = useState(false)
-  const [orbitRooms, setOrbitRooms] = useState(false)
+  const [chromeHidden, setChromeHidden] = useState(false)
+  const [chromeIdle, setChromeIdle] = useState(false)
+  const [planLabels, setPlanLabels] = useState(false)
   const [tour, setTour] = useState<TourStatus | null>(null)
   const tourPause = useRef<HTMLButtonElement>(null)
-  const tourLaunch = useRef<HTMLButtonElement>(null)
   const touring = tour !== null
   const [customHomes, setCustomHomes] = useState(getCustomHomes)
   const homes = [...HOMES, ...customHomes]
@@ -218,21 +212,52 @@ export function App() {
   const viewerCovered = sceneCovered || showingPoster
   const pauseRender = (entry.embed && !ready) || landingOpen || landingEntering || (ready && (collectionOpen || presentationOpen))
   const paintActive = painting && !hideUi && !viewerCovered && !panel && !timeOpen && !touring && mode !== 'plan'
-  const { hint, markUsed } = useGestureHints(mode, isTouch, !hideUi && !viewerCovered && !panel && !timeOpen && !touring && !paintActive)
   const selectedMode = requestedMode ?? mode
   const projection = state.projection
-  const viewMode = selectedMode === 'walk' ? 'walk' : 'orbit'
+  const wallControls = ready && !state.viewOnly && !projection && mode === 'orbit' && !touring && !paintActive && !brochureBusy
+  const overlayAvailable = ready && !hideUi && !chromeHidden && !viewerCovered && !touring && !presenting && !panel && !timeOpen && !paintActive && !buy
+
+  useEffect(() => {
+    setPlanLabels(false)
+  }, [home.id, mode, projection])
+
+  useEffect(() => {
+    if (!overlayAvailable) setPlanLabels(false)
+  }, [overlayAvailable])
+
+  useEffect(() => {
+    if (!overlayAvailable && !touring) return
+    let dimTimer = 0
+    let overlayTimer = 0
+    function activity() {
+      window.clearTimeout(dimTimer)
+      window.clearTimeout(overlayTimer)
+      setChromeIdle(false)
+      dimTimer = window.setTimeout(() => setChromeIdle(true), 4000)
+      if (planLabels) overlayTimer = window.setTimeout(() => setPlanLabels(false), 6000)
+    }
+    const events = ['pointerdown', 'pointermove', 'keydown', 'focusin', 'wheel'] as const
+    activity()
+    for (const event of events) window.addEventListener(event, activity, { passive: true })
+    return () => {
+      window.clearTimeout(dimTimer)
+      window.clearTimeout(overlayTimer)
+      for (const event of events) window.removeEventListener(event, activity)
+    }
+  }, [overlayAvailable, planLabels, touring])
+
   const buildAvailable = ready && !state.viewOnly && !projection && mode === 'orbit' && !panel && !timeOpen && !touring && !paintActive && !brochureBusy
   const toolsOpen = panel === 'tools'
+  const viewsMenuOpen = panel === 'views'
   const shareOpen = panel === 'share'
-  const modalToolsOpen = toolsOpen || shareOpen
+  const modalToolsOpen = toolsOpen || viewsMenuOpen || shareOpen || panel === 'credits'
   const canvasCovered = useRef(false)
   const golden = hourForHome(home, 'golden')
   const storageKey = `cuby.configuration.${home.id}`
   const shareCode = encodeState(state)
   const shareLink = artifact ? new URL(artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
   if (artifact) {
-    shareLink.hash = state.homeId
+    shareLink.hash = state.colors ? shareCode : state.homeId
     shareLink.search = ''
   } else if (!queryEntry) shareLink.hash = shareCode
 
@@ -240,23 +265,6 @@ export function App() {
     try { setHasSaved(!!localStorage.getItem(storageKey)) }
     catch { setHasSaved(false) }
   }, [storageKey])
-
-  useLayoutEffect(() => {
-    const strip = viewStrip.current
-    if (!strip) return
-    const resize = new ResizeObserver(() => updateViewEdges(strip))
-    resize.observe(strip)
-    return () => resize.disconnect()
-  }, [])
-
-  useLayoutEffect(() => {
-    const strip = viewStrip.current
-    if (!strip || !strip.clientWidth) return
-    updateViewEdges(strip)
-    strip.querySelector('.chip[aria-pressed="true"]')?.scrollIntoView({
-      inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth',
-    })
-  }, [home.id, selectedMode, state.viewId, viewerCovered, reduced])
 
   useLayoutEffect(() => {
     canvasCovered.current = pauseRender
@@ -300,7 +308,6 @@ export function App() {
       engine.events.onPlanChange = (levels, levelId) => setPlan({ levels, levelId })
       engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
       engine.events.onProjectionChange = (m) => setState((s) => (s.projection ?? null) === m ? s : { ...s, projection: m ?? undefined })
-      engine.nav.onGesture = markUsed
       engine.events.onRoomChange = (r) => setRoom(r)
       engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
       engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
@@ -325,7 +332,7 @@ export function App() {
     }
     void start()
     return () => lifetime.abort()
-  }, [graphics, landingWork, markUsed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [graphics, landingWork]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { engineRef.current?.setLook(state.look) }, [sceneStarted, state.look])
   useEffect(() => { engineRef.current?.setSkyMode(state.sky) }, [sceneStarted, state.sky])
@@ -388,7 +395,7 @@ export function App() {
         if (!current()) return
         if (newBuild) reportEmbed('data', 5)
         await engine.loadHome(withFloorFinishes(spec, state.floors), state.finishes, state.viewId ?? undefined, state.upgrades,
-          null, state.exterior, wallPaint.current, opening, state.variants)
+          null, state.exterior, wallPaint.current, opening, state.variants, state.colors ?? {})
         if (!current()) return
         if (engine.baseSpec) {
           const next = withFurnitureEdits(engine.baseSpec, state.furniture)
@@ -469,13 +476,13 @@ export function App() {
   function showGraphicsNotice(engine: Engine, adjusted = false) {
     if (hideUi || graphicsNotice.current || !engine.quality.desktop) return
     const message = engine.gpu.software || classifyGpu(engine.gpu.renderer) === 'software'
-      ? 'Your browser is using software graphics. Turn on hardware acceleration in Edge settings (edge://settings/system) and, on laptops with two GPUs, set Edge to the high-performance GPU in Windows Graphics settings.'
+      ? 'Software graphics active. See View settings for graphics options.'
       : graphics === 'auto' && (adjusted || engine.quality.tier !== 'high')
         ? 'Auto selected lighter graphics for this GPU.'
         : null
     if (!message) return
     graphicsNotice.current = true
-    flash(message, message.startsWith('Your browser') ? 9000 : 3500)
+    flash(message, 3500)
   }
 
   useEffect(() => {
@@ -505,6 +512,49 @@ export function App() {
     engineRef.current?.setWallPaint(next)
     setState((current) => ({ ...current, wallPaint: next }))
   }, [])
+
+  function storeColors(next: SurfaceColors) {
+    surfaceColors.current = next
+    engineRef.current?.setSurfaceColors(next)
+    setState((current) => ({ ...current, colors: Object.keys(next).length ? next : undefined }))
+  }
+
+  function previewColor(key: keyof SurfaceColors, value?: SurfaceColor) {
+    const engine = engineRef.current
+    if (engine?.spec?.id !== home.id) return
+    engine.setSurfaceColors(value ? { ...surfaceColors.current, [key]: value } : surfaceColors.current, !!value)
+  }
+
+  function changeColor(key: keyof SurfaceColors, value?: SurfaceColor) {
+    const current = surfaceColors.current
+    const previous = current[key]
+    if (previous?.hex === value?.hex && previous?.finish === value?.finish) {
+      engineRef.current?.setSurfaceColors(current)
+      return
+    }
+    const history = colorHistory.current
+    history.past = [...history.past.slice(-39), current]
+    history.future.length = 0
+    const next = { ...current }
+    if (value) next[key] = value
+    else delete next[key]
+    storeColors(next)
+  }
+
+  function stepColor(direction: 'undo' | 'redo') {
+    const { past, future } = colorHistory.current
+    const [from, to] = direction === 'undo' ? [past, future] : [future, past]
+    const previous = from.pop()
+    if (!previous) return
+    to.push(surfaceColors.current)
+    storeColors(previous)
+  }
+
+  const colorEditor: SurfaceColorEditor = {
+    colors: state.colors ?? {}, preview: previewColor, change: changeColor,
+    undo: () => stepColor('undo'), redo: () => stepColor('redo'),
+    canUndo: !!colorHistory.current.past.length, canRedo: !!colorHistory.current.future.length,
+  }
 
   const undoWallPaint = () => {
     const previous = wallUndo.current.pop()
@@ -556,7 +606,7 @@ export function App() {
     if (panel === next) { closePanel(); return }
     opener.current = trigger
     if (next === 'edit' || next === 'photo') engineRef.current?.setProjection(null)
-    setBuy(false)
+    if (next !== 'tools') setBuy(false)
     setTimeOpen(false)
     setPanel(next)
   }
@@ -587,15 +637,9 @@ export function App() {
 
   useLayoutEffect(() => {
     if (panel || timeOpen || viewerCovered || touring) return
-    const trigger = opener.current === moreButton.current && !moreButton.current?.offsetWidth
-      ? desktopInfo.current : opener.current
-    focusAfterRender(trigger)
+    focusAfterRender(opener.current)
     opener.current = null
   }, [panel, timeOpen, viewerCovered, touring])
-
-  useLayoutEffect(() => {
-    if (panel === 'info' && opener.current === moreButton.current) focusAfterRender(infoClose.current)
-  }, [panel])
 
   useEffect(() => {
     if (!handoffHome) return
@@ -612,13 +656,16 @@ export function App() {
     setPainting(false)
     setEyedropper(false)
     setPresenting(false)
-    setOrbitRooms(false)
+    setChromeHidden(false)
+    setPlanLabels(false)
     setWallView('up')
     setBuy(false)
     setStylePrompt(null)
     editHistory.current = null
     setDesignSpec(null)
     wallUndo.current = []
+    colorHistory.current = { past: [], future: [] }
+    surfaceColors.current = next.colors ?? {}
     wallPaint.current = next.wallPaint
     exteriorHistory.current = { past: [], future: [] }
     const engine = engineRef.current
@@ -761,8 +808,8 @@ export function App() {
     if (next.id === draftHome.id) { draftHistory.current = history; return }
     setState((s) => {
       if (s.homeId !== next.id) return s
-      const interior = hasLaInteriors(next) ? next.finishes.interior : s.finishes.interior
-      const base = hasLaInteriors(next) ? laStyledFurniture(interior) : homeById(next.id).furniture
+      const interior = hasInteriorPackages(next) ? next.finishes.interior : s.finishes.interior
+      const base = hasInteriorPackages(next) ? packageSpec(next, interior).furniture : homeById(next.id).furniture
       const furniture = diffFurniture(base, next.furniture)
       const floors = diffFloorFinishes(homeById(next.id), next)
       return { ...s, floors, finishes: s.finishes.interior === interior ? s.finishes : { ...s.finishes, interior },
@@ -784,7 +831,7 @@ export function App() {
     if (!history || !next) return
     syncEditorHistory(history)
     const engine = engineRef.current
-    const styleChanged = engine && hasLaInteriors(next) && next.finishes.interior !== engine.lib.finishes?.interior
+    const styleChanged = engine && hasInteriorPackages(next) && next.finishes.interior !== engine.lib.finishes?.interior
     const request = styleChanged
       ? loadInterior({ ...state.finishes, interior: next.finishes.interior }, state.upgrades, next)
       : engine?.rebuild(next)
@@ -795,7 +842,7 @@ export function App() {
     const engine = engineRef.current
     if (!engine) return
     const id = finishes.interior
-    const living = next.views.find((view) => view.id === 'great')
+    const living = next.views.find((view) => view.id === 'great' || view.id === 'living')
     if (engine.nav.mode !== 'walk' && living) flyToView(living)
     setLoadingStyle(id)
     try { await engine.setFinishes(finishes, upgrades, true, next) }
@@ -805,12 +852,12 @@ export function App() {
   const setConfiguration = (finishes: Finishes, upgrades: Upgrades, keep?: boolean) => {
     const current = editHistory.current?.current
     const engine = engineRef.current
-    if (current && hasLaInteriors(current) && current.finishes.interior !== laInteriorStyle(finishes.interior).id) {
-      if (keep === undefined && diffFurniture(laStyledFurniture(current.finishes.interior), current.furniture).length) {
+    if (current && hasInteriorPackages(current) && current.finishes.interior !== canonicalInterior(current, finishes.interior)) {
+      if (keep === undefined && diffFurniture(packageSpec(current, current.finishes.interior).furniture, current.furniture).length) {
         setStylePrompt({ finishes, upgrades })
         return
       }
-      const next = switchFurnitureStyle(current, laInteriorStyle(finishes.interior).id, keep ?? true)
+      const next = switchFurnitureStyle(current, canonicalInterior(current, finishes.interior), keep ?? true)
       const history = editHistory.current!
       history.push(next)
       syncEditorHistory(history)
@@ -937,6 +984,7 @@ export function App() {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
           (event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]'))) return
       if (event.key === 'Escape' && presenting) { event.preventDefault(); setPresenting(false); return }
+      if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
         const parallel = projectionKeys[event.code as keyof typeof projectionKeys]
         const perspective = perspectiveKeys[event.code as keyof typeof perspectiveKeys]
@@ -946,12 +994,10 @@ export function App() {
         if (parallel || perspective) event.preventDefault()
         return
       }
-      const view = /^[1-9]$/.test(event.key) ? home.views[Number(event.key) - 1] : undefined
-      if (view) { event.preventDefault(); flyToView(view) }
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, home.views, flyToView])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden])
 
   function saveConfiguration(): boolean {
     try {
@@ -969,15 +1015,18 @@ export function App() {
       exteriorHistory.current = { past: [], future: [] }
       const engine = engineRef.current
       const current = editHistory.current?.current ?? home
-      const base = hasLaInteriors(current)
+      const base = hasInteriorPackages(current)
         ? switchFurnitureStyle(current, saved.finishes.interior, false) : { ...current, furniture: home.furniture }
       const next = withFurnitureEdits(base, saved.furniture)
       editHistory.current = new History(next)
       setDesignSpec(next)
-      void (hasLaInteriors(next) ? engine?.setFinishes(saved.finishes, saved.upgrades, false, next)
+      void (hasInteriorPackages(next) ? engine?.setFinishes(saved.finishes, saved.upgrades, false, next)
         : engine?.setFinishes(saved.finishes, saved.upgrades).then(() => engine.setFurniture(next)))
         ?.catch(() => flash('The interior could not load'))
       wallUndo.current = []
+      colorHistory.current = { past: [], future: [] }
+      surfaceColors.current = saved.colors ?? {}
+      engine?.setSurfaceColors(surfaceColors.current)
       wallPaint.current = saved.wallPaint
       engineRef.current?.setWallPaint(saved.wallPaint)
       engineRef.current?.setExterior(saved.exterior ?? EMPTY_EXTERIOR)
@@ -1050,7 +1099,7 @@ export function App() {
   const startTour = (interior = false) => {
     engineRef.current?.cancelQueuedHour()
     if (!engineRef.current?.startTour(interior)) { flash('A tour is unavailable for this layout'); return }
-    opener.current = tourLaunch.current
+    opener.current = moreButton.current
     setRequestedMode(null)
     closePanel()
   }
@@ -1082,7 +1131,7 @@ export function App() {
     setBrochureStage('Preparing the brochure…')
     try {
       const { exportBrochure } = await import('./brochure')
-      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades, studyByHome[home.id] ?? DEFAULT_STUDY)
+      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades, studyByHome[home.id] ?? DEFAULT_STUDY, state.colors)
       flash(msg)
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return
@@ -1094,7 +1143,15 @@ export function App() {
   }
 
   const toolActions: HomeTool[] = ([
-    { label: 'About this home', Icon: IconInfo, panel: 'info', run: (trigger) => togglePanel('info', trigger) },
+    { label: 'Views', Icon: IconOrbit, panel: 'views', disabled: !ready, run: (trigger) => togglePanel('views', trigger) },
+    { label: 'Present', Icon: IconExpand, disabled: !ready, run: () => { closePanel(); setPresenting(true) } },
+    ...(mode === 'plan' || projection === 'top' ? [{
+      label: 'Room labels', Icon: IconPlan, disabled: !ready, run: () => { closePanel(); setPlanLabels(true) },
+    }] : []),
+    { label: 'Previous home', Icon: IconPrev, run: (trigger) => step(-1, trigger) },
+    { label: 'Next home', Icon: IconNext, run: (trigger) => step(1, trigger) },
+    { label: 'Hide controls', Icon: IconExpand, run: () => { closePanel(); setChromeHidden(true) } },
+    { label: 'Credits', Icon: IconBrochure, run: (trigger) => togglePanel('credits', trigger) },
     { label: 'Render gallery', Icon: IconHomes, panel: 'gallery', run: (trigger) => openPresentation('gallery', trigger) },
     ...(hasPhotoTour(home.id) ? [{ label: '360° photo tour', Icon: IconOrbit, panel: 'photo-tour' as const, run: (trigger: HTMLElement) => openPresentation('photo-tour', trigger) }] : []),
     { label: 'Ray-traced photo', Icon: IconCamera, panel: 'photo', className: 'photo-btn', disabled: !ready || brochureBusy, run: (trigger) => togglePanel('photo', trigger) },
@@ -1104,28 +1161,38 @@ export function App() {
     { label: 'Edit floor plan', Icon: IconEdit, panel: 'edit', className: 'edit-btn', run: (trigger) => { setEditorModel(false); togglePanel('edit', trigger) } },
     { label: 'Download the brochure', Icon: IconBrochure, className: 'brochure-btn', disabled: brochureBusy, busy: brochureBusy, run: brochure },
     { label: 'Share configuration', Icon: IconShare, panel: 'share', run: (trigger) => togglePanel('share', trigger) },
-  ] satisfies HomeTool[]).filter(({ panel }) => !state.viewOnly || !panel || panel === 'info' || panel === 'gallery' || panel === 'photo-tour')
-  const renderDesktopTool = ({ label, Icon, panel: target, className, disabled, busy, run }: HomeTool) => (
-    <button key={label} ref={target === 'info' ? desktopInfo : undefined} className={`act ${className ?? ''}`}
-      onClick={(e) => run(e.currentTarget)} disabled={disabled} aria-busy={busy}
-      aria-expanded={target ? panel === target : undefined}
-      aria-controls={target === 'info' ? 'home-details' : target === 'share' ? 'share-panel' : undefined}
-      title={target === 'gallery' || target === 'photo-tour' ? label : undefined}
-      aria-haspopup={target === 'photo' || target === 'edit' || target === 'gallery' || target === 'photo-tour' || target === 'share' ? 'dialog' : undefined} aria-label={label}>
-      <Icon />
-    </button>
-  )
+  ] satisfies HomeTool[]).filter(({ panel }) => !state.viewOnly || !panel || panel === 'views' || panel === 'gallery' || panel === 'photo-tour')
   const timeButton = (
     <button className="act time-btn" onClick={(e) => toggleTime(e.currentTarget)} aria-expanded={timeOpen} aria-haspopup="dialog" aria-label="Time of day" aria-description="Includes the Sun study">
       {state.hour < 6 || state.hour > 20.75 ? <IconMoon /> : <IconSun />}
     </button>
   )
-  const switcherTitle = (
-    <>
-      <span className="sw-count">{String(index + 1).padStart(2, '0')} / {String(homes.length).padStart(2, '0')}</span>
-      <span className="sw-title">{home.name}</span>
-    </>
-  )
+  const planLevel = (view: 'cutaway' | 'plan') => <select aria-label={view === 'cutaway' ? 'Cutaway level' : 'Live plan level'} value={plan.levelId} onChange={(event) => {
+    const engine = engineRef.current
+    engine?.setPlanLevel(event.target.value)
+    if (view === 'cutaway') engine?.focusFurnitureLevel(buy)
+  }}>
+    {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+  </select>
+  const wallControlGroup = <div className="wall-view-tabs" role="group" aria-label="Wall view">
+    {wallViews.map(([value, label]) => <button key={value} onClick={() => {
+      changeWallView(value)
+      closePanel()
+    }} aria-pressed={wallView === value}>{label}</button>)}
+  </div>
+  const projectionControl = <label className="projection-select">
+    <IconOrbit size={18} />
+    <span>{projection ? projectionNames[projection] : 'Orthographic views'}</span>
+    <select aria-label="Orthographic views" value={projection ?? ''} disabled={!ready} onChange={(event) => {
+      const value = event.target.value
+      setBuy(false)
+      engineRef.current?.setProjection(isProjectionMode(value) ? value : null)
+      closePanel()
+    }}>
+      <option value="">Perspective</option>
+      {PROJECTION_MODES.map((mode) => <option value={mode} key={mode}>{projectionNames[mode]}</option>)}
+    </select>
+  </label>
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1133,7 +1200,8 @@ export function App() {
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
           inert={embedHidden} data-embed={entry.embed ? '' : undefined} data-new-build={newBuild ? '' : undefined}
           data-projection={projection} data-present={presenting ? '' : undefined} data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
-          data-wall-paint={paintActive ? '' : undefined}
+          data-wall-paint={paintActive ? '' : undefined} data-chrome-idle={chromeIdle ? '' : undefined}
+          data-chrome-hidden={chromeHidden ? '' : undefined}
           data-ui={hideUi ? 'hidden' : undefined} data-sheet={panel === 'design' || panel === 'photo' ? 'open' : undefined}>
           {entry.embed && <button className="embed-close glass" aria-label="Back to Cuby Studio" title="Back to Cuby Studio"
             onClick={() => postStudioMessage({ type: 'close' })}><IconClose size={18} /></button>}
@@ -1150,23 +1218,6 @@ export function App() {
             }
           }}>
             <canvas ref={canvasRef} className="stage" inert={modalToolsOpen} data-landing-cover={landingOpen ? '' : undefined} />
-            {ready && !hideUi && !viewerCovered && !touring && !presenting && !state.viewOnly && !panel && !paintActive && !buy && engineRef.current &&
-              SHOW_HOTSPOTS && !!(designSpec ?? home).hotspots?.length && <ViewerHotspots key={home.id} engine={engineRef.current}
-                hotspots={(designSpec ?? home).hotspots!} views={(designSpec ?? home).views} onView={flyToView} />}
-            {!newBuild && buildAvailable && <div className="wall-view-bar">
-              <div className="wall-view-tabs glass" role="group" aria-label="Wall view">
-                {wallViews.map(([value, label]) => <button key={value} onClick={() => changeWallView(value)}
-                  aria-pressed={wallView === value}>{label}</button>)}
-              </div>
-              {wallView !== 'up' && plan.levels.length > 1 && <select className="wall-view-level glass"
-                aria-label="Cutaway level" value={plan.levelId} onChange={(event) => {
-                  engineRef.current?.setPlanLevel(event.target.value)
-                  engineRef.current?.focusFurnitureLevel(buy)
-                }}>
-                {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>}
-              {!buy && <button className="buy-launch glass" onClick={startBuying} aria-label="Edit furniture and interior">Edit interior</button>}
-            </div>}
             {buildAvailable && buy && engineRef.current && designSpec && <Suspense fallback={null}>
               <BuildBuy key={plan.levelId} engine={engineRef.current} spec={designSpec}
                 level={designSpec.levels.find(({ id }) => id === plan.levelId) ?? designSpec.levels[0]}
@@ -1175,69 +1226,22 @@ export function App() {
             </Suspense>}
 
             {/* ---------------- top bar ---------------- */}
-            <header className="top" inert={modalToolsOpen}>
-              <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog">
-                <CubyMark size={20} />
-                <span className="brand-word">CUBY</span>
-              </button>
+            <header className={`top${newBuild ? '' : ' luxury-top'}`} inert={modalToolsOpen}>
               {newBuild ? <>
+                <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog"><CubyMark size={20} /></button>
                 <div className="new-build-title glass">{designSpec?.id === draftHome.id ? designSpec.name : draftHome.name}</div>
                 <button className="new-build-edit glass" disabled={!ready} aria-expanded={panel === 'edit'}
                   onClick={(event) => togglePanel('edit', event.currentTarget)}><IconEdit size={17} /> Floor plan</button>
-              </> : <>
-              <div className="switcher glass" role="group" aria-label="Switch home plan">
-                <button className="sw-arrow" onClick={(e) => step(-1, e.currentTarget)} aria-label="Previous home"><IconPrev /></button>
-                <button className="sw-name sw-browse" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-haspopup="dialog">
-                  {switcherTitle}
+              </> : <div className="home-bar glass">
+                <button ref={brandRef} className="home-switch" onClick={(e) => togglePanel('homes', e.currentTarget)}
+                  aria-label="All homes" aria-haspopup="dialog">
+                  <CubyMark size={18} /><span>{home.name}</span><IconNext size={13} />
                 </button>
-                <div className="sw-name sw-current">{switcherTitle}</div>
-                <button className="sw-arrow" onClick={(e) => step(1, e.currentTarget)} aria-label="Next home"><IconNext /></button>
-              </div>
-              <div className="actions glass" role="group" aria-label="Home tools">
-                {renderDesktopTool(toolActions[0])}
-                {timeButton}
-                {toolActions.slice(1).map(renderDesktopTool)}
-              </div>
-              <div className="mobile-actions glass" role="group" aria-label="Home tools">
                 {timeButton}
                 <button ref={moreButton} className="act more-btn" onClick={(e) => togglePanel('tools', e.currentTarget)}
-                  aria-expanded={toolsOpen} aria-controls="home-tools" aria-haspopup="dialog" aria-label="More home tools">
-                  <IconMore />
-                </button>
-              </div>
-              </>}
+                  aria-expanded={toolsOpen || viewsMenuOpen} aria-controls={viewsMenuOpen ? "viewer-views" : "home-tools"} aria-haspopup="dialog" aria-label="More home tools"><IconMore /></button>
+              </div>}
             </header>
-
-            <AnimatePresence>
-              {panel === 'info' && (
-                <motion.section key="details" id="home-details" className="card glass" aria-label="Home details"
-                  initial={reduced ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: reduced ? 0 : -8, transition: reduced ? { duration: 0 } : fade }}
-                  transition={spring}>
-                  <div className="card-heading">
-                    <div>
-                      <div className="card-kicker">{home.collection} · {home.tagline}</div>
-                      <h1 className="card-title">{home.name}</h1>
-                    </div>
-                    <button ref={infoClose} className="act" onClick={closePanel} aria-label="Close home details"><IconClose size={18} /></button>
-                  </div>
-                  <div className="facts">
-                    <span><b>{home.facts.beds}</b> bed</span>
-                    <span><b>{home.facts.baths}</b> bath</span>
-                    <span><b>{home.facts.sqft.toLocaleString()}</b> sq ft</span>
-                    <span><b>{feet(home.facts.width)} × {feet(home.facts.depth)}</b></span>
-                  </div>
-                  <div className="card-more">
-                    <p>{home.description}</p>
-                    <ul>{(home.facts.extra ?? []).map((e) => <li key={e}>{e}</li>)}</ul>
-                    <button className="link" onClick={() => { goMode('plan'); closePanel() }}>See the floor plan →</button>
-                    {hasPhotoTour(home.id) && <button className="link" aria-haspopup="dialog"
-                      onClick={(event) => openPresentation('photo-tour', opener.current ?? event.currentTarget)}>360° photo tour</button>}
-                    <button className="link" aria-haspopup="dialog" onClick={() => setPanel('credits')}>Credits</button>
-                  </div>
-                </motion.section>
-              )}
-            </AnimatePresence>
 
             {/* ---------------- bottom: modes + views ---------------- */}
             {!newBuild && <nav className="bottom" aria-label="Scene controls" inert={modalToolsOpen}>
@@ -1250,7 +1254,7 @@ export function App() {
                     <button onClick={finishWallPainting}>Done</button>
                   </div>
                   <div className="wall-swatches" role="group" aria-label="Wall finishes">
-                    {WALL_FINISHES.map((finish, index) => (
+                    {WALL_FINISHES.map((finish, index) => ({ finish, index })).filter(({ finish }) => finish.surface !== 'limewash' && finish.surface !== 'venetian').map(({ finish, index }) => (
                       <button key={finish.id} title={finish.label} aria-label={finish.label}
                         aria-pressed={!eyedropper && wallSwatch === index}
                         onClick={() => { setWallSwatch(index); setEyedropper(false) }}>
@@ -1261,94 +1265,39 @@ export function App() {
                   <p>{eyedropper ? 'Tap a wall to pick up its finish.' : 'Tap a wall to paint. Press and hold to paint the room.'}</p>
                 </section>
               )}
-              <div className="views glass" aria-label="Views" style={SHOW_VIEWS_BOX ? undefined : { display: 'none' }}>
-                <div className="view-bar-actions">
-                  <label className="named-view-select"><span>Views</span>
-                    <select aria-label="Named views" value={state.viewId ?? ''} onChange={(event) => {
-                      const view = home.views.find(({ id }) => id === event.target.value)
-                      if (view) flyToView(view)
-                    }}>
-                      <option value="">Views</option>
-                      {home.views.map(({ id, name }, i) => <option key={id} value={id}>{i < 9 ? `${i + 1} · ` : ''}{name}</option>)}
-                    </select>
-                  </label>
-                  <button type="button" aria-label="Previous view" onClick={() => stepView(-1)}><IconPrev size={17} /></button>
-                  <button type="button" aria-label="Next view" onClick={() => stepView(1)}><IconNext size={17} /></button>
-                  <button ref={tourLaunch} type="button" onClick={() => startTour()} aria-label="Play guided tour"
-                    disabled={!ready || panel === 'edit' || panel === 'photo' || brochureBusy}><IconPlay size={17} /></button>
-                  {mode === 'orbit' && !projection && <button type="button" aria-pressed={orbitRooms} onClick={() => setOrbitRooms((visible) => !visible)}>Rooms</button>}
-                  <button type="button" disabled={!ready || !!panel || timeOpen} onClick={() => setPresenting(true)}>Present</button>
-                </div>
-                <motion.div ref={viewStrip} className="view-scroll" layoutScroll role="group" aria-label="Viewpoints"
-                  onScroll={(e) => updateViewEdges(e.currentTarget)}>
-                  {home.views.filter((v) => v.mode === viewMode).map((v, i) => (
-                    <motion.button key={v.id} className="chip" aria-pressed={state.viewId === v.id} onClick={() => flyToView(v)}
-                      initial={reduced ? false : { opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }} transition={{ ...fade, delay: reduced ? 0 : i * 0.028 }}>
-                      {state.viewId === v.id && <Selection id="view-selection" />}
-                      <span>{v.name}</span>
-                    </motion.button>
-                  ))}
-                </motion.div>
-              </div>
-              {ready && (projection === 'top' || (!projection && mode === 'plan')) && plan.levels.length > 1 && (
-                <select className="plan-level glass" aria-label="Live plan level" value={plan.levelId}
-                  onChange={(event) => engineRef.current?.setPlanLevel(event.target.value)}>
-                  {plan.levels.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              )}
               <div className="dock glass">
                 <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
                   {modes.map(([m, label, Ico]) => (
-                    <button key={m} role="radio" aria-checked={!projection && selectedMode === m} tabIndex={selectedMode === m ? 0 : -1}
+                    <button key={m} role="radio" aria-label={label} aria-checked={!projection && selectedMode === m} tabIndex={selectedMode === m ? 0 : -1}
                       aria-keyshortcuts={m === 'orbit' ? 'Shift+O' : m === 'walk' ? 'Shift+W' : 'Shift+P'} onClick={() => goMode(m)}>
-                      {!projection && selectedMode === m && <Selection id="mode-selection" />}
                       <Ico size={18} /><span>{label}</span>
                     </button>
                   ))}
                 </div>
-                <label className="projection-select">
-                  <IconOrbit size={18} aria-hidden />
-                  <span>{projection ? projectionNames[projection] : 'Ortho'}</span>
-                  <select aria-label="Orthographic views" value={projection ?? ''} disabled={!ready} onChange={(event) => {
-                    const value = event.target.value
-                    if (isProjectionMode(value)) engineRef.current?.setProjection(value)
-                    else engineRef.current?.setProjection(null)
-                  }}>
-                    <option value="">Perspective</option>
-                    {PROJECTION_MODES.map((mode) => <option value={mode} key={mode}>{projectionNames[mode]}</option>)}
-                  </select>
-                </label>
-                <span className="dock-sep" />
-                {!state.viewOnly && <button className="design-btn" disabled={!ready || brochureBusy} aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
+                <button className="design-btn" aria-label="Design" disabled={!!state.viewOnly || !ready || brochureBusy} aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
                   <IconDesign size={18} /><span>Design</span>
-                </button>}
+                </button>
               </div>
             </nav>}
 
             {/* ---------------- walk HUD ---------------- */}
-            {!touring && !toast && !paintActive && !projection && mode === 'walk' && state.viewId === null && room && <div className="room-label">{room}</div>}
-            {ready && !touring && !panel && !timeOpen && !projection && mode === 'walk' && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
-            {!projection && <GestureHints hint={hint} />}
-            {projection && !presenting && !viewerCovered && !panel && <div className="projection-axes glass"
-              aria-label={projectionNames[projection] + ' view axes'}>
-              {engineRef.current?.projectionAxes.map((axis, i) =>
-                <span key={axis}>{(projection === 'ortho' ? ['↙', '↑', '↘'] : ['→', '↑'])[i]} {axis}</span>)}
-            </div>}
-            {ready && !touring && !presenting && !viewerCovered && !panel && !timeOpen && !buy && !paintActive &&
-              (projection === 'top' || (!projection && (mode === 'plan' || (mode === 'orbit' && orbitRooms)))) && <PlanLabels key={plan.levelId} engine={engineRef.current}
-                levelId={plan.levelId} aboveRoof={!projection && mode === 'orbit' && wallView === 'up'}
-                onRoom={(room) => {
-                  engineRef.current?.flyToRoom(room)
-                  setRequestedMode('walk')
-                }} />}
-            {presenting && <button type="button" className="present-exit glass" autoFocus onClick={() => setPresenting(false)}>Exit Present</button>}
+            {overlayAvailable && mode === 'walk' && !projection && isTouch && <Joystick canvas={canvasRef} onChange={setJoystick} />}
+            {overlayAvailable && planLabels && (projection === 'top' || mode === 'plan') &&
+              <PlanLabels key={plan.levelId} engine={engineRef.current} levelId={plan.levelId} onRoom={(room) => {
+                engineRef.current?.flyToRoom(room)
+                setPlanLabels(false)
+                setRequestedMode('walk')
+              }} />}
+            {presenting && <button type="button" className="present-exit glass" aria-label="Exit Present" autoFocus
+              onClick={() => { setPresenting(false); focusAfterRender(moreButton.current) }}><IconClose size={19} /></button>}
+            {chromeHidden && <button type="button" className="restore-chrome glass" aria-label="Show controls" autoFocus
+              onClick={() => { setChromeHidden(false); focusAfterRender(moreButton.current) }}><IconExpand size={18} /></button>}
 
             <Suspense fallback={panel === 'edit' && ready ? <aside className="editor glass" role="status"><div className="drawer-head">Opening floor plan…</div></aside> : null}>
               <AnimatePresence>
                 {panel === 'design' && (
                   <DesignDrawer key={`design-${home.id}`} home={home} state={state} engine={ready ? engineRef.current : null} ready={ready} shareLink={shareLink.href}
-                    graphics={graphics} onGraphics={changeGraphics} onPerformanceReport={() => setPerformanceOpen(true)}
+                    colorEditor={colorEditor} graphics={graphics} onGraphics={changeGraphics} onPerformanceReport={() => setPerformanceOpen(true)}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
                     roomName={room} onStartWallPainting={startWallPainting} canUndoWallPaint={wallUndo.current.length > 0}
                     onUndoWallPaint={undoWallPaint} onWallDefault={(key, finish) => updateWallPaint(paintRoom(wallPaint.current, key, finish))}
@@ -1370,7 +1319,7 @@ export function App() {
                   options={state.variants ?? EMPTY_OPTIONS} onChange={applyOptions} onClose={closePanel}
                   engine={engineRef.current} onToast={flash} />}
                 {panel === 'materials' && ready && engineRef.current && <SurfaceMaterials key={home.id} engine={engineRef.current}
-                  current={currentSurface} onApply={applySurface} onUndo={undoSurface} canUndo={canUndoSurface} onClose={closePanel} onToast={flash} />}
+                  colorEditor={colorEditor} current={currentSurface} onApply={applySurface} onUndo={undoSurface} canUndo={canUndoSurface} onClose={closePanel} onToast={flash} />}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
                 {panel === 'edit' && ready && (!newBuild || designSpec?.id === draftHome.id) && engineRef.current && <EditorPanel
                   key={newBuild ? `build-${routeRevision}` : 'edit'} engine={engineRef.current} home={homes[index] ?? home}
@@ -1396,16 +1345,58 @@ export function App() {
                       <h2>Home tools</h2>
                       <button className="act" data-panel-focus onClick={closePanel} aria-label="Close home tools"><IconClose /></button>
                     </div>
+                    <div className="tool-view-controls">
+                      {wallControls && <>
+                        {wallControlGroup}
+                        {wallView !== 'up' && plan.levels.length > 1 && planLevel('cutaway')}
+                      </>}
+                      {(projection === 'top' || (!projection && mode === 'plan')) && plan.levels.length > 1 && planLevel('plan')}
+                      {projectionControl}
+                    </div>
                     <div className="tool-rows">
+                      {wallControls && !buy && <button type="button" onClick={() => { closePanel(); startBuying() }}>
+                        <IconDesign size={19} /><span>Edit interior</span>
+                      </button>}
                       {toolActions.map(({ label, Icon, className, disabled, busy, run }) => (
                         <button key={label} className={className} disabled={disabled} aria-busy={busy} onClick={() => {
-                          const trigger = moreButton.current?.offsetWidth ? moreButton.current : desktopInfo.current
-                          if (trigger) run(trigger)
-                        }}>
-                          <Icon size={19} /><span>{label}</span>
-                        </button>
+                          if (!moreButton.current) return
+                          setBuy(false)
+                          run(moreButton.current)
+                        }}><Icon size={19} /><span>{label}</span></button>
                       ))}
                     </div>
+                  </PanelSurface>
+                )}
+                {viewsMenuOpen && (
+                  <PanelSurface key="views" id="viewer-views" className="tools-sheet glass" label="Views" side="bottom" modal>
+                    <div className="tool-heading">
+                      <h2>Views</h2>
+                      <button type="button" className="act" data-panel-focus onClick={() => setPanel('tools')} aria-label="Back to home tools"><IconPrev /></button>
+                      <button type="button" className="act" onClick={closePanel} aria-label="Close views"><IconClose /></button>
+                    </div>
+                    <div className="tool-rows">
+                      <button type="button" disabled={brochureBusy} onClick={() => startTour()}><IconPlay size={19} />Play guided tour</button>
+                      <button type="button" onClick={() => { stepView(-1); closePanel() }}><IconPrev size={19} />Previous view</button>
+                      <button type="button" onClick={() => { stepView(1); closePanel() }}><IconNext size={19} />Next view</button>
+                    </div>
+                    {(['orbit', 'walk'] as const).map((viewMode) => (
+                      <section key={viewMode} className="view-list">
+                        <h3>{viewMode === 'orbit' ? 'Exterior' : 'Interior'}</h3>
+                        <ul>
+                          {home.views.filter((view) => view.mode === viewMode).map((view) => (
+                            <li key={view.id}><button type="button" data-view-mode={viewMode} aria-current={state.viewId === view.id ? 'true' : undefined}
+                              onClick={() => { flyToView(view); closePanel() }}>{view.name}</button></li>
+                          ))}
+                          {viewMode === 'walk' && engineRef.current?.home?.rooms.filter((room) => room.area > 2.5 && !home.views.some((view) =>
+                            view.mode === 'walk' && (view.id === room.id || view.name === room.name))).map((room) =>
+                            <li key={wallRoomKey(room.level, room.id)}><button type="button" onClick={() => {
+                              engineRef.current?.flyToRoom(room)
+                              setRequestedMode('walk')
+                              closePanel()
+                            }}>{room.name}</button></li>)}
+                        </ul>
+                      </section>
+                    ))}
                   </PanelSurface>
                 )}
                 {shareOpen && (
@@ -1443,7 +1434,7 @@ export function App() {
             {stylePrompt && <div className="buy-style-scrim">
               <PanelSurface id="furniture-style-confirm" className="buy-style-confirm glass" label="Switch interior style" modal>
                 <h2>Switch interior style?</h2>
-                <p>You have custom furniture edits. Choose what to carry over to {laInteriorStyle(stylePrompt.finishes.interior).palette.label}.</p>
+                <p>You have custom furniture edits. Choose what to carry over to {interiorPalette(stylePrompt.finishes.interior).label}.</p>
                 <div>
                   <button data-panel-focus onClick={() => setStylePrompt(null)}>Cancel</button>
                   <button onClick={() => {
@@ -1463,26 +1454,19 @@ export function App() {
               settings={studyByHome[home.id] ?? DEFAULT_STUDY}
               onSettings={(settings) => setStudyByHome((previous) => ({ ...previous, [home.id]: settings }))}
               onMode={goMode} onBack={() => setSunOpen(false)} onClose={closePanel} />}
-            {(modalToolsOpen || panel === 'credits') && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
+            {modalToolsOpen && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
           </div>
 
           {!hideUi && tour && (
             <section className="tour-card glass" aria-label="Guided tour">
               <progress className="tour-progress" value={tour.index + 1} max={tour.count} aria-label="Tour stops" />
-              <div className="tour-caption" aria-live="polite">
-                <h2>{tour.title}</h2>
-                <p>{tour.caption}</p>
-              </div>
               <div className="tour-controls">
-                <button ref={tourPause} onClick={() => engineRef.current?.toggleTourPause()}>
-                  {tour.paused ? <><IconPlay /> Play</> : <><IconPause /> Pause</>}
+                <button ref={tourPause} aria-label={tour.paused ? 'Play' : 'Pause'} onClick={() => engineRef.current?.toggleTourPause()}>
+                  {tour.paused ? <IconPlay size={17} /> : <IconPause size={17} />}
                 </button>
-                <button onClick={() => engineRef.current?.skipTour()}>
-                  <IconSkip /> {tour.index + 1 === tour.count ? 'Finish' : 'Skip'}
-                </button>
-                <button className="tour-close" onClick={() => engineRef.current?.stopTour()} aria-label="Exit guided tour">
-                  <IconClose />
-                </button>
+                <button aria-label={tour.index + 1 === tour.count ? 'Finish' : 'Skip'} onClick={() => engineRef.current?.skipTour()}><IconSkip size={17} /></button>
+                <span className="tour-title" aria-live="polite">{tour.title}</span>
+                <button className="tour-close" onClick={() => engineRef.current?.stopTour()} aria-label="Exit guided tour"><IconClose size={18} /></button>
               </div>
             </section>
           )}
@@ -1495,7 +1479,7 @@ export function App() {
             }
           }}>
             {collectionOpen && <Collection key="collection" homes={homes} current={home.id}
-              onPick={(id) => goHome(id, true)} onClose={closePanel} onTour={ready && !brochureBusy ? () => startTour() : undefined}
+              onPick={(id) => goHome(id, true)} onClose={closePanel}
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} instant={entry.embed} />}
@@ -1513,7 +1497,7 @@ export function App() {
           {presentationOpen && <Suspense fallback={<div className="presentation-loading" role="status">Opening {panel === 'gallery' ? 'render gallery' : 'photo tour'}…</div>}>
             <Presentation initialTour={panel === 'photo-tour' ? home.id : undefined} onClose={closePresentation} onExplore={explorePhoto} />
           </Suspense>}
-          {!hideUi && toast && <div className="toast glass" role="status">{toast}</div>}
+          {!hideUi && !chromeHidden && !presenting && !touring && !planLabels && toast && <div className="toast glass" role="status">{toast}</div>}
           {performanceOpen && ready && !viewerCovered && engineRef.current &&
             <PerformancePanel engine={engineRef.current} onClose={() => setPerformanceOpen(false)} />}
         </div>
@@ -1525,8 +1509,8 @@ export function App() {
 // ---------------------------------------------------------------------------------------------
 
 /** Room names follow the camera without triggering a React render per frame. */
-function PlanLabels({ engine, levelId, aboveRoof, onRoom }: {
-  engine: Engine | null; levelId: string; aboveRoof: boolean; onRoom: (room: RoomInfo) => void
+function PlanLabels({ engine, levelId, onRoom }: {
+  engine: Engine | null; levelId: string; onRoom: (room: RoomInfo) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
   const refs = useRef<(HTMLButtonElement | null)[]>([])
@@ -1547,7 +1531,7 @@ function PlanLabels({ engine, levelId, aboveRoof, onRoom }: {
       for (const [i, r] of rooms.entries()) {
         const el = refs.current[i]
         if (!el) continue
-        const y = aboveRoof ? (home?.bounds.max.y ?? r.floorY) + 0.25 : r.floorY + 0.1
+        const y = r.floorY + 0.1
         const v = engine.project({ x: r.center[0], y, z: r.center[1] })
         if (!v) { el.style.visibility = 'hidden'; continue }
         candidates.push({ el, area: r.area, x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height })
@@ -1565,7 +1549,7 @@ function PlanLabels({ engine, levelId, aboveRoof, onRoom }: {
       }
     }
     return engine.observeSceneOverlay(draw)
-  }, [engine, rooms, aboveRoof, home])
+  }, [engine, rooms])
   return (
     <div className="plan-labels" ref={layer}>
       {rooms.map((room, i) => (

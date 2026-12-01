@@ -25,6 +25,8 @@ export interface LightmapManifest {
   /** For packed style sets sharing one UV file. Each slice is independently deflated. */
   uv?: { offset: number; length: number }
   style?: string
+  /** A newly staged package can reuse the verified architectural receivers. */
+  shellOnly?: boolean
   levels: { id: string; width: number; height: number; meshes: LightmapEntry[] }[]
 }
 

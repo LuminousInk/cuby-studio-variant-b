@@ -13,8 +13,9 @@ import { parseArgs } from 'node:util'
 const root = fileURLToPath(new URL('../live/', import.meta.url))
 const require = createRequire(join(root, 'package.json'))
 const { parseSync } = require('rolldown/utils')
-const files = { 'woodland-modern': 'woodland', 'la-rebuild': 'laRebuild', 'desert-694': 'desertOne', 'desert-1118': 'desertThree' }
+const files = { aspen: 'aspen', 'modern-farmhouse': 'modernFarmhouse', 'woodland-modern': 'woodland', 'la-rebuild': 'laRebuild', 'desert-694': 'desertOne', 'desert-1118': 'desertThree' }
 const { values, positionals: [home] } = parseArgs({ allowPositionals: true, options: {
+  style: { type: 'string' },
   rooms: { type: 'string', default: 'all' },
   seeds: { type: 'string', default: '1,2,3' },
   ms: { type: 'string', default: '2500' },
@@ -23,8 +24,8 @@ const { values, positionals: [home] } = parseArgs({ allowPositionals: true, opti
   'allow-drop': { type: 'boolean' },
 } })
 if (!Object.hasOwn(files, home) || !values.rooms.trim() || !values.seeds.split(',').every((s) => /^-?\d+$/.test(s) && Number.isSafeInteger(Number(s)))
-  || (values.apply && values.dry) || !Number.isFinite(Number(values.ms)) || Number(values.ms) < 1) {
-  console.error(`Usage: node tools/relayout.mjs <${Object.keys(files).join('|')}> [--rooms id,level/id|all] [--seeds 1,2,3] [--ms 2500] [--dry] [--allow-drop] [--apply report.json]`)
+  || (values.style && (!values.dry || values.apply)) || (values.apply && values.dry) || !Number.isFinite(Number(values.ms)) || Number(values.ms) < 1) {
+  console.error(`Usage: node tools/relayout.mjs <${Object.keys(files).join('|')}> [--rooms id,level/id|all] [--style PACKAGE --dry] [--seeds 1,2,3] [--ms 2500] [--dry] [--allow-drop] [--apply report.json]`)
   process.exit(2)
 }
 
@@ -79,7 +80,7 @@ async function save(text) {
 
 try {
   if (!values.apply) await run(['src/test/relayout.test.ts'], {
-    RELAYOUT_HOME: home, RELAYOUT_ROOMS: values.rooms, RELAYOUT_OUT: reportPath,
+    RELAYOUT_HOME: home, RELAYOUT_STYLE: values.style ?? '', RELAYOUT_ROOMS: values.rooms, RELAYOUT_OUT: reportPath,
     RELAYOUT_SEEDS: values.seeds, RELAYOUT_MS: values.ms, RELAYOUT_ALLOW_DROP: values['allow-drop'] ? '1' : '0',
   })
   const rep = JSON.parse(await readFile(reportPath, 'utf8'))
