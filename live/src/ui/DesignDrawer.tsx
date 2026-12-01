@@ -88,7 +88,7 @@ export function DesignDrawer({
   const groups = packageGroups(home, finishes, upgrades)
   const base = baseEstimate(home)
   const total = base.price + groups.reduce((sum, { selected }) => sum + selected.delta, 0)
-  const canCompare = ready && (hasPreviewChanges(home, finishes, upgrades, exterior)
+  const canCompare = ready && (hasPreviewChanges(home, finishes, upgrades, exterior) || !!Object.keys(state.variants ?? {}).length
     || Object.keys(state.wallPaint.rooms).length > 0 || Object.keys(state.wallPaint.faces).length > 0)
   const rooms = home.levels.flatMap((level) => level.rooms.map((room) => ({
     key: wallRoomKey(level.id, room.id), name: room.name, level: level.name,
@@ -303,7 +303,7 @@ export function DesignDrawer({
   )
 }
 
-function Comparison({ stills, error, labels = ['Standard', 'Current'], onClose }: {
+export function Comparison({ stills, error, labels = ['Standard', 'Current'], onClose }: {
   stills?: ComparisonStills; error?: boolean; labels?: [string, string]; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)

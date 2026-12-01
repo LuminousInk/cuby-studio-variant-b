@@ -139,8 +139,16 @@ export function exportSweetHome(spec: HomeSpec, bounds = fallbackBounds, ground:
     id, name: level.name, elevation: cm(level.elevation), floorThickness: cm(level.floorThickness ?? 0.25),
     height: cm(level.ceiling),
   }))
+  const labels = (spec.hotspots ?? []).flatMap((hotspot, index) => {
+    const entry = levels.find(({ level }) => level.id === hotspot.level)
+    if (!entry) return []
+    const [x, y, z] = hotspot.position
+    const text = [hotspot.title, hotspot.body, hotspot.link].filter(Boolean).join('\n')
+    return [element('label', { id: 'hotspot-' + index, level: entry.id, x: cm(x), y: cm(z),
+      elevation: cm(y - entry.level.elevation) }, ['<text>' + xml(text) + '</text>'])]
+  })
   const home = element('home', { version: 7500, name: spec.name, selectedLevel: levels[0].id, wallHeight: cm(levels[0].level.ceiling) },
-    [...levelNodes, ...furniture, ...walls, ...rooms])
+    [...levelNodes, ...furniture, ...walls, ...rooms, ...labels])
   const icon = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAJ0lEQVR4nGNgGD7gwfGV/0nBg9CAXbNK/+PDRTFuKHjUgEFpwNAFAO2TTQBmTph1AAAAAElFTkSuQmCC'), (char) => char.charCodeAt(0))
   return zipSync({
     'Home.xml': strToU8('<?xml version="1.0" encoding="UTF-8"?>\n' + home + '\n'),
