@@ -28,3 +28,6 @@ KEEP Chakra Petch on the website and the Studio page (the new serif and sans pai
 ## Acceptance
 - /tmp/cuby-shots/studio-site-2/: full-page screenshots of the Studio page and the main site on phone and desktop (before and after), the embed flow screenshots, the deploy-ready doc, test logs. Look at every
   image; say plainly what still falls short. tsc, vitest, build green; tools/site tests pass.
+
+## ADDED BY THE OWNER (live feedback, 8:40 AM): "Improve landing page for Cuby Studio on mobile"
+The website's Cuby Studio landing page (/studio) must be excellent on a phone (360x640, 390x844, 412x915, 430x932, landscape 844x390): a full-bleed hero with the Studio promise above the fold, a thumb-reachable primary button (Explore / Start designing) with safe-area padding, swipeable gallery with snap, readable type (>= 16 px body, Chakra Petch stays on the website), 44 px targets, no horizontal scroll, fast first paint (responsive images, lazy below the fold, no layout jump), sliders/before-after that work with touch, and a clear path into the app (deep links, ?start=new). Repo only, NOT deployed (the owner said: push only when I tell you to). Audit first (screenshots in /tmp/cuby-shots/studio-site-2/mobile-before), then fix, then screenshots after, and list it in docs/DEPLOY-READY.md.
