@@ -10,6 +10,7 @@ import { N8AOPostPass } from 'n8ao'
 import { createLookLut, LOOKS, type Look } from './looks'
 import { InteriorReflections } from './reflections'
 import type { Quality } from './quality'
+import type { PerformanceReport } from './performanceReport'
 import { SkyWeather, weatherGLSL } from './weather'
 import { VolumetricClouds } from './volumetricClouds'
 
@@ -311,6 +312,8 @@ class SceneEffectPass extends EffectPass {
 }
 
 export class Post {
+  performanceReport?: PerformanceReport
+  private readonly measuredPasses = new WeakSet<Pass>()
   readonly exposure: ExposureEffect
   readonly aerial: TerrainAerialPerspective | null
   readonly weather: SkyWeather | null
@@ -332,6 +335,8 @@ export class Post {
   private practicals = 0
   private readonly exteriorMeter: boolean
   private readonly bloom: BloomEffect | null
+  private readonly movingBloom: BloomEffect | null
+  private moving = false
   private readonly looks = LOOKS.map(createLookLut)
   private readonly grade: LUT3DEffect
   private readonly interiorGrade = new THREE.Uniform(0)
@@ -382,6 +387,22 @@ export class Post {
       luminanceThreshold: 1.45, luminanceSmoothing: 0.5, intensity: 0.16,
       mipmapBlur: true, radius: 0.45, levels: q.tier === 'high' ? 6 : 4,
     })
+    this.movingBloom = q.desktop && q.tier === 'medium' ? new BloomEffect({
+      mipmapBlur: true, radius: 0.45, levels: 2,
+    }) : null
+    if (this.bloom && this.movingBloom) {
+      const bloom = this.bloom, movingBloom = this.movingBloom
+      movingBloom.luminancePass.resolution.scale = 0.5
+      movingBloom.initialize(renderer, true, THREE.HalfFloatType)
+      const update = bloom.update.bind(bloom)
+      bloom.update = (renderer, input, dt) => {
+        if (!this.moving) { update(renderer, input, dt); return }
+        movingBloom.luminanceMaterial.threshold = bloom.luminanceMaterial.threshold
+        movingBloom.luminanceMaterial.smoothing = bloom.luminanceMaterial.smoothing
+        movingBloom.mipmapBlurPass.radius = bloom.mipmapBlurPass.radius
+        movingBloom.update(renderer, input, dt)
+      }
+    }
     const tm = query.get('tm')
     this.exteriorRolloff = !tm && !query.has('exp')
     const toneMapping = new ToneMappingEffect({
@@ -704,11 +725,20 @@ export class Post {
 
   setSize(w: number, h: number): void {
     this.composer.setSize(w, h, false)
+    this.movingBloom?.setSize(this.composer.inputBuffer.width, this.composer.inputBuffer.height)
     if (this.lowAoTarget) {
       const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
       this.lowAoTarget.setSize(size.x, size.y)
       this.invalidateLowAo()
     }
+  }
+
+  setMoving(moving: boolean): void {
+    if (!this.movingBloom || !this.bloom || this.moving === moving) return
+    this.moving = moving
+    this.bloom.uniforms.get('map')!.value = (moving ? this.movingBloom : this.bloom).texture
+    this.smaa?.applyPreset(moving ? SMAAPreset.MEDIUM : SMAAPreset.HIGH)
+    this.ao?.setQualityMode(moving ? 'Performance' : 'Low')
   }
 
   private updateExteriorAo(): void {
@@ -759,12 +789,22 @@ export class Post {
       }
     }
     this.updateExteriorAo()
+    if (this.performanceReport?.enabled) {
+      for (const pass of this.composer.passes) {
+        if (this.measuredPasses.has(pass)) continue
+        this.measuredPasses.add(pass)
+        const stage = pass === this.renderPass ? 'Scene' : pass === this.ao ? 'AO' : 'Post'
+        const draw = pass.render.bind(pass)
+        pass.render = (...args) => this.performanceReport!.time(stage, () => draw(...args))
+      }
+    }
     this.composer.render(dt)
   }
 
   dispose(): void {
     if (this.composer.multisampling > 0) this.smaa?.dispose()
     this.composer.dispose()
+    this.movingBloom?.dispose()
     this.weather?.dispose()
     this.lowAoTarget?.dispose()
     this.looks.forEach((lut) => lut.dispose())

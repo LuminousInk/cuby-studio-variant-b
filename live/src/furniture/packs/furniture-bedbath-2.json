@@ -1,0 +1,698 @@
+[
+  {
+    "key": "bb_oak_platform_queen",
+    "type": "bed",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Queen-bed",
+      "author": "lugher3d.com",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/queen-bed-39d113d5868d473caf71e928d1d313a6",
+      "uid": "39d113d5868d473caf71e928d1d313a6"
+    },
+    "notes": "Queen oak platform. Refinished and reduced from the current oak-bed source. Full draped linen, two shams and two smaller pillows. +Z points to the foot.",
+    "size": [
+      1.83,
+      2.209,
+      1.049
+    ],
+    "tris": 43676,
+    "tris50": 20341,
+    "textureMax": 1024,
+    "kb": 882.35,
+    "kb50": 431.78
+  },
+  {
+    "key": "bb_walnut_king",
+    "type": "bed",
+    "styles": [
+      "mountain-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Messy bed 2.0 (with wall mounted backboard)",
+      "author": "thethieme",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/messy-bed-20-with-wall-mounted-backboard-a2b2645701c94fa49e65661806219c6b",
+      "uid": "a2b2645701c94fa49e65661806219c6b"
+    },
+    "notes": "King with an integrated walnut-stained headboard and layered charcoal and slate bed linen. Detached bedside shelves were removed. +Z points to the foot.",
+    "size": [
+      2.27,
+      2.36,
+      1.12
+    ],
+    "tris": 24141,
+    "tris50": 11222,
+    "textureMax": 1024,
+    "kb": 1086.99,
+    "kb50": 416.61
+  },
+  {
+    "key": "bb_sand_upholstered_queen",
+    "type": "bed",
+    "styles": [
+      "desert-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Queen bed with bedding - Original Interior Furnishing",
+      "author": "Innerscene Corp",
+      "license": "CC0",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/queen-bed-with-bedding-original-interior-furnishing-ea3bae95",
+      "uid": "queen-bed-with-bedding-original-interior-furnishing-ea3bae95"
+    },
+    "notes": "Queen with a woven sand headboard, timber rails, two piped pillows and a biscuit quilt with a rolled fold and loose hems. Hidden support slats were removed. +Z points to the foot.",
+    "size": [
+      1.72,
+      2.19,
+      1.16
+    ],
+    "tris": 5288,
+    "tris50": 2450,
+    "textureMax": 1024,
+    "kb": 218.92,
+    "kb50": 113.43
+  },
+  {
+    "key": "bb_coastal_linen_king",
+    "type": "bed",
+    "styles": [
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "King size bed 3d model",
+      "author": "all3dfree",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/king-size-bed-3d-model-53acd9ae99e34bf69aea420121bc5b24",
+      "uid": "53acd9ae99e34bf69aea420121bc5b24"
+    },
+    "notes": "King with flax upholstery, pale oak underpinning and a loosely folded stone-blue coverlet. The room accessories and adjacent end tables were removed. +Z points to the foot.",
+    "size": [
+      2.14,
+      2.28,
+      1.01
+    ],
+    "tris": 43697,
+    "tris50": 20544,
+    "textureMax": 1024,
+    "kb": 892.48,
+    "kb50": 527.98
+  },
+  {
+    "key": "bb_painted_twin",
+    "type": "bed",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Messy Bed",
+      "author": "thethieme",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/messy-bed-b49dc1778b0b430cabdbad327d6e2e0d",
+      "uid": "b49dc1778b0b430cabdbad327d6e2e0d"
+    },
+    "notes": "Twin with a painted frame, relaxed linen duvet and two unbleached pillows. Refinished the striped source bedding and separated the quilt layers. +Z points to the foot.",
+    "size": [
+      1.13,
+      2.12,
+      0.94
+    ],
+    "tris": 44206,
+    "tris50": 20904,
+    "textureMax": 1024,
+    "kb": 1012.43,
+    "kb50": 481.18
+  },
+  {
+    "key": "bb_linen_end_bench",
+    "type": "bench",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Michael Amini  MALIBU CREST Bench",
+      "author": "Charles Neal",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/michael-amini-malibu-crest-bench-14e958fe6d104a02864433899d3079b2",
+      "uid": "14e958fe6d104a02864433899d3079b2"
+    },
+    "notes": "Tailored foot-of-bed bench with two end rolls, flax upholstery and a toned-down bronze base. Good at the foot of a king or queen.",
+    "size": [
+      1.43,
+      0.48,
+      0.49
+    ],
+    "tris": 14548,
+    "tris50": 6762,
+    "textureMax": 1024,
+    "kb": 365.95,
+    "kb50": 176.03
+  },
+  {
+    "key": "bb_folded_knit_throw",
+    "type": "throw",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Knitted Throw",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/pillows-and-blankets",
+      "uid": "knitted-throw"
+    },
+    "notes": "Folded oatmeal knit with self fringe for a bench or low chair.",
+    "size": [
+      0.5,
+      0.49,
+      0.093
+    ],
+    "tris": 1460,
+    "tris50": 678,
+    "textureMax": 512,
+    "kb": 112.47,
+    "kb50": 53.37
+  },
+  {
+    "key": "bb_oval_soaking_tub",
+    "type": "tub",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Angelo Freestanding Bath",
+      "author": "tissinouk",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/angelo-freestanding-bath-dcd691724f6b4d29a6d16def24d14e6e",
+      "uid": "dcd691724f6b4d29a6d16def24d14e6e"
+    },
+    "notes": "Freestanding oval double-ended soaking tub with a thin warm-white shell and discrete nickel hardware. Long side faces +Z.",
+    "size": [
+      1.7,
+      0.8,
+      0.57
+    ],
+    "tris": 3028,
+    "tris50": 1406,
+    "textureMax": 0,
+    "kb": 27.14,
+    "kb50": 16.57
+  },
+  {
+    "key": "bb_alcove_tub",
+    "type": "tub",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Bathtub",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/bathroom",
+      "uid": "bathtub"
+    },
+    "notes": "Solid apron, sloped back and deck-mounted chrome hardware for an alcove or built-in installation. Long apron faces +Z.",
+    "size": [
+      1.7,
+      0.75,
+      0.632
+    ],
+    "tris": 1996,
+    "tris50": 923,
+    "textureMax": 0,
+    "kb": 26.68,
+    "kb50": 16.86
+  },
+  {
+    "key": "bb_sage_double_vanity",
+    "type": "vanity",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Double Sink Vanity",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/bathroom-fixtures",
+      "uid": "double-sink-vanity"
+    },
+    "notes": "Furniture-style double vanity with mineral sage Shaker fronts, honed marble, two basins and subdued brass hardware.",
+    "size": [
+      1.54,
+      0.582,
+      0.969
+    ],
+    "tris": 14547,
+    "tris50": 6758,
+    "textureMax": 1024,
+    "kb": 216.61,
+    "kb50": 127.46
+  },
+  {
+    "key": "bb_rift_oak_single_vanity",
+    "type": "vanity",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Vanity Unit with Basin",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/bathroom",
+      "uid": "vanity-basin"
+    },
+    "notes": "Compact furniture-style single vanity with rift oak fronts, two pulls and an integrated basin. Fits secondary baths.",
+    "size": [
+      0.61,
+      0.496,
+      0.998
+    ],
+    "tris": 3103,
+    "tris50": 1439,
+    "textureMax": 1024,
+    "kb": 95.91,
+    "kb50": 44.97
+  },
+  {
+    "key": "bb_walnut_floating_vanity",
+    "type": "vanity",
+    "styles": [
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Sink and vanity",
+      "author": "Timothy Ahene",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/sink-and-vanity-6e20541ed8f543b28d2e71aef79b7b5e",
+      "uid": "6e20541ed8f543b28d2e71aef79b7b5e"
+    },
+    "notes": "Floating single vanity with an open shelf, asymmetric vessel and walnut casework. Upper mirror, handle and cabinet removed. Mount the bottom at about 0.36 m.",
+    "size": [
+      1.19,
+      0.59,
+      0.59
+    ],
+    "tris": 7080,
+    "tris50": 3290,
+    "textureMax": 1024,
+    "kb": 579.91,
+    "kb50": 230.25
+  },
+  {
+    "key": "bb_wall_basin",
+    "type": "basin",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wall Mounted Basin",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/bathroom-fixtures",
+      "uid": "wall-mounted-basin"
+    },
+    "notes": "Compact porcelain basin with exposed trap. Integrated taps. Mount with the basin rim around 0.84 m.",
+    "size": [
+      0.5,
+      0.445,
+      0.578
+    ],
+    "tris": 14610,
+    "tris50": 6906,
+    "textureMax": 0,
+    "kb": 117.65,
+    "kb50": 64.98
+  },
+  {
+    "key": "bb_single_lever_faucet",
+    "type": "faucet",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Faucet",
+      "author": "3DDomino",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/faucet-afab4f1d45a34ca3be17466850b05559",
+      "uid": "afab4f1d45a34ca3be17466850b05559"
+    },
+    "notes": "Deck-mounted brushed nickel mixer. +Z is the outlet direction. Tiny coloured temperature inserts were removed.",
+    "size": [
+      0.07,
+      0.124,
+      0.149
+    ],
+    "tris": 5820,
+    "tris50": 2705,
+    "textureMax": 0,
+    "kb": 64.23,
+    "kb50": 36.42
+  },
+  {
+    "key": "bb_close_coupled_toilet",
+    "type": "toilet",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Toilet",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/bathroom",
+      "uid": "toilet"
+    },
+    "notes": "Closed-lid vitreous ceramic toilet with soft radiused edges and a dual-flush button.",
+    "size": [
+      0.392,
+      0.628,
+      0.82
+    ],
+    "tris": 3284,
+    "tris50": 1531,
+    "textureMax": 0,
+    "kb": 36.54,
+    "kb50": 22.2
+  },
+  {
+    "key": "bb_steel_corner_screen",
+    "type": "shower",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "desert-modern"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Dream Line French Corner Shower Enclosure",
+      "author": "allenbranch",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/dream-line-french-corner-shower-enclosure-c48c05b0877a4ebf89ca92615519640c",
+      "uid": "c48c05b0877a4ebf89ca92615519640c"
+    },
+    "notes": "Clear transmissive corner screen with dark steel mullions. Place over an existing shower floor or tray with the grid arranged to face the approach.",
+    "size": [
+      0.911,
+      0.887,
+      2.353
+    ],
+    "tris": 282,
+    "tris50": 132,
+    "textureMax": 0,
+    "kb": 9.26,
+    "kb50": 7.5
+  },
+  {
+    "key": "bb_rain_shower_head",
+    "type": "showerHead",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Grohe G-27541000",
+      "author": "trendforward",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/grohe-g-27541000-c2ab5b5ab1c142baa4eeedf4e4608888",
+      "uid": "c2ab5b5ab1c142baa4eeedf4e4608888"
+    },
+    "notes": "Circular satin nickel rain head with perforated face. Ceiling-mounted with the spray face down.",
+    "size": [
+      0.25,
+      0.25,
+      0.074
+    ],
+    "tris": 5819,
+    "tris50": 2684,
+    "textureMax": 0,
+    "kb": 70.35,
+    "kb50": 37.46
+  },
+  {
+    "key": "bb_brass_round_mirror",
+    "type": "mirror",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Round Wall Mirror",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/mirrors",
+      "uid": "round-wall-mirror"
+    },
+    "notes": "Fine brushed brass round frame for a wall above either basin. +Z is the mirror face.",
+    "size": [
+      0.828,
+      0.03,
+      0.828
+    ],
+    "tris": 1920,
+    "tris50": 890,
+    "textureMax": 0,
+    "kb": 19.02,
+    "kb50": 13.33
+  },
+  {
+    "key": "bb_graphite_bath_mirror",
+    "type": "mirror",
+    "styles": [
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "LED Bathroom Mirror",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/mirrors",
+      "uid": "led-bathroom-mirror"
+    },
+    "notes": "Thin radiused graphite bathroom mirror with a pale diffuser detail. +Z is the mirror face.",
+    "size": [
+      0.6,
+      0.037,
+      0.8
+    ],
+    "tris": 1336,
+    "tris50": 616,
+    "textureMax": 0,
+    "kb": 16.5,
+    "kb50": 10.87
+  },
+  {
+    "key": "bb_nickel_towel_rail",
+    "type": "towelRail",
+    "styles": [
+      "mountain-modern",
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Heated Towel Rail",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/bathroom",
+      "uid": "towel-rail"
+    },
+    "notes": "Wall-mounted brushed nickel ladder rail and warm flax draped towel. Mount the bottom around 0.24 m.",
+    "size": [
+      0.548,
+      0.08,
+      1.375
+    ],
+    "tris": 2788,
+    "tris50": 1294,
+    "textureMax": 512,
+    "kb": 77.94,
+    "kb50": 35.66
+  },
+  {
+    "key": "bb_folded_cotton_towel",
+    "type": "towel",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Folded Towel",
+      "author": "Nicothin",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/folded-towel-c5f9e72edf7d4b5eaa2ec9b95c3b099d",
+      "uid": "c5f9e72edf7d4b5eaa2ec9b95c3b099d"
+    },
+    "notes": "Folded warm-ivory textile with a curved sewn hem. For the vanity, stool or hamper top.",
+    "size": [
+      0.31,
+      0.44,
+      0.035
+    ],
+    "tris": 5820,
+    "tris50": 2706,
+    "textureMax": 512,
+    "kb": 135.2,
+    "kb50": 56.72
+  },
+  {
+    "key": "bb_willow_laundry_hamper",
+    "type": "laundryBasket",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wicker Laundry Hamper",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/baskets-and-storage-boxes",
+      "uid": "wicker-laundry-hamper"
+    },
+    "notes": "Tall lidded wicker hamper with rounded rim and loop handles. Sized for a standing position beside a vanity.",
+    "size": [
+      0.484,
+      0.362,
+      0.668
+    ],
+    "tris": 5818,
+    "tris50": 2679,
+    "textureMax": 256,
+    "kb": 183.78,
+    "kb50": 77.47
+  },
+  {
+    "key": "bb_whitewashed_bath_stool",
+    "type": "bathStool",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "bath"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wooden Stool 01",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_stool_01",
+      "uid": "wooden_stool_01"
+    },
+    "notes": "Weathered three-leg timber stool with a pale seat and real wood grain. Fits next to a tub or beneath a towel.",
+    "size": [
+      0.425,
+      0.442,
+      0.437
+    ],
+    "tris": 5820,
+    "tris50": 2706,
+    "textureMax": 512,
+    "kb": 235.52,
+    "kb50": 94.24
+  }
+]

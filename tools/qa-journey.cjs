@@ -25,12 +25,13 @@ const shotTimeout = Number(option('shot-timeout', '30000'));
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
 const renderGapMs = Number(option('render-gap-ms', '0'));
+const [width, height] = option('viewport', '1600x1000').split('x').map(Number);
 
 async function run() {
   fs.mkdirSync(out, { recursive: true });
   const viewer = await openViewer({
     dist, phone, view: startScene ? '_' : undefined, q: phone ? 'low' : 'medium',
-    width: 1600, height: 1000, renderGapMs, collectFrames: true,
+    width, height, renderGapMs, collectFrames: true,
     qs: flag('lightmaps-off') ? 'lightmaps=off' : '',
   });
   const { page, context, origin, log, missing } = viewer;

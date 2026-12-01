@@ -51,4 +51,13 @@ describe('render governor', () => {
     frame(12, 600)
     expect(governor.step).toBe(0)
   })
+
+  it('raises the initial moving budget by one step when integrated graphics has sustained headroom', () => {
+    const gl = { getExtension: () => null } as unknown as WebGL2RenderingContext
+    const governor = new QualityGovernor(gl)
+    for (let now = 2000; now < 20_000; now += 16) governor.sample(now, true, 4, -1)
+    expect(governor.step).toBe(-1)
+    for (let now = 20_000; now < 24_000; now += 35) governor.sample(now, true, 4, -1)
+    expect(governor.step).toBeGreaterThanOrEqual(0)
+  })
 })
