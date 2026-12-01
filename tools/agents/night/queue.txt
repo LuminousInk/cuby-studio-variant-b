@@ -66,3 +66,5 @@ studio-renders-2
 borg-export-1
 borg-plan-code-1
 borg-sun-1
+borg-editor-1
+borg-render-recipes-1

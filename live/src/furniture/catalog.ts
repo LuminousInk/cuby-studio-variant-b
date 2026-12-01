@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { FloorFurniture } from './contactShadows'
-import type { FurnitureItem, HomeSpec } from '../model/spec'
+import type { FurnitureItem, HomeSpec, V2 } from '../model/spec'
 import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import { copyPhysicalFinish, INTERIOR_PALETTES, METAL_FINISHES, pbr } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
@@ -57,6 +57,17 @@ export const CATALOG: CatalogEntry[] = [
   { type: 'plantPot', label: 'Indoor plant', group: 'Decor' }, { type: 'art', label: 'Artwork', group: 'Decor' }, { type: 'vase', label: 'Vase', group: 'Decor' },
   { type: 'floorLamp', label: 'Floor lamp', group: 'Decor' }, { type: 'tableLamp', label: 'Table lamp', group: 'Decor' }, { type: 'pendant', label: 'Pendant', group: 'Decor' },
 ]
+
+export function catalogItem(entry: CatalogEntry, at: V2, level: string, id: string): FurnitureItem {
+  const p: NonNullable<FurnitureItem['p']> = {}
+  for (const [key, value] of Object.entries(entry.p ?? {})) if (value !== undefined) p[key] = value
+  if (entry.type === 'sofa') p.wallSnap = true
+  return {
+    id, type: entry.type, x: at[0], z: at[1], rot: 0, level,
+    ...(entry.type === 'pendant' ? { y: 'ceiling' } : {}),
+    ...(Object.keys(p).length ? { p } : {}),
+  }
+}
 
 export type FinishKind = 'fabric' | 'wood' | 'metal'
 export const ITEM_FINISHES: Record<FinishKind, Record<string, { label: string; color: string }>> = {

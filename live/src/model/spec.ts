@@ -101,6 +101,14 @@ export interface StairSpec {
   rail?: 'left' | 'right' | 'both' | 'none'
 }
 
+/** An authored plan dimension between two model coordinates, with a signed offset in metres. */
+export interface PlanDimension {
+  a: V2
+  b: V2
+  offset: number
+  text?: string
+}
+
 export interface LevelSpec {
   id: string
   name: string
@@ -116,6 +124,7 @@ export interface LevelSpec {
   rooms: RoomSpec[]
   /** stairs from this level up to the next level */
   stairs?: StairSpec[]
+  dimensions?: PlanDimension[]
 }
 
 export interface RoofSpec {

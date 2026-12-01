@@ -9,7 +9,7 @@ const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
 
 export default defineConfig({
   base: './',
-  define: { 'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild) },
+  define: { 'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild ? '1' : '0') },
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
@@ -30,14 +30,14 @@ export default defineConfig({
       if (/[\\/]model[\\/]homes[\\/]laRebuild\.ts$/.test(id)) return 'export {}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildLayouts\.json$/.test(id)) return '{}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildStyles\.ts$/.test(id)) return `
-        export const LA_REBUILD_STYLES = [];
-        export const LA_DEFAULT_STYLE = '';
-        export const hasLaInteriors = () => false;
-        export const laStyledFurniture = () => [];
-        export const laStyleWallDefault = () => '';
-        export const laStyleWallPaint = (_home, _id, _faces, paint) => paint;
-        export const laSpecWithInterior = home => home;
-        export function laInteriorStyle() { throw new Error('Interior style unavailable'); }
+        export const LA_REBUILD_STYLES = []
+        export const LA_DEFAULT_STYLE = ''
+        export const hasLaInteriors = () => false
+        export const laInteriorStyle = (id) => ({ id, palette: {}, materials: [] })
+        export const laStyledFurniture = () => []
+        export const laStyleWallPaint = (_home, _id, _faces, paint) => paint
+        export const laStyleWallDefault = () => ''
+        export const laSpecWithInterior = (home) => home
       `
     },
     writeBundle(output) {

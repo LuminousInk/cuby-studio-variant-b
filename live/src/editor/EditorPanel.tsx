@@ -13,6 +13,8 @@ import { IconClose, IconEdit } from '../ui/icons'
 import { PlanCanvas, type DrawingAction, type Selection, type Tool } from './PlanCanvas'
 import { furnitureBounds } from './furnitureBounds'
 import { FurnitureCatalog } from './FurnitureCatalog'
+import { ArchPlanInput } from './ArchPlanInput'
+import { furnishRooms } from '../layout/furnish'
 import { ModelFurnitureControls } from './ModelFurnitureControls'
 import { catalogName, floorHit, focusModel, furnishRoom, pickFurniture, placementContext, stageRay } from './furnitureEditing'
 import type { FurniturePreview, FurnitureTarget, PlanTarget } from './furnitureEditing'
@@ -112,6 +114,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const [canvasExpanded, setCanvasExpanded] = useState(false)
   const [proposal, setProposal] = useState<{ spec: HomeSpec; added: FurnitureItem[]; requested: number } | null>(null)
   const [furnishMessage, setFurnishMessage] = useState('')
+  const [furnishingRooms, setFurnishingRooms] = useState(false)
+  const [wholeFurnishMessage, setWholeFurnishMessage] = useState('')
   const rebuildTimer = useRef(0)
   const enginePreview = useRef<HomeSpec | null>(null)
   const bounds = useMemo(() => furnitureBounds(engine.lib.furn()), [engine])
@@ -121,15 +125,16 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const rebuild = useCallback((s: HomeSpec, immediate = false) => {
     window.clearTimeout(rebuildTimer.current)
     if (originalHistory.current) return
-    const update = () => { void engine.rebuild(s).catch(() => onToast('The 3D preview could not rebuild')) }
+    const update = () => { void engine.rebuild(s, newBuild ? s.finishes : undefined).catch(() => onToast('The 3D preview could not rebuild')) }
     if (immediate) update()
     else rebuildTimer.current = window.setTimeout(update, 140)
-  }, [engine, onToast])
+  }, [engine, onToast, newBuild])
 
   const apply = useCallback((next: HomeSpec) => {
     enginePreview.current = null
     setProposal(null)
     setFurnishMessage('')
+    setWholeFurnishMessage('')
     history.current.push(next)
     if (!originalHistory.current) onHistoryChange?.(history.current)
     setSpec(next)
@@ -146,6 +151,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     enginePreview.current = null
     setProposal(null)
     setFurnishMessage('')
+    setWholeFurnishMessage('')
     setArmed(null)
     setGhost(null)
     setSpec(s)
@@ -294,6 +300,36 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     setFurnishMessage('')
     setProposal(result)
     preview(result.spec)
+  }
+
+  const furnishAll = async () => {
+    if (furnishingRooms) return
+    cancelProposal()
+    setFurnishingRooms(true)
+    setWholeFurnishMessage('')
+    try {
+      const result = await furnishRooms(spec, bounds, () => new Promise<void>((resolve) => window.setTimeout(resolve, 0)))
+      if (history.current.current !== spec || !editorTop.current) return
+      if (result.added) apply(result.home)
+      const furnished = result.rooms.filter((room) => room.placed.length).length
+      const skipped = result.rooms.length - furnished
+      const note = skipped ? ` ${skipped} ${skipped === 1 ? 'room needs' : 'rooms need'} more clear floor space.` : ''
+      setWholeFurnishMessage(result.added ? `Furnished ${furnished} ${furnished === 1 ? 'room' : 'rooms'}.${note}` :
+        skipped ? 'No suggested furniture fits with the available clearance.' : 'All rooms with usable floor space already have furniture.')
+    } catch {
+      setWholeFurnishMessage('The furniture layout could not be finished.')
+    } finally {
+      setFurnishingRooms(false)
+    }
+  }
+
+  const loadArchPlan = (next: HomeSpec) => {
+    apply(next)
+    setLevelId(next.levels[0].id)
+    changeTool('select')
+    select(null)
+    setFitVersion((n) => n + 1)
+    onDismissCoach?.()
   }
 
   const place = (entry: CatalogEntry, target: FurnitureTarget | null, commit: boolean) => {
@@ -448,7 +484,9 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
       onToast(newBuild ? 'Draw a wall or room before saving the home.' : 'Trace a wall or room before saving the home.')
       return
     }
-    const next = newCollectionHome(spec, homeName.trim() || (newBuild ? 'My new home' : traceOnly ? 'My traced home' : `${spec.name} copy`), traceDraft)
+    const authoredDraft = newBuild && spec.views.some((v) => v.id === 'hero')
+    const next = newCollectionHome(spec, homeName.trim() || (authoredDraft ? spec.name :
+      newBuild ? 'My new home' : traceOnly ? 'My traced home' : `${spec.name} copy`), traceDraft && !authoredDraft)
     if (!await onSaveHome(next, true)) onToast('The home could not be saved on this device.')
   }
 
@@ -460,6 +498,14 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     restore(s)
     setSel(null)
     onToast('Back to the Cuby original')
+  }
+
+  const exportArch = async () => {
+    try {
+      const { homeToArch } = await import('../model/arch')
+      const { arch } = homeToArch(spec)
+      onToast(await saveFile(`${spec.id}.arch`, arch))
+    } catch { onToast('The .arch plan could not be saved.') }
   }
 
   const exportJson = async () => onToast(await saveFile(`${spec.id}-plan.json`, JSON.stringify(spec, null, 1)))
@@ -504,7 +550,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
       const s = JSON.parse(t) as HomeSpec
       if (!Array.isArray(s.levels) || !s.levels.length || !Array.isArray(s.roofs)) throw new Error('not a Cuby home')
       s.id = home.id
-      apply(s); setLevelId(s.levels[0].id); onToast('Imported')
+      loadArchPlan(s); onToast('Imported')
     } catch (e) { onToast('That file is not a Cuby home (' + (e as Error).message + ')') }
   })
 
@@ -683,6 +729,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           <li>Choose finishes and furnish.</li>
         </ol>
       </section>}
+      {newBuild && tab === 'layout' && !showModel && <ArchPlanInput spec={spec} onLoad={loadArchPlan} />}
       {!showModel && (tab === 'layout' || siteMode) && <div className="ed-drawing-bar">
         <label className="ed-drawing-upload" title="Import PNG or JPG. Export PDF pages as images first.">
           {drawing ? 'Replace drawing' : 'Import drawing'}
@@ -692,6 +739,10 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             if (file) void importDrawing(file)
           }} />
         </label>
+        {tab === 'layout' && spec.levels.some((L) => L.rooms.some((r) => r.floorVisible !== false)) &&
+          <button className="ed-primary" disabled={furnishingRooms} onClick={() => void furnishAll()}>
+            {furnishingRooms ? 'Furnishing rooms…' : 'Furnish rooms'}
+          </button>}
         {drawing && <button aria-expanded={drawingSettings} onClick={() => setDrawingSettings((open) => !open)}>Drawing settings</button>}
         {traceDraft && tab === 'layout' && <button className={newBuild ? 'ed-save-draft' : undefined}
           onClick={() => { changeTool('select'); setTab('file') }}>{newBuild ? 'Save as new home' : 'Save new home'}</button>}
@@ -702,6 +753,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           <button aria-pressed={drawingAction === 'slope'} onClick={() => { setDrawingSettings(false); startDrawingAction('slope') }}>Set downhill</button>
         </>}
       </div>}
+      {!showModel && tab === 'layout' && wholeFurnishMessage && <p className="ed-furnish-status" role="status">{wholeFurnishMessage}</p>}
       <PlanCanvas spec={spec} levelId={levelId} tool={tool} selection={sel} onSelect={select}
         target={planTarget} focusRoom={planFocus} catalogPreview={showModel ? null : ghost} roomPreview={proposal?.added ?? NO_FURNITURE}
         inspectFurniture={ctx.inspect} onPlaceFurniture={(p) => { if (activeEntry) place(activeEntry, { point: p }, true) }}
@@ -816,6 +868,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             {traceOnly && <button onClick={discardBlank}>Return to previous plan</button>}
             {!traceDraft && <button onClick={save}>Save on this device</button>}
             {!traceDraft && <button onClick={exportGlb}>Save 3D model (.glb in a .zip)</button>}
+            <button onClick={exportArch}>Save text plan (.arch)</button>
             <button onClick={exportJson}>Save plan file (.json)</button>
             <ExportMenu home={traceDraft && homeName.trim() ? { ...spec, name: homeName.trim() } : spec}
               finishes={exportFinishes} options={{ ...exportOptions, measure: bounds }} engine={engine} onToast={onToast} />

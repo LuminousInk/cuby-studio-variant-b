@@ -1018,7 +1018,7 @@ export function App() {
                 <span className="brand-word">CUBY</span>
               </button>
               {newBuild ? <>
-                <div className="new-build-title glass">New home</div>
+                <div className="new-build-title glass">{designSpec?.id === draftHome.id ? designSpec.name : draftHome.name}</div>
                 <button className="new-build-edit glass" disabled={!ready} aria-expanded={panel === 'edit'}
                   onClick={(event) => togglePanel('edit', event.currentTarget)}><IconEdit size={17} /> Floor plan</button>
               </> : <>

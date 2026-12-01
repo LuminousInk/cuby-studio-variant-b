@@ -86,7 +86,7 @@ export function authoredStyle(zone: CladdingZone, finishes: Finishes): string {
 const homeZones: Record<string, [CladdingZone, CladdingZone]> = {
   'woodland-modern': ['metal', 'siding'],
   aspen: ['metal', 'siding'],
-  ...(!import.meta.env.CUBY_PUBLIC && { 'la-rebuild': ['stucco', 'board'] as [CladdingZone, CladdingZone] }),
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': ['stucco', 'board'] }),
   'desert-694': ['stone', 'siding'],
   'desert-1118': ['stucco', 'stone'],
 }

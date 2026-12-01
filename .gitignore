@@ -21,3 +21,4 @@ tools/stills/.work/
 .webp-*/
 __pycache__/
 .venv/
+/homes-user/
