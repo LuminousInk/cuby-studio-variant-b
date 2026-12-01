@@ -1,0 +1,101 @@
+{
+  "woodland-modern": {
+    "camera": {
+      "position": [-7.5, 0, 27],
+      "target": [1.8, 2.2, 1.5],
+      "eye": 1.56,
+      "lens": 35,
+      "shift": 0.04,
+      "fStop": 5.6
+    },
+    "sunAzimuth": 38,
+    "sunElevation": 11,
+    "skyTuning": {
+      "cloudOpacity": 0.42,
+      "exposureScale": 0.82
+    }
+  },
+  "aspen": {
+    "camera": {
+      "position": [-14.5, 0, 32],
+      "target": [-2.5, 0.65, 4],
+      "eye": 1.64,
+      "lens": 39,
+      "shift": 0.085,
+      "fStop": 6.3
+    },
+    "sunAzimuth": 51,
+    "sunElevation": 11,
+    "skyTuning": {
+      "cloudOpacity": 0.42,
+      "exposureScale": 0.82
+    }
+  },
+  "modern-farmhouse": {
+    "camera": {
+      "position": [-12, 0, 23],
+      "target": [1, 2.2, -1.5],
+      "eye": 1.57,
+      "lens": 42,
+      "shift": 0.055,
+      "fStop": 6.3
+    },
+    "sunAzimuth": -47,
+    "sunElevation": 11,
+    "ev": -0.12,
+    "skyTuning": {
+      "cloudOpacity": 0.42,
+      "exposureScale": 0.82
+    }
+  },
+  "desert-694": {
+    "camera": {
+      "position": [-9, 0, 17],
+      "target": [-0.8, 1.7, 0.9],
+      "eye": 1.6,
+      "lens": 30,
+      "shift": 0.095,
+      "fStop": 6.3
+    },
+    "sunAzimuth": -51,
+    "sunElevation": 11,
+    "skyTuning": {
+      "cloudOpacity": 0.42,
+      "exposureScale": 0.82,
+      "groundHaze": false
+    },
+    "ground": "desert"
+  },
+  "desert-1118": {
+    "camera": {
+      "position": [-5, 0, 25.5],
+      "target": [0.3, 1.8, 1.2],
+      "eye": 1.55,
+      "lens": 39,
+      "shift": 0.065,
+      "fStop": 6.3
+    },
+    "sunAzimuth": 39,
+    "sunElevation": 11,
+    "skyTuning": {
+      "cloudOpacity": 0.42,
+      "exposureScale": 0.82
+    },
+    "ground": "desert"
+  },
+  "la-rebuild": {
+    "camera": {
+      "view": "hero",
+      "lens": 27,
+      "shift": 0.065,
+      "fStop": 6.3,
+      "target": [8.9, 1.73, 0.86]
+    },
+    "sunAzimuth": 30,
+    "sunElevation": 11,
+    "skyTuning": {
+      "cloudOpacity": 0.42,
+      "exposureScale": 0.82
+    }
+  }
+}

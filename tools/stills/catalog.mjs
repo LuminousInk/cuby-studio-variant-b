@@ -7,7 +7,7 @@ export const publicHomeIds = new Set(['woodland-modern', 'modern-farmhouse', 'as
 
 export const shotFiles = (home, shot) => Object.fromEntries(sizes.map((size) => [size, `${home}/${shot}-${size}.webp`]))
 
-async function derivativeSize(path, width) {
+async function derivativeSize(path, width, height = width * 9 / 16) {
   const file = await open(path, 'r').catch(() => null)
   if (!file) return 0
   try {
@@ -17,9 +17,14 @@ async function derivativeSize(path, width) {
     // Pillow writes a lossy VP8 keyframe for each RGB derivative.
     if (bytesRead !== header.length || header.toString('ascii', 0, 4) !== 'RIFF'
         || header.toString('ascii', 8, 16) !== 'WEBPVP8 ' || header.readUInt32LE(4) + 8 !== size
-        || (header.readUInt16LE(26) & 0x3fff) !== width || (header.readUInt16LE(28) & 0x3fff) !== width * 9 / 16) return 0
+        || (header.readUInt16LE(26) & 0x3fff) !== width || (header.readUInt16LE(28) & 0x3fff) !== height) return 0
     return size
   } finally { await file.close() }
+}
+
+export async function completePortrait(path) {
+  const bytes = await derivativeSize(path, 1080, 1920)
+  return bytes > 32 && bytes <= 170_000
 }
 
 export async function complete(output, home, shot) {
