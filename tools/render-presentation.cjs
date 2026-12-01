@@ -18,7 +18,9 @@ const stillJobs = args.includes('--stills') ? JSON.parse(readFileSync(resolve(ar
 const panoJobs = args.includes('--panos') ? JSON.parse(readFileSync(resolve(args[args.indexOf('--panos') + 1]), 'utf8')) : null
 const exportScenes = args.includes('--cycles-export')
 const requested = args.filter((arg) => !arg.startsWith('--'))
-const homes = panoJobs ? Object.keys(panoJobs) : stillJobs ? [...new Set(stillJobs.map(({ home }) => home))] : requested.length ? requested : Object.keys(catalog)
+const availableHomes = panoJobs ? Object.keys(panoJobs) : stillJobs ? [...new Set(stillJobs.map(({ home }) => home))] : requested.length ? requested : Object.keys(catalog)
+const only = process.env.CUBY_EXPORT_ONLY
+const homes = only ? availableHomes.filter((home) => home === only) : availableHomes
 const defaultOutput = exportScenes || stillJobs || panoJobs ? resolve(tmpdir(), 'cuby-presentation-scenes') : resolve(__dirname, '../live/public/assets/presentation')
 const output = resolve(process.env.CUBY_CAPTURE_OUTPUT || defaultOutput)
 const stillSize = Number(process.env.CUBY_CAPTURE_STILL_SIZE || 2100)
@@ -146,6 +148,7 @@ async function captureStill(page, home, id, file) {
 }
 
 async function run() {
+  if (only && !homes.length) throw new Error(`No capture jobs for CUBY_EXPORT_ONLY=${only}`)
   if (homes.some((id) => !Object.hasOwn(catalog, id))) throw new Error('Unknown home ID')
   mkdirSync(output, { recursive: true })
   if (panoJobs) {
