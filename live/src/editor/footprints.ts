@@ -1,3 +1,5 @@
+import { packedAsset, packedDimensions } from '../furniture/assetCatalog'
+
 // approximate plan footprints (width x depth in metres, before rotation) for drawing furniture in the plan editor
 export const FOOTPRINTS: Record<string, [number, number]> = {
   sofa: [2.4, 0.98], armchair: [0.85, 0.85], coffeeTable: [1.25, 0.7], rug: [2.8, 2.0], mediaConsole: [2.0, 0.42], floorLamp: [0.4, 0.4], tableLamp: [0.3, 0.3],
@@ -10,6 +12,11 @@ export const FOOTPRINTS: Record<string, [number, number]> = {
 
 /** footprint honouring size params (len/wid/w/d/size) */
 export function footprintOf(type: string, p: Record<string, unknown> = {}): [number, number] {
+  const model = packedAsset(type, p.model)
+  if (model) {
+    const [w, d] = packedDimensions(model, p)
+    return [w, d]
+  }
   const base = FOOTPRINTS[type] ?? [0.6, 0.6]
   let [w, d] = base
   if (typeof p.len === 'number') w = p.len as number

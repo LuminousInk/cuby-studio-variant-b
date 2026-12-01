@@ -1,3 +1,4 @@
+import { SURFACE_ITEMS } from '../model/lint'
 import type { FurnitureItem, LevelSpec } from '../model/spec'
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 
@@ -6,9 +7,9 @@ import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 // it. Applied when furniture is placed, so authored layouts, editor drops and generated layouts all behave.
 
 /** hung on a wall: position and orientation come from the wall */
-export const WALL_HUNG = new Set(['art', 'mirror', 'towelRail'])
+export const WALL_HUNG = new Set(['art', 'mirror', 'towelRail', 'wallSconce'])
 /** stands with its back (local -z) against a wall */
-export const BACK_TO_WALL = new Set(['bed', 'dresser', 'wardrobe', 'desk', 'shelving', 'mediaConsole', 'fireplace', 'vanity', 'toilet', 'shower', 'kitchenRun', 'nightstand', 'curtain'])
+export const BACK_TO_WALL = new Set(['bed', 'dresser', 'wardrobe', 'desk', 'shelving', 'mediaConsole', 'fireplace', 'vanity', 'toilet', 'shower', 'kitchenRun', 'nightstand', 'curtain', 'consoleTable', 'sideboard', 'shoeStorage'])
 
 interface Face { ax: number; az: number; ux: number; uz: number; len: number; nx: number; nz: number; off: number }
 
@@ -71,8 +72,7 @@ export function snapToWall(level: LevelSpec, it: FurnitureItem, back: number, ha
 }
 
 export interface LocalBox { minX: number; maxX: number; minZ: number; maxZ: number }
-const SURFACE = new Set(['tableLamp', 'vase', 'books'])
-const onTop = (it: FurnitureItem) => SURFACE.has(it.type) || (it.type === 'plantPot' && typeof it.y === 'number')
+const onTop = (it: FurnitureItem) => SURFACE_ITEMS.has(it.type) || (it.type === 'plantPot' && typeof it.y === 'number')
 
 /** is world point (x, z) inside item q's footprint (local box at q's pose)? */
 export function localPoint(q: FurnitureItem, x: number, z: number): [number, number] {

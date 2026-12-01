@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { encodeQueryState } from './state'
+import { encodeQueryState, encodeState } from './state'
 import type { AppState } from './state'
 import { IconShare } from './icons'
 
@@ -41,7 +41,7 @@ export function ShareLinks({ state, name, artifact, onToast }: {
     if (!artifact) return websiteLink({ ...state, viewOnly: only ? true : undefined }, base).href
     const url = new URL(artifact)
     url.search = ''
-    url.hash = only ? 'view-' + state.homeId : state.homeId
+    url.hash = state.colors ? (only ? 'view-' : '') + encodeState(state) : only ? 'view-' + state.homeId : state.homeId
     return url.href
   }
   const copy = async (label: string, value: string) => {

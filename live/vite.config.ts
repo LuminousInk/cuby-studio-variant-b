@@ -1,19 +1,42 @@
+import { furnitureArchives } from './furniture-archives.ts'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
-import { cpSync, readFileSync } from 'node:fs'
-import { relative } from 'node:path'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { join, relative } from 'node:path'
 
 const publicBuild = process.env.CUBY_PUBLIC === '1'
 const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
 
+// Resolve against the packaged files so a partial copy never advertises a missing station.
+function panoramaManifest() {
+  const root = join(publicAssets, 'assets/panos')
+  type Entry = { complete: boolean; stations: Array<{ id: string }> }
+  const read = (path: string): Record<string, Entry> =>
+    existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
+  const publicEntries = read(join(root, 'manifest.json'))
+  delete publicEntries['la-rebuild']
+  const privateEntry = publicBuild ? undefined : read(join(root, 'la-rebuild/manifest.json'))['la-rebuild']
+  const entries = privateEntry ? { ...publicEntries, 'la-rebuild': privateEntry } : publicEntries
+  const safeId = /^[a-z0-9][a-z0-9-]*$/
+  return Object.fromEntries(Object.entries(entries).filter(([home]) => safeId.test(home)).map(([home, entry]) => {
+    const stations = entry.stations.filter(({ id }) => safeId.test(id) && existsSync(join(root, home, `${id}.webp`)))
+    return [home, { complete: entry.complete && stations.length === entry.stations.length, stations }]
+  }))
+}
+
+const bakedPanoramas = panoramaManifest()
+
 export default defineConfig({
   base: './',
-  define: { 'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild ? '1' : '0') },
+  define: {
+    'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild ? '1' : '0'),
+    'import.meta.env.CUBY_PANORAMAS': JSON.stringify(bakedPanoramas),
+  },
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
-  plugins: [react(), {
+  plugins: [react(), furnitureArchives(publicAssets), {
     // Public builds exclude the client's model, styling inventories and presentation files.
     name: 'cuby-public-build',
     enforce: 'pre',
@@ -21,12 +44,15 @@ export default defineConfig({
       if (publicBuild && command === 'build') return { publicDir: false }
     },
     load(id) {
-      if (!publicBuild) return
       if (/[\\/]ui[\\/]presentationCatalog\.json$/.test(id)) {
-        const catalog = JSON.parse(readFileSync(id, 'utf8')) as Record<string, unknown>
-        delete catalog['la-rebuild']
+        const catalog = JSON.parse(readFileSync(id, 'utf8')) as Record<string, { stops: string[] }>
+        if (publicBuild) delete catalog['la-rebuild']
+        for (const [home, entry] of Object.entries(catalog)) {
+          entry.stops = entry.stops.filter((id) => existsSync(join(publicAssets, 'assets/presentation', `${home}-pano-${id}.webp`)))
+        }
         return JSON.stringify(catalog)
       }
+      if (!publicBuild) return
       if (/[\\/]model[\\/]homes[\\/]laRebuild\.ts$/.test(id)) return 'export {}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildLayouts\.json$/.test(id)) return '{}'
       if (/[\\/]model[\\/]homes[\\/]laRebuildStyles\.ts$/.test(id)) return `
@@ -41,10 +67,22 @@ export default defineConfig({
       `
     },
     writeBundle(output) {
-      if (publicBuild && output.dir) cpSync(publicAssets, output.dir, {
+      if (!output.dir) return
+      if (publicBuild) cpSync(publicAssets, output.dir, {
         recursive: true,
         filter: (path) => !/(?:^|[\\/])(?:la-rebuild(?:[-./\\]|$)|la-(?:styles|window)\.)/i.test(relative(publicAssets, path)),
       })
+      const legacy = join(output.dir, 'assets/presentation')
+      if (!existsSync(legacy)) return
+      for (const file of readdirSync(legacy)) {
+        const match = /^(.+)-pano-(.+)\.webp$/.exec(file)
+        if (!match) continue
+        const [, home, id] = match
+        const baked = bakedPanoramas[home]
+        if (baked?.complete || baked?.stations.some((station) => station.id === id)) {
+          rmSync(join(legacy, file))
+        }
+      }
     },
   }, {
     name: 'ez-tree-local-textures',

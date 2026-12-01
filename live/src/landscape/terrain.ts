@@ -9,6 +9,8 @@ import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import { OceanMaterial } from './ocean'
 import { coastalHeight, coastalShoulder, makeCoast, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { buildNeighbours } from './siteContext'
+import { appendPalisadesGrid, makePalisadesBackdrop, PALISADES_BLEND_START, shadePalisadesBackdrop } from './palisadesDem'
+import type { PalisadesBackdrop, PalisadesDem } from './palisadesDem'
 import { coastalGround, colorPhotoGround, GroundBake, groundMaskSlices, PATH_SHOULDER, pathSides, segmentDistance } from './groundMaterial'
 import type { GroundContact } from './groundMaterial'
 
@@ -165,16 +167,19 @@ export interface TerrainResult {
 }
 
 export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false): TerrainResult {
-  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround))
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false,
+  dem?: PalisadesDem, homeKey = ''): TerrainResult {
+  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround, dem, homeKey))
 }
 
 export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false): Generator<void, TerrainResult> {
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false,
+  dem?: PalisadesDem, homeKey = ''): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
   const coast = makeCoast(site)
+  const backdrop = coast && dem ? makePalisadesBackdrop(dem, coast, oceanLevel(site), ground, homeKey, site.ground) : undefined
   const paths = sitePaths(site.paths ?? [], coast)
   const g = yield* adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
   const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
@@ -184,6 +189,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25]))) : undefined
   const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, backplate, bake)
     : lawnMaterial(site.ground)
+  if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
     yield* setTerrainCurvature(g, ground)
@@ -191,10 +197,11 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const mesh = new THREE.Mesh(g, lawn)
   mesh.receiveShadow = true
   mesh.name = 'terrain'
-  const far = coast ? yield* joinOuterTerrain(g, ground, compact ? 7 : 5) : farTerrain(size * 0.48, ground, !!site.slope)
+  const far = coast ? yield* joinOuterTerrain(g, backdrop?.ground ?? ground, compact, backdrop ? coast : undefined)
+    : farTerrain(size * 0.48, ground, !!site.slope)
   if (mask) {
     yield* colorPhotoGround(far, site.ground, mask)
-    yield* setTerrainCurvature(far, ground)
+    yield* setTerrainCurvature(far, backdrop?.ground ?? ground, backdrop)
   }
   const farMesh = new THREE.Mesh(far, lawn)
   farMesh.name = 'coastal slopes and ridges'
@@ -209,7 +216,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     group.add(surface)
   } else group.add(mesh, farMesh)
   yield
-  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail) : null
+  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail, backdrop?.ground) : null
   if (neighbours) group.add(neighbours.group)
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
   let ocean: OceanMaterial | null = null
@@ -592,13 +599,20 @@ function mergeUV(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** Positive curvature picks out concave draws in the distant chaparral. */
-function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn): Generator<void> {
+function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn, backdrop?: PalisadesBackdrop): Generator<void> {
   const p = geometry.getAttribute('position')
   const curvature = new Float32Array(p.count)
+  const colours = backdrop ? geometry.getAttribute('color') : null
+  const colour = new THREE.Color()
   const step = 11
   for (let i = 0; i < p.count; i++) {
     if (i % 512 === 0) yield
     const x = p.getX(i), z = p.getZ(i)
+    if (backdrop && colours && x * x + z * z > PALISADES_BLEND_START ** 2) {
+      curvature[i] = backdrop.colour(x, z, colour)
+      colours.setXYZ(i, colour.r, colour.g, colour.b)
+      continue
+    }
     if (x * x + z * z < 95 ** 2) continue
     const laplacian = ground(x - step, z) + ground(x + step, z) +
       ground(x, z - step) + ground(x, z + step) - 4 * p.getY(i)
@@ -608,7 +622,7 @@ function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn):
 }
 
 /** Start at the exact square boundary, then decimate the perimeter away from the house. */
-function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, stride: number): Generator<void, THREE.BufferGeometry> {
+function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, compact: boolean, demCoast?: Coast): Generator<void, THREE.BufferGeometry> {
   const near = inner.getAttribute('position'), n = Math.round(Math.sqrt(near.count))
   const positions: number[] = [], uv: number[] = [], indices: number[] = []
   const at = (i: number, j: number) => [near.getX(j * n + i), near.getZ(j * n + i)] as V2
@@ -625,9 +639,12 @@ function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, stride
     return i
   }
   perimeter.forEach(([x, z]) => add(x, z))
+  const stride = compact ? 7 : 5
   const keep = perimeter.flatMap((_, i) => ((i % (n - 1)) % stride === 0 ? [i] : []))
   let previous: number[] = []
-  for (const radius of [81, 89, 99, 110, 124, 143, 170, 206, 258, 335, 450, 620, 880, 1220, 1720, 2400, 3300]) {
+  const radii = [81, 89, 99, 110, 124, 143, 170, 206]
+  if (!demCoast) radii.push(258, 335, 450, 620, 880, 1220, 1720, 2400, 3300)
+  for (const radius of radii) {
     yield
     const ring = keep.map((i) => add(perimeter[i][0] * radius / innerRadius, perimeter[i][1] * radius / innerRadius))
     for (let j = 0; j < ring.length; j++) {
@@ -639,6 +656,34 @@ function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, stride
       } else indices.push(previous[j], previous[next], ring[j], previous[next], ring[next], ring[j])
     }
     previous = ring
+  }
+  if (demCoast) {
+    // The existing opaque ocean covers this part of the far grid.
+    const offshore = (x: number, z: number) => demCoast.along(x, z) - demCoast.shore(demCoast.across(x, z)) > 64
+    const edge = yield* appendPalisadesGrid(compact, add, indices, offshore)
+    // Zip the two perimeters in order around the square, using the actual
+    // perimeter positions because the near terrain has variable spacing.
+    const perimeterT = (vertex: number) => {
+      const x = positions[3 * vertex], z = positions[3 * vertex + 2]
+      const r = Math.max(Math.abs(x), Math.abs(z))
+      if (z === -r) return (1 + x / r) * 0.5
+      if (x === r) return 1.5 + z / (2 * r)
+      if (z === r) return 2.5 - x / (2 * r)
+      return 3.5 - z / (2 * r)
+    }
+    let i = 0, j = 0
+    while (i < previous.length || j < edge.length) {
+      const a = previous[i % previous.length], b = edge[j % edge.length]
+      const nextInner = previous[(i + 1) % previous.length], nextOuter = edge[(j + 1) % edge.length]
+      if (i < previous.length && (j >= edge.length || (i + 1 < previous.length ? perimeterT(nextInner) : 4) <=
+        (j + 1 < edge.length ? perimeterT(nextOuter) : 4))) {
+        indices.push(a, nextInner, b)
+        i++
+      } else {
+        indices.push(a, nextOuter, b)
+        j++
+      }
+    }
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setIndex(indices)

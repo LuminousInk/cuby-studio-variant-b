@@ -1,7 +1,10 @@
+import { readSurfaceColors, type SurfaceColors } from '../model/surfaceColor'
 import { isProjectionMode, type ProjectionMode } from '../nav/projections'
 import { homeOptions, type HomeOptions } from '../model/options'
 import { readFloorFinishes, type FloorFinishes } from '../model/surfaceFinish'
-import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorStyle } from '../model/homes/laRebuildStyles'
+import { hasLaInteriors, LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
+import { canonicalInterior, hasInteriorPackages } from '../furniture/interiorPackages'
+import { RECIPE_PACKAGE_IDS } from '../furniture/recipePackages'
 import { normalizeSpec } from '../builder/normalize'
 import { authoredZone, exteriorStyle, wallKey } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
@@ -15,7 +18,7 @@ import { LOOKS, type Look } from '../engine/looks'
 import { DEFAULT_SKY, SKY_MODES, type SkyMode } from '../engine/weather'
 import { DOOR_FINISHES, FRAME_COLORS, INTERIOR_PALETTES, METAL_FINISHES, SIDING_FINISHES, STUCCO_FINISHES, TRIM_FINISHES, interiorPalette } from '../engine/materials'
 
-export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'info' | 'tools' | 'share' | 'credits' | 'gallery' | 'photo-tour' | 'materials' | 'options'
+export type Panel = null | 'design' | 'homes' | 'photo' | 'edit' | 'views' | 'tools' | 'share' | 'credits' | 'gallery' | 'photo-tour' | 'materials' | 'options'
 
 export interface AppState {
   homeId: string
@@ -23,6 +26,7 @@ export interface AppState {
   upgrades: Upgrades
   wallPaint: WallPaint
   exterior?: ExteriorDesign
+  colors?: SurfaceColors
   furniture?: FurnitureEdits
   floors?: FloorFinishes
   variants?: HomeOptions
@@ -45,7 +49,7 @@ export const OPTIONS: Record<keyof Finishes, string[]> = {
   trim: Object.keys(TRIM_FINISHES),
   frames: Object.keys(FRAME_COLORS),
   door: Object.keys(DOOR_FINISHES),
-  interior: [...Object.keys(INTERIOR_PALETTES), ...LA_REBUILD_STYLES.map(({ id }) => id)],
+  interior: [...Object.keys(INTERIOR_PALETTES), ...Array.from({ length: 5 }, (_, i) => LA_REBUILD_STYLES[i]?.id ?? ''), ...RECIPE_PACKAGE_IDS],
 }
 
 /** Legacy code and optional look and sky, followed by packages in fixed category order. */
@@ -70,11 +74,13 @@ export function encodeState(s: AppState): string {
   const extras = s.projection ? `${design || '@'}@${furniture}@${floors}@${variants}@${s.projection}`
     : variants ? `${design || '@'}@${furniture}@${floors}@${variants}`
     : floors ? `${design || '@'}@${furniture}@${floors}` : furniture ? `${design || '@'}@${furniture}` : design
-  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${extras}`
+  const colors = s.colors && Object.keys(s.colors).length ? 'c' + encodeURIComponent(JSON.stringify(s.colors)) : ''
+  const complete = colors ? `@${design.slice(1)}@${furniture}@${floors}@${variants}@${s.projection ?? ''}@${colors}` : extras
+  return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${complete}`
 }
 
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
-  const [configuration, design = '', furnitureField = '', floorField = '', variantField = '', projection] = code.replace(/^#/, '').split('@', 6)
+  const [configuration, design = '', furnitureField = '', floorField = '', variantField = '', projection, colorField = ''] = code.replace(/^#/, '').split('@', 7)
   const [legacy, packages = '', paint = ''] = configuration.split('!', 3)
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
@@ -91,8 +97,10 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
     const v = OPTIONS[k][parseInt(d, 36)]
     if (v) (finishes as Record<string, string>)[k] = v
   })
-  if (hasLaInteriors(home)) finishes.interior = laInteriorStyle(finishes.interior).id
-  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) finishes.interior = home.finishes.interior
+  if (hasLaInteriors(home)) finishes.interior = canonicalInterior(home, finishes.interior)
+  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) {
+    finishes.interior = hasInteriorPackages(home) ? canonicalInterior(home, finishes.interior) : home.finishes.interior
+  }
   const look = LOOKS.find((value) => value.toLowerCase() === lookId) ?? 'Natural'
   const sky = SKY_MODES.find((_, i) => String(i) === skyId) ?? DEFAULT_SKY
   const fields = packages.split('.')
@@ -115,7 +123,12 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
       if (Object.keys(selected).length) variants = selected
     } catch { /* Ignore malformed options independently of the other settings. */ }
   }
-  return { ...(floors && { floors }), ...(variants && { variants }), ...(isProjectionMode(projection) && { projection }), homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }), ...(furniture && { furniture }),
+  let colors: SurfaceColors | undefined
+  if (colorField.startsWith('c')) {
+    try { colors = readSurfaceColors(JSON.parse(decodeURIComponent(colorField.slice(1)))) }
+    catch { /* Keep the rest of the configuration when a colour field is damaged. */ }
+  }
+  return { ...(colors && { colors }), ...(floors && { floors }), ...(variants && { variants }), ...(isProjectionMode(projection) && { projection }), homeId: home.id, finishes, upgrades, wallPaint, ...(exterior && { exterior }), ...(furniture && { furniture }),
     hour: decodeHour(rest[1] ?? '', home), look, sky, viewId: rest.slice(2).join('-') || null }
 }
 
@@ -203,7 +216,7 @@ export function encodeQueryState(state: AppState): URLSearchParams {
   if (state.viewOnly) params.set('viewOnly', '1')
   if (state.look !== 'Natural') params.set('look', state.look)
   if (state.sky !== DEFAULT_SKY) params.set('sky', state.sky)
-  if (state.exterior || state.furniture?.length || state.floors || encodeWallPaint(state.wallPaint) !== ';') {
+  if (state.colors || state.exterior || state.furniture?.length || state.floors || encodeWallPaint(state.wallPaint) !== ';') {
     params.set('config', encodeState(state))
   }
   return params
@@ -229,8 +242,10 @@ export function decodeQueryState(search: string, homes: HomeSpec[]): AppState | 
     const value = requested[key]
     if (typeof value === 'string' && OPTIONS[key].includes(value)) Object.assign(finishes, { [key]: value })
   }
-  if (hasLaInteriors(home)) finishes.interior = laInteriorStyle(finishes.interior).id
-  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) finishes.interior = home.finishes.interior
+  if (hasLaInteriors(home)) finishes.interior = canonicalInterior(home, finishes.interior)
+  else if (!Object.hasOwn(INTERIOR_PALETTES, finishes.interior)) {
+    finishes.interior = hasInteriorPackages(home) ? canonicalInterior(home, finishes.interior) : home.finishes.interior
+  }
   const choice = readObject(params.get('options'))
   const variants = homeOptions(home, choice)
   const packageValues = choice.upgrades && typeof choice.upgrades === 'object' ? choice.upgrades as Record<string, unknown> : {}
@@ -244,6 +259,7 @@ export function decodeQueryState(search: string, homes: HomeSpec[]): AppState | 
   const viewId = home.views.find(({ id }) => id === params.get('view'))?.id ?? null
   return {
     homeId: home.id, finishes, upgrades, viewId, wallPaint: encoded?.wallPaint ?? emptyWallPaint(),
+    ...(encoded?.colors && { colors: encoded.colors }),
     ...(encoded?.exterior && { exterior: encoded.exterior }),
     ...(encoded?.furniture && { furniture: encoded.furniture }),
     ...(encoded?.floors && { floors: encoded.floors }),

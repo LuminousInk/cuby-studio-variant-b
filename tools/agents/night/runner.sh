@@ -157,6 +157,7 @@ limited() {  # did the agent stop because of a usage/rate limit or a timeout?
 
 integrate() {
   local t=$1
+  echo "$BASHPID" > "$N/$t.integrate.pid"
   setst "$t" integrating; rm -f "/home/user/wt/$t.done"
   if limited "$t"; then
     setst "$t" waiting; echo $(( $(date +%s) + 1800 )) > "$N/$t.retry"; event "WAITING $t (limit/timeout; resume in 30 min)"; return
@@ -189,6 +190,7 @@ resume_waiting() {
 }
 
 log "runner start (MAX=$MAX)"
+echo $$ > "$N/runner.pid"
 touch "$N/events.log"
 while :; do
   [ -e "$N/STOP" ] && { log "STOP file present, exiting"; exit 0; }
@@ -198,7 +200,10 @@ while :; do
     s=$(state "$t")
     case "$s" in
       running) [ -e "/home/user/wt/$t.done" ] && { setst "$t" integrating; integrate "$t" & }; running=$((running+1)) ;;
-      integrating) running=$((running+1)) ;;
+      integrating)  # a container restart kills the integration subshell: detect a dead one and run it again
+        pidf="$N/$t.integrate.pid"
+        if [ -f "$pidf" ] && ! kill -0 "$(cat "$pidf")" 2>/dev/null; then log "$t: integration process died, retrying"; touch "/home/user/wt/$t.done"; setst "$t" running; fi
+        running=$((running+1)) ;;
       waiting) [ "$(date +%s)" -ge "$(cat "$N/$t.retry" 2>/dev/null || echo 0)" ] && { resume_waiting "$t"; running=$((running+1)); } ;;
       none) grep -qx "$t" "$EXT_FILE" 2>/dev/null && { setst "$t" running; running=$((running+1)); } ;;
     esac

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { interiorPackages, packageSpec } from '../furniture/interiorPackages'
 import { HOMES } from '../model/homes'
 import { LA_REBUILD_STYLES } from '../model/homes/laRebuildStyles'
 import { baseEstimate, packageGroups } from '../model/configuration'
@@ -7,6 +8,7 @@ import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallRoomKey } 
 import { decodeState, encodeState } from './state'
 import type { AppState } from './state'
 import { wallKey } from '../model/exterior'
+import { faceColorKey } from '../model/surfaceColor'
 
 const aspen = HOMES.find(({ id }) => id === 'aspen')!
 
@@ -61,6 +63,29 @@ describe('configuration share codes', () => {
     for (const { id } of LA_REBUILD_STYLES) {
       const state = { ...start, finishes: { ...home.finishes, interior: id }, wallPaint }
       expect(decodeState(encodeState(state), HOMES)).toEqual(state)
+    }
+  })
+
+  it('retains exact colour and finish data alongside legacy state fields', () => {
+    const base = decodeState('cuby-woodland-modern', HOMES)!
+    const face = faceColorKey(JSON.stringify(['main', 'living', 'right']))
+    const state: AppState = { ...base, exterior: { primary: 'oak:honey' }, projection: 'top',
+      colors: { trim: { hex: '#622f39', finish: 'matte' }, [face]: { hex: '#a1aa93', finish: 'limewash' } } }
+    expect(decodeState(encodeState(state), HOMES)).toEqual(state)
+  })
+
+  it('share-links each design package with its matching furniture on every home', () => {
+    for (const home of HOMES) {
+      const packages = interiorPackages(home)
+      expect(packages.length).toBeGreaterThanOrEqual(3)
+      const sofas = packages.map(({ id }) => packageSpec(home, id).furniture
+        ?.find(({ type }) => type === 'sofa' || type === 'sectional')?.p?.model)
+      expect(new Set(sofas).size).toBe(packages.length)
+      for (const { id } of packages) {
+        const state = decodeState(`cuby-${home.id}`, HOMES)!
+        state.finishes = { ...home.finishes, interior: id }
+        expect(decodeState(encodeState(state), HOMES)).toEqual(state)
+      }
     }
   })
 

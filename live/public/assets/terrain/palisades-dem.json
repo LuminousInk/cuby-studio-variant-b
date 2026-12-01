@@ -1,0 +1,26 @@
+{
+  "credit": "USGS 3DEP, public domain",
+  "source": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+  "origin": {
+    "latitude": 34.0459,
+    "longitude": -118.5264
+  },
+  "boundsWgs84": [
+    -118.558932,
+    34.018855,
+    -118.493868,
+    34.072945
+  ],
+  "extentMeters": [
+    6000,
+    6000
+  ],
+  "samples": [
+    512,
+    512
+  ],
+  "rowOrder": "north to south, west to east in each row, cell centres",
+  "verticalScaleMeters": 0.01,
+  "seaLevelMeters": 0,
+  "format": "PDEM, uint16le side, zlib planes: uint16le elevations, uint8 slopes (0–1.5 m/m), uint8 ocean flag (bit 7) and drainage (bits 0–6)"
+}

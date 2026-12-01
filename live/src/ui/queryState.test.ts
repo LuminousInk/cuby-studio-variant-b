@@ -9,6 +9,7 @@ it('restores finishes, options, precise time, view, projection and local surface
   const base = decodeState('cuby-woodland-modern', HOMES)!
   const state: AppState = { ...base, finishes: { ...base.finishes, siding: 'charcoal' }, upgrades: { kitchen: 'dark' },
     hour: 18.2374, viewId: 'great', projection: 'top', viewOnly: true, look: 'Natural',
+    colors: { roof: { hex: '#41423d', finish: 'matte' } },
     variants: { roof: 'alternate', kitchen: 'open' }, floors: { [wallRoomKey('main', 'great')]: 'stone' } }
   const shared = websiteLink(state, 'https://example.com/studio/app/?preload=1#old')
   expect(shared.hash).toBe('')

@@ -10,8 +10,8 @@ it('Modern Farmhouse meets its layout budget', () => {
 })
 
 it('Modern Farmhouse is the third home and stays furnished', () => {
-  expect(HOMES[2]).toBe(modernFarmhouse)
-  const furniture = modernFarmhouse.furniture ?? []
+  expect(HOMES[2].id).toBe(modernFarmhouse.id)
+  const furniture = HOMES[2].furniture ?? []
   expect(furniture.length).toBeGreaterThanOrEqual(60)
   expect(furniture.filter(({ type }) => type === 'bed')).toHaveLength(4)
   expect(furniture.filter(({ type }) => type === 'toilet')).toHaveLength(2)

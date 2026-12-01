@@ -1,0 +1,16 @@
+.interior-packages .style-card-photo {
+  background-size: cover;
+  min-height: 64px;
+}
+
+.interior-packages .style-card-info {
+  min-height: 110px;
+}
+
+.interior-packages .style-card[aria-pressed='true'] {
+  border-color: var(--luxury-brass, var(--accent, currentColor));
+}
+
+.interior-packages .style-card-swatches {
+  margin-top: auto;
+}

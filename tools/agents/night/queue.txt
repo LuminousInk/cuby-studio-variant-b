@@ -79,3 +79,6 @@ furniture-outdoor-2
 interior-qa-1
 ui-luxury-1
 furniture-populate-3
+sky-landscape-3
+terrain-real-1
+panorama-pipeline-1

@@ -2,6 +2,7 @@ import './domStub'
 import { it } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { HOMES } from '../model/homes'
+import { authoredHome, packageSpec } from '../furniture/interiorPackages'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 import { inPoly, NON_BLOCKING, SURFACE_ITEMS, WALL_ITEMS, walkGrid, walls, type P, type Violation } from '../model/lint'
 import { relayoutRoom, type Candidate } from '../layout/relayout'
@@ -12,8 +13,10 @@ import { roomMap } from './brief'
 // geometry and the same full-home lint as the regression tests.
 const HOME = process.env.RELAYOUT_HOME
 it.skipIf(!HOME)('relayout rooms', () => {
-  const home = HOMES.find((h) => h.id === HOME) as HomeSpec
-  if (!home) throw new Error(`no home ${HOME}`)
+  const entry = HOMES.find((h) => h.id === HOME) as HomeSpec
+  if (!entry) throw new Error(`no home ${HOME}`)
+  const style = process.env.RELAYOUT_STYLE
+  const home = style ? packageSpec(entry, style) : authoredHome(entry)
   const L = lintContext(home)
   const spec = L.spec
   const wanted = (process.env.RELAYOUT_ROOMS ?? 'all').split(',').map((id) => id.trim()).filter(Boolean)

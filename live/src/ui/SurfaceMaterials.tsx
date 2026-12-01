@@ -4,7 +4,10 @@ import { ITEM_FINISHES } from '../furniture/catalog'
 import { EXTERIOR_STYLES, styleRef } from '../model/exterior'
 import { FLOOR_FINISHES, SURFACE_CATEGORIES } from '../model/surfaceFinish'
 import type { SurfaceCategory, SurfaceTarget } from '../model/surfaceFinish'
-import { WALL_FINISHES } from '../model/wallFinish'
+import { wallFinish, WALL_FINISHES } from '../model/wallFinish'
+import { faceColorKey } from '../model/surfaceColor'
+import type { SurfaceColorEditor } from '../model/surfaceColor'
+import { SurfaceColorControl } from './LuxuryColorWheel'
 import { IconClose } from './icons'
 import { PanelSurface } from './motion'
 
@@ -12,7 +15,8 @@ const labels: Record<SurfaceCategory, string> = { wall: 'Walls', cladding: 'Clad
 const entries = (options: Record<string, { label: string; color: string }>) =>
   Object.entries(options).map(([id, { label, color }]) => ({ id, label, color }))
 const library = {
-  wall: WALL_FINISHES.map(({ label, swatch }, index) => ({ id: String(index), label, color: swatch })),
+  wall: WALL_FINISHES.flatMap(({ label, swatch, surface }, index) =>
+    surface === 'limewash' || surface === 'venetian' ? [] : [{ id: String(index), label, color: swatch }]),
   cladding: EXTERIOR_STYLES.flatMap((style) => style.tones.map((tone) =>
     ({ id: styleRef(style, tone), label: style.name + ' · ' + tone.name, color: tone.swatch }))),
   floor: entries(FLOOR_FINISHES),
@@ -21,6 +25,7 @@ const library = {
 
 interface Props {
   engine: Engine
+  colorEditor: SurfaceColorEditor
   onClose: () => void
   onApply: (target: SurfaceTarget, finish?: string) => void
   onUndo: (category: SurfaceCategory) => void
@@ -30,7 +35,7 @@ interface Props {
 }
 
 export function SurfaceMaterials(props: Props) {
-  const { engine, onClose, onApply, onUndo, canUndo, current } = props
+  const { engine, colorEditor, onClose, onApply, onUndo, canUndo, current } = props
   const latest = useRef(props)
   latest.current = props
   const [category, setCategory] = useState<SurfaceCategory>('cladding')
@@ -39,6 +44,8 @@ export function SurfaceMaterials(props: Props) {
   const dragging = useRef<typeof armed>(undefined)
   const resume = useRef(armed)
   resume.current = armed
+  const wallColorKey = focus?.target.category === 'wall' ? faceColorKey(focus.target.face.id) : undefined
+  const wallColorBase = focus?.target.category === 'wall' ? wallFinish(Number(current(focus.target))) : undefined
   const loaded = engine.spec?.id
 
   useEffect(() => {
@@ -91,10 +98,13 @@ export function SurfaceMaterials(props: Props) {
         onChoose={(id) => setArmed(armed?.id === id && armed.category === category ? undefined : { category, id })}
         onDrag={(id) => { dragging.current = id ? { category, id } : undefined }} />
     </PanelSurface>
-    {focus && <section className="surface-picker glass" aria-label="Surface material picker"
+    {focus && <section className={`surface-picker glass${wallColorKey ? ' surface-colour-picker' : ''}`} aria-label="Surface material picker"
       style={{ '--tap-x': focus.x + 'px', '--tap-y': focus.y + 'px' } as React.CSSProperties}>
       <header className="explore-panel-heading"><h2>{focus.target.label}</h2>
         <button type="button" aria-label="Close surface picker" onClick={() => setFocus(undefined)}><IconClose size={18} /></button></header>
+      {wallColorKey && <SurfaceColorControl editor={colorEditor} target={wallColorKey}
+        original={{ hex: wallColorBase?.color ?? engine.surfaceColorDefault(wallColorKey),
+          finish: wallColorBase?.surface === 'limewash' || wallColorBase?.surface === 'venetian' ? wallColorBase.surface : 'matte' }} />}
       <MaterialChoices key={focus.target.category} category={focus.target.category} selected={current(focus.target)} engine={engine}
         onChoose={(id) => onApply(focus.target, id)} />
       <div className="explore-segments">

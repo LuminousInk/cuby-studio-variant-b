@@ -6,6 +6,29 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { callModel } from './llm.mjs'
 
+// Audit generated package layouts locally. The repair workflow below still targets
+// the literal authored inventory and is deliberately kept separate from this check.
+if (process.argv.includes('--audit')) {
+  const { createServer } = await import('../live/node_modules/vite/dist/node/index.js')
+  const { fileURLToPath } = await import('node:url')
+  const root = fileURLToPath(new URL('../live/', import.meta.url))
+  const server = await createServer({ root, configFile: join(root, 'vite.config.ts'),
+    server: { middlewareMode: true, watch: null, ws: false } })
+  try {
+    const { interiorCases } = await server.ssrLoadModule('/src/furniture/interiorAudit.ts')
+    const { lintSpec } = await server.ssrLoadModule('/src/test/lintHarness.ts')
+    let total = 0
+    for (const spec of interiorCases(process.argv.includes('--public'))) {
+      const issues = lintSpec(spec)
+      total += issues.length
+      console.log(`${spec.id} · ${spec.finishes.interior} · ${issues.length} violations`)
+      for (const { rule, msg } of issues) console.log(`  [${rule}] ${msg}`)
+    }
+    process.exitCode = total ? 1 : 0
+  } finally { await server.close() }
+} else await repairAuthoredLayout()
+
+async function repairAuthoredLayout() {
 const ROOT = new URL('../live/', import.meta.url).pathname
 const LOGS = new URL('./logs/', import.meta.url).pathname
 const FILES = { 'woodland-modern': 'woodland', 'la-rebuild': 'laRebuild', 'two-story': 'twoStory', 'desert-694': 'desertOne', 'desert-1118': 'desertThree' }
@@ -144,3 +167,5 @@ for (let r = 1; r <= rounds && best.n > 0; r++) {
 }
 await writeFile(specPath, best.src)
 await log(`done: ${best.n} violations left`)
+
+}

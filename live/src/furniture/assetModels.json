@@ -1,97 +1,5201 @@
 {
- "sofa": [{"key": "sofa_linen", "studio": true}, {"key": "sofa_beige", "studio": true}],
- "armchair": [{"key": "SheenChair", "studio": true}, {"key": "modern_arm_chair_01", "studio": true, "explicit": true}],
- "coffeeTable": [{"key": "coffee_table_round_01", "studio": true}],
- "diningChair": [{"key": "dining_chair_bentwood", "studio": true}],
- "diningTable": [{"key": "dining_table_trestle", "studio": true}],
- "barStool": [{"key": "bar_stool_wood", "studio": true}],
- "nightstand": [{"key": "nightstand_oak", "studio": true, "front": "-z"}],
- "plantPot": [
-  {
-   "key": "f_plantPot",
-   "id": "potted_plant_02",
-   "size": [
-    0.701,
-    0.84,
-    0.656
-   ],
-   "tris": 12539,
-   "kb": 386
-  },
-  {
-   "key": "f_plantPot_2",
-   "id": "potted_plant_04",
-   "size": [
-    0.168,
-    0.267,
-    0.185
-   ],
-   "tris": 8195,
-   "kb": 258
-  }
- ],
- "vase": [
-  {
-   "key": "f_vase",
-   "id": "ceramic_vase_01",
-   "size": [
-    0.204,
-    0.4,
-    0.204
-   ],
-   "tris": 9266,
-   "kb": 132
-  },
-  {
-   "key": "f_vase_2",
-   "id": "ceramic_vase_03",
-   "size": [
-    0.112,
-    0.414,
-    0.112
-   ],
-   "tris": 10022,
-   "kb": 205
-  }
- ],
- "books": [
-  {
-   "key": "f_books",
-   "id": "book_encyclopedia_set_01",
-   "size": [
-    0.551,
-    0.237,
-    0.163
-   ],
-   "tris": 21082,
-   "kb": 559
-  }
- ],
- "outdoorChair": [
-  {
-   "key": "f_outdoorChair",
-   "id": "outdoor_table_chair_set_01",
-   "size": [
-    0.602,
-    0.859,
-    0.695
-   ],
-   "tris": 3376,
-   "kb": 267,
-   "front": "-z"
-  }
- ],
- "stagingBook": [{ "key": "f_stagingBook", "id": "book_encyclopedia_set_01" }],
- "stagingVase": [{ "key": "f_stagingVase", "id": "ceramic_vase_04" }],
- "stagingBowl": [{ "key": "f_stagingBowl", "id": "wooden_bowl_01" }],
- "stagingBasket": [{ "key": "f_stagingBasket", "id": "wicker_basket_01" }],
- "stagingBoard": [{ "key": "f_stagingBoard", "id": "wooden_cutting_board" }],
- "stagingKettle": [{ "key": "f_stagingKettle", "id": "vintage_electric_kettle" }],
- "stagingLemon": [{ "key": "f_stagingLemon", "id": "lemon" }],
- "stagingPlant": [{ "key": "f_stagingPlant", "id": "potted_plant_04" }],
- "bed": [{"key": "bed_dark_headboard", "studio": true, "front": "-x"}, {"key": "bed_oak_linen", "studio": true, "front": "+x"}],
- "bench": [{"key": "bench_upholstered", "studio": true}],
- "dresser": [{"key": "sideboard_midcentury", "studio": true}],
- "floorLamp": [{"key": "floor_lamp_tripod", "studio": true}],
- "tableLamp": [{"key": "table_lamp_ceramic", "studio": true}]
+  "sofa": [
+    {
+      "key": "sofa_linen",
+      "studio": true
+    },
+    {
+      "key": "sofa_beige",
+      "studio": true
+    },
+    {
+      "key": "se_sofa_deep_linen",
+      "size": [
+        2.72,
+        1.055,
+        0.84
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 27596,
+      "tris50": 12415,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_sofa_saddle_leather",
+      "size": [
+        2.42,
+        0.94,
+        0.89
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "office"
+      ],
+      "tris": 4620,
+      "tris50": 2103,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_sofa_compact",
+      "size": [
+        1.84,
+        0.84,
+        0.77
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "bedroom",
+        "office"
+      ],
+      "tris": 10104,
+      "tris50": 4546,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_sofa_curved_boucle",
+      "size": [
+        2.43,
+        1.1,
+        0.67
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 25760,
+      "tris50": 11592,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "armchair": [
+    {
+      "key": "SheenChair",
+      "studio": true
+    },
+    {
+      "key": "modern_arm_chair_01",
+      "studio": true,
+      "explicit": true
+    },
+    {
+      "key": "se_lounge_saddle",
+      "size": [
+        0.84,
+        0.89,
+        0.99
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "office",
+        "primary"
+      ],
+      "tris": 6148,
+      "tris50": 2766,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_chair_boucle_swivel",
+      "size": [
+        0.79,
+        0.79,
+        0.83
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 10288,
+      "tris50": 4628,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_chair_olive_oak",
+      "size": [
+        0.73,
+        0.79,
+        0.78
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 13799,
+      "tris50": 6381,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_chair_linen_sling",
+      "size": [
+        0.79,
+        0.79,
+        0.74
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 4588,
+      "tris50": 2064,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "coffeeTable": [
+    {
+      "key": "coffee_table_round_01",
+      "studio": true
+    },
+    {
+      "key": "tb_coffee_oak_platform",
+      "size": [
+        1.65,
+        1.05,
+        0.35
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 11200,
+      "tris50": 5264,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_coffee_rattan_oval",
+      "size": [
+        1.25,
+        0.69,
+        0.4
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 6088,
+      "tris50": 2895,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_coffee_walnut_inlay",
+      "size": [
+        1.1,
+        1.1,
+        0.36
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 12968,
+      "tris50": 6224,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_coffee_travertine",
+      "size": [
+        1.19,
+        0.56,
+        0.39
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 2214,
+      "tris50": 1038,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_coffee_glass_steel",
+      "size": [
+        1.2,
+        0.6,
+        0.37
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 5143,
+      "tris50": 2423,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_coffee_nesting_pair",
+      "size": [
+        0.99,
+        0.55,
+        0.51
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 14944,
+      "tris50": 7023,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_coffee_turned_wood",
+      "size": [
+        1.28,
+        0.57,
+        0.42
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 6232,
+      "tris50": 2929,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "diningChair": [
+    {
+      "key": "dining_chair_bentwood",
+      "studio": true
+    },
+    {
+      "key": "se_dining_padded_oak",
+      "size": [
+        0.59,
+        0.55,
+        0.79
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 12568,
+      "tris50": 5649,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_dining_wishbone",
+      "size": [
+        0.55,
+        0.55,
+        0.77
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 13682,
+      "tris50": 6288,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_dining_sculpted_oak",
+      "size": [
+        0.51,
+        0.51,
+        0.82
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 12420,
+      "tris50": 5588,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "diningTable": [
+    {
+      "key": "dining_table_trestle",
+      "studio": true
+    },
+    {
+      "key": "tb_dining_oak_taper",
+      "size": [
+        2.1,
+        0.98,
+        0.75
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining"
+      ],
+      "tris": 14698,
+      "tris50": 6914,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_dining_oak_round",
+      "size": [
+        1.29,
+        1.29,
+        0.75
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 14698,
+      "tris50": 7052,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_dining_stone_pedestal",
+      "size": [
+        2.03,
+        0.98,
+        0.75
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "dining"
+      ],
+      "tris": 264,
+      "tris50": 126,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_dining_round_pedestal",
+      "size": [
+        1.29,
+        1.29,
+        0.75
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 1232,
+      "tris50": 612,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "barStool": [
+    {
+      "key": "bar_stool_wood",
+      "studio": true
+    },
+    {
+      "key": "se_stool_counter_leather",
+      "size": [
+        0.46,
+        0.42,
+        0.95
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 6844,
+      "tris50": 3085,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_stool_woven_bar",
+      "size": [
+        0.41,
+        0.46,
+        1.065
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 13231,
+      "tris50": 5726,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_stool_ocher_counter",
+      "size": [
+        0.45,
+        0.43,
+        0.98
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "desert-modern"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 12878,
+      "tris50": 5794,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "nightstand": [
+    {
+      "key": "nightstand_oak",
+      "studio": true,
+      "front": "-z"
+    },
+    {
+      "key": "tb_nightstand_walnut_open",
+      "size": [
+        0.61,
+        0.44,
+        0.6
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 2743,
+      "tris50": 1288,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_nightstand_oak_taper",
+      "size": [
+        0.47,
+        0.37,
+        0.55
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 1484,
+      "tris50": 712,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "plantPot": [
+    {
+      "key": "f_plantPot",
+      "id": "potted_plant_02",
+      "size": [
+        0.701,
+        0.84,
+        0.656
+      ],
+      "tris": 12539,
+      "kb": 386
+    },
+    {
+      "key": "f_plantPot_2",
+      "id": "potted_plant_04",
+      "size": [
+        0.168,
+        0.267,
+        0.185
+      ],
+      "tris": 8195,
+      "kb": 258
+    },
+    {
+      "key": "dc_olive_plant",
+      "size": [
+        0.953,
+        0.9057,
+        1.8853
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary",
+        "terrace"
+      ],
+      "tris": 14120,
+      "tris50": 6349,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_fiddle_plant",
+      "size": [
+        0.7072,
+        0.6608,
+        1.7872
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary",
+        "terrace"
+      ],
+      "tris": 7228,
+      "tris50": 3171,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_snake_plant",
+      "size": [
+        0.4562,
+        0.5074,
+        0.9095
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary",
+        "terrace"
+      ],
+      "tris": 4600,
+      "tris50": 2052,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_pampas_plant",
+      "size": [
+        0.5574,
+        0.5213,
+        1.189
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary",
+        "terrace"
+      ],
+      "tris": 9792,
+      "tris50": 4399,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_potted_plant_04",
+      "size": [
+        0.1255,
+        0.1382,
+        0.1998
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary"
+      ],
+      "tris": 5700,
+      "tris50": 2564,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_monstera_giora",
+      "size": [
+        0.7285,
+        0.6628,
+        1.14
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary"
+      ],
+      "tris": 9310,
+      "tris50": 4187,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_snake_parson",
+      "size": [
+        0.4924,
+        0.5056,
+        0.92
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary"
+      ],
+      "tris": 8512,
+      "tris50": 3824,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "vase": [
+    {
+      "key": "f_vase",
+      "id": "ceramic_vase_01",
+      "size": [
+        0.204,
+        0.4,
+        0.204
+      ],
+      "tris": 9266,
+      "kb": 132
+    },
+    {
+      "key": "f_vase_2",
+      "id": "ceramic_vase_03",
+      "size": [
+        0.112,
+        0.414,
+        0.112
+      ],
+      "tris": 10022,
+      "kb": 205
+    },
+    {
+      "key": "dc_ceramic_vase_02",
+      "size": [
+        0.2119,
+        0.2119,
+        0.3
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "primary",
+        "office"
+      ],
+      "tris": 5700,
+      "tris50": 2564,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_ceramic_vase_04",
+      "size": [
+        0.1695,
+        0.1695,
+        0.32
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "primary",
+        "office"
+      ],
+      "tris": 5700,
+      "tris50": 2564,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_antique_ceramic_vase_01",
+      "size": [
+        0.1682,
+        0.1683,
+        0.29
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "primary",
+        "office"
+      ],
+      "tris": 5700,
+      "tris50": 2564,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_brass_vase_02",
+      "size": [
+        0.1034,
+        0.1034,
+        0.26
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "primary",
+        "office"
+      ],
+      "tris": 5699,
+      "tris50": 2563,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "books": [
+    {
+      "key": "f_books",
+      "id": "book_encyclopedia_set_01",
+      "size": [
+        0.551,
+        0.237,
+        0.163
+      ],
+      "tris": 21082,
+      "kb": 559
+    },
+    {
+      "key": "dc_books_linen",
+      "size": [
+        0.3249,
+        0.2487,
+        0.092
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "office",
+        "entry"
+      ],
+      "tris": 1368,
+      "tris50": 608,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorChair": [
+    {
+      "key": "f_outdoorChair",
+      "id": "outdoor_table_chair_set_01",
+      "size": [
+        0.602,
+        0.859,
+        0.695
+      ],
+      "tris": 3376,
+      "kb": 267,
+      "front": "-z"
+    },
+    {
+      "key": "od_timber_lounge_chair",
+      "size": [
+        0.78,
+        0.82,
+        0.77
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 1162,
+      "tris50": 532,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_weathered_adirondack",
+      "size": [
+        0.77,
+        0.9,
+        0.95
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 1072,
+      "tris50": 500,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "stagingBook": [
+    {
+      "key": "f_stagingBook",
+      "id": "book_encyclopedia_set_01"
+    }
+  ],
+  "stagingVase": [
+    {
+      "key": "f_stagingVase",
+      "id": "ceramic_vase_04"
+    }
+  ],
+  "stagingBowl": [
+    {
+      "key": "f_stagingBowl",
+      "id": "wooden_bowl_01"
+    }
+  ],
+  "stagingBasket": [
+    {
+      "key": "f_stagingBasket",
+      "id": "wicker_basket_01"
+    }
+  ],
+  "stagingBoard": [
+    {
+      "key": "f_stagingBoard",
+      "id": "wooden_cutting_board"
+    }
+  ],
+  "stagingKettle": [
+    {
+      "key": "f_stagingKettle",
+      "id": "vintage_electric_kettle"
+    }
+  ],
+  "stagingLemon": [
+    {
+      "key": "f_stagingLemon",
+      "id": "lemon"
+    }
+  ],
+  "stagingPlant": [
+    {
+      "key": "f_stagingPlant",
+      "id": "potted_plant_04"
+    }
+  ],
+  "bed": [
+    {
+      "key": "bed_dark_headboard",
+      "studio": true,
+      "front": "-x"
+    },
+    {
+      "key": "bed_oak_linen",
+      "studio": true,
+      "front": "+x"
+    },
+    {
+      "key": "bb_oak_platform_queen",
+      "size": [
+        1.83,
+        2.209,
+        1.049
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 43676,
+      "tris50": 20341,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_walnut_king",
+      "size": [
+        2.27,
+        2.36,
+        1.12
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 24141,
+      "tris50": 11222,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_sand_upholstered_queen",
+      "size": [
+        1.72,
+        2.19,
+        1.16
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 5288,
+      "tris50": 2450,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_coastal_linen_king",
+      "size": [
+        2.14,
+        2.28,
+        1.01
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 43697,
+      "tris50": 20544,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_painted_twin",
+      "size": [
+        1.13,
+        2.12,
+        0.94
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "bedroom"
+      ],
+      "tris": 44206,
+      "tris50": 20904,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "bench": [
+    {
+      "key": "bench_upholstered",
+      "studio": true
+    },
+    {
+      "key": "bb_linen_end_bench",
+      "size": [
+        1.43,
+        0.48,
+        0.49
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 14548,
+      "tris50": 6762,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_bench_upholstered",
+      "size": [
+        1.38,
+        0.43,
+        0.47
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "entry",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 636,
+      "tris50": 284,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "se_bench_oak_loop",
+      "size": [
+        1.36,
+        0.44,
+        0.45
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "entry",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 1978,
+      "tris50": 891,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_bench_painted_shelf",
+      "size": [
+        1.17,
+        0.5,
+        0.89
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "entry"
+      ],
+      "tris": 630,
+      "tris50": 296,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "dresser": [
+    {
+      "key": "sideboard_midcentury",
+      "studio": true
+    },
+    {
+      "key": "tb_dresser_smoked_wood",
+      "size": [
+        1.57,
+        0.43,
+        0.99
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 1836,
+      "tris50": 844,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_dresser_light_wood",
+      "size": [
+        1.68,
+        0.48,
+        0.82
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "desert-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 204,
+      "tris50": 100,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_chest_brass_pulls",
+      "size": [
+        1.12,
+        0.5,
+        0.78
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "bedroom",
+        "primary",
+        "entry"
+      ],
+      "tris": 5184,
+      "tris50": 2435,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "floorLamp": [
+    {
+      "key": "floor_lamp_tripod",
+      "studio": true
+    },
+    {
+      "key": "dc_floor_arc",
+      "size": [
+        1.14,
+        0.4,
+        1.8695
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "office"
+      ],
+      "tris": 2716,
+      "tris50": 1199,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_floor_tripod",
+      "size": [
+        0.4551,
+        0.4844,
+        1.606
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "office"
+      ],
+      "tris": 1972,
+      "tris50": 882,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_floor_paper",
+      "size": [
+        0.4555,
+        0.4555,
+        1.53
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "office"
+      ],
+      "tris": 9440,
+      "tris50": 4246,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_floor_tubular",
+      "size": [
+        0.4701,
+        0.3,
+        1.45
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "office"
+      ],
+      "tris": 1888,
+      "tris50": 848,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "tableLamp": [
+    {
+      "key": "table_lamp_ceramic",
+      "studio": true
+    },
+    {
+      "key": "dc_table_ceramic",
+      "size": [
+        0.378,
+        0.378,
+        0.518
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 2332,
+      "tris50": 1051,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_table_brass",
+      "size": [
+        0.394,
+        0.394,
+        0.436
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 1840,
+      "tris50": 793,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_table_rattan",
+      "size": [
+        0.378,
+        0.378,
+        0.518
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 2332,
+      "tris50": 1047,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "throw": [
+    {
+      "key": "bb_folded_knit_throw",
+      "size": [
+        0.5,
+        0.49,
+        0.093
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 1460,
+      "tris50": 678,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_throw_slate",
+      "size": [
+        0.7339,
+        0.986,
+        0.3307
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 1350,
+      "tris50": 606,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_throw_oat",
+      "size": [
+        0.5339,
+        0.4589,
+        0.0829
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 3726,
+      "tris50": 1676,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "tub": [
+    {
+      "key": "bb_oval_soaking_tub",
+      "size": [
+        1.7,
+        0.8,
+        0.57
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 3028,
+      "tris50": 1406,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_alcove_tub",
+      "size": [
+        1.7,
+        0.75,
+        0.632
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 1996,
+      "tris50": 923,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "vanity": [
+    {
+      "key": "bb_sage_double_vanity",
+      "size": [
+        1.54,
+        0.582,
+        0.969
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 14547,
+      "tris50": 6758,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_rift_oak_single_vanity",
+      "size": [
+        0.61,
+        0.496,
+        0.998
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 3103,
+      "tris50": 1439,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_walnut_floating_vanity",
+      "size": [
+        1.19,
+        0.59,
+        0.59
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 7080,
+      "tris50": 3290,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "basin": [
+    {
+      "key": "bb_wall_basin",
+      "size": [
+        0.5,
+        0.445,
+        0.578
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 14610,
+      "tris50": 6906,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "faucet": [
+    {
+      "key": "bb_single_lever_faucet",
+      "size": [
+        0.07,
+        0.124,
+        0.149
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 5820,
+      "tris50": 2705,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "toilet": [
+    {
+      "key": "bb_close_coupled_toilet",
+      "size": [
+        0.392,
+        0.628,
+        0.82
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 3284,
+      "tris50": 1531,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "shower": [
+    {
+      "key": "bb_steel_corner_screen",
+      "size": [
+        0.911,
+        0.887,
+        2.353
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "desert-modern"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 282,
+      "tris50": 132,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "showerHead": [
+    {
+      "key": "bb_rain_shower_head",
+      "size": [
+        0.25,
+        0.25,
+        0.074
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 5819,
+      "tris50": 2684,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "mirror": [
+    {
+      "key": "bb_brass_round_mirror",
+      "size": [
+        0.828,
+        0.03,
+        0.828
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 1920,
+      "tris50": 890,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "bb_graphite_bath_mirror",
+      "size": [
+        0.6,
+        0.037,
+        0.8
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 1336,
+      "tris50": 616,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_mirror_round",
+      "size": [
+        0.8456,
+        0.0335,
+        0.8456
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "entry",
+        "bath",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 2236,
+      "tris50": 1004,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_mirror_arch",
+      "size": [
+        0.7517,
+        0.0335,
+        1.0617
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "entry",
+        "bath",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 2340,
+      "tris50": 1052,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_mirror_full",
+      "size": [
+        0.7219,
+        0.0335,
+        1.7812
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "palisades-coastal",
+        "universal"
+      ],
+      "rooms": [
+        "entry",
+        "bath",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 2340,
+      "tris50": 1052,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "towelRail": [
+    {
+      "key": "bb_nickel_towel_rail",
+      "size": [
+        0.548,
+        0.08,
+        1.375
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 2788,
+      "tris50": 1294,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "towel": [
+    {
+      "key": "bb_folded_cotton_towel",
+      "size": [
+        0.31,
+        0.44,
+        0.035
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 5820,
+      "tris50": 2706,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "laundryBasket": [
+    {
+      "key": "bb_willow_laundry_hamper",
+      "size": [
+        0.484,
+        0.362,
+        0.668
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 5818,
+      "tris50": 2679,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "bathStool": [
+    {
+      "key": "bb_whitewashed_bath_stool",
+      "size": [
+        0.425,
+        0.442,
+        0.437
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "bath"
+      ],
+      "tris": 5820,
+      "tris50": 2706,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "rug": [
+    {
+      "key": "dc_rug_flat_8x10",
+      "size": [
+        3.048,
+        2.4384,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 3336,
+      "tris50": 1499,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_flat_9x12",
+      "size": [
+        3.6576,
+        2.7432,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 3336,
+      "tris50": 1499,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_shag_8x10",
+      "size": [
+        3.048,
+        2.4384,
+        0.0201
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 3336,
+      "tris50": 1500,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_jute_5x8",
+      "size": [
+        2.4384,
+        1.524,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 4740,
+      "tris50": 2130,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_jute_9x12",
+      "size": [
+        3.6576,
+        2.7432,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 4740,
+      "tris50": 2130,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_persian_8x10",
+      "size": [
+        3.048,
+        2.4384,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 4740,
+      "tris50": 2130,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_stripe_9x12",
+      "size": [
+        3.6576,
+        2.7432,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 4740,
+      "tris50": 2130,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_rug_sage_5x8",
+      "size": [
+        2.4384,
+        1.524,
+        0.0091
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 4740,
+      "tris50": 2130,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "curtain": [
+    {
+      "key": "dc_curtain_flax",
+      "size": [
+        2.574,
+        0.1811,
+        2.6565
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern",
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 12224,
+      "tris50": 5477,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_curtain_sheer",
+      "size": [
+        2.754,
+        0.1809,
+        2.5765
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 12224,
+      "tris50": 5480,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "wallSconce": [
+    {
+      "key": "dc_sconce_fixture",
+      "size": [
+        0.122,
+        0.197,
+        0.363
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1336,
+      "tris50": 598,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_sconce_dark_fixture",
+      "size": [
+        0.122,
+        0.197,
+        0.363
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1336,
+      "tris50": 598,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "chandelier": [
+    {
+      "key": "dc_chandelier_fixture",
+      "size": [
+        1.0158,
+        1.1454,
+        0.48
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tris": 9664,
+      "tris50": 4346,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_chandelier_black",
+      "size": [
+        0.8367,
+        0.8367,
+        0.61
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tris": 14248,
+      "tris50": 6407,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "pendant": [
+    {
+      "key": "dc_plaster_fixture",
+      "size": [
+        0.57,
+        0.57,
+        0.51
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tris": 2304,
+      "tris50": 1032,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_woven_fixture",
+      "size": [
+        0.54,
+        0.54,
+        0.51
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tris": 2432,
+      "tris50": 1090,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_modern_ceiling_lamp_01",
+      "size": [
+        0.1951,
+        0.1951,
+        0.43
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tris": 5602,
+      "tris50": 2515,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_bronze_dome",
+      "size": [
+        0.425,
+        0.425,
+        1.02
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 9700,
+      "tris50": 4510,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_opal_globe",
+      "size": [
+        0.338,
+        0.338,
+        0.83
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 5602,
+      "tris50": 2602,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_honeycomb_pendant",
+      "size": [
+        0.365,
+        0.365,
+        0.795
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 1560,
+      "tris50": 775,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "planterUrn": [
+    {
+      "key": "dc_planter_limestone",
+      "size": [
+        0.694,
+        0.694,
+        0.52
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "terrace",
+        "garden"
+      ],
+      "tris": 1720,
+      "tris50": 774,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_planter_pot_clay",
+      "size": [
+        0.6354,
+        0.6294,
+        0.53
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "terrace",
+        "garden"
+      ],
+      "tris": 3080,
+      "tris50": 1386,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_planter_box_01",
+      "size": [
+        1.1382,
+        0.5159,
+        0.53
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "terrace",
+        "garden"
+      ],
+      "tris": 8094,
+      "tris50": 3642,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_terracotta_urn",
+      "size": [
+        0.63,
+        0.62,
+        0.52
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 3080,
+      "tris50": 1386,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_timber_trough",
+      "size": [
+        1.25,
+        0.47,
+        0.45
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 5980,
+      "tris50": 2690,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_aloe_cachepot",
+      "size": [
+        0.34,
+        0.38,
+        0.54
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 4599,
+      "tris50": 2065,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "pillow": [
+    {
+      "key": "dc_pillow_olive",
+      "size": [
+        0.4753,
+        0.4657,
+        0.1611
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 4610,
+      "tris50": 2072,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_pillow_clay",
+      "size": [
+        0.5617,
+        0.3313,
+        0.1611
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 4610,
+      "tris50": 2072,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "art": [
+    {
+      "key": "dc_art_tide",
+      "size": [
+        1.46,
+        0.043,
+        0.88
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1428,
+      "tris50": 637,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_art_mesa",
+      "size": [
+        0.96,
+        0.043,
+        0.68
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1428,
+      "tris50": 637,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_art_ridge",
+      "size": [
+        1.13,
+        0.043,
+        0.75
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1428,
+      "tris50": 636,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_art_earth",
+      "size": [
+        0.71,
+        0.043,
+        0.86
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1428,
+      "tris50": 636,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_art_field",
+      "size": [
+        0.85,
+        0.043,
+        0.65
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1428,
+      "tris50": 637,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_art_forms",
+      "size": [
+        0.58,
+        0.018,
+        0.76
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "office",
+        "entry"
+      ],
+      "tris": 1044,
+      "tris50": 468,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "fireplace": [
+    {
+      "key": "dc_hearth_limestone",
+      "size": [
+        2.27,
+        0.64,
+        1.34
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 3000,
+      "tris50": 1346,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "dc_hearth_smoked_stone",
+      "size": [
+        1.88,
+        0.64,
+        1.24
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 3000,
+      "tris50": 1346,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "tv": [
+    {
+      "key": "dc_tv_flat_65",
+      "size": [
+        1.46,
+        0.0499,
+        0.836
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "living",
+        "primary"
+      ],
+      "tris": 336,
+      "tris50": 156,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "magazine": [
+    {
+      "key": "dc_magazine_field_notes",
+      "size": [
+        0.2756,
+        0.3314,
+        0.0305
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "office",
+        "entry"
+      ],
+      "tris": 2628,
+      "tris50": 1179,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "candle": [
+    {
+      "key": "dc_candle_stoneware",
+      "size": [
+        0.096,
+        0.096,
+        0.106
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom",
+        "entry"
+      ],
+      "tris": 1336,
+      "tris50": 579,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "tray": [
+    {
+      "key": "dc_tray_walnut",
+      "size": [
+        0.42,
+        0.294,
+        0.0784
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office",
+        "primary"
+      ],
+      "tris": 1308,
+      "tris50": 586,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "sculpture": [
+    {
+      "key": "dc_sculpture_arc",
+      "size": [
+        0.3589,
+        0.17,
+        0.3815
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office"
+      ],
+      "tris": 5372,
+      "tris50": 2476,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "ceramic": [
+    {
+      "key": "dc_ceramic_bowl",
+      "size": [
+        0.318,
+        0.318,
+        0.0732
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "entry",
+        "living",
+        "dining"
+      ],
+      "tris": 2400,
+      "tris50": 1050,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "candleholder": [
+    {
+      "key": "dc_wooden_candlestick",
+      "size": [
+        0.1062,
+        0.1077,
+        0.2399
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "primary",
+        "office"
+      ],
+      "tris": 5699,
+      "tris50": 2564,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "basket": [
+    {
+      "key": "dc_wicker_basket_02",
+      "size": [
+        0.5884,
+        0.4309,
+        0.34
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "primary",
+        "office"
+      ],
+      "tris": 5700,
+      "tris50": 2564,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "clock": [
+    {
+      "key": "dc_mantel_clock_01",
+      "size": [
+        0.5119,
+        0.1885,
+        0.2399
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living",
+        "entry",
+        "office"
+      ],
+      "tris": 5699,
+      "tris50": 2561,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "island": [
+    {
+      "key": "kt_sage_shaker_island",
+      "size": [
+        1.77,
+        0.86,
+        0.914
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 2898,
+      "tris50": 1346,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_walnut_slab_island",
+      "size": [
+        2.28,
+        1.14,
+        0.914
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 1574,
+      "tris50": 728,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "fridge": [
+    {
+      "key": "kt_counter_depth_fridge_30",
+      "size": [
+        0.762,
+        0.696,
+        1.78
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 1682,
+      "tris50": 774,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "range": [
+    {
+      "key": "kt_pro_range_36",
+      "size": [
+        0.914,
+        0.705,
+        0.957
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 3199,
+      "tris50": 1521,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "rangeHood": [
+    {
+      "key": "kt_chimney_hood_36",
+      "size": [
+        0.914,
+        0.54,
+        0.7
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 1740,
+      "tris50": 818,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_bronze_hood_36",
+      "size": [
+        0.914,
+        0.54,
+        0.76
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 7876,
+      "tris50": 3661,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "oven": [
+    {
+      "key": "kt_flush_wall_oven",
+      "size": [
+        0.762,
+        0.625,
+        0.727
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 2036,
+      "tris50": 936,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "microwaveDrawer": [
+    {
+      "key": "kt_microwave_drawer",
+      "size": [
+        0.61,
+        0.56,
+        0.385
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 3900,
+      "tris50": 1806,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "dishwasher": [
+    {
+      "key": "kt_dishwasher_front",
+      "size": [
+        0.598,
+        0.079,
+        0.692
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 1182,
+      "tris50": 540,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "kitchenSink": [
+    {
+      "key": "kt_undermount_double_sink",
+      "size": [
+        0.838,
+        0.48,
+        0.238
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 7854,
+      "tris50": 3652,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_charcoal_single_sink",
+      "size": [
+        0.556,
+        0.447,
+        0.204
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 995,
+      "tris50": 461,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "kitchenFaucet": [
+    {
+      "key": "kt_brushed_gooseneck",
+      "size": [
+        0.115,
+        0.192,
+        0.309
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 11176,
+      "tris50": 5193,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_graphite_spring_faucet",
+      "size": [
+        0.14,
+        0.268,
+        0.519
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 14572,
+      "tris50": 6761,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "espressoMachine": [
+    {
+      "key": "kt_steel_espresso",
+      "size": [
+        0.338,
+        0.549,
+        0.412
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 3164,
+      "tris50": 1465,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "kettle": [
+    {
+      "key": "kt_graphite_gooseneck_kettle",
+      "size": [
+        0.248,
+        0.296,
+        0.242
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 5818,
+      "tris50": 2702,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_vintage_nickel_kettle",
+      "size": [
+        0.321,
+        0.248,
+        0.304
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 5847,
+      "tris50": 2730,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "toaster": [
+    {
+      "key": "kt_sage_two_slot_toaster",
+      "size": [
+        0.313,
+        0.187,
+        0.204
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 5813,
+      "tris50": 2697,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "standMixer": [
+    {
+      "key": "kt_enamel_stand_mixer",
+      "size": [
+        0.271,
+        0.346,
+        0.385
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 3532,
+      "tris50": 1640,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "cookware": [
+    {
+      "key": "kt_seasoned_frying_pan",
+      "size": [
+        0.479,
+        0.28,
+        0.098
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 3432,
+      "tris50": 1589,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_umber_dutch_oven",
+      "size": [
+        0.331,
+        0.269,
+        0.19
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 5816,
+      "tris50": 2700,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "cuttingBoard": [
+    {
+      "key": "kt_wood_prep_board",
+      "size": [
+        0.426,
+        0.276,
+        0.028
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 3520,
+      "tris50": 1636,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "diningCenterpiece": [
+    {
+      "key": "kt_hand_carved_serving_bowl",
+      "size": [
+        0.268,
+        0.256,
+        0.148
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 4666,
+      "tris50": 2168,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_chalkware_table_jug",
+      "size": [
+        0.181,
+        0.181,
+        0.342
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "dining"
+      ],
+      "tris": 5820,
+      "tris50": 2706,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "bowl": [
+    {
+      "key": "kt_warm_stoneware_bowl",
+      "size": [
+        0.185,
+        0.185,
+        0.064
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 2944,
+      "tris50": 1368,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "plate": [
+    {
+      "key": "kt_speckled_dinner_plate",
+      "size": [
+        0.268,
+        0.268,
+        0.014
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 5820,
+      "tris50": 2706,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "wineGlass": [
+    {
+      "key": "kt_clear_wine_glass",
+      "size": [
+        0.092,
+        0.092,
+        0.222
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 5216,
+      "tris50": 2424,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "fruitBowl": [
+    {
+      "key": "kt_orchard_fruit_bowl",
+      "size": [
+        0.313,
+        0.313,
+        0.134
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse",
+        "california-modern"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 5815,
+      "tris50": 2697,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "oliveOil": [
+    {
+      "key": "kt_olive_oil_tin",
+      "size": [
+        0.103,
+        0.089,
+        0.164
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 5820,
+      "tris50": 2706,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "herbs": [
+    {
+      "key": "kt_windowsill_herbs",
+      "size": [
+        0.342,
+        0.133,
+        0.242
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "kitchen"
+      ],
+      "tris": 5819,
+      "tris50": 2705,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "cookbook": [
+    {
+      "key": "kt_cookbook",
+      "size": [
+        0.203,
+        0.274,
+        0.02
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 282,
+      "tris50": 129,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "pitcher": [
+    {
+      "key": "kt_cobalt_pitcher_set",
+      "size": [
+        0.312,
+        0.214,
+        0.229
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 5656,
+      "tris50": 2627,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "saltPepper": [
+    {
+      "key": "kt_glass_shaker_pair",
+      "size": [
+        0.12,
+        0.075,
+        0.108
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 3732,
+      "tris50": 1730,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "barTray": [
+    {
+      "key": "kt_oak_bar_tray",
+      "size": [
+        0.5,
+        0.3,
+        0.085
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 548,
+      "tris50": 252,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "wineRack": [
+    {
+      "key": "kt_bronze_counter_wine_rack",
+      "size": [
+        0.351,
+        0.36,
+        0.46
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tris": 11629,
+      "tris50": 5396,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "wineBottle": [
+    {
+      "key": "kt_cellar_red_wine",
+      "size": [
+        0.08,
+        0.08,
+        0.306
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 5400,
+      "tris50": 2508,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "kt_coastal_sparkling_wine",
+      "size": [
+        0.08,
+        0.08,
+        0.316
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "dining",
+        "kitchen"
+      ],
+      "tris": 5819,
+      "tris50": 2701,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorSofa": [
+    {
+      "key": "od_teak_sand_sofa",
+      "size": [
+        2.1,
+        0.91,
+        0.81
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 20237,
+      "tris50": 9105,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_wool_lounge_sofa",
+      "size": [
+        1.96,
+        0.82,
+        0.8
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 2182,
+      "tris50": 1090,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_painted_settee",
+      "size": [
+        1.94,
+        0.64,
+        1.02
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 5826,
+      "tris50": 2622,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorSectional": [
+    {
+      "key": "od_sand_sectional",
+      "size": [
+        3.5,
+        2.72,
+        0.77
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 2202,
+      "tris50": 946,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorLoungeSet": [
+    {
+      "key": "od_rope_conversation_set",
+      "size": [
+        2.38,
+        1.33,
+        0.855
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 7356,
+      "tris50": 3337,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "diningSet": [
+    {
+      "key": "od_teak_dining_four",
+      "size": [
+        2.2,
+        1.64,
+        0.884
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 9014,
+      "tris50": 4053,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_metal_dining_four",
+      "size": [
+        2.3,
+        1.83,
+        0.94
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 12866,
+      "tris50": 5760,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_farmhouse_picnic",
+      "size": [
+        1.8,
+        1.52,
+        0.777
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 2240,
+      "tris50": 1052,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorCoffeeTable": [
+    {
+      "key": "od_stone_coffee_table",
+      "size": [
+        1.12,
+        1.12,
+        0.39
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 4044,
+      "tris50": 1820,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "sunLounger": [
+    {
+      "key": "od_teak_sun_lounger",
+      "size": [
+        0.764,
+        1.96,
+        0.881
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 7817,
+      "tris50": 3537,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_pool_lounger_throw",
+      "size": [
+        0.87,
+        1.94,
+        0.96
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 7658,
+      "tris50": 3798,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "hangingChair": [
+    {
+      "key": "od_woven_hanging_chair",
+      "size": [
+        1,
+        1.087,
+        2.129
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 11000,
+      "tris50": 5436,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "daybed": [
+    {
+      "key": "od_teak_canopy_daybed",
+      "size": [
+        2,
+        1.56,
+        2.21
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "desert-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 8275,
+      "tris50": 3883,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "hammock": [
+    {
+      "key": "od_canvas_hammock",
+      "size": [
+        3.05,
+        1.23,
+        2.25
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 496,
+      "tris50": 240,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorUmbrella": [
+    {
+      "key": "od_sand_cantilever_umbrella",
+      "size": [
+        3.583,
+        3.001,
+        3.01
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 6619,
+      "tris50": 2975,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_oyster_market_umbrella",
+      "size": [
+        2.96,
+        2.96,
+        2.78
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 1650,
+      "tris50": 742,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "stoneFirePit": [
+    {
+      "key": "od_stone_fire_ring",
+      "size": [
+        1.448,
+        1.433,
+        0.388
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 3887,
+      "tris50": 1749,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "firePitTable": [
+    {
+      "key": "od_cast_fire_table",
+      "size": [
+        1.12,
+        0.787,
+        0.44
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 2380,
+      "tris50": 1070,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorRug": [
+    {
+      "key": "od_woven_terrace_rug",
+      "size": [
+        2.4,
+        1.54,
+        0.013
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 220,
+      "tris50": 96,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_desert_flatweave",
+      "size": [
+        2.2,
+        1.54,
+        0.005
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 1964,
+      "tris50": 882,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorLantern": [
+    {
+      "key": "od_wood_candle_lantern",
+      "size": [
+        0.22,
+        0.235,
+        0.53
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 5078,
+      "tris50": 2310,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorStringLights": [
+    {
+      "key": "od_edison_festoon",
+      "size": [
+        2.82,
+        0.064,
+        0.573
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 5514,
+      "tris50": 2476,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorGrill": [
+    {
+      "key": "od_closed_gas_grill",
+      "size": [
+        1.63,
+        0.69,
+        1.125
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 9010,
+      "tris50": 4366,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "outdoorKitchen": [
+    {
+      "key": "od_stone_grill_island",
+      "size": [
+        2.62,
+        1.28,
+        1.21
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 11226,
+      "tris50": 4989,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "poolTowel": [
+    {
+      "key": "od_pool_towel",
+      "size": [
+        0.54,
+        0.88,
+        0.054
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 4600,
+      "tris50": 2070,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "gardenBench": [
+    {
+      "key": "od_modern_garden_bench",
+      "size": [
+        1.3,
+        0.56,
+        0.454
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 1978,
+      "tris50": 891,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_slatted_garden_bench",
+      "size": [
+        1.8,
+        0.743,
+        0.882
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 5912,
+      "tris50": 2769,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "pergola": [
+    {
+      "key": "od_timber_pergola",
+      "size": [
+        4.4,
+        3.9,
+        2.66
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 600,
+      "tris50": 264,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "od_louvered_pergola",
+      "size": [
+        4.22,
+        3.22,
+        2.72
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 419,
+      "tris50": 200,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "trellis": [
+    {
+      "key": "od_garden_trellis",
+      "size": [
+        1.39,
+        0.38,
+        2.4
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "terrace",
+        "garden"
+      ],
+      "tris": 2824,
+      "tris50": 1270,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "sectional": [
+    {
+      "key": "se_sectional_chaise",
+      "size": [
+        2.86,
+        1.87,
+        0.9
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern",
+        "modern-farmhouse"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 28980,
+      "tris50": 13040,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "ottoman": [
+    {
+      "key": "se_ottoman_oat",
+      "size": [
+        0.53,
+        0.53,
+        0.43
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "mountain-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "primary",
+        "bedroom"
+      ],
+      "tris": 10961,
+      "tris50": 5066,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "pouf": [
+    {
+      "key": "se_pouf_channel",
+      "size": [
+        0.59,
+        0.59,
+        0.3
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "modern-farmhouse",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "bedroom"
+      ],
+      "tris": 5520,
+      "tris50": 2483,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "officeChair": [
+    {
+      "key": "se_office_ribbed_leather",
+      "size": [
+        0.64,
+        0.62,
+        0.92
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "office"
+      ],
+      "tris": 8022,
+      "tris50": 3675,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "sideTable": [
+    {
+      "key": "tb_side_marble_bronze",
+      "size": [
+        0.48,
+        0.48,
+        0.48
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living",
+        "bedroom",
+        "primary"
+      ],
+      "tris": 7834,
+      "tris50": 3756,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_side_open_oak",
+      "size": [
+        0.52,
+        0.43,
+        0.53
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "bedroom",
+        "primary"
+      ],
+      "tris": 2756,
+      "tris50": 1295,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "consoleTable": [
+    {
+      "key": "tb_console_walnut_rail",
+      "size": [
+        1.77,
+        0.41,
+        0.81
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "modern-farmhouse",
+        "california-modern"
+      ],
+      "rooms": [
+        "entry",
+        "living"
+      ],
+      "tris": 14697,
+      "tris50": 6905,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_console_steel_oak",
+      "size": [
+        1.25,
+        0.34,
+        0.81
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "entry",
+        "living"
+      ],
+      "tris": 1656,
+      "tris50": 778,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "desk": [
+    {
+      "key": "tb_desk_writing_ash",
+      "size": [
+        1.4,
+        0.6,
+        0.757
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "desert-modern"
+      ],
+      "rooms": [
+        "office",
+        "bedroom"
+      ],
+      "tris": 7100,
+      "tris50": 3334,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_desk_standing_oak",
+      "size": [
+        1.6,
+        0.775,
+        1.098
+      ],
+      "front": "+z",
+      "styles": [
+        "universal"
+      ],
+      "rooms": [
+        "office"
+      ],
+      "tris": 13198,
+      "tris50": 6534,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "sideboard": [
+    {
+      "key": "tb_sideboard_walnut_slats",
+      "size": [
+        1.9,
+        0.46,
+        0.66
+      ],
+      "front": "+z",
+      "styles": [
+        "mountain-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "entry"
+      ],
+      "tris": 14697,
+      "tris50": 7052,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_sideboard_cane_ebonized",
+      "size": [
+        1.83,
+        0.47,
+        0.8
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern"
+      ],
+      "rooms": [
+        "living",
+        "dining",
+        "entry"
+      ],
+      "tris": 14697,
+      "tris50": 6903,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "mediaConsole": [
+    {
+      "key": "tb_media_console_oak_slats",
+      "size": [
+        1.91,
+        0.43,
+        0.56
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "living"
+      ],
+      "tris": 4656,
+      "tris50": 2233,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "shelving": [
+    {
+      "key": "tb_shelf_oak_steel",
+      "size": [
+        0.59,
+        0.34,
+        1.77
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "desert-modern",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "office",
+        "entry"
+      ],
+      "tris": 4348,
+      "tris50": 2042,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_bookcase_weathered",
+      "size": [
+        0.91,
+        0.33,
+        1.52
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "palisades-coastal"
+      ],
+      "rooms": [
+        "living",
+        "office",
+        "bedroom"
+      ],
+      "tris": 10106,
+      "tris50": 4748,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "wardrobe": [
+    {
+      "key": "tb_wardrobe_oak_panel",
+      "size": [
+        1.32,
+        0.59,
+        2.05
+      ],
+      "front": "+z",
+      "styles": [
+        "desert-modern",
+        "california-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 2764,
+      "tris50": 1298,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    },
+    {
+      "key": "tb_armoire_warm_wood",
+      "size": [
+        1.28,
+        0.66,
+        1.96
+      ],
+      "front": "+z",
+      "styles": [
+        "modern-farmhouse",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "primary",
+        "bedroom"
+      ],
+      "tris": 2432,
+      "tris50": 1142,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "shoeStorage": [
+    {
+      "key": "tb_shoe_cabinet_oak",
+      "size": [
+        0.85,
+        0.39,
+        0.72
+      ],
+      "front": "+z",
+      "styles": [
+        "palisades-coastal",
+        "california-modern",
+        "desert-modern"
+      ],
+      "rooms": [
+        "entry"
+      ],
+      "tris": 9800,
+      "tris50": 4703,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ],
+  "barCart": [
+    {
+      "key": "tb_bar_cart_brass",
+      "size": [
+        0.68,
+        0.48,
+        0.82
+      ],
+      "front": "+z",
+      "styles": [
+        "california-modern",
+        "palisades-coastal",
+        "mountain-modern"
+      ],
+      "rooms": [
+        "living",
+        "dining"
+      ],
+      "tris": 11864,
+      "tris50": 5575,
+      "studio": true,
+      "explicit": true,
+      "lod50": true
+    }
+  ]
 }
