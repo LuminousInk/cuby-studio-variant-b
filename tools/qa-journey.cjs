@@ -183,8 +183,8 @@ async function run() {
       verify?.(fs.readFileSync(saved));
       return saved;
     }
-    const toolMenu = app.locator('#home-tools');
-    const viewList = app.locator('#viewer-views');
+    const toolMenu = app.locator('#home-tools:not([inert])');
+    const viewList = app.locator('#viewer-views:not([inert])');
     const useTool = async (name) => {
       if (!await toolMenu.isVisible()) await press('More home tools');
       await press(name, toolMenu);

@@ -53,10 +53,12 @@ The new palette was evaluated against the lightest end of its smoked-glass gradi
 
 ## Render check
 
-A settled Canyon Modern exterior at the low tier on Mesa reported 170 calls and 262,144 triangles in every measured frame before and after. The median of five synchronized frame samples was 6.2 ms before and 6.8 ms after. These are software-renderer samples. The phone drag recorded four live previews and one committed colour. The shader program count stayed at 110 during the drag.
+A settled Canyon Modern exterior at the low tier on Mesa reported 170 calls and 262,144 triangles in every measured frame before and after. The median of five synchronized frame samples was 6.2 ms before and 6.8 ms after. These are software-renderer samples. The phone drag recorded four live previews and one committed colour. The shader program count stayed at 110 during the drag. Frame cadence on a physical phone remains unmeasured.
 
 ## Verification
 
-The screenshot matrix covers all six modes on phone and desktop. The phone wheel was exercised with touch input, including drag, commit, undo, and redo. The brochure exported the selected Clay swatch as `#B68673` with its Matte finish.
+The screenshot matrix covers all six modes on phone and desktop. The phone wheel was exercised with touch input, including drag, commit, undo, and redo. The swatch list still requires a short scroll on a 390 px phone. The brochure exported the selected Clay swatch as `#B68673` with its Matte finish. A separate browser check opened the 360° photo tour and changed panorama stops at both target viewport sizes.
 
-TypeScript, Vitest, and the private and public builds passed. The Canyon Modern browser journey passed in the `viewer`, `workspace`, `photo`, and `brochure` phases. The six-home switching sweep and the iPhone landscape checks passed. The public embed protocol passed on desktop and iPhone 13 emulation. The public build asset and bundle check found no LA Rebuild layouts, style assets, or presentation catalogue entry.
+TypeScript and the private and public builds passed. Vitest had 360 passing tests and three skips after an isolated retry of one timed-out test. The Canyon Modern browser journey passed in the `viewer`, `workspace`, `photo`, and `brochure` phases. All 21 workspace steps passed on the rerun with the new 360° selector. The six-home switching sweep and the iPhone landscape checks passed. The public embed protocol passed on desktop and iPhone 13 emulation. The public build asset and bundle check found no LA Rebuild layouts, style assets, or presentation catalogue entry.
+
+The merged public Vite output has 704 files, above the repository’s 512-file publishing limit. This change adds no files under `live/public`. The new font is inlined in the stylesheet.

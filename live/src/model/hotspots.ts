@@ -1,7 +1,6 @@
 import type { HomeSpec, HotspotSpec, V3, ViewSpec } from './spec'
 
 export const HOTSPOT_KINDS = ['info', 'photo', 'link', 'view'] as const
-export const MAX_HOTSPOT_DISTANCE = 25
 
 export function hotspotImage(value?: string): string | undefined {
   if (!value) return
