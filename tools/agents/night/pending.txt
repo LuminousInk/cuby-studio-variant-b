@@ -29,4 +29,4 @@ desktop-perf-3:
 terrain-pro-1: desktop-perf-3
 dock-desktop-1:
 controls-variant-a-1:
-la-parcel-1:
+la-parcel-1: la-plan-1
