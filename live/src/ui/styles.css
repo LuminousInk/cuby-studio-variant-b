@@ -831,3 +831,16 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
   .buy-tray .catalog-image, .buy-tray .catalog-image canvas { height: 64px; }
   .buy-swatches button { min-width: 38px; min-height: 38px; }
 }
+
+.architecture-export { padding: 8px; border: 1px solid var(--glass-border); border-radius: 9px; }
+.tools-sheet > .architecture-export { margin-top: 6px; }
+.architecture-export h3 { margin: 2px 2px 8px; font-size: 14px; font-weight: 600; }
+.architecture-export p { margin: 4px 2px 8px; font-size: 12px; color: var(--muted); }
+.architecture-export div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.architecture-export button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
+  height: auto; padding: 7px 4px; border: 1px solid var(--glass-border); border-radius: 7px;
+  text-align: center; font-size: 12px; letter-spacing: 0;
+}
+.architecture-export button:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.10); }
+.architecture-export button:disabled { opacity: 0.55; cursor: default; }
