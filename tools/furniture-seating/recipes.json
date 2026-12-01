@@ -1,0 +1,818 @@
+[
+  {
+    "key": "se_sofa_deep_linen",
+    "file": "models/sofa_beige/sofa_beige.glb",
+    "type": "sofa",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "width": 2.72,
+    "depth": 1.055,
+    "height": 0.84,
+    "credit": {
+      "title": "Feathers 5 Seat",
+      "author": "mohitoz",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/feathers-5-seat-fbadc209177641978444636641a6d515",
+      "uid": "fbadc209177641978444636641a6d515"
+    },
+    "notes": "Deep loose cushions and a low wrapped arm. Reprocessed the original Feathers mesh and added a tiled rough-linen normal and fabric sheen.",
+    "cap": 30000,
+    "res": 2048,
+    "materials": [
+      {
+        "match": "Material_2145965798|Material_2145965799",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "tint": [
+          0.73,
+          0.66,
+          0.55
+        ],
+        "maps": "linen",
+        "tile": [
+          5,
+          4
+        ],
+        "normalStrength": 0.56
+      }
+    ]
+  },
+  {
+    "key": "se_sofa_saddle_leather",
+    "file": "candidates/brown_leather/brown_leather.glb",
+    "type": "sofa",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "office"
+    ],
+    "width": 2.42,
+    "depth": 0.94,
+    "height": 0.89,
+    "credit": {
+      "title": "Brown leather couch - Game Ready",
+      "author": "AntiquesScanning",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/brown-leather-couch-game-ready-755f277a88714148a90f5750f59bacd3",
+      "uid": "755f277a88714148a90f5750f59bacd3"
+    },
+    "notes": "Warm saddle-brown three-seater with individually rolled cushions, short stained feet and removable-looking linen pillows.",
+    "res": 2048,
+    "materials": [
+      {
+        "match": "CouchFabric",
+        "leather": true,
+        "roughness": 0.87,
+        "metalness": 0
+      },
+      {
+        "match": "Couchpillow",
+        "textile": true,
+        "roughness": 0.96,
+        "metalness": 0
+      }
+    ]
+  },
+  {
+    "key": "se_sectional_chaise",
+    "file": "candidates/gray_l/gray_l.glb",
+    "type": "sectional",
+    "styles": [
+      "mountain-modern",
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "width": 2.86,
+    "depth": 1.87,
+    "height": 0.9,
+    "credit": {
+      "title": "Gray L-Shaped Couch",
+      "author": "AleixoAlonso",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/gray-l-shaped-couch-f3a71dc05afb46f8a2fae64eba0acc64",
+      "uid": "f3a71dc05afb46f8a2fae64eba0acc64"
+    },
+    "notes": "Low modular seating run with a left chaise as seen from the front, creased back cushions and a slim exposed leg line.",
+    "cap": 31500,
+    "res": 2048,
+    "materials": [
+      {
+        "match": "COU0001",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "tint": [
+          0.89,
+          0.81,
+          0.73
+        ],
+        "normalStrength": 0.95
+      }
+    ]
+  },
+  {
+    "key": "se_sofa_compact",
+    "file": "candidates/nockeby/nockeby.glb",
+    "type": "sofa",
+    "styles": [
+      "desert-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "bedroom",
+      "office"
+    ],
+    "width": 1.84,
+    "depth": 0.84,
+    "height": 0.77,
+    "credit": {
+      "title": "Sofá - IKEA NOCKEBY",
+      "author": "Filipe.Soares",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/sofa-ikea-nockeby-db5d6bbf7f34482ca1be89456fcc4070",
+      "uid": "db5d6bbf7f34482ca1be89456fcc4070"
+    },
+    "notes": "Compact two-seater with blue-grey upholstery, double-track arm panels and tailored cushion piping.",
+    "res": 2048,
+    "materials": [
+      {
+        "match": "Scene_-_Root",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "tint": [
+          0.88,
+          0.88,
+          0.83
+        ]
+      }
+    ]
+  },
+  {
+    "key": "se_sofa_curved_boucle",
+    "file": "candidates/roman_plyus/roman_plyus.glb",
+    "type": "sofa",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "width": 2.43,
+    "depth": 1.1,
+    "height": 0.67,
+    "credit": {
+      "title": "Sofa from MRS Collection by Roman Plyus",
+      "author": "sdsketch",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/sofa-from-mrs-collection-by-roman-plyus-5c123f31ae894d5db5b82a546998b92a",
+      "uid": "5c123f31ae894d5db5b82a546998b92a"
+    },
+    "notes": "Asymmetric low curved sofa with a continuous upholstered plinth and a warm looped-yarn finish.",
+    "cap": 28000,
+    "res": 2048,
+    "materials": [
+      {
+        "match": "MRS_Sofa",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "maps": "boucle_detail",
+        "replaceColor": true,
+        "replaceArm": true,
+        "tile": [
+          7,
+          6
+        ],
+        "tint": [
+          0.73,
+          0.6,
+          0.45
+        ],
+        "normalStrength": 0.47
+      }
+    ]
+  },
+  {
+    "key": "se_lounge_saddle",
+    "file": "poly/mid_century_lounge_chair/8k/mid_century_lounge_chair_8k.gltf",
+    "type": "armchair",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "office",
+      "primary"
+    ],
+    "width": 0.84,
+    "depth": 0.89,
+    "height": 0.99,
+    "credit": {
+      "title": "Mid Century Lounge Chair",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "uid": "mid_century_lounge_chair"
+    },
+    "notes": "Full-resolution version of the mid-century leather swivel lounge. Retains the button tufting, shell and separate tilt stand silhouette.",
+    "materials": [
+      {
+        "match": ".*",
+        "leather": true,
+        "roughness": 1.0,
+        "metalness": 0,
+        "normalStrength": 0.85
+      }
+    ]
+  },
+  {
+    "key": "se_chair_boucle_swivel",
+    "file": "candidates/dublin/dublin.glb",
+    "type": "armchair",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom"
+    ],
+    "width": 0.79,
+    "depth": 0.79,
+    "height": 0.83,
+    "credit": {
+      "title": "Dublin Chair",
+      "author": "Aliosa",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/dublin-chair-763c5061112d4432addd898b5f4a17ae",
+      "uid": "763c5061112d4432addd898b5f4a17ae"
+    },
+    "notes": "Ivory bouclé tub with a low wraparound back and a slim dark swivel base. Isolated the light chair and refinished its shell.",
+    "keep": "^(legs_metal|leatherChair_leather_white)",
+    "rotation": 90,
+    "materials": [
+      {
+        "match": "^leather_white$",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "maps": "boucle_detail",
+        "replaceColor": true,
+        "replaceArm": true,
+        "tile": [
+          4,
+          4
+        ],
+        "tint": [
+          0.84,
+          0.74,
+          0.61
+        ],
+        "normalStrength": 0.55
+      },
+      {
+        "match": "^metal_Leg$",
+        "tint": [
+          0.52,
+          0.48,
+          0.44
+        ],
+        "roughness": 0.7
+      }
+    ]
+  },
+  {
+    "key": "se_chair_olive_oak",
+    "file": "candidates/armchair_366/armchair_366.glb",
+    "type": "armchair",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom"
+    ],
+    "width": 0.73,
+    "depth": 0.79,
+    "height": 0.78,
+    "credit": {
+      "title": "366 Armchair",
+      "author": "hectopod",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/366-armchair-97e53f749df14e8c9de7a22bf99be753",
+      "uid": "97e53f749df14e8c9de7a22bf99be753"
+    },
+    "notes": "Tapered stained frame with a fine moss-green upholstery weave and separate seat and back silhouettes.",
+    "rotation": 45,
+    "remove": "^Object_6$",
+    "materials": [
+      {
+        "match": "FabricUpholstery",
+        "textile": true,
+        "roughness": 0.94,
+        "metalness": 0
+      },
+      {
+        "match": "WoodFine",
+        "roughness": 0.86
+      }
+    ]
+  },
+  {
+    "key": "se_chair_linen_sling",
+    "file": "candidates/comfy_accent/comfy_accent.glb",
+    "type": "armchair",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom"
+    ],
+    "width": 0.79,
+    "depth": 0.79,
+    "height": 0.74,
+    "credit": {
+      "title": "Comfy Accent Chair",
+      "author": "Spookyghostboo",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/comfy-accent-chair-6af67a3dba544b7aa7cb9cebf46f74bb",
+      "uid": "6af67a3dba544b7aa7cb9cebf46f74bb"
+    },
+    "notes": "Loose warm-grey linen cushions in an open slender steel frame. Suits a relaxed coastal living room or bedroom reading corner.",
+    "rotation": -90,
+    "materials": [
+      {
+        "match": "accent_chair01",
+        "textile": true,
+        "roughness": 0.96,
+        "metalness": 0,
+        "tint": [
+          0.95,
+          0.85,
+          0.73
+        ],
+        "normalStrength": 0.88
+      }
+    ]
+  },
+  {
+    "key": "se_dining_padded_oak",
+    "file": "candidates/polster/polster.glb",
+    "type": "diningChair",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "width": 0.59,
+    "depth": 0.55,
+    "height": 0.79,
+    "credit": {
+      "title": "Chat Oak with Polster Chair",
+      "author": "furnny",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/chat-oak-with-polster-chair-6ec35e96b81c4e738ed3a45ed75aa44c",
+      "uid": "6ec35e96b81c4e738ed3a45ed75aa44c"
+    },
+    "notes": "Upholstered seat with a sweeping open oak back and slim steel legs. The back leaves a clear sightline across a dining table.",
+    "materials": [
+      {
+        "match": "^01_-_Default$",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "maps": "linen",
+        "tile": [
+          3,
+          3
+        ],
+        "normalStrength": 0.42
+      },
+      {
+        "match": "^chair1$",
+        "roughness": 0.79
+      }
+    ]
+  },
+  {
+    "key": "se_dining_wishbone",
+    "file": "candidates/wishbone_high/wishbone_high.glb",
+    "type": "diningChair",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "width": 0.55,
+    "depth": 0.55,
+    "height": 0.77,
+    "credit": {
+      "title": "Wishbone Chair",
+      "author": "abrucki",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/wishbone-chair-bc4aabcd1f0e432fb93b04fcc8464b71",
+      "uid": "bc4aabcd1f0e432fb93b04fcc8464b71"
+    },
+    "notes": "Rounded wishbone rail over a natural paper-cord seat. The thin wood sections keep dining groups visually open.",
+    "rotation": -6,
+    "cap": 14600,
+    "materials": [
+      {
+        "match": "01_-_Default",
+        "roughness": 0.86,
+        "metalness": 0
+      }
+    ]
+  },
+  {
+    "key": "se_dining_sculpted_oak",
+    "file": "candidates/soborg_oak/soborg_oak.glb",
+    "type": "diningChair",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "width": 0.51,
+    "depth": 0.51,
+    "height": 0.82,
+    "credit": {
+      "title": "Soborg Oak Wooden Chair",
+      "author": "¡Jacques",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/soborg-oak-wooden-chair-b905d354b1554d4399db1db5346ce895",
+      "uid": "b905d354b1554d4399db1db5346ce895"
+    },
+    "notes": "Sculpted backed oak side chair with a shaped seat pan and tapered splayed legs.",
+    "cap": 13500,
+    "materials": [
+      {
+        "match": "^Material$",
+        "roughness": 0.92,
+        "normalStrength": 0.65
+      }
+    ]
+  },
+  {
+    "key": "se_stool_counter_leather",
+    "file": "candidates/counter_01/counter_01.glb",
+    "type": "barStool",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "width": 0.46,
+    "depth": 0.42,
+    "height": 0.95,
+    "credit": {
+      "title": "Counter Stool 01",
+      "author": "Dominik Lebiedowicz",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/counter-stool-01-72772460843d443bbe16f9ede0572c6b",
+      "uid": "72772460843d443bbe16f9ede0572c6b"
+    },
+    "notes": "Dark upholstered counter stool with a slim stitched back, stained wood frame and a steel foot rail. Seat approximately 0.66 m.",
+    "materials": [
+      {
+        "match": "^fabric$",
+        "leather": true,
+        "roughness": 0.85,
+        "metalness": 0
+      },
+      {
+        "match": "^wood$",
+        "roughness": 0.88
+      }
+    ]
+  },
+  {
+    "key": "se_stool_woven_bar",
+    "file": "candidates/rattan_bar/rattan_bar.glb",
+    "type": "barStool",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "width": 0.41,
+    "depth": 0.46,
+    "height": 1.065,
+    "credit": {
+      "title": "Rattan Bar Stool",
+      "author": "MozzarellaARC",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/rattan-bar-stool-bc4012a451524c9d9f98c42cd6c60f61",
+      "uid": "bc4012a451524c9d9f98c42cd6c60f61"
+    },
+    "notes": "Open cane seat and back over a narrow dark frame. Bar-height seat approximately 0.78 m.",
+    "cap": 15000,
+    "materials": [
+      {
+        "match": "HBS_0001_M1",
+        "roughness": 0.9,
+        "normalStrength": 0.7
+      }
+    ]
+  },
+  {
+    "key": "se_stool_ocher_counter",
+    "file": "candidates/dima/dima.glb",
+    "type": "barStool",
+    "styles": [
+      "modern-farmhouse",
+      "desert-modern"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "width": 0.45,
+    "depth": 0.43,
+    "height": 0.98,
+    "credit": {
+      "title": "Dima upholstered barstool",
+      "author": "Andriano Milanovic",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/dima-upholstered-barstool-2be0e4efd95d4b9b9740eeeaae318af6",
+      "uid": "2be0e4efd95d4b9b9740eeeaae318af6"
+    },
+    "notes": "Ochre padded shell over tapered wood legs and a ring footrest. Source display plane removed.",
+    "cap": 14000,
+    "removeMaterial": "Plane_lp",
+    "materials": [
+      {
+        "match": "Sedalo",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "tint": [
+          0.9,
+          0.76,
+          0.55
+        ],
+        "normalStrength": 0.86
+      },
+      {
+        "match": "Nogice",
+        "roughness": 0.85
+      }
+    ]
+  },
+  {
+    "key": "se_bench_upholstered",
+    "file": "candidates/upholstered_bench/upholstered_bench.glb",
+    "type": "bench",
+    "styles": [
+      "modern-farmhouse",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "entry",
+      "primary",
+      "bedroom"
+    ],
+    "width": 1.38,
+    "depth": 0.43,
+    "height": 0.47,
+    "credit": {
+      "title": "upholstered bench",
+      "author": "alixbaur",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/upholstered-bench-70c2c16114654e7e924f6254d4143c80",
+      "uid": "70c2c16114654e7e924f6254d4143c80"
+    },
+    "notes": "Rust-toned upholstered entry or foot-of-bed perch with soft stitched corners and a tapered timber frame.",
+    "rotation": 90,
+    "materials": [
+      {
+        "match": "Cube.012_Baked",
+        "textile": true,
+        "roughness": 0.93,
+        "metalness": 0,
+        "maps": "linen",
+        "tile": [
+          4,
+          2
+        ],
+        "normalStrength": 0.55,
+        "tint": [
+          0.68,
+          0.63,
+          0.49
+        ]
+      },
+      {
+        "match": "Cube.001_Baked",
+        "roughness": 0.83
+      }
+    ]
+  },
+  {
+    "key": "se_bench_oak_loop",
+    "file": "candidates/modern_bench/modern_bench.glb",
+    "type": "bench",
+    "styles": [
+      "palisades-coastal",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "entry",
+      "primary",
+      "bedroom"
+    ],
+    "width": 1.36,
+    "depth": 0.44,
+    "height": 0.45,
+    "credit": {
+      "title": "Modern Bench 1",
+      "author": "Elasta Kristya",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/modern-bench-1-caa4515e36444e4c8c100296463e83c1",
+      "uid": "caa4515e36444e4c8c100296463e83c1"
+    },
+    "notes": "Pale timber slats roll over the front edge above an open satin-metal sled base.",
+    "materials": [
+      {
+        "match": "Wood",
+        "roughness": 0.96,
+        "normalStrength": 0.4,
+        "tint": [
+          0.68,
+          0.53,
+          0.37
+        ]
+      },
+      {
+        "match": "Stainless_Steel",
+        "roughness": 0.82
+      }
+    ]
+  },
+  {
+    "key": "se_ottoman_oat",
+    "file": "candidates/ottoman/ottoman.glb",
+    "type": "ottoman",
+    "styles": [
+      "california-modern",
+      "mountain-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "primary",
+      "bedroom"
+    ],
+    "width": 0.53,
+    "depth": 0.53,
+    "height": 0.43,
+    "credit": {
+      "title": "Ottoman",
+      "author": "songthuong",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/ottoman-12087c690ee24ac799d4f2ee26dc4f04",
+      "uid": "12087c690ee24ac799d4f2ee26dc4f04"
+    },
+    "notes": "Round oatmeal ottoman with a welted tufted lid and a fine vertical upholstery seam.",
+    "cap": 11800,
+    "materials": [
+      {
+        "match": "wire_",
+        "textile": true,
+        "roughness": 0.92,
+        "metalness": 0
+      }
+    ]
+  },
+  {
+    "key": "se_pouf_channel",
+    "file": "candidates/designer_pouf/designer_pouf.glb",
+    "type": "pouf",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "bedroom"
+    ],
+    "width": 0.59,
+    "depth": 0.59,
+    "height": 0.3,
+    "credit": {
+      "title": "Designer Pouf Ottoman 01",
+      "author": "Raphael Escamilla",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/designer-pouf-ottoman-01-1f47f62607204b56a4746216bc2c4b05",
+      "uid": "1f47f62607204b56a4746216bc2c4b05"
+    },
+    "notes": "Low soft sage pouf with gathered channels and a narrow woven stripe.",
+    "cap": 6000,
+    "res": 512,
+    "materials": [
+      {
+        "match": "^material$",
+        "textile": true,
+        "roughness": 0.95,
+        "metalness": 0
+      }
+    ]
+  },
+  {
+    "key": "se_office_ribbed_leather",
+    "file": "candidates/eames_office/eames_office.glb",
+    "type": "officeChair",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "office"
+    ],
+    "width": 0.64,
+    "depth": 0.62,
+    "height": 0.92,
+    "credit": {
+      "title": "Herman Miller - Eames Aluminum Chair",
+      "author": "Photonic Studio",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/herman-miller-eames-aluminum-chair-4f6c2ce177ff47168c447756b9ed2e82",
+      "uid": "4f6c2ce177ff47168c447756b9ed2e82"
+    },
+    "notes": "Low-backed ribbed leather task chair with an open aluminium frame and a five-caster base.",
+    "rotation": -45,
+    "materials": [
+      {
+        "match": "^leather$",
+        "leather": true,
+        "roughness": 0.91,
+        "metalness": 0,
+        "tint": [
+          0.34,
+          0.24,
+          0.17
+        ]
+      },
+      {
+        "match": "^chrome$",
+        "roughness": 0.37,
+        "tint": [
+          0.58,
+          0.59,
+          0.61
+        ],
+        "metalness": 0.83
+      }
+    ]
+  }
+]
