@@ -17,7 +17,7 @@ import type { SurfaceCategory, SurfaceTarget } from '../model/surfaceFinish'
 import type { ItemBounds } from '../model/lint'
 import { emptyWallPaint } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
-import { interiorPalette, INTERIOR_PALETTES, INTERIOR_MATS, MaterialLibrary, SceneTextures, setMaxAnisotropy, texturesPending } from './materials'
+import { interiorPalette, INTERIOR_PALETTES, INTERIOR_MATS, MaterialLibrary, meshMaterialTextures, SceneTextures, setMaxAnisotropy, texturesPending, unloadSceneTextures } from './materials'
 import { Firelight } from './firelight'
 import type { Hearth } from '../furniture/hearths'
 import { tvScreenMaterial } from '../furniture/screens'
@@ -33,6 +33,7 @@ import { Post } from './post'
 import './shadowKernel'
 import { LandscapeLights } from './landscapeLights'
 import { WindowEnvironment } from './windowEnvironment'
+import { ThinTransmission } from './thinTransmission'
 import { LaBackplate } from './laBackplate'
 import type { Look } from './looks'
 import { desktopDpr, detectGpu, isTouchDevice, pickQuality, QualityGovernor, type Quality, type QualityMode } from './quality'
@@ -54,7 +55,7 @@ import { itemMaterial, placeFurniture } from '../furniture/catalog'
 import { furnitureContacts } from '../furniture/contactShadows'
 import type { ContactShadowBatch } from '../furniture/contactShadows'
 import { hotTubWater } from '../furniture/procedural/outdoor'
-import { modelsPending } from './models'
+import { clearModelCache, modelsPending } from './models'
 import { expandInstanceBatch, instanceGeometry, isInstanceBatch } from './instances'
 import { cabinetAt, setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { Navigator, type NavMode, type NavSnapshot } from '../nav/Navigator'
@@ -161,6 +162,7 @@ export class Engine {
   private readonly distanceFog: THREE.FogExp2 | null
   private readonly staticBatchCuller: StaticBatchCuller | null
   private readonly furnitureOcclusion = new WallOcclusion()
+  private readonly thinTransmission = new ThinTransmission()
   readonly nav: Navigator
   private readonly navigationPoses = new Map<NavMode, { pose: NavSnapshot; viewId: string | null }>()
   private currentViewId: string | null = null
@@ -673,7 +675,8 @@ export class Engine {
     root.traverse((object) => {
       if (root !== this.lawnObj && !object.userData.forestInstances) return
       if (isInstanceBatch(object)) {
-        const count = Math.ceil(object.instancesCount * this.landscapeDensity)
+        if (isInstanceBatch(object.parent)) return
+        const count = Math.ceil((object.userData.full ?? object.instancesCount) * this.landscapeDensity)
         for (let i = 0; i < object.instancesCount; i++) object.setActiveAt(i, i < count)
       } else if (object instanceof THREE.InstancedMesh && (object.userData.full !== undefined || object.userData.forestInstances)) {
         const full = object.userData.full ??= object.count
@@ -833,11 +836,23 @@ export class Engine {
     }
     this.landscapeMoving = fastShadows && this.quality.tier === 'medium'
     try {
-      if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
+      if (culler && this.home && !this.quality.desktop && this.wallView === 'up' && !this.capturing && !this.comparing) {
+        this.scene.updateMatrixWorld()
+        this.furnitureOcclusion.updateFrames(this.home.wallFrames, this.camera.position, this.home.base)
+        // Convert the baked model-space error to projected CSS pixels with a
+        // margin for objects near the edges of the frustum.
+        const pixelScale = interiorWalk ? 0 : 0.9 * this.canvas.clientHeight * this.camera.projectionMatrix.elements[5]
+        culler.cullThroughWalls(this.camera, this.furnitureOcclusion, pixelScale, this.home.root, this.furnitureRoot,
+          interiorWalk ? this.vegObj : null)
+        if (!interiorWalk && this.quality.tier === 'medium') culler.cull(this.camera, this.vegObj)
+      } else if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
         this.furnitureOcclusion.update(this.spec.levels, this.camera.position)
         culler.cull(this.camera, this.home?.root)
         culler.cullFurniture(this.camera, this.furnitureRoot, this.furnitureOcclusion)
       } else if (this.quality.tier === 'low') culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
+      if (!this.quality.desktop && this.quality.tier !== 'high' && !this.capturing && !this.comparing) {
+        this.thinTransmission.apply(this.furnitureRoot, this.renderer)
+      }
       this.post.render(this.comparing ? 0 : dt, plan)
     } finally {
       this.landscapeMoving = false
@@ -845,6 +860,7 @@ export class Engine {
       if (this.farSun && farRadius !== undefined) this.farSun.shadow.radius = farRadius
       this.lightmaps?.setOcclusionMask(false)
       this.post.setLightmapAoMask(false)
+      this.thinTransmission.restore(this.renderer)
       culler?.restore()
       for (const root of hiddenExterior) root.visible = true
     }
@@ -1008,7 +1024,7 @@ export class Engine {
     const progress = (p: number, l: string) => { if (token === this.loadToken) this.events.onProgress?.(p, l) }
     progress(0.05, 'Preparing site')
     // clear the previous home
-    this.clearWorld()
+    this.clearWorld(!!this.spec && this.spec.id !== spec.id)
     this.baseSpec = spec
     this.options = options
     spec = withOptions(spec, options)
@@ -1186,6 +1202,7 @@ export class Engine {
         ground: this.ground, lawnAt: this.terrain!.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
         renderer: this.mobileRenderer, movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
         compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
+        phoneLod: !this.quality.desktop && this.quality.tier === 'medium',
       }
       const lawn = resume ? await runSlices(buildLawnSlices(lawnOptions), resume) : buildLawn(lawnOptions)
       if (!lawn) return
@@ -1420,7 +1437,9 @@ export class Engine {
     opening?: { ready: () => void; continue: Promise<boolean> }): Promise<void> {
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
-    const mobile = this.mobileRenderer ? { renderer: this.mobileRenderer, low: this.quality.tier === 'low' } : undefined
+    const mobile = this.mobileRenderer ? {
+      renderer: this.mobileRenderer, low: this.quality.tier === 'low', phone: !this.quality.desktop,
+    } : undefined
     const active = () => !signal.aborted && !this.disposed && !this.contextLost
     let mounted = false
     const pause = async () => (!mounted || !opening || await opening.continue) && await this.idle(active)
@@ -1514,6 +1533,7 @@ export class Engine {
     return {
       renderer: this.mobileRenderer,
       tier: this.quality.tier,
+      phoneLod: !this.quality.desktop && this.quality.tier !== 'high',
       configurableKitchen: true,
       onFloorFurniture: (items) => {
         result.mesh = furnitureContacts(items, ground)
@@ -1978,17 +1998,15 @@ export class Engine {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (mesh.isMesh) {
-        if (mesh.userData.ownsBatchGeometry) {
-          mesh.geometry.dispose()
-          if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
-        }
+        if (mesh instanceof THREE.InstancedMesh) mesh.dispose()
         for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
           if (material.userData.ownsImportedTextures) importedMaterials.add(material)
         }
       }
-      if (!isInstanceBatch(o)) return
-      if (!o.parent || !isInstanceBatch(o.parent)) o.dispose()
-      o.geometry.dispose()
+      if (isInstanceBatch(o)) {
+        if (!isInstanceBatch(o.parent)) o.dispose()
+        o.geometry.dispose()
+      } else if (mesh.isMesh && mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
     })
     for (const material of importedMaterials) {
       for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
@@ -2013,7 +2031,17 @@ export class Engine {
     if (baked && baked.placement.mesh !== this.contacts) this.disposeContacts(baked.placement.mesh)
   }
 
-  private clearWorld(): void {
+  private clearWorld(releaseAssets = false): void {
+    const materials = new Set<THREE.Material>()
+    if (releaseAssets) {
+      const collect = (root: THREE.Object3D | undefined) => root?.traverse((object) => {
+        const mesh = object as THREE.Mesh
+        if (!mesh.isMesh) return
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(material)
+      })
+      collect(this.world)
+      collect(this.furnitureLighting?.root)
+    }
     this.cutaway?.dispose()
     this.cutaway = null
     this.exteriorWalls?.dispose()
@@ -2028,6 +2056,8 @@ export class Engine {
     this.probes?.clear()
     this.clearLightmaps()
     this.windowEnvironment.clear()
+    this.furnitureOcclusion.clear()
+    this.thinTransmission.clear()
     this.laBackplate.setView(false)
     this.windowProbePending = false
     this.lawnObj = null
@@ -2047,9 +2077,30 @@ export class Engine {
       this.disposeBatches(c)
       c.traverse((o) => {
         const mesh = o as THREE.Mesh
-        if (mesh.isMesh && !(mesh as THREE.InstancedMesh).isInstancedMesh && !mesh.userData.ownsBatchGeometry) mesh.geometry.dispose()
+        if (!mesh.isMesh || mesh.userData.ownsBatchGeometry || isInstanceBatch(mesh)) return
+        mesh.geometry.dispose()
       })
     }
+    if (releaseAssets) {
+      const textures = new Set<THREE.Texture>()
+      for (const material of materials) {
+        for (const texture of meshMaterialTextures(material)) {
+          if (!texture.isRenderTargetTexture) textures.add(texture)
+        }
+        material.dispose()
+      }
+      for (const texture of textures) texture.dispose()
+      for (const shade of this.vanityShades.values()) shade.dispose()
+      for (const shade of this.scannedLampShades.values()) shade.dispose()
+      this.vanityShades.clear()
+      this.scannedLampShades.clear()
+      clearModelCache()
+      unloadSceneTextures()
+      this.laBackplate.clear()
+      this.lib.clearExteriorMaterials()
+      this.renderer.renderLists.dispose()
+    }
+    this.sceneTextures = null
     this.clearLightPool()
     this.home = null
     this.roomKey = null
@@ -3290,16 +3341,13 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.stopPhoto()
-    this.clearWorld()
+    this.clearWorld(true)
     this.firelight.dispose()
     this.nav.dispose()
     this.probes?.dispose()
-    for (const shade of this.vanityShades.values()) shade.dispose()
-    for (const shade of this.scannedLampShades.values()) shade.dispose()
     this.surfaceCoatings.dispose()
     this.wallFinishes.dispose()
     this.atmosphere.dispose()
-    this.laBackplate.dispose()
     this.post.dispose()
     this.sun.dispose()
     this.farSun?.dispose()
