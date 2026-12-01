@@ -94,5 +94,1489 @@
     "author": "Kuutti Siitonen",
     "license": "CC0",
     "source": "https://polyhaven.com/a/mid_century_lounge_chair"
+  },
+  "bb_oak_platform_queen": {
+    "title": "Queen-bed",
+    "author": "lugher3d.com",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/queen-bed-39d113d5868d473caf71e928d1d313a6",
+    "uid": "39d113d5868d473caf71e928d1d313a6"
+  },
+  "bb_walnut_king": {
+    "title": "Messy bed 2.0 (with wall mounted backboard)",
+    "author": "thethieme",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/messy-bed-20-with-wall-mounted-backboard-a2b2645701c94fa49e65661806219c6b",
+    "uid": "a2b2645701c94fa49e65661806219c6b"
+  },
+  "bb_sand_upholstered_queen": {
+    "title": "Queen bed with bedding - Original Interior Furnishing",
+    "author": "Innerscene Corp",
+    "license": "CC0",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/queen-bed-with-bedding-original-interior-furnishing-ea3bae95",
+    "uid": "queen-bed-with-bedding-original-interior-furnishing-ea3bae95"
+  },
+  "bb_coastal_linen_king": {
+    "title": "King size bed 3d model",
+    "author": "all3dfree",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/king-size-bed-3d-model-53acd9ae99e34bf69aea420121bc5b24",
+    "uid": "53acd9ae99e34bf69aea420121bc5b24"
+  },
+  "bb_painted_twin": {
+    "title": "Messy Bed",
+    "author": "thethieme",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/messy-bed-b49dc1778b0b430cabdbad327d6e2e0d",
+    "uid": "b49dc1778b0b430cabdbad327d6e2e0d"
+  },
+  "bb_linen_end_bench": {
+    "title": "Michael Amini  MALIBU CREST Bench",
+    "author": "Charles Neal",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/michael-amini-malibu-crest-bench-14e958fe6d104a02864433899d3079b2",
+    "uid": "14e958fe6d104a02864433899d3079b2"
+  },
+  "bb_folded_knit_throw": {
+    "title": "Knitted Throw",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/pillows-and-blankets",
+    "uid": "knitted-throw"
+  },
+  "bb_oval_soaking_tub": {
+    "title": "Angelo Freestanding Bath",
+    "author": "tissinouk",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/angelo-freestanding-bath-dcd691724f6b4d29a6d16def24d14e6e",
+    "uid": "dcd691724f6b4d29a6d16def24d14e6e"
+  },
+  "bb_alcove_tub": {
+    "title": "Bathtub",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/bathroom",
+    "uid": "bathtub"
+  },
+  "bb_sage_double_vanity": {
+    "title": "Double Sink Vanity",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/bathroom-fixtures",
+    "uid": "double-sink-vanity"
+  },
+  "bb_rift_oak_single_vanity": {
+    "title": "Vanity Unit with Basin",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/bathroom",
+    "uid": "vanity-basin"
+  },
+  "bb_walnut_floating_vanity": {
+    "title": "Sink and vanity",
+    "author": "Timothy Ahene",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/sink-and-vanity-6e20541ed8f543b28d2e71aef79b7b5e",
+    "uid": "6e20541ed8f543b28d2e71aef79b7b5e"
+  },
+  "bb_wall_basin": {
+    "title": "Wall Mounted Basin",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/bathroom-fixtures",
+    "uid": "wall-mounted-basin"
+  },
+  "bb_single_lever_faucet": {
+    "title": "Faucet",
+    "author": "3DDomino",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/faucet-afab4f1d45a34ca3be17466850b05559",
+    "uid": "afab4f1d45a34ca3be17466850b05559"
+  },
+  "bb_close_coupled_toilet": {
+    "title": "Toilet",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/bathroom",
+    "uid": "toilet"
+  },
+  "bb_steel_corner_screen": {
+    "title": "Dream Line French Corner Shower Enclosure",
+    "author": "allenbranch",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/dream-line-french-corner-shower-enclosure-c48c05b0877a4ebf89ca92615519640c",
+    "uid": "c48c05b0877a4ebf89ca92615519640c"
+  },
+  "bb_rain_shower_head": {
+    "title": "Grohe G-27541000",
+    "author": "trendforward",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/grohe-g-27541000-c2ab5b5ab1c142baa4eeedf4e4608888",
+    "uid": "c2ab5b5ab1c142baa4eeedf4e4608888"
+  },
+  "bb_brass_round_mirror": {
+    "title": "Round Wall Mirror",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/mirrors",
+    "uid": "round-wall-mirror"
+  },
+  "bb_graphite_bath_mirror": {
+    "title": "LED Bathroom Mirror",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/mirrors",
+    "uid": "led-bathroom-mirror"
+  },
+  "bb_nickel_towel_rail": {
+    "title": "Heated Towel Rail",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/bathroom",
+    "uid": "towel-rail"
+  },
+  "bb_folded_cotton_towel": {
+    "title": "Folded Towel",
+    "author": "Nicothin",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/folded-towel-c5f9e72edf7d4b5eaa2ec9b95c3b099d",
+    "uid": "c5f9e72edf7d4b5eaa2ec9b95c3b099d"
+  },
+  "bb_willow_laundry_hamper": {
+    "title": "Wicker Laundry Hamper",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/baskets-and-storage-boxes",
+    "uid": "wicker-laundry-hamper"
+  },
+  "bb_whitewashed_bath_stool": {
+    "title": "Wooden Stool 01",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wooden_stool_01",
+    "uid": "wooden_stool_01"
+  },
+  "dc_rug_flat_8x10": {
+    "title": "Oat flat-weave rug (8x10 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_flat_8x10"
+  },
+  "dc_rug_flat_9x12": {
+    "title": "Oat flat-weave rug (9x12 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_flat_9x12"
+  },
+  "dc_rug_shag_8x10": {
+    "title": "Ivory wool shag rug (8x10 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_shag_8x10"
+  },
+  "dc_rug_jute_5x8": {
+    "title": "Undyed jute rug (5x8 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_jute_5x8"
+  },
+  "dc_rug_jute_9x12": {
+    "title": "Undyed jute rug (9x12 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_jute_9x12"
+  },
+  "dc_rug_persian_8x10": {
+    "title": "Clay medallion wool rug (8x10 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_persian_8x10"
+  },
+  "dc_rug_stripe_9x12": {
+    "title": "Fog stripe flat-weave rug (9x12 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_stripe_9x12"
+  },
+  "dc_rug_sage_5x8": {
+    "title": "Sage medallion wool rug (5x8 ft)",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_rug_sage_5x8"
+  },
+  "dc_curtain_flax": {
+    "title": "Flax linen curtains on dark rod",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_curtain_flax"
+  },
+  "dc_curtain_sheer": {
+    "title": "Ivory sheers on brass rod",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_curtain_sheer"
+  },
+  "dc_floor_arc": {
+    "title": "Arc floor lamp in satin brass",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_floor_arc"
+  },
+  "dc_floor_tripod": {
+    "title": "Brass tripod floor lamp",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_floor_tripod"
+  },
+  "dc_floor_paper": {
+    "title": "Ribbed paper floor lantern",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_floor_paper"
+  },
+  "dc_floor_tubular": {
+    "title": "Blackened tubular task floor lamp",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_floor_tubular"
+  },
+  "dc_table_ceramic": {
+    "title": "Sand ceramic table lamp",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_table_ceramic"
+  },
+  "dc_table_brass": {
+    "title": "Brass mushroom table lamp",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_table_brass"
+  },
+  "dc_table_rattan": {
+    "title": "Woven rattan table lamp",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_table_rattan"
+  },
+  "dc_sconce_fixture": {
+    "title": "Opal cylinder brass sconce",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_sconce_fixture"
+  },
+  "dc_sconce_dark_fixture": {
+    "title": "Blackened steel wall sconce",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_sconce_dark_fixture"
+  },
+  "dc_chandelier_fixture": {
+    "title": "Six-arm opal chandelier",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_chandelier_fixture"
+  },
+  "dc_plaster_fixture": {
+    "title": "Honed plaster dining pendant",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_plaster_fixture"
+  },
+  "dc_woven_fixture": {
+    "title": "Woven dome dining pendant",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_woven_fixture"
+  },
+  "dc_olive_plant": {
+    "title": "Indoor olive in raw clay",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_olive_plant"
+  },
+  "dc_fiddle_plant": {
+    "title": "Fiddle-leaf fig in textured stoneware",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_fiddle_plant"
+  },
+  "dc_snake_plant": {
+    "title": "Snake plant in tapered sandstone pot",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_snake_plant"
+  },
+  "dc_pampas_plant": {
+    "title": "Dried pampas in wheel-thrown vase",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_pampas_plant"
+  },
+  "dc_planter_limestone": {
+    "title": "Large honed limestone planter",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_planter_limestone"
+  },
+  "dc_pillow_olive": {
+    "title": "Washed olive linen pillow",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_pillow_olive"
+  },
+  "dc_pillow_clay": {
+    "title": "Clay linen lumbar pillow",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_pillow_clay"
+  },
+  "dc_throw_slate": {
+    "title": "Slate-blue fringed wool throw",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_throw_slate"
+  },
+  "dc_throw_oat": {
+    "title": "Folded oatmeal throw",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_throw_oat"
+  },
+  "dc_mirror_round": {
+    "title": "Round satin brass mirror",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_mirror_round"
+  },
+  "dc_mirror_arch": {
+    "title": "Arched natural oak wall mirror",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_mirror_arch"
+  },
+  "dc_mirror_full": {
+    "title": "Full-length charcoal arch mirror",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_mirror_full"
+  },
+  "dc_art_tide": {
+    "title": "Low Tide",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+    "uid": "dc_art_tide"
+  },
+  "dc_art_mesa": {
+    "title": "Mesa Shadow",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+    "uid": "dc_art_mesa"
+  },
+  "dc_art_ridge": {
+    "title": "Ridge at Dusk",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+    "uid": "dc_art_ridge"
+  },
+  "dc_art_earth": {
+    "title": "Three Earths",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+    "uid": "dc_art_earth"
+  },
+  "dc_art_field": {
+    "title": "The Fallow Field",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+    "uid": "dc_art_field"
+  },
+  "dc_art_forms": {
+    "title": "Figure and Interval",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-textures.mjs",
+    "uid": "dc_art_forms"
+  },
+  "dc_hearth_limestone": {
+    "title": "Wide honed limestone surround and hearth",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_hearth_limestone"
+  },
+  "dc_hearth_smoked_stone": {
+    "title": "Smoked stone mantel and recessed hearth",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_hearth_smoked_stone"
+  },
+  "dc_tv_flat_65": {
+    "title": "65-inch flat panel with dark screen",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_tv_flat_65"
+  },
+  "dc_magazine_field_notes": {
+    "title": "Field Notes magazine stack",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_magazine_field_notes"
+  },
+  "dc_books_linen": {
+    "title": "Cloth-bound book stack",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_books_linen"
+  },
+  "dc_candle_stoneware": {
+    "title": "Stoneware candle with unlit wick",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_candle_stoneware"
+  },
+  "dc_tray_walnut": {
+    "title": "Walnut catchall tray",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_tray_walnut"
+  },
+  "dc_sculpture_arc": {
+    "title": "Hand-formed stoneware arc",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_sculpture_arc"
+  },
+  "dc_ceramic_bowl": {
+    "title": "Hand-thrown stoneware catchall",
+    "author": "Cuby Studio",
+    "license": "CC0",
+    "source": "https://github.com/LuminousInk/cuby-studio-variant-b/blob/main/assets-pipeline/decor-geometry.mjs",
+    "uid": "dc_ceramic_bowl"
+  },
+  "dc_ceramic_vase_02": {
+    "title": "Ceramic Vase 02",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/ceramic_vase_02",
+    "uid": "ceramic_vase_02"
+  },
+  "dc_ceramic_vase_04": {
+    "title": "Ceramic Vase 04",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/ceramic_vase_04",
+    "uid": "ceramic_vase_04"
+  },
+  "dc_antique_ceramic_vase_01": {
+    "title": "Antique Ceramic Vase 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+    "uid": "antique_ceramic_vase_01"
+  },
+  "dc_brass_vase_02": {
+    "title": "Brass Vase 02",
+    "author": "Rico Cilliers",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/brass_vase_02",
+    "uid": "brass_vase_02"
+  },
+  "dc_wooden_candlestick": {
+    "title": "Wooden Candlestick",
+    "author": "Josh Dean",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wooden_candlestick",
+    "uid": "wooden_candlestick"
+  },
+  "dc_wicker_basket_02": {
+    "title": "Wicker Basket 02",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wicker_basket_02",
+    "uid": "wicker_basket_02"
+  },
+  "dc_mantel_clock_01": {
+    "title": "Mantel Clock 01",
+    "author": "Yann Kervran, Rico Cilliers",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/mantel_clock_01",
+    "uid": "mantel_clock_01"
+  },
+  "dc_potted_plant_04": {
+    "title": "Potted Plant 04",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/potted_plant_04",
+    "uid": "potted_plant_04"
+  },
+  "dc_planter_pot_clay": {
+    "title": "Planter Pot Clay",
+    "author": "Amal Kumar",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/planter_pot_clay",
+    "uid": "planter_pot_clay"
+  },
+  "dc_planter_box_01": {
+    "title": "Planter Box 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/planter_box_01",
+    "uid": "planter_box_01"
+  },
+  "dc_monstera_giora": {
+    "title": "Monstera Deliciosa Potted Mid-Century plant",
+    "author": "Giora",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629",
+    "uid": "1ab9bf841df04c07b1819be596327629"
+  },
+  "dc_snake_parson": {
+    "title": "Snake Plant",
+    "author": "MattParson",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/snake-plant-722c07fa62004405b426fd41816f74e6",
+    "uid": "722c07fa62004405b426fd41816f74e6"
+  },
+  "dc_modern_ceiling_lamp_01": {
+    "title": "Modern Ceiling Lamp 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+    "uid": "modern_ceiling_lamp_01"
+  },
+  "dc_chandelier_black": {
+    "title": "Chandelier Black",
+    "author": "Pivoga",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/chandelier-black-c66c187d0ed44d759d2b6564fbc83a9c",
+    "uid": "c66c187d0ed44d759d2b6564fbc83a9c"
+  },
+  "kt_bronze_dome": {
+    "title": "Diner Lamp",
+    "author": "mazormedia",
+    "license": "CC BY 4.0",
+    "uid": "9f0d6acab78e4a84904e4f8ba573118e",
+    "source": "https://sketchfab.com/3d-models/diner-lamp-9f0d6acab78e4a84904e4f8ba573118e"
+  },
+  "kt_opal_globe": {
+    "title": "Modern Ceiling Lamp 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+    "uid": "modern_ceiling_lamp_01"
+  },
+  "kt_honeycomb_pendant": {
+    "title": "Beehive Pendant Light",
+    "author": "Dezigne",
+    "license": "CC BY 4.0",
+    "uid": "5c2fc4a1cb0c4b0d8a60b4d26bf1f0c8",
+    "source": "https://sketchfab.com/3d-models/beehive-pendant-light-5c2fc4a1cb0c4b0d8a60b4d26bf1f0c8"
+  },
+  "kt_sage_shaker_island": {
+    "title": "Shaker kitchen island",
+    "author": "Faith Teel",
+    "license": "CC BY 4.0",
+    "uid": "524fb34efd68497e96471cf5bd67b17b",
+    "source": "https://sketchfab.com/3d-models/shaker-kitchen-island-524fb34efd68497e96471cf5bd67b17b"
+  },
+  "kt_walnut_slab_island": {
+    "title": "J.09 KITCHEN ISLAND 3D [-]",
+    "author": "DarioVenier",
+    "license": "CC BY 4.0",
+    "uid": "d699f134b9cb43df81f79bb7e071cc67",
+    "source": "https://sketchfab.com/3d-models/j09-kitchen-island-3d-d699f134b9cb43df81f79bb7e071cc67"
+  },
+  "kt_counter_depth_fridge_30": {
+    "title": "French Door Fridge",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen-appliances#french-door-fridge",
+    "uid": "kitchen-appliances/french-door-fridge"
+  },
+  "kt_pro_range_36": {
+    "title": "Gas Range Cooker",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen#range-cooker",
+    "uid": "kitchen/range-cooker"
+  },
+  "kt_chimney_hood_36": {
+    "title": "Cooker Hood",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen#cooker-hood",
+    "uid": "kitchen/cooker-hood"
+  },
+  "kt_bronze_hood_36": {
+    "title": "Range Hood (Kitchen Hood)",
+    "author": "govindu94",
+    "license": "CC BY 4.0",
+    "uid": "e846cb48e88446808af55976ff76b1da",
+    "source": "https://sketchfab.com/3d-models/range-hood-kitchen-hood-e846cb48e88446808af55976ff76b1da"
+  },
+  "kt_flush_wall_oven": {
+    "title": "Built-in Wall Oven",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen-appliances#wall-oven",
+    "uid": "kitchen-appliances/wall-oven"
+  },
+  "kt_microwave_drawer": {
+    "title": "Microwave",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen#microwave",
+    "uid": "kitchen/microwave"
+  },
+  "kt_dishwasher_front": {
+    "title": "Built-in Dishwasher",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen-appliances#built-in-dishwasher",
+    "uid": "kitchen-appliances/built-in-dishwasher"
+  },
+  "kt_undermount_double_sink": {
+    "title": "KOHLER Undermount Double-Bowl Kitchen Sink",
+    "author": "allenbranch",
+    "license": "CC BY 4.0",
+    "uid": "8bc381a229e34834bd8e20ca6011e82f",
+    "source": "https://sketchfab.com/3d-models/kohler-undermount-double-bowl-kitchen-sink-8bc381a229e34834bd8e20ca6011e82f"
+  },
+  "kt_charcoal_single_sink": {
+    "title": "Granite sink single",
+    "author": "Jan Orel",
+    "license": "CC BY 4.0",
+    "uid": "bad956f2f67a4cd5995fb1a46f5b94da",
+    "source": "https://sketchfab.com/3d-models/granite-sink-single-bad956f2f67a4cd5995fb1a46f5b94da"
+  },
+  "kt_brushed_gooseneck": {
+    "title": "Grohe G-32467002",
+    "author": "trendforward",
+    "license": "CC BY 4.0",
+    "uid": "8d28b4123c6641b19c6557cf8f2f80c6",
+    "source": "https://sketchfab.com/3d-models/grohe-g-32467002-8d28b4123c6641b19c6557cf8f2f80c6"
+  },
+  "kt_graphite_spring_faucet": {
+    "title": "Kraus 2021 Kitchen Faucet",
+    "author": "remlapjd",
+    "license": "CC BY 4.0",
+    "uid": "8f7f786450144e36b0e2ba8dd7ade290",
+    "source": "https://sketchfab.com/3d-models/kraus-2021-kitchen-faucet-8f7f786450144e36b0e2ba8dd7ade290"
+  },
+  "kt_steel_espresso": {
+    "title": "Espresso Machine",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen#espresso-machine",
+    "uid": "kitchen/espresso-machine"
+  },
+  "kt_graphite_gooseneck_kettle": {
+    "title": "Fellow, Stagg Ekg electric kettle.",
+    "author": "tiikeri",
+    "license": "CC BY 4.0",
+    "uid": "9d02f50339204aceae991da3ae251869",
+    "source": "https://sketchfab.com/3d-models/fellow-stagg-ekg-electric-kettle-9d02f50339204aceae991da3ae251869"
+  },
+  "kt_vintage_nickel_kettle": {
+    "title": "Vintage Electric Kettle",
+    "author": "SV Garip",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/vintage_electric_kettle",
+    "uid": "vintage_electric_kettle"
+  },
+  "kt_sage_two_slot_toaster": {
+    "title": "Smeg Toaster",
+    "author": "The Fresh Lab",
+    "license": "CC BY 4.0",
+    "uid": "646838d76f204c83ae952e049f2948b1",
+    "source": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1"
+  },
+  "kt_enamel_stand_mixer": {
+    "title": "Stand Mixer",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/kitchen-appliances#stand-mixer",
+    "uid": "kitchen-appliances/stand-mixer"
+  },
+  "kt_seasoned_frying_pan": {
+    "title": "Frying Pan",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/cookware#frying-pan",
+    "uid": "cookware/frying-pan"
+  },
+  "kt_umber_dutch_oven": {
+    "title": "Dutch Oven",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/cookware#dutch-oven",
+    "uid": "cookware/dutch-oven"
+  },
+  "kt_wood_prep_board": {
+    "title": "Wooden Cutting Board",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wooden_cutting_board",
+    "uid": "wooden_cutting_board"
+  },
+  "kt_hand_carved_serving_bowl": {
+    "title": "Wooden Bowl 02",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wooden_bowl_02",
+    "uid": "wooden_bowl_02"
+  },
+  "kt_warm_stoneware_bowl": {
+    "title": "Ceramic Bowl",
+    "author": "Thomas McDougall",
+    "license": "CC BY 4.0",
+    "uid": "90f68f14efca4d398526f32f1507f50b",
+    "source": "https://sketchfab.com/3d-models/ceramic-bowl-90f68f14efca4d398526f32f1507f50b"
+  },
+  "kt_speckled_dinner_plate": {
+    "title": "Ceramic Dinner Plate",
+    "author": "Thomas McDougall",
+    "license": "CC BY 4.0",
+    "uid": "d045ad82b6fb4102b06c05eaea80961d",
+    "source": "https://sketchfab.com/3d-models/ceramic-dinner-plate-d045ad82b6fb4102b06c05eaea80961d"
+  },
+  "kt_clear_wine_glass": {
+    "title": "Wine Glass",
+    "author": "Gamedirection",
+    "license": "CC BY 4.0",
+    "uid": "480cfc5b09ce4a1bb6b262e3686077c7",
+    "source": "https://sketchfab.com/3d-models/wine-glass-480cfc5b09ce4a1bb6b262e3686077c7"
+  },
+  "kt_orchard_fruit_bowl": {
+    "title": "Fruit Bowl",
+    "author": "Meerschaum Digital",
+    "license": "CC BY 4.0",
+    "uid": "373c679b7bd644aea12373945834e973",
+    "source": "https://sketchfab.com/3d-models/fruit-bowl-373c679b7bd644aea12373945834e973"
+  },
+  "kt_olive_oil_tin": {
+    "title": "Olive Oil",
+    "author": "KSFX.NO",
+    "license": "CC BY 4.0",
+    "uid": "db96970b2e1643bdbfa4090ed87b7365",
+    "source": "https://sketchfab.com/3d-models/olive-oil-db96970b2e1643bdbfa4090ed87b7365"
+  },
+  "kt_windowsill_herbs": {
+    "title": "Herb Planter",
+    "author": "Grab3D",
+    "license": "CC0",
+    "source": "https://grab3d.com/models/nature/herb-pot/",
+    "uid": "herb-pot"
+  },
+  "kt_cookbook": {
+    "title": "Cookbook 3D Model",
+    "author": "roxyspring",
+    "license": "CC BY 4.0",
+    "uid": "c713c850634b466ba6666f906253a253",
+    "source": "https://sketchfab.com/3d-models/cookbook-3d-model-c713c850634b466ba6666f906253a253"
+  },
+  "kt_cobalt_pitcher_set": {
+    "title": "Stoneware Jug",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/tableware#stoneware-jug",
+    "uid": "tableware/stoneware-jug"
+  },
+  "kt_glass_shaker_pair": {
+    "title": "Salt And Pepper Shakers",
+    "author": "Yanez Designs",
+    "license": "CC BY 4.0",
+    "uid": "5f2adebdda754e40915d1330a61fa70c",
+    "source": "https://sketchfab.com/3d-models/salt-and-pepper-shakers-5f2adebdda754e40915d1330a61fa70c"
+  },
+  "kt_chalkware_table_jug": {
+    "title": "Ceramic Vase 04",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/ceramic_vase_04",
+    "uid": "ceramic_vase_04"
+  },
+  "kt_oak_bar_tray": {
+    "title": "Wood Tray",
+    "author": "Martin Ibbett",
+    "license": "CC BY 4.0",
+    "uid": "857eb67de4114e899789eb17de16711a",
+    "source": "https://sketchfab.com/3d-models/wood-tray-857eb67de4114e899789eb17de16711a"
+  },
+  "kt_bronze_counter_wine_rack": {
+    "title": "Wine Rack",
+    "author": "MrSully",
+    "license": "CC BY 4.0",
+    "uid": "d74746fa103746d892e08e98a2411c72",
+    "source": "https://sketchfab.com/3d-models/wine-rack-d74746fa103746d892e08e98a2411c72"
+  },
+  "kt_cellar_red_wine": {
+    "title": "Wine Bottles 01",
+    "author": "Rico Cilliers, Jurita Burger",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wine_bottles_01",
+    "uid": "wine_bottles_01"
+  },
+  "kt_coastal_sparkling_wine": {
+    "title": "Wine Bottles 01",
+    "author": "Rico Cilliers, Jurita Burger",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wine_bottles_01",
+    "uid": "wine_bottles_01"
+  },
+  "od_teak_sand_sofa": {
+    "title": "Outdoor sofa",
+    "author": "_simone.rizzi",
+    "license": "CC BY 4.0",
+    "uid": "f761658fafcc42a78fd42912ef9f57e9",
+    "source": "https://sketchfab.com/3d-models/outdoor-sofa-f761658fafcc42a78fd42912ef9f57e9"
+  },
+  "od_wool_lounge_sofa": {
+    "title": "Lounge Set",
+    "author": "Que3D",
+    "license": "CC BY 4.0",
+    "uid": "6a6c0f882e0e444c9d95dee1b0cadda1",
+    "source": "https://sketchfab.com/3d-models/lounge-set-6a6c0f882e0e444c9d95dee1b0cadda1"
+  },
+  "od_sand_sectional": {
+    "title": "chill lounge",
+    "author": "CioJay",
+    "license": "CC BY 4.0",
+    "uid": "e7df19fcd05b4ea695f75832e15a3feb",
+    "source": "https://sketchfab.com/3d-models/chill-lounge-e7df19fcd05b4ea695f75832e15a3feb"
+  },
+  "od_painted_settee": {
+    "title": "Painted Wooden Sofa",
+    "author": "Kirill Sannikov",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/painted_wooden_sofa",
+    "uid": "painted_wooden_sofa"
+  },
+  "od_timber_lounge_chair": {
+    "title": "Lounge Set",
+    "author": "Que3D",
+    "license": "CC BY 4.0",
+    "uid": "6a6c0f882e0e444c9d95dee1b0cadda1",
+    "source": "https://sketchfab.com/3d-models/lounge-set-6a6c0f882e0e444c9d95dee1b0cadda1"
+  },
+  "od_rope_conversation_set": {
+    "title": "Rope Lounge Set",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#rope-lounge-set",
+    "uid": "outdoor-furniture/rope-lounge-set"
+  },
+  "od_weathered_adirondack": {
+    "title": "Adirondack Chair",
+    "author": "MoralesRandy",
+    "license": "CC BY 4.0",
+    "uid": "e7ee61ce3f8448d39983edb5455c93c8",
+    "source": "https://sketchfab.com/3d-models/adirondack-chair-e7ee61ce3f8448d39983edb5455c93c8"
+  },
+  "od_teak_dining_four": {
+    "title": "Patio Dining Set",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#patio-dining-set",
+    "uid": "outdoor-furniture/patio-dining-set"
+  },
+  "od_metal_dining_four": {
+    "title": "External Metal Table and Chairs",
+    "author": "Francesco Coldesina",
+    "license": "CC BY 4.0",
+    "uid": "76d6011abc8848c89f080df54ed4d0f8",
+    "source": "https://sketchfab.com/3d-models/external-metal-table-and-chairs-76d6011abc8848c89f080df54ed4d0f8"
+  },
+  "od_farmhouse_picnic": {
+    "title": "Picnic Table",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/garden#picnic-table",
+    "uid": "garden/picnic-table"
+  },
+  "od_stone_coffee_table": {
+    "title": "Coffee Table Round 01",
+    "author": "Ulan Cabanilla",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/coffee_table_round_01",
+    "uid": "coffee_table_round_01"
+  },
+  "od_teak_sun_lounger": {
+    "title": "Sun Lounger",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#sun-lounger",
+    "uid": "outdoor-furniture/sun-lounger"
+  },
+  "od_pool_lounger_throw": {
+    "title": "pool lounge chair with throw-garden",
+    "author": "House Doctor",
+    "license": "CC BY 4.0",
+    "uid": "0f1e65af8c914b4ab61a6293bc841522",
+    "source": "https://sketchfab.com/3d-models/pool-lounge-chair-with-throw-garden-0f1e65af8c914b4ab61a6293bc841522"
+  },
+  "od_woven_hanging_chair": {
+    "title": "Hanging Egg Chair",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#hanging-egg-chair",
+    "uid": "outdoor-furniture/hanging-egg-chair"
+  },
+  "od_teak_canopy_daybed": {
+    "title": "Canopy Daybed",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#canopy-daybed",
+    "uid": "outdoor-furniture/canopy-daybed"
+  },
+  "od_canvas_hammock": {
+    "title": "Hammock with blanket",
+    "author": "Sophie",
+    "license": "CC BY 4.0",
+    "uid": "38a7af907e2c4d0bb824aaf5b205547a",
+    "source": "https://sketchfab.com/3d-models/hammock-with-blanket-38a7af907e2c4d0bb824aaf5b205547a"
+  },
+  "od_sand_cantilever_umbrella": {
+    "title": "Cantilever Parasol",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#cantilever-parasol",
+    "uid": "outdoor-furniture/cantilever-parasol"
+  },
+  "od_oyster_market_umbrella": {
+    "title": "White outdoor Umbrella",
+    "author": "Ngo.Phuoc.Truong",
+    "license": "CC BY 4.0",
+    "uid": "d6c9705a4f8e421ea473196ab9910088",
+    "source": "https://sketchfab.com/3d-models/white-outdoor-umbrella-d6c9705a4f8e421ea473196ab9910088"
+  },
+  "od_stone_fire_ring": {
+    "title": "Stone Fire Pit",
+    "author": "Sebastian Platen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/stone_fire_pit",
+    "uid": "stone_fire_pit"
+  },
+  "od_cast_fire_table": {
+    "title": "Fire Pit Table",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/outdoor-furniture#fire-pit-table",
+    "uid": "outdoor-furniture/fire-pit-table"
+  },
+  "od_woven_terrace_rug": {
+    "title": "Woven Jute Rug",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/rugs-and-carpets#woven-jute-rug",
+    "uid": "rugs-and-carpets/woven-jute-rug"
+  },
+  "od_desert_flatweave": {
+    "title": "Flatweave Diamond Rug",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/rugs-and-carpets#flatweave-diamond-rug",
+    "uid": "rugs-and-carpets/flatweave-diamond-rug"
+  },
+  "od_terracotta_urn": {
+    "title": "Planter Pot Clay",
+    "author": "Amal Kumar",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/planter_pot_clay",
+    "uid": "planter_pot_clay"
+  },
+  "od_timber_trough": {
+    "title": "Planter Box 02",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/planter_box_02",
+    "uid": "planter_box_02"
+  },
+  "od_aloe_cachepot": {
+    "title": "Potted Plant 04",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/potted_plant_04",
+    "uid": "potted_plant_04"
+  },
+  "od_wood_candle_lantern": {
+    "title": "Wooden Lantern 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wooden_lantern_01",
+    "uid": "wooden_lantern_01"
+  },
+  "od_edison_festoon": {
+    "title": "Edison Bulb String Lights",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/string-lights#edison-bulb-string-lights",
+    "uid": "string-lights/edison-bulb-string-lights"
+  },
+  "od_closed_gas_grill": {
+    "title": "Royal Gourmet 3 Grill",
+    "author": "Kless",
+    "license": "CC BY 4.0",
+    "uid": "8fec0a56b946473dbe4b9fd7918c91fe",
+    "source": "https://sketchfab.com/3d-models/royal-gourmet-3-grill-8fec0a56b946473dbe4b9fd7918c91fe"
+  },
+  "od_stone_grill_island": {
+    "title": "OUTDOOR KITCHEN",
+    "author": "Polycor Natural Stone",
+    "license": "CC BY 4.0",
+    "uid": "24dbd167923a49ac825370d6dbbdd2ce",
+    "source": "https://sketchfab.com/3d-models/outdoor-kitchen-24dbd167923a49ac825370d6dbbdd2ce"
+  },
+  "od_pool_towel": {
+    "title": "Folded Towel",
+    "author": "Nicothin",
+    "license": "CC BY 4.0",
+    "uid": "c5f9e72edf7d4b5eaa2ec9b95c3b099d",
+    "source": "https://sketchfab.com/3d-models/folded-towel-c5f9e72edf7d4b5eaa2ec9b95c3b099d"
+  },
+  "od_modern_garden_bench": {
+    "title": "Modern Bench 1",
+    "author": "Elasta Kristya",
+    "license": "CC BY 4.0",
+    "uid": "caa4515e36444e4c8c100296463e83c1",
+    "source": "https://sketchfab.com/3d-models/modern-bench-1-caa4515e36444e4c8c100296463e83c1"
+  },
+  "od_slatted_garden_bench": {
+    "title": "Park Bench",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/garden#park-bench",
+    "uid": "garden/park-bench"
+  },
+  "od_timber_pergola": {
+    "title": "Timber Pergola",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/gazebos-and-pergolas#timber-pergola",
+    "uid": "gazebos-and-pergolas/timber-pergola"
+  },
+  "od_louvered_pergola": {
+    "title": "Louvered Aluminium Pergola",
+    "author": "vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/gazebos-and-pergolas#louvered-aluminium-pergola",
+    "uid": "gazebos-and-pergolas/louvered-aluminium-pergola"
+  },
+  "od_garden_trellis": {
+    "title": "CC0 - Rose Arch",
+    "author": "plaggy",
+    "license": "CC BY 4.0",
+    "uid": "5578bdc83ed743feb5f7c775197f5fbe",
+    "source": "https://sketchfab.com/3d-models/cc0-rose-arch-5578bdc83ed743feb5f7c775197f5fbe"
+  },
+  "se_sofa_deep_linen": {
+    "title": "Feathers 5 Seat",
+    "author": "mohitoz",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/feathers-5-seat-fbadc209177641978444636641a6d515",
+    "uid": "fbadc209177641978444636641a6d515"
+  },
+  "se_sofa_saddle_leather": {
+    "title": "Brown leather couch - Game Ready",
+    "author": "AntiquesScanning",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/brown-leather-couch-game-ready-755f277a88714148a90f5750f59bacd3",
+    "uid": "755f277a88714148a90f5750f59bacd3"
+  },
+  "se_sectional_chaise": {
+    "title": "Gray L-Shaped Couch",
+    "author": "AleixoAlonso",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/gray-l-shaped-couch-f3a71dc05afb46f8a2fae64eba0acc64",
+    "uid": "f3a71dc05afb46f8a2fae64eba0acc64"
+  },
+  "se_sofa_compact": {
+    "title": "Sofá - IKEA NOCKEBY",
+    "author": "Filipe.Soares",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/sofa-ikea-nockeby-db5d6bbf7f34482ca1be89456fcc4070",
+    "uid": "db5d6bbf7f34482ca1be89456fcc4070"
+  },
+  "se_sofa_curved_boucle": {
+    "title": "Sofa from MRS Collection by Roman Plyus",
+    "author": "sdsketch",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/sofa-from-mrs-collection-by-roman-plyus-5c123f31ae894d5db5b82a546998b92a",
+    "uid": "5c123f31ae894d5db5b82a546998b92a"
+  },
+  "se_lounge_saddle": {
+    "title": "Mid Century Lounge Chair",
+    "author": "Kuutti Siitonen",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+    "uid": "mid_century_lounge_chair"
+  },
+  "se_chair_boucle_swivel": {
+    "title": "Dublin Chair",
+    "author": "Aliosa",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/dublin-chair-763c5061112d4432addd898b5f4a17ae",
+    "uid": "763c5061112d4432addd898b5f4a17ae"
+  },
+  "se_chair_olive_oak": {
+    "title": "366 Armchair",
+    "author": "hectopod",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/366-armchair-97e53f749df14e8c9de7a22bf99be753",
+    "uid": "97e53f749df14e8c9de7a22bf99be753"
+  },
+  "se_chair_linen_sling": {
+    "title": "Comfy Accent Chair",
+    "author": "Spookyghostboo",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/comfy-accent-chair-6af67a3dba544b7aa7cb9cebf46f74bb",
+    "uid": "6af67a3dba544b7aa7cb9cebf46f74bb"
+  },
+  "se_dining_padded_oak": {
+    "title": "Chat Oak with Polster Chair",
+    "author": "furnny",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/chat-oak-with-polster-chair-6ec35e96b81c4e738ed3a45ed75aa44c",
+    "uid": "6ec35e96b81c4e738ed3a45ed75aa44c"
+  },
+  "se_dining_wishbone": {
+    "title": "Wishbone Chair",
+    "author": "abrucki",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/wishbone-chair-bc4aabcd1f0e432fb93b04fcc8464b71",
+    "uid": "bc4aabcd1f0e432fb93b04fcc8464b71"
+  },
+  "se_dining_sculpted_oak": {
+    "title": "Soborg Oak Wooden Chair",
+    "author": "¡Jacques",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/soborg-oak-wooden-chair-b905d354b1554d4399db1db5346ce895",
+    "uid": "b905d354b1554d4399db1db5346ce895"
+  },
+  "se_stool_counter_leather": {
+    "title": "Counter Stool 01",
+    "author": "Dominik Lebiedowicz",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/counter-stool-01-72772460843d443bbe16f9ede0572c6b",
+    "uid": "72772460843d443bbe16f9ede0572c6b"
+  },
+  "se_stool_woven_bar": {
+    "title": "Rattan Bar Stool",
+    "author": "MozzarellaARC",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/rattan-bar-stool-bc4012a451524c9d9f98c42cd6c60f61",
+    "uid": "bc4012a451524c9d9f98c42cd6c60f61"
+  },
+  "se_stool_ocher_counter": {
+    "title": "Dima upholstered barstool",
+    "author": "Andriano Milanovic",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/dima-upholstered-barstool-2be0e4efd95d4b9b9740eeeaae318af6",
+    "uid": "2be0e4efd95d4b9b9740eeeaae318af6"
+  },
+  "se_bench_upholstered": {
+    "title": "upholstered bench",
+    "author": "alixbaur",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/upholstered-bench-70c2c16114654e7e924f6254d4143c80",
+    "uid": "70c2c16114654e7e924f6254d4143c80"
+  },
+  "se_bench_oak_loop": {
+    "title": "Modern Bench 1",
+    "author": "Elasta Kristya",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/modern-bench-1-caa4515e36444e4c8c100296463e83c1",
+    "uid": "caa4515e36444e4c8c100296463e83c1"
+  },
+  "se_ottoman_oat": {
+    "title": "Ottoman",
+    "author": "songthuong",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/ottoman-12087c690ee24ac799d4f2ee26dc4f04",
+    "uid": "12087c690ee24ac799d4f2ee26dc4f04"
+  },
+  "se_pouf_channel": {
+    "title": "Designer Pouf Ottoman 01",
+    "author": "Raphael Escamilla",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/designer-pouf-ottoman-01-1f47f62607204b56a4746216bc2c4b05",
+    "uid": "1f47f62607204b56a4746216bc2c4b05"
+  },
+  "se_office_ribbed_leather": {
+    "title": "Herman Miller - Eames Aluminum Chair",
+    "author": "Photonic Studio",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/herman-miller-eames-aluminum-chair-4f6c2ce177ff47168c447756b9ed2e82",
+    "uid": "4f6c2ce177ff47168c447756b9ed2e82"
+  },
+  "tb_coffee_oak_platform": {
+    "title": "Free 3D model 003 - Coffee table",
+    "author": "3D Furniture Gallery",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/free-3d-model-003-coffee-table-0699b84cc8c84f6c86577da1ac86676c",
+    "uid": "0699b84cc8c84f6c86577da1ac86676c"
+  },
+  "tb_coffee_rattan_oval": {
+    "title": "Coffee Tables Three Legs with Rattan I Low-Poly",
+    "author": "Pascal Garten",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/coffee-tables-three-legs-with-rattan-i-low-poly-c434f22ec51846cc8142e95f7f2495eb",
+    "uid": "c434f22ec51846cc8142e95f7f2495eb"
+  },
+  "tb_coffee_walnut_inlay": {
+    "title": "Giotto-C Coffee Table",
+    "author": "Digital_MHC",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/giotto-c-coffee-table-f440fa9d5c074f3aa6af5902c71d109d",
+    "uid": "f440fa9d5c074f3aa6af5902c71d109d"
+  },
+  "tb_coffee_travertine": {
+    "title": "Modern Coffee Table - Asset",
+    "author": "thekiross",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/modern-coffee-table-asset-d4292b33836a46289b670b0d7f9fdd82",
+    "uid": "d4292b33836a46289b670b0d7f9fdd82"
+  },
+  "tb_coffee_glass_steel": {
+    "title": "coffee table",
+    "author": "wosh.productions",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/coffee-table-1a3a21e8cc5948a1a6049ddfa0cedb34",
+    "uid": "1a3a21e8cc5948a1a6049ddfa0cedb34"
+  },
+  "tb_coffee_nesting_pair": {
+    "title": "Elnaz Nesting Side Tables",
+    "author": "Protarus",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/elnaz-nesting-side-tables-b8a06cf0d4e94ee88a8db89554d247f0",
+    "uid": "b8a06cf0d4e94ee88a8db89554d247f0"
+  },
+  "tb_coffee_turned_wood": {
+    "title": "Wood Coffee Table",
+    "author": "G1NGERBOY",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/wood-coffee-table-bced80b703d34192a711aeb4b7df711c",
+    "uid": "bced80b703d34192a711aeb4b7df711c"
+  },
+  "tb_side_marble_bronze": {
+    "title": "Round side coffee table marble top",
+    "author": "3DTechDesign",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/round-side-coffee-table-marble-top-49e5ede6a16d4dd39386d6aa705fdbeb",
+    "uid": "49e5ede6a16d4dd39386d6aa705fdbeb"
+  },
+  "tb_side_open_oak": {
+    "title": "Side Table 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/side_table_01",
+    "uid": "side_table_01"
+  },
+  "tb_console_walnut_rail": {
+    "title": "Credenza Mid Century",
+    "author": "sergiosainz93",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/credenza-mid-century-79f835f3ddc34b5a93521441b6e1094d",
+    "uid": "79f835f3ddc34b5a93521441b6e1094d"
+  },
+  "tb_console_steel_oak": {
+    "title": "Console Table",
+    "author": "AK STUDIO",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/console-table-a0a0b26f64604e53b81002db4fc39de7",
+    "uid": "a0a0b26f64604e53b81002db4fc39de7"
+  },
+  "tb_dining_oak_taper": {
+    "title": "Edile 150ダイニングテーブル OAK",
+    "author": "classe-saga",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/edile-150-oak-293f1d1f22894eda9fcb0046d8b30ac8",
+    "uid": "293f1d1f22894eda9fcb0046d8b30ac8"
+  },
+  "tb_dining_oak_round": {
+    "title": "Round dining table made of solid ash or oak.",
+    "author": "ariy400",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/round-dining-table-made-of-solid-ash-or-oak-f89ed38bc0384737b3d45da4dd827a85",
+    "uid": "f89ed38bc0384737b3d45da4dd827a85"
+  },
+  "tb_dining_stone_pedestal": {
+    "title": "Dining table Fabrice Grande",
+    "author": "tahax",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/dining-table-fabrice-grande-5a9c7c1899c84a8e87fb3930132cf478",
+    "uid": "5a9c7c1899c84a8e87fb3930132cf478"
+  },
+  "tb_dining_round_pedestal": {
+    "title": "Round Dining Table",
+    "author": "RaynaudL",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/round-dining-table-e1b3aba3a64b4017a79b7b824dfccce3",
+    "uid": "e1b3aba3a64b4017a79b7b824dfccce3"
+  },
+  "tb_desk_writing_ash": {
+    "title": "Office Desk 140x60",
+    "author": "AleixoAlonso",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/office-desk-140x60-9262f311271c4c4390341e526d3fe103",
+    "uid": "9262f311271c4c4390341e526d3fe103"
+  },
+  "tb_desk_standing_oak": {
+    "title": "Standing Desk",
+    "author": "Ryan_Nein",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/standing-desk-65a7f4b06a5f4954a0d43eb8812dd165",
+    "uid": "65a7f4b06a5f4954a0d43eb8812dd165"
+  },
+  "tb_sideboard_walnut_slats": {
+    "title": "Modern Wooden Cabinet",
+    "author": "Patrik Pangerl",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/modern_wooden_cabinet",
+    "uid": "modern_wooden_cabinet"
+  },
+  "tb_sideboard_cane_ebonized": {
+    "title": "Storage cabinet Pavia",
+    "author": "Kallaan",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/storage-cabinet-pavia-f35e8a53e4eb44f5a80db9722065b746",
+    "uid": "f35e8a53e4eb44f5a80db9722065b746"
+  },
+  "tb_media_console_oak_slats": {
+    "title": "Cabinet tv",
+    "author": "Thomas Binder",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/cabinet-tv-0de6f66f2656437ead91318eabadc503",
+    "uid": "0de6f66f2656437ead91318eabadc503"
+  },
+  "tb_shelf_oak_steel": {
+    "title": "Steel Frame Shelves 02",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/steel_frame_shelves_02",
+    "uid": "steel_frame_shelves_02"
+  },
+  "tb_bookcase_weathered": {
+    "title": "Wooden Bookshelf Worn",
+    "author": "Ulan Cabanilla",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
+    "uid": "wooden_bookshelf_worn"
+  },
+  "tb_dresser_smoked_wood": {
+    "title": "Wood Dresser",
+    "author": "Quantum3D",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/wood-dresser-0861eb7230564385bba6ade4425b5c9a",
+    "uid": "0861eb7230564385bba6ade4425b5c9a"
+  },
+  "tb_dresser_light_wood": {
+    "title": "Dresser - modern light wood",
+    "author": "MozillaHubs",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/dresser-modern-light-wood-25134a84c07e420b93cae181731fd7a0",
+    "uid": "25134a84c07e420b93cae181731fd7a0"
+  },
+  "tb_chest_brass_pulls": {
+    "title": "Vintage Wooden Drawer 01",
+    "author": "James Ray Cock",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/vintage_wooden_drawer_01",
+    "uid": "vintage_wooden_drawer_01"
+  },
+  "tb_nightstand_walnut_open": {
+    "title": "Nigthstand - JLRIN",
+    "author": "Craneo",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/nigthstand-jlrin-2df4843b75114b93b2db4ab6f7c4b044",
+    "uid": "2df4843b75114b93b2db4ab6f7c4b044"
+  },
+  "tb_nightstand_oak_taper": {
+    "title": "Modern Nightstand",
+    "author": "Blaž Mraz",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/modern-nightstand-65bf302726be4dbdb31fc9394cd83746",
+    "uid": "65bf302726be4dbdb31fc9394cd83746"
+  },
+  "tb_wardrobe_oak_panel": {
+    "title": "Wardrobe",
+    "author": "CK.",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/wardrobe-8ffba4c79332454b8e410f7c9a087568",
+    "uid": "8ffba4c79332454b8e410f7c9a087568"
+  },
+  "tb_armoire_warm_wood": {
+    "title": "Antique Wooden Wardrobe",
+    "author": "Kuutti Siitonen",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/antique-wooden-wardrobe-a3c221e5504d40a8ba019f8f1bf5ab0e",
+    "uid": "a3c221e5504d40a8ba019f8f1bf5ab0e"
+  },
+  "tb_bench_painted_shelf": {
+    "title": "Painted Wooden Bench",
+    "author": "Kirill Sannikov",
+    "license": "CC0",
+    "source": "https://polyhaven.com/a/painted_wooden_bench",
+    "uid": "painted_wooden_bench"
+  },
+  "tb_shoe_cabinet_oak": {
+    "title": "Shoe Cabinet",
+    "author": "3DWALKABOUT",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/shoe-cabinet-d4205cbd80f4459c80a0257b97ab95a2",
+    "uid": "d4205cbd80f4459c80a0257b97ab95a2"
+  },
+  "tb_bar_cart_brass": {
+    "title": "Trolley Bar",
+    "author": "mattruszala",
+    "license": "CC BY 4.0",
+    "source": "https://sketchfab.com/3d-models/trolley-bar-ab8f2a2449a3431bbf0ac57dcb86b933",
+    "uid": "ab8f2a2449a3431bbf0ac57dcb86b933"
   }
 }

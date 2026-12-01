@@ -7,6 +7,8 @@ import { CATALOG, catalogItem, CATALOG_GROUPS, makeObject } from '../furniture/c
 import type { CatalogEntry } from '../furniture/catalog'
 
 const TILE_WIDTH = 216, TILE_HEIGHT = 144, COLUMNS = 6, PAGE_SIZE = 3
+export const catalogEntryKey = (entry: CatalogEntry): string => String(entry.p?.model ?? entry.type)
+
 const atlasCache = new WeakMap<MaterialLibrary, ThumbnailAtlas>()
 
 function disposeThumbnailGeometry(object: THREE.Object3D): void {
@@ -28,13 +30,14 @@ class ThumbnailAtlas {
   }
 
   tile(entry: CatalogEntry) {
-    let tile = this.tiles.get(entry.type)
+    const key = catalogEntryKey(entry)
+    let tile = this.tiles.get(key)
     if (!tile) {
       tile = this.queue.then(async () => {
         await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
         return this.render(entry)
       }).catch(() => false)
-      this.tiles.set(entry.type, tile)
+      this.tiles.set(key, tile)
       this.queue = tile.then(() => undefined)
     }
     return tile
@@ -179,7 +182,7 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
     </div>
     {filtered.length ? <div className="catalog-grid">
       {filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((entry) => <button
-        className="catalog-tile" key={entry.type} aria-pressed={armed === entry.type} data-furniture={entry.type}
+        className="catalog-tile" key={catalogEntryKey(entry)} aria-pressed={armed === catalogEntryKey(entry)} data-furniture={entry.type}
         onPointerDown={(e) => {
           if (e.button !== 0 || drag.current) return
           suppressClick.current = false
@@ -201,6 +204,6 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
         <span className="catalog-name">{entry.label}<span aria-hidden="true">+</span></span>
       </button>)}
     </div> : <p className="catalog-empty">No furniture matches “{query.trim()}”.</p>}
-    <p className="catalog-instruction" role="status">{armed ? `Tap the floor to place ${CATALOG.find((entry) => entry.type === armed)?.label.toLowerCase()}` : 'Drag a piece onto the floor, or tap to place it.'}</p>
+    <p className="catalog-instruction" role="status">{armed ? `Tap the floor to place ${CATALOG.find((entry) => catalogEntryKey(entry) === armed)?.label.toLowerCase()}` : 'Drag a piece onto the floor, or tap to place it.'}</p>
   </section>
 }

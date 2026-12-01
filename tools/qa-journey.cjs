@@ -12,7 +12,7 @@ const option = (name, fallback) => flag(name) ? argv[argv.indexOf('--' + name) +
 const phone = flag('phone');
 const dist = path.resolve(option('dist', 'live/dist'));
 const out = path.resolve(option('out', '/tmp/cuby-shots/qa-journey/' + (phone ? 'phone' : 'desktop')));
-const timeout = 25_000;
+const timeout = Number(option('step-timeout', '25000'));
 const sceneTimeout = 140_000;
 const full = !flag('switches-only');
 const startScene = flag('start-scene');
@@ -22,6 +22,7 @@ const measureSwitches = !landscapeOnly && !flag('skip-switches');
 const runHomes = option('home', '').split(',').filter(Boolean);
 const downloadTimeout = 100_000;
 const shotTimeout = Number(option('shot-timeout', '30000'));
+const captureShots = !flag('no-shots');
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
 const renderGapMs = Number(option('render-gap-ms', '0'));
@@ -135,12 +136,14 @@ async function run() {
       }
       row.actionMs = Date.now() - start;
       persist();
-      try {
-        const file = label + '.jpg';
-        await viewer.takeScreenshot(app, path.join(out, file), shotTimeout);
-        row.screenshot = file;
-      } catch (error) {
-        row.screenshotError = String(error).split('\n')[0];
+      if (captureShots) {
+        try {
+          const file = label + '.jpg';
+          await viewer.takeScreenshot(app, path.join(out, file), shotTimeout);
+          row.screenshot = file;
+        } catch (error) {
+          row.screenshotError = String(error).split('\n')[0];
+        }
       }
       await drainEvents(label);
       persist();
@@ -333,11 +336,11 @@ async function run() {
       await hidden(app.locator('.buy-armed'), 7000);
       await furnitureChanged(before);
     };
-    const pickStyle = () => click(inactive(app.locator('#options-interior')));
+    const pickStyle = () => click(inactive(app.locator('.style-card-list')));
     const openPackages = async () => {
       await press('Design');
-      await press('Packages', drawer);
-      await visible(app.locator('#options-interior'));
+      await press('Style', drawer);
+      await visible(app.locator('.style-card-list'));
     };
     for (const id of runHomes.length ? runHomes : homes) {
       const at = (name, action) => step(id + '-' + name, action);
@@ -358,6 +361,7 @@ async function run() {
         await choose('Exterior');
         await mode('orbit');
         await press('Design');
+        await press('Exterior', drawer);
         await click(inactive(app.locator('.exterior-materials')));
       });
       await at('design-secondary', () => changeExterior('Secondary style'));
@@ -388,13 +392,13 @@ async function run() {
         await choose('Walk in');
         await mode('walk');
       });
-      if (id === 'la-rebuild') {
-        await at('interior-style', async () => {
-          await openPackages();
-          await pickStyle();
-          await press('Close design');
-        });
-      }
+      await at('interior-style', async () => {
+        const before = await app.evaluate(() => window.engine.spec.finishes.interior);
+        await openPackages();
+        await pickStyle();
+        await wait((before) => window.engine.spec.finishes.interior !== before, before, sceneTimeout);
+        await press('Close design');
+      });
       await at('time-night', async () => { await closePanels(); await press('Time of day'); await press('Night'); });
       await at('time-day', async () => {
         await press('Midday');

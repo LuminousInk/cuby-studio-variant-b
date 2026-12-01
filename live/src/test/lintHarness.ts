@@ -13,6 +13,7 @@ import { pointInPoly } from '../builder/geo'
 import { roomCeilingAt } from '../builder/rooms'
 import { footprintOf } from '../editor/footprints'
 import { baseHeight } from '../furniture/catalog'
+import { packedBounds } from '../furniture/assetCatalog'
 import { modelPlacement } from '../furniture/modelPlacement'
 
 // Runs the layout lint against the real builder (floor heights) and the real furniture generators (item bounds).
@@ -104,6 +105,8 @@ export function lintContext(authored: HomeSpec): LintContextFor {
   const mats = lib.furn()
   const cache = new Map<string, ItemBounds | null>()
   const bounds = (it: FurnitureItem): ItemBounds | null => {
+    const asset = packedBounds(it.type, it.p ?? {})
+    if (asset) return asset
     const key = it.type + JSON.stringify(it.p ?? {})
     if (cache.has(key)) return cache.get(key) ?? null
     const obj = it.type.startsWith('model:') ? null : makeItem(it.type, (it.p ?? {}) as Params, mats)
