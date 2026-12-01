@@ -8,7 +8,7 @@
 }
 
 .interior-packages .style-card[aria-pressed='true'] {
-  border-color: var(--luxury-brass, var(--accent, currentColor));
+  border-color: var(--text);
 }
 
 .interior-packages .style-card-swatches {

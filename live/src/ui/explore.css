@@ -36,7 +36,7 @@
   .home-options { top: auto; bottom: var(--safe-b); max-height: min(62dvh, 410px); }
 }
 .share-link-rows { margin-bottom: 6px; }
-.share-link-output { width: 100%; resize: vertical; padding: 6px; color: inherit; background: #18242b; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.35 ui-monospace, monospace; }
+.share-link-output { width: 100%; resize: vertical; padding: 6px; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font: 12px/1.35 var(--ui-font); }
 .share-embed-help { margin: 3px 0 8px; font-size: 12px; }
 .share-embed-help summary { min-height: 44px; display: list-item; align-content: center; padding: 0 6px; cursor: pointer; }
 .share-embed-help p { margin: 4px 6px 8px; line-height: 1.4; }

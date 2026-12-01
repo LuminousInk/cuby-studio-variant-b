@@ -302,6 +302,7 @@ export async function placeFurniture(
     bakeOnly?: boolean
     configurableKitchen?: boolean
     renderer?: THREE.WebGLRenderer
+    phoneLod?: boolean
     tier?: Quality['tier']
     stream?: { pause: () => Promise<boolean>; active: () => boolean; focus?: V2 }
     onFloorFurniture?: (items: FloorFurniture[]) => void
@@ -465,7 +466,7 @@ export async function placeFurniture(
     movable.get(level)!.add(new THREE.Group().copy(holder, false).add(dressing))
   }
   if (opts.batch === false) return root
-  const compact = opts.tier === 'low' && !!opts.renderer && !opts.bakeOnly
+  const compact = (opts.tier === 'low' || opts.phoneLod) && !!opts.renderer && !opts.bakeOnly
   if (compact) {
     // Fixture hardware shares materials with loose furniture. Only the surfaces with atlas
     // coordinates need to stay in the per-level fixture batches.
@@ -478,7 +479,7 @@ export async function placeFurniture(
       for (const mesh of hardware) movable.get(level)!.attach(mesh)
     }
   }
-  const batchOptions = { decodeAssets: !!opts.renderer, renderer: opts.renderer }
+  const batchOptions = { decodeAssets: !!opts.renderer, renderer: opts.renderer, phoneLod: opts.phoneLod }
   const outdoorCell = (p: THREE.Vector3) => `out:${Math.floor(p.x / 24)},${Math.floor(p.z / 24)}`
   if (compact) {
     // Share opaque indoor draws across storeys. The batch records each storey's
