@@ -21,3 +21,5 @@ artifact-pack-1:
 landing-heroes-1: artifact-pack-1
 studio-mobile-1:
 interior-fill-3:
+steel3d-pro-1:
+ground-pro-1:

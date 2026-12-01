@@ -47,7 +47,7 @@ import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { DEFAULT_STUDY } from '../sun/study'
 import type { StudySettings } from '../sun/study'
-import { Landing, hasLandingRenders } from './Landing'
+import { Landing, hasLandingRenders, preloadLandingPhoto } from './Landing'
 import { LandingWork } from './landingWork'
 import { LoadingScene } from './LoadingScene'
 import { postStudioMessage, readSiteMessage, readStudioParams } from './embedProtocol'
@@ -122,15 +122,20 @@ function artifactState(hash: string, homes: HomeSpec[]): AppState | null {
   return { ...(saved ?? startingState(home)), ...(viewOnly && { viewOnly: true }) }
 }
 
-function initialState(): AppState {
-  if (entry.startNew) return startingState(draftHome)
+export function prepareStudioOpening() {
   const homes = [...HOMES, ...getCustomHomes()]
-  return artifactState(location.hash, homes) ?? decodeState(location.hash, homes)
-    ?? decodeQueryState(location.search, homes)
-    ?? startingState(homeById(entry.home ?? HOMES[0].id), entry.view)
+  const queryState = decodeQueryState(location.search, homes)
+  const state = entry.startNew ? startingState(draftHome)
+    : artifactState(location.hash, homes) ?? decodeState(location.hash, homes) ?? queryState
+      ?? startingState(homeById(entry.home ?? HOMES[0].id), entry.view)
+  const queryEntry = queryState !== null
+  const landingHomeId = !entry.embed && !entry.startNew && !hideUi && !queryEntry && !location.hash && !entry.view
+    && hasLandingRenders(state.homeId) ? state.homeId : null
+  if (landingHomeId) preloadLandingPhoto(landingHomeId)
+  return { state, queryEntry, landingHomeId }
 }
 
-export function App() {
+export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpening> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
@@ -139,8 +144,8 @@ export function App() {
   const presentationReturn = useRef<Panel>(null)
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
   const { veil, changeScene, cancelSceneChange } = useSceneTransition()
-  const [state, setState] = useState<AppState>(initialState)
-  const [queryEntry] = useState(() => decodeQueryState(location.search, [...HOMES, ...getCustomHomes()]) !== null)
+  const [state, setState] = useState(opening.state)
+  const { queryEntry } = opening
   const [routeRevision, setRouteRevision] = useState(0)
   const [embedHidden, setEmbedHidden] = useState(entry.preload)
   const hostHidden = useRef(entry.preload)
@@ -162,10 +167,7 @@ export function App() {
   const [eyedropper, setEyedropper] = useState(false)
   const exteriorHistory = useRef<{ past: ExteriorDesign[]; future: ExteriorDesign[] }>({ past: [], future: [] })
   const [panel, setPanel] = useState<Panel>(entry.startNew ? 'edit' : null)
-  const [landingHomeId, setLandingHomeId] = useState(() =>
-    !entry.embed && !entry.startNew && !hideUi && !queryEntry && !location.hash && !entry.view && hasLandingRenders(state.homeId)
-      ? state.homeId : null,
-  )
+  const [landingHomeId, setLandingHomeId] = useState(opening.landingHomeId)
   const [landingEntering, setLandingEntering] = useState(false)
   const [landingSelection, setLandingSelection] = useState(landingHomeId)
   const [showLandingProgress, setShowLandingProgress] = useState(false)

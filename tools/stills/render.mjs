@@ -6,23 +6,22 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { complete, publicHomeIds, publishManifest, shotFiles } from './catalog.mjs'
+import { complete, completePortrait, publicHomeIds, publishManifest, shotFiles } from './catalog.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
 const app = resolve(root, 'live')
 const work = resolve(process.env.CUBY_STILLS_WORK ?? resolve(here, '.work'))
 const dist = resolve(process.env.CUBY_STILLS_DIST ?? resolve(work, 'dist'))
-const exports = resolve(work, 'exports')
-const output = resolve(root, 'site/demo/public/studio/img')
+const gallery = resolve(root, 'site/demo/public/studio/img')
 const python = process.env.CYCLES_PYTHON ?? 'python3'
-const { homes, pairs } = JSON.parse(await readFile(resolve(here, 'shots.json'), 'utf8'))
-const usage = 'Usage: node tools/stills/render.mjs <home> <shot-id> | [<home>] --all | --publish-only [--resume | --force] [--threads 1..3] [--spp N] [--width N] [--time-limit SECONDS] [--preview]'
+const { homes: galleryHomes, pairs } = JSON.parse(await readFile(resolve(here, 'shots.json'), 'utf8'))
+const usage = 'Usage: node tools/stills/render.mjs <home> <shot-id> | [<home>] --all | [<home>] --portrait | --publish-only [--resume | --force] [--threads 1..3] [--spp N] [--width N] [--time-limit SECONDS] [--preview]'
 const { positionals: [homeId, shotId, ...rest], values } = parseArgs({
   allowPositionals: true,
   options: {
     all: { type: 'boolean' }, resume: { type: 'boolean' }, force: { type: 'boolean' }, help: { type: 'boolean' },
-    preview: { type: 'boolean' }, threads: { type: 'string', default: '3' }, spp: { type: 'string', default: '10' },
+    preview: { type: 'boolean' }, portrait: { type: 'boolean' }, threads: { type: 'string', default: '3' }, spp: { type: 'string' },
     width: { type: 'string' }, 'time-limit': { type: 'string', default: '0' },
     'export-only': { type: 'boolean' }, 'publish-only': { type: 'boolean' },
   },
@@ -32,15 +31,23 @@ if (values.help) {
   process.exit(0)
 }
 const threads = Number(values.threads)
-const samples = Number(values.spp)
-const width = Number(values.width ?? (values.preview ? 768 : 2400))
+const portrait = values.portrait
+const homes = portrait
+  ? Object.entries(JSON.parse(await readFile(resolve(here, 'landing-shots.json'), 'utf8')))
+    .map(([id, recipe]) => ({ id, shots: [{ id: `${id}-hero-portrait`, kind: 'exterior', light: 'golden', ...recipe }] }))
+  : galleryHomes
+const exports = resolve(work, 'exports', portrait ? 'portraits' : '.')
+const output = portrait ? resolve(work, 'portraits') : gallery
+const samples = Number(values.spp ?? (portrait ? '6' : '10'))
+const width = Number(values.width ?? (portrait ? (values.preview ? 360 : 1080) : (values.preview ? 768 : 2400)))
 const limit = Number(values['time-limit'])
 const selected = homes.filter(({ id }) => !homeId || id === homeId)
 if (rest.length || !selected.length
-    || (values['publish-only'] ? homeId || values.all || values.preview || values['export-only']
-      : values.all ? shotId : !homeId || !shotId)
+    || (values['publish-only'] ? homeId || portrait || values.all || values.preview || values['export-only']
+      : portrait || values.all ? shotId : !homeId || !shotId)
     || values.resume && values.force || !Number.isInteger(threads) || threads < 1 || threads > 3
-    || !Number.isInteger(samples) || samples < 1 || !Number.isInteger(width) || width < 16 || width % 16
+    || !Number.isInteger(samples) || samples < 1 || !Number.isInteger(width) || width < 16 || width % (portrait ? 9 : 16)
+    || portrait && !values.preview && width !== 1080
     || !Number.isFinite(limit) || limit < 0) throw new Error(usage)
 
 let available = new Map()
@@ -48,7 +55,7 @@ let cancelled = false
 const cancel = () => { cancelled = true }
 const queue = (values['publish-only'] ? [] : selected).flatMap((home) => home.shots.filter(({ id }) => !shotId || id === shotId).map((shot) => ({ home, shot })))
 if (!queue.length && !values['publish-only']) throw new Error(`Unknown still ${homeId}/${shotId}`)
-if (homes.some(({ id, shots }) => !publicHomeIds.has(id)
+if (homes.some(({ id, shots }) => !(publicHomeIds.has(id) || portrait && id === 'la-rebuild')
     || shots.some((shot) => !/^[a-z0-9-]+$/.test(shot.id))
     || new Set(shots.map(({ id }) => id)).size !== shots.length)) throw new Error('Invalid public shot catalog')
 
@@ -190,7 +197,7 @@ try {
   let failures = 0
   if (!values['export-only'] && !values['publish-only']) await ensurePlantLibrary()
   if (!values.preview && !values['export-only']) {
-    available = await publishManifest(output, homes, pairs)
+    if (!portrait) available = await publishManifest(output, homes, pairs)
     if (values['publish-only']) {
       for (const home of homes) await updateLanding(home)
     } else await mkdir(receipts, { recursive: true })
@@ -200,29 +207,36 @@ try {
     try {
       const receipt = resolve(receipts, `${home.id}-${shot.id}.json`)
       const recipe = JSON.stringify({ revision, shot, width, samples, limit })
-      if (!values.force && !values.preview && !values['export-only']
-          && await readFile(receipt, 'utf8').catch(() => null) === recipe && await complete(output, home.id, shot.id)) {
-        console.log(`Skipped ${home.id}/${shot.id} (complete)`)
-        await updateLanding(home)
-        continue
+      if (!values.force && !values.preview && !values['export-only'] && await readFile(receipt, 'utf8').catch(() => null) === recipe) {
+        const ready = portrait
+          ? await completePortrait(resolve(output, shot.id + '.webp'))
+          : await complete(output, home.id, shot.id)
+        if (ready) {
+          console.log(`Skipped ${home.id}/${shot.id} (complete)`)
+          if (!portrait) await updateLanding(home)
+          continue
+        }
       }
       const scene = await ensureExport(home, shot)
       if (values['export-only']) continue
       const info = resolve(work, home.id + '-' + shot.id + '.json')
       await writeFile(info, JSON.stringify(shot))
-      const target = resolve(values.preview ? resolve(work, 'preview') : output, home.id)
+      const target = portrait ? (values.preview ? resolve(work, 'preview/portraits') : output)
+        : resolve(values.preview ? resolve(work, 'preview') : output, home.id)
       console.log(`Rendering ${home.id}/${shot.id} → ${relative(root, target)}`)
       await run(python, [resolve(here, 'render.py'), scene, info, target,
         '--plants', plants, '--home', home.id,
         '--metrics', resolve(metrics, home.id, values.preview ? `${shot.id}-preview.json` : `${shot.id}.json`),
         '--threads', String(threads), '--spp', String(samples), '--width', String(width),
-        '--time-limit', String(limit), ...(values.preview ? ['--preview'] : [])], {
+        '--time-limit', String(limit), ...(values.preview ? ['--preview'] : []), ...(portrait ? ['--portrait'] : [])], {
         env: renderEnv, timeout: limit ? (limit + 180) * 1000 : 900_000,
       })
       if (!values.preview) {
         await writeFile(receipt, recipe)
-        available = await publishManifest(output, homes, pairs)
-        await updateLanding(home)
+        if (!portrait) {
+          available = await publishManifest(output, homes, pairs)
+          await updateLanding(home)
+        }
       }
     } catch (error) {
       failures++

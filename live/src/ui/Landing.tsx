@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
+import { preload } from 'react-dom'
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react'
 import type { HomeSpec } from '../model/spec'
 import { CubyMark, IconNext } from './icons'
@@ -7,18 +8,30 @@ import { LoadingProgress } from './LoadingScene'
 import { ease } from './motion'
 import './landing.css'
 
-// Horizontal focal points for narrow screens, where object-fit crops the façades.
-const landingFocus: Record<string, number> = {
-  'woodland-modern': 51,
-  aspen: 54,
-  'modern-farmhouse': 56,
-  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': 56 }),
-  'desert-694': 49,
-  'desert-1118': 56,
+// Landscape focal points and inline WebP placeholders for portrait.
+const landingRenders: Record<string, readonly [focus: number, portraitPreview: string]> = {
+  'woodland-modern': [51, 'UklGRlYAAABXRUJQVlA4IEoAAADQAQCdASoJABAAAoBGJbACdADcdD7AAAD+zeWzqQiA+3lJaHt3ZU93cwbqh+X6E6iDDPd/264sw9Hq1xYnreMq+ivOsjHj60AAAA=='],
+  aspen: [54, 'UklGRlYAAABXRUJQVlA4IEoAAADwAQCdASoJABAAAoBGJaACdGuAAjv/duAA/qNq5IxY7Wu4qQEVPzIz3hYTYXLRi/A6dEp7b/VHtHsX3Qc4QfwZLx0nm8VDVcqCAA=='],
+  'modern-farmhouse': [56, 'UklGRlwAAABXRUJQVlA4IFAAAADwAQCdASoJABAAAoBGJbACdGuAAoTLkMAA/qwzfW4dsj3WltrMlUmuWNCpHFBlELerHXXH8S23P3snC6HpAB/rTPEH/inc/n0cgSSfhnDQAA=='],
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': [56, 'UklGRlQAAABXRUJQVlA4IEgAAAAQAgCdASoJABAAAoBGJbACdEf/gbgFJ8coAP68iefaqTQ00nRRL7M5QFY0wxdlmdWAEGhP91YskvuPN79FfHHrqzzAr8ctAAA='] }),
+  'desert-694': [49, 'UklGRlQAAABXRUJQVlA4IEgAAADwAQCdASoJABAAAoBGJbACdAEOzBwFyCAA/uw3gOgpYmbC86ZTti8snJ1Plm7wOMyDCo/+7KqkfxIF1chR378zlp+3CjnNcAA='],
+  'desert-1118': [56, 'UklGRloAAABXRUJQVlA4IE4AAAAQAgCdASoJABAAAoBGJbACdEf/gbdGogEAAP7Q2f3xQS0PHtHJ+TmrZuDLT38WHttjVR8zRPBid/XYb4E9Ue2uBAv2gBN5sF5OAPugAAA='],
 }
 
-export const hasLandingRenders = (id: string) => Object.hasOwn(landingFocus, id)
-const renderSource = (id: string) => `./assets/landing/${id}-hero.webp`
+export const hasLandingRenders = (id: string) => Object.hasOwn(landingRenders, id)
+const portraitMedia = '(orientation: portrait)'
+const renderSource = (id: string, portrait = false) =>
+  `./assets/landing/${id}-hero${portrait ? '-portrait' : ''}.webp`
+
+export function preloadLandingPhoto(id: string) {
+  const source = renderSource(id, matchMedia(portraitMedia).matches)
+  preload(source, { as: 'image', fetchPriority: 'high' })
+  // Start decoding during app startup so the first picture can reuse the decoded image.
+  const image = new Image()
+  image.fetchPriority = 'high'
+  image.src = source
+  void image.decode().catch(() => {})
+}
 
 export function Landing({ home, homes, entering, progress, onDisplayed, onPointer, onSelect, onExplore }: {
   home: HomeSpec
@@ -34,15 +47,14 @@ export function Landing({ home, homes, entering, progress, onDisplayed, onPointe
   const [firstPhotoReady, setFirstPhotoReady] = useState(false)
   const firstImage = useRef<HTMLImageElement>(null)
   const gestureSurface = useRef<HTMLDivElement>(null)
-  const preparation = useRef<{ id: string; decoded: Promise<void> }>(null)
   const gesture = useRef<{
-    id: number; x: number; y: number; width: number; lastX: number; lastTime: number; velocity: number
+    id: number; x: number; y: number; width: number; edge: number; lastX: number; lastTime: number; velocity: number
   }>(null)
   const x = useMotionValue(0)
   const present = useIsPresent()
   const reduced = useReducedMotion()
+  const [focus, portraitPreview] = landingRenders[displayed.id]
   const index = homes.findIndex(({ id }) => id === displayed.id)
-  const nextId = homes[(index + 1) % homes.length].id
   const transition = { duration: reduced ? 0 : .28, ease: ease.out }
 
   useEffect(() => {
@@ -73,23 +85,24 @@ export function Landing({ home, homes, entering, progress, onDisplayed, onPointe
   }, [displayed.id, firstPhotoReady, onDisplayed])
 
   useEffect(() => {
-    if (!firstPhotoReady || entering) return
-    if (home.id === displayed.id) {
-      if (nextId !== displayed.id && preparation.current?.id !== nextId) {
-        const frame = requestAnimationFrame(() => {
-          preparation.current = preparePhoto(nextId, 'low')
-        })
-        return () => cancelAnimationFrame(frame)
-      }
-      return
+    if (!firstPhotoReady || entering || home.id === displayed.id) return
+    const media = matchMedia(portraitMedia)
+    let pending: HTMLImageElement | undefined
+    const prepare = () => {
+      const image = new Image()
+      pending = image
+      image.fetchPriority = 'high'
+      image.src = renderSource(home.id, media.matches)
+      const show = () => { if (pending === image) setDisplayed(home) }
+      void image.decode().then(show, show)
     }
-    const photo = preparation.current?.id === home.id ? preparation.current : preparePhoto(home.id, 'high')
-    preparation.current = photo
-    let current = true
-    const show = () => { if (current) setDisplayed(home) }
-    void photo.decoded.then(show, show)
-    return () => { current = false }
-  }, [displayed.id, entering, firstPhotoReady, home, nextId])
+    prepare()
+    media.addEventListener('change', prepare)
+    return () => {
+      pending = undefined
+      media.removeEventListener('change', prepare)
+    }
+  }, [displayed.id, entering, firstPhotoReady, home])
 
   function step(direction: number) {
     onSelect(homes[(index + direction + homes.length) % homes.length].id)
@@ -123,10 +136,13 @@ export function Landing({ home, homes, entering, progress, onDisplayed, onPointe
       <div className="landing-media" aria-hidden="true">
         <motion.div className="landing-track" style={{ x }}>
           <AnimatePresence initial={false}>
-            <motion.img key={displayed.id} className="landing-photo" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }} transition={transition} draggable={false} alt=""
-              ref={firstPhotoReady ? undefined : firstImage} src={renderSource(displayed.id)} fetchPriority="high"
-              style={{ '--focus': `${landingFocus[displayed.id]}%` } as CSSProperties} />
+            <picture key={displayed.id} className="landing-frame">
+              <source media={portraitMedia} srcSet={renderSource(displayed.id, true)} />
+              <motion.img className="landing-photo" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }} transition={transition} draggable={false} alt=""
+                ref={firstPhotoReady ? undefined : firstImage} src={renderSource(displayed.id)} fetchPriority="high"
+                style={{ '--focus': `${focus}%`, '--portrait-preview': `url(data:image/webp;base64,${portraitPreview})` } as CSSProperties} />
+            </picture>
           </AnimatePresence>
         </motion.div>
       </div>
@@ -135,8 +151,10 @@ export function Landing({ home, homes, entering, progress, onDisplayed, onPointe
         if (entering || !event.isPrimary || event.button !== 0) return
         onPointer(true)
         x.stop()
+        const width = event.currentTarget.clientWidth
         gesture.current = {
-          id: event.pointerId, x: event.clientX, y: event.clientY, width: event.currentTarget.clientWidth,
+          id: event.pointerId, x: event.clientX, y: event.clientY, width,
+          edge: width * (matchMedia(portraitMedia).matches ? .04 : .075),
           lastX: event.clientX, lastTime: event.timeStamp, velocity: 0,
         }
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -148,8 +166,7 @@ export function Landing({ home, homes, entering, progress, onDisplayed, onPointe
         drag.velocity = Math.max(-2, Math.min(2, (event.clientX - drag.lastX) / elapsed))
         drag.lastX = event.clientX
         drag.lastTime = event.timeStamp
-        const edge = drag.width * .075
-        if (!reduced) x.set(Math.max(-edge, Math.min(edge, delta * .22)))
+        if (!reduced) x.set(Math.max(-drag.edge, Math.min(drag.edge, delta * .22)))
       }} onPointerUp={(event) => resetGesture(event, true)} onPointerCancel={(event) => resetGesture(event, false)}
         onLostPointerCapture={(event) => resetGesture(event, false)} />
       <header className="landing-brand">
@@ -182,14 +199,4 @@ export function Landing({ home, homes, entering, progress, onDisplayed, onPointe
       </div>
     </motion.main>
   )
-}
-
-function preparePhoto(id: string, priority: 'high' | 'low') {
-  const image = new Image()
-  image.fetchPriority = priority
-  image.src = renderSource(id)
-  // A failed speculative load can still be handled if the user selects the home.
-  const decoded = image.decode()
-  void decoded.catch(() => {})
-  return { id, decoded }
 }

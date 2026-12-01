@@ -13,7 +13,7 @@
   <meta property="og:image:alt" content="Canyon Modern, a Cuby home in Pacific Palisades">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../assets/favicon.png" type="image/png">
-  <link rel="preload" as="image" href="img/fallback/woodland-modern-hero-1440.webp" imagesrcset="img/fallback/woodland-modern-hero-720.webp 720w, img/fallback/woodland-modern-hero-1440.webp 1440w" imagesizes="100vw" fetchpriority="high" id="hero-preload">
+  <link rel="preload" as="image" href="img/fallback/woodland-modern-hero-1440.webp" imagesrcset="img/fallback/woodland-modern-hero-720.webp 720w, img/fallback/woodland-modern-hero-960.webp 960w, img/fallback/woodland-modern-hero-1440.webp 1440w" imagesizes="100vw" fetchpriority="high" id="hero-preload">
   <link rel="preload" as="font" href="../fonts/chakra-petch-latin-400-normal.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="../fonts/chakra-petch-latin-700-normal.woff2" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="studio.css">
@@ -23,9 +23,10 @@
   <a class="skip" href="#content">Skip to content</a>
   <header class="header">
     <div class="wrap header-inner">
-      <a class="brand" href="./" aria-label="Cuby Studio home">
-        <img src="../assets/cuby-logo-black.png" width="969" height="274" alt="">
-        <span>Studio</span>
+      <a class="back-link header-back" href="../"><span aria-hidden="true">←</span> Main site</a>
+      <a class="studio-tab" href="./">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+        <span>Cuby Studio</span>
       </a>
       <nav class="nav" aria-label="Studio">
         <a href="./#homes">Homes</a>
@@ -39,13 +40,13 @@
   <main id="content">
     <div id="landing">
       <section class="hero" aria-labelledby="hero-title">
-        <img class="hero-image" id="hero-image" src="img/fallback/woodland-modern-hero-1440.webp" srcset="img/fallback/woodland-modern-hero-720.webp 720w, img/fallback/woodland-modern-hero-1440.webp 1440w" sizes="100vw" width="1440" height="810" alt="" fetchpriority="high">
+        <img class="hero-image" id="hero-image" src="img/fallback/woodland-modern-hero-1440.webp" srcset="img/fallback/woodland-modern-hero-720.webp 720w, img/fallback/woodland-modern-hero-960.webp 960w, img/fallback/woodland-modern-hero-1440.webp 1440w" sizes="100vw" width="1440" height="810" alt="" fetchpriority="high">
         <div class="hero-shade"></div>
         <div class="wrap hero-inner">
           <div class="hero-copy">
             <p class="eyebrow">Pacific Palisades, California</p>
-            <h1 id="hero-title">Design your Cuby.<br>Make it yours.</h1>
-            <p class="hero-intro">Walk through five homes in 3D. Change the finishes, move the furniture, or draw a home from scratch.</p>
+            <h1 id="hero-title">Design your Cuby<br>home in 3D.</h1>
+            <p class="hero-intro">Walk through five homes. Try new finishes and furniture, or design on a blank lot.</p>
             <div class="actions">
               <a class="button button-orange" href="app/" data-open-studio>Open Cuby Studio <span aria-hidden="true">↗</span></a>
               <a class="button button-ghost" href="app/?start=new" data-open-studio>Start from scratch <span aria-hidden="true">+</span></a>
@@ -55,6 +56,12 @@
           <p class="hero-caption" id="hero-caption">Canyon Modern <span>·</span> Golden hour</p>
         </div>
       </section>
+
+      <nav class="wrap section-nav" aria-label="Explore Studio">
+        <a href="#homes">Homes <span aria-hidden="true">↓</span></a>
+        <a href="#compare">Compare <span aria-hidden="true">↓</span></a>
+        <a href="#gallery">Gallery <span aria-hidden="true">↓</span></a>
+      </nav>
 
       <section class="wrap section" id="customize" aria-labelledby="customize-title">
         <header class="section-head">
@@ -110,6 +117,12 @@
         <div class="chips" id="gallery-filters" role="group" aria-label="Filter gallery"></div>
         <p class="sr-only" id="gallery-count" role="status"></p>
         <div class="gallery-grid" id="gallery-grid"></div>
+        <div class="gallery-nav" id="gallery-nav" hidden>
+          <span id="gallery-progress"></span>
+          <progress id="gallery-bar" aria-label="Gallery position"></progress>
+          <button type="button" class="icon-button" id="gallery-prev" aria-label="Previous gallery image" aria-controls="gallery-grid">←</button>
+          <button type="button" class="icon-button" id="gallery-next" aria-label="Next gallery image" aria-controls="gallery-grid">→</button>
+        </div>
       </section>
 
       <section class="blank-band" aria-labelledby="blank-repeat-title">
@@ -130,17 +143,17 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <a class="brand" href="../" aria-label="Cuby Technologies home">
-        <img src="../assets/cuby-logo-black.png" width="969" height="274" alt="">
+      <a class="studio-tab" href="./">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+        <span>Cuby Studio</span>
       </a>
-      <p>Cuby Studio · Pacific Palisades, California</p>
-      <a href="../">Cuby Technologies <span aria-hidden="true">↗</span></a>
+      <p>Pacific Palisades, California</p>
+      <a class="back-link" href="../"><span aria-hidden="true">←</span> Back to the main site</a>
     </div>
   </footer>
 
-  <nav class="mobile-cta" aria-label="Open Cuby Studio">
-    <a class="button button-orange" href="app/" data-open-studio>Open studio <span aria-hidden="true">↗</span></a>
-    <a class="button" href="app/?start=new" data-open-studio>Start from scratch <span aria-hidden="true">+</span></a>
+  <nav class="mobile-cta" aria-label="Design in Cuby Studio">
+    <a class="button button-orange" href="app/" data-open-studio>Start designing <span aria-hidden="true">↗</span></a>
   </nav>
 
   <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
