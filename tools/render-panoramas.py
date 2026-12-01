@@ -17,21 +17,21 @@ def blender_xyz(value):
     return Vector((x, -z, y))
 
 
-def setup(model, solar, width, samples, threads, time_limit):
+def load_cycles(model, samples, threads, time_limit):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=str(model))
+    bpy.app.debug_value = 1
+    try:
+        bpy.ops.import_scene.gltf(filepath=str(model))
+    finally:
+        bpy.app.debug_value = 0
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.render.threads_mode = 'FIXED'
     scene.render.threads = threads
-    scene.render.resolution_x = width
-    scene.render.resolution_y = width // 2
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
     scene.render.image_settings.color_mode = 'RGB'
     scene.view_settings.view_transform = 'AgX'
-    scene.view_settings.look = 'AgX - Medium Low Contrast'
-    scene.view_settings.exposure = 1.6
     scene.render.use_persistent_data = True
     cycles = scene.cycles
     cycles.device = 'CPU'
@@ -40,6 +40,9 @@ def setup(model, solar, width, samples, threads, time_limit):
     cycles.adaptive_min_samples = 4
     cycles.adaptive_threshold = 0.08
     cycles.use_denoising = True
+    cycles.denoiser = 'OPENIMAGEDENOISE'
+    cycles.denoising_use_gpu = False
+    cycles.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
     cycles.max_bounces = 5
     cycles.diffuse_bounces = 3
     cycles.glossy_bounces = 2
@@ -48,6 +51,15 @@ def setup(model, solar, width, samples, threads, time_limit):
     cycles.caustics_reflective = False
     cycles.caustics_refractive = False
     cycles.sample_clamp_indirect = 5
+    return scene
+
+
+def setup(model, solar, width, samples, threads, time_limit):
+    scene = load_cycles(model, samples, threads, time_limit)
+    scene.render.resolution_x = width
+    scene.render.resolution_y = width // 2
+    scene.view_settings.look = 'AgX - Medium Low Contrast'
+    scene.view_settings.exposure = 1.6
 
     direction = blender_xyz(solar['direction']).normalized()
     world = bpy.data.worlds.new('Daylight')

@@ -1493,7 +1493,7 @@ export class Engine {
   }
 
   /** binary glTF of the house + furniture (for CAD / other tools) */
-  async exportGLB({ includeSite = false } = {}): Promise<Blob> {
+  async exportGLB({ includeSite = false, offline = false } = {}): Promise<Blob> {
     await this.waitForScene()
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
     const root = new THREE.Group()
@@ -1520,7 +1520,7 @@ export class Engine {
           for (let i = 0; i < source.instancesCount; i++) {
             source.getMatrixAt(i, transform)
             position.setFromMatrixPosition(transform)
-            if (position.distanceToSquared(this.camera.position) < 40 ** 2) copy.setMatrixAt(count++, transform)
+            if (position.distanceToSquared(this.camera.position) < (offline ? 105 : 40) ** 2) copy.setMatrixAt(count++, transform)
           }
           copy.count = count
           copy.visible = count > 0
@@ -1535,18 +1535,43 @@ export class Engine {
       }
       if (this.vegObj) root.add(copyPlanting(this.vegObj))
     }
+    const offlineWater = offline ? new THREE.MeshStandardMaterial({ name: 'Cycles ocean', color: '#356377', roughness: 0.21 }) : null
     root.traverse((o) => {
       if (o.userData.planLevel) o.visible = true
       const mesh = o as THREE.Mesh
       if (mesh.isMesh && mesh.material === this.lib.m.glass) mesh.material = this.lib.physicalGlass
+      if (mesh.isMesh && offlineWater && mesh.name === 'ocean') mesh.material = offlineWater
       if (includeSite && mesh.isMesh && !Array.isArray(mesh.material) && mesh.material instanceof THREE.ShaderMaterial) {
         mesh.visible = false
       }
     })
-    const out = await new GLTFExporter().parseAsync(root, {
-      binary: true, onlyVisible: true, maxTextureSize: includeSite ? 768 : Infinity,
-    })
-    return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
+    try {
+      const out = await new GLTFExporter().parseAsync(root, {
+        binary: true, onlyVisible: true, maxTextureSize: includeSite ? 768 : Infinity,
+      })
+      return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' })
+    } finally { offlineWater?.dispose() }
+  }
+
+  /** Offline photo export uses the same finish selection and lighting layout as the configurator. */
+  async exportStillScene(exterior: ExteriorDesign, interior?: string) {
+    await this.waitForScene()
+    if (interior && this.lib.finishes) await this.setFinishes({ ...this.lib.finishes, interior }, this.upgrades, false)
+    this.exteriorDesign = exterior
+    await this.applyExterior(exterior)
+    const blob = await this.exportGLB({ includeSite: true, offline: true })
+    return {
+      blob,
+      ground: this.spec?.site.ground,
+      azimuth: this.spec?.site.sunAzimuth ?? -45,
+      openings: this.home?.daylightOpenings.map(({ pos, inward, width, height }) => ({
+        position: pos.toArray(), inward: inward.toArray(), width, height,
+      })) ?? [],
+      lamps: [...this.roomLights, ...this.sconceLights.map((light) => ({ light, intensity: 7.5 }))].map(({ light, intensity }) => ({
+        position: light.position.toArray(), color: light.color.toArray(), intensity,
+        ...(light instanceof THREE.SpotLight ? { target: light.target.position.toArray(), angle: light.angle } : {}),
+      })),
+    }
   }
 
   /** interior surfaces + every furniture material receive the captured room light */
