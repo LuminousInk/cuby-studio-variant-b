@@ -27,6 +27,7 @@ import { WindowEnvironment } from './windowEnvironment'
 import { LaBackplate } from './laBackplate'
 import type { Look } from './looks'
 import { desktopDpr, detectGpu, isTouchDevice, pickQuality, QualityGovernor, type Quality, type QualityMode } from './quality'
+import { PerformanceReport } from './performanceReport'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForHome, hourForSky, lookFor, type TimeKey } from './sky'
 import type { SkyMode } from './weather'
 import type { SunScene } from '../sun/sunHours'
@@ -60,7 +61,7 @@ type OpeningWork = {
   resume: SceneYield
 } & (
   | { preloading: () => boolean; revealed: Promise<void>; report?: never }
-  | { report: OpeningProgress }
+  | { report: OpeningProgress; revealed: Promise<void>; requireFurniture: boolean }
 )
 
 export interface EngineEvents {
@@ -131,6 +132,8 @@ export class Engine {
   readonly quality: Quality
   readonly gpu: ReturnType<typeof detectGpu>
   private readonly governor: QualityGovernor
+  private readonly embedded: boolean
+  private readonly performanceReport: PerformanceReport
   private readonly autoQuality: boolean
   get fps(): number { return this.quality.desktop ? this.governor.fps : this.phoneFps }
   get idleRendering(): boolean { return this.raf === 0 }
@@ -196,12 +199,19 @@ export class Engine {
   readonly probes: RoomProbes | null
   private lawnObj: Lawn | null = null
   private lodEye = new THREE.Vector3(1e9, 0, 0)
+  private landscapeMoving = false
+  private readonly movingLandscapeView = (camera: THREE.Camera): boolean => this.landscapeMoving && camera === this.camera
   private vegObj: THREE.Object3D | null = null
+  private groundBakePending = false
   private daylight = 1
   private gardenUpgrade: THREE.Group | null = null
   private solarUpgrade: THREE.Group | null = null
   private upgrades: Upgrades = {}
   private hourChangedAt = 0
+  private queuedHour: { hour: number; commit: boolean } | null = null
+  private scrubSteps = 0
+  private scrubbing = false
+  private releasedHour = false
   private tour: TourPlayer | null = null
   private tourOrigin: { camera: NavSnapshot; hour: number } | null = null
   private tourObstacles: TourObstacle[] = []
@@ -258,6 +268,7 @@ export class Engine {
 
   constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null; qualityMode?: QualityMode; resume?: SceneYield; embed?: boolean } = {}) {
     this.canvas = canvas
+    this.embedded = !!opts.embed
     const query = new URLSearchParams(location.search)
     const attributes = { antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!opts.embed } as const
     const touch = isTouchDevice()
@@ -271,12 +282,17 @@ export class Engine {
     this.performanceStages = this.createPerformanceStages()
     this.staticBatchCuller = this.quality.tier !== 'high' ? new StaticBatchCuller() : null
     this.renderer = new THREE.WebGLRenderer({ canvas, context, ...attributes })
+    this.performanceReport = new PerformanceReport(this.renderer)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NoToneMapping
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     // the scene is static: render the shadow map only when the sun, the house or the loaded assets change
     this.renderer.shadowMap.autoUpdate = false
+    const shadowMap = this.renderer.shadowMap
+    const drawShadows = shadowMap.render.bind(shadowMap)
+    shadowMap.render = (...args) => shadowMap.needsUpdate || shadowMap.autoUpdate
+      ? this.performanceReport.time('Shadow refresh', () => drawShadows(...args)) : drawShadows(...args)
     const deviceAniso = this.renderer.capabilities.getMaxAnisotropy()
     setMaxAnisotropy(Math.min(this.quality.aniso, deviceAniso), deviceAniso)
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
@@ -315,6 +331,7 @@ export class Engine {
       this.scene.add(far, far.target)
     }
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
+    this.post.performanceReport = this.performanceReport
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds, opts.resume, this.laBackplate)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
@@ -358,6 +375,7 @@ export class Engine {
     e.preventDefault()
     this.contextLost = true
     this.governor.reset()
+    this.performanceReport.clearGpu()
     this.openingFrameDrawn = false
     this.stopPhoto()
     this.stopTour()
@@ -366,6 +384,7 @@ export class Engine {
   private onContextRestored = (): void => {
     this.contextLost = false
     this.governor.restore()
+    this.performanceReport.restore()
     this.shadowsDirty = true
     this.post.clouds?.restoreContext()
     const spec = this.spec
@@ -384,7 +403,8 @@ export class Engine {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight
     const scale = this.stillResolution ? 1 : this.dprScale
     const deviceDpr = window.devicePixelRatio || 1
-    const dpr = this.quality.desktop ? desktopDpr(this.quality, w, h, deviceDpr, scale, this.stillResolution)
+    const movingPixels = this.conservativeMediumBudget && this.governor.step >= 0 ? 1_100_000 : 1_450_000
+    const dpr = this.quality.desktop ? desktopDpr(this.quality, w, h, deviceDpr, scale, this.stillResolution, movingPixels)
       : Math.min(deviceDpr, this.stillResolution ? (this.quality.tier === 'low' ? 1.5 : 2) : this.quality.maxDpr) * scale
     const size = this.renderer.getSize(VIEWPORT_SIZE)
     if (this.renderer.getPixelRatio() !== dpr || size.x !== w || size.y !== h) {
@@ -400,6 +420,19 @@ export class Engine {
     this.quietFrames = 0
     this.post.accum?.reset()
     this.requestFrame()
+  }
+
+  setPerformanceReporting(enabled: boolean): void {
+    this.performanceReport.setEnabled(enabled)
+    if (enabled) this.requestFrame()
+  }
+
+  getPerformanceReport() {
+    return {
+      ...this.performanceReport.snapshot(),
+      renderer: this.gpu.renderer, gpuClass: this.gpu.kind,
+      tier: this.quality.tier, step: this.governor.step,
+    }
   }
 
   private requestFrame(): void {
@@ -448,7 +481,10 @@ export class Engine {
         await this.idle(active)
       }
     } finally { gl.deleteSync(fence) }
-    if (active()) report('shaders', 100)
+    if (active()) {
+      performance.mark('first-usable-frame')
+      report('shaders', 100)
+    }
   }
 
   private loop = (now: number): void => {
@@ -459,17 +495,26 @@ export class Engine {
       return
     }
     this.timer.update(now)
+    const previousFrame = this.rafTime
     const dt = this.rafTime ? Math.min(0.1, this.timer.getDelta()) : 1 / 60
     this.rafTime = now
-    const moving = !this.photo && !this.capturing && (this.frameMoving || this.nav.moving || !!this.tour?.moving)
-    const query = this.quality.desktop && moving ? this.governor.begin() : null
+    const moving = !this.photo && !this.capturing && (this.frameMoving || this.nav.moving || !!this.tour?.moving || !!this.queuedHour && !this.queuedHour.commit)
+    const query = this.quality.desktop && moving && !this.performanceReport.enabled ? this.governor.begin() : null
+    this.performanceReport.startFrame(now, previousFrame)
     try { this.renderFrame(dt) }
-    finally { this.governor.end(query) }
-    if (this.quality.desktop && moving && this.governor.sample(now, this.autoQuality && now - this.loadedAt > 1800, this.performanceStages.length)) {
+    finally {
+      this.performanceReport.endFrame()
+      this.governor.end(query)
+    }
+    const minStep = this.conservativeMediumBudget ? -1 : 0
+    const measuredGpu = this.performanceReport.takeGpuSample()
+    if (this.quality.desktop && moving &&
+      this.governor.sample(now, this.autoQuality && now - this.loadedAt > 1800, this.performanceStages.length, minStep, measuredGpu)) {
       this.applyPerformanceStep()
     }
     const probesPending = this.pendingRoomProbe()
-    const animating = this.frameMoving || this.nav.moving || this.tour?.playing || this.hourChangedAt
+    const animating = this.frameMoving || this.nav.moving || this.tour?.playing || this.queuedHour
+      || !this.scrubbing && this.hourChangedAt || this.atmosphere.fading || this.probes?.fading
       || this.shadowsDirty || this.renderer.shadowMap.needsUpdate || probesPending
       || this.lightmapBlend !== Number(this.lightmapLayoutMatches) || !this.exposureSettled || this.exteriorWalls?.animating
     const accumulating = this.post.accum?.enabled
@@ -488,11 +533,15 @@ export class Engine {
   }
 
   private pendingRoomProbe(): boolean {
-    return !!this.probes && !this.probesDeferred && this.nav.mode !== 'plan'
+    return !!this.probes && !this.probesDeferred && !this.scrubbing && this.nav.mode !== 'plan'
       && (this.currentRoomOnly ? this.probes.currentPending : this.probes.pending)
   }
 
   private readonly performanceStages: ReturnType<Engine['createPerformanceStages']>
+
+  private get conservativeMediumBudget(): boolean {
+    return this.quality.tier === 'medium' && (this.gpu.kind === 'integrated' || this.gpu.kind === 'unknown')
+  }
 
   private createPerformanceStages() {
     const q = this.quality
@@ -514,7 +563,7 @@ export class Engine {
     const state = Object.assign({
       scale: 1, msaa: q.msaa, ao: q.ao, aoHalfRes: q.aoHalfRes, shadowSize: q.shadowSize,
       probeScale: 1, density: 1, aerial: q.aerialPerspective,
-    }, ...this.performanceStages.slice(0, step))
+    }, ...this.performanceStages.slice(0, Math.max(0, step)))
     this.dprScale = state.scale
     const previousSamples = this.post.composer.multisampling
     this.post.applyPerformance(state.msaa, state.ao, state.aoHalfRes, state.aerial)
@@ -577,6 +626,16 @@ export class Engine {
 
   private renderFrame(dt: number): void {
     if (this.photo?.active) { if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() } this.photo.render(); return }
+    if (this.groundBakePending && !this.paused) {
+      this.groundBakePending = false
+      this.terrain?.bakeGround?.(this.renderer)
+    }
+    this.applyQueuedHour()
+    const skyWasFading = this.atmosphere.fading
+    this.atmosphere.advanceEnvironment(dt)
+    this.probes?.advance(dt)
+    if (skyWasFading) this.syncSkyReflection()
+    if (skyWasFading || this.probes?.fading) this.post.accum?.reset()
     // foliage holds its pose while a still view accumulates (swaying leaves would ghost in the average)
     if (!this.comparing && !(this.post.accum && this.stillFrames > 0)) windUniforms.uTime.value += dt
     if (!this.capturing) {
@@ -607,12 +666,16 @@ export class Engine {
       this.setStillResolution(false)
       if (this.stillFrames) { this.stillFrames = 0; this.camera.updateProjectionMatrix() }
     }
-    if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) { this.lodEye.copy(this.camera.position); updateLawnLod(this.lawnObj, this.lodEye, this.landscapeDensity) }
+    if (this.lawnObj && this.camera.position.distanceToSquared(this.lodEye) > 1) {
+      this.lodEye.copy(this.camera.position)
+      updateLawnLod(this.lawnObj, this.lodEye, this.landscapeDensity)
+    }
     const pending = texturesPending() + modelsPending()
     if (pending !== this.lastPending) { this.lastPending = pending; this.shadowsDirty = true }
-    // Refresh sky IBL after a slider drag, then recapture rooms with the new outdoor light.
-    if (!touring && this.hourChangedAt && performance.now() - this.hourChangedAt > 280) {
-      this.updateSkyEnvironment()
+    // Refresh IBL on release, after the final shadow update has been submitted.
+    if (!touring && !this.scrubbing && this.hourChangedAt &&
+      (this.releasedHour ? !this.shadowsDirty && !this.renderer.shadowMap.needsUpdate : performance.now() - this.hourChangedAt > 280)) {
+      this.updateSkyEnvironment(true, this.releasedHour && this.quality.desktop)
       this.post.accum?.reset()
     }
     // Baked diffuse light is already available in empty rooms. Capture probes on demand for the occupied room.
@@ -690,6 +753,16 @@ export class Engine {
     const maskBakedAo = laInterior && !!this.lightmaps?.strength && !!this.post.ao?.enabled
     this.lightmaps?.setOcclusionMask(maskBakedAo)
     this.post.setLightmapAoMask(maskBakedAo)
+    const fastShadows = this.quality.desktop && this.quality.tier !== 'high' && !this.capturing && !this.comparing
+      && (this.frameMoving || this.nav.moving || this.scrubbing)
+    this.post.setMoving(fastShadows)
+    const sunRadius = this.sun.shadow.radius, farRadius = this.farSun?.shadow.radius
+    if (fastShadows) {
+      // Keep this tag local to the viewer draw. Capture and still frames use the full kernel.
+      this.sun.shadow.radius += Math.sign(sunRadius) * 16
+      if (this.farSun) this.farSun.shadow.radius += 16
+    }
+    this.landscapeMoving = fastShadows && this.quality.tier === 'medium'
     try {
       if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
         this.furnitureOcclusion.update(this.spec.levels, this.camera.position)
@@ -698,6 +771,9 @@ export class Engine {
       } else if (this.quality.tier === 'low') culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
       this.post.render(this.comparing ? 0 : dt, plan)
     } finally {
+      this.landscapeMoving = false
+      this.sun.shadow.radius = sunRadius
+      if (this.farSun && farRadius !== undefined) this.farSun.shadow.radius = farRadius
       this.lightmaps?.setOcclusionMask(false)
       this.post.setLightmapAoMask(false)
       culler?.restore()
@@ -772,7 +848,7 @@ export class Engine {
     if (!lowListing && !acc) return
     this.stillFrames++
     if (this.stillFrames < 3) { acc?.reset(); return } // let damping settle before averaging
-    if (!this.capturing && (this.quality.desktop ? (this.dprScale < 1 || this.quality.tier === 'medium') : this.quality.tier !== 'high' && window.devicePixelRatio > this.quality.maxDpr) &&
+    if (!this.capturing && !this.scrubbing && (this.quality.desktop ? (this.dprScale < 1 || this.quality.tier === 'medium') : this.quality.tier !== 'high' && window.devicePixelRatio > this.quality.maxDpr) &&
       this.nav.mode !== 'plan' && performance.now() - this.stillSince >= 350) this.setStillResolution(true)
     if (!acc || !this.quality.desktop && !acc.enabled && !lowListing) return
     // shear the projection by a sub-pixel step (the TAA way) rather than setViewOffset, which other passes read
@@ -834,10 +910,14 @@ export class Engine {
     wallPaint = spec.id === this.spec?.id ? this.wallPaint : emptyWallPaint(), opening?: OpeningWork): Promise<void> {
     if (opening && !await opening.resume()) return
     const report = opening?.report
-    const landing = opening && 'revealed' in opening ? opening : undefined
+    const landing = opening && 'preloading' in opening ? opening : undefined
     if (!siteEdit) this.siteEdit = null
     this.stopPhoto()
     this.preparingScene = true
+    this.groundBakePending = false
+    this.queuedHour = null
+    this.scrubbing = this.releasedHour = false
+    this.scrubSteps = 0
     this.probesDeferred = this.quality.desktop
     this.openingFrameDrawn = false
     this.streaming = Promise.resolve()
@@ -853,6 +933,8 @@ export class Engine {
     }
     const token = ++this.loadToken
     performance.clearMarks('scene-settled')
+    performance.clearMarks('first-usable-frame')
+    performance.clearMeasures('opening-programs')
     performance.clearMarks('opening-textures')
     const progress = (p: number, l: string) => { if (token === this.loadToken) this.events.onProgress?.(p, l) }
     progress(0.05, 'Preparing site')
@@ -901,7 +983,8 @@ export class Engine {
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
     progress(0.32, 'Preparing the landscape')
     const backplate = hasLaInteriors(spec) ? this.laBackplate : undefined
-    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate] as const
+    const cacheGround = this.quality.desktop && this.quality.tier !== 'high'
+    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
     if (!terrain || !active()) return
     this.terrain = terrain
@@ -961,13 +1044,22 @@ export class Engine {
     if (!active()) return
     this.refreshRoomLight()
     this.applyModeVisibility(this.nav.mode)
-    if (report) {
-      if (!this.quality.desktop) report('scene', 52)
-      this.furnishing = this.prepareFurniture(spec, textures, manifest, signal, token, view)
-      this.streaming = this.streamHome(spec, view, exteriorViews, textures, signal, active, Promise.resolve(true), this.furnishing, report)
-      await this.streaming
+    const afterOpening = opening
+      ? opening.revealed.then(() => this.paused ? this.idle(active) : this.afterOpening(active))
+      : undefined
+    let openingPlanting: Promise<void> | undefined
+    if (report && view.mode === 'orbit') {
+      let mounted!: () => void
+      const visiblePlanting = new Promise<void>((resolve) => { mounted = resolve })
+      openingPlanting = this.prepareVegetation(spec, textures, signal, { ready: mounted, continue: afterOpening! }).catch((error) => {
+        if (active()) console.warn('planting failed', error)
+      }).finally(mounted)
+      await Promise.all([visiblePlanting, this.quality.desktop ? this.prepareLawn(spec, view, exteriorViews, active, resume) : undefined])
       if (!active()) return
-    } else if (view.mode === 'walk') {
+      report('scene', 57)
+    }
+    const prepareFurnitureBeforeOpening = view.mode === 'walk' || (opening && 'requireFurniture' in opening && opening.requireFurniture)
+    if (prepareFurnitureBeforeOpening) {
       progress(0.78, 'Furnishing')
       this.furnishing = this.prepareFurniture(spec, textures, manifest, signal, token, view).catch((error) => {
         if (token === this.loadToken) console.warn('furnishing failed', error)
@@ -994,19 +1086,13 @@ export class Engine {
     this.shadowsDirty = true
     performance.mark('opening-textures', { detail: textures.openingFiles() })
     this.loadedAt = performance.now()
-    if (report) {
-      progress(1, 'Ready')
-      return
-    }
-    const afterOpening = landing
-      ? landing.revealed.then(() => this.afterOpening(active))
-      : this.afterOpening(active)
-    if (view.mode !== 'walk') {
-      this.furnishing = afterOpening.then(async (ready) => {
+    const streamAfter = afterOpening ?? this.afterOpening(active)
+    if (!prepareFurnitureBeforeOpening) {
+      this.furnishing = streamAfter.then(async (ready) => {
         if (ready) await this.prepareFurniture(spec, textures, manifest, signal, token)
       }).catch((error) => { if (active()) console.warn('furnishing failed', error) })
     }
-    this.streaming = this.streamHome(spec, view, exteriorViews, textures, signal, active, afterOpening, this.furnishing).catch((error) => {
+    this.streaming = this.streamHome(spec, view, exteriorViews, textures, signal, active, streamAfter, this.furnishing, openingPlanting).catch((error) => {
       if (!signal.aborted) console.warn('scene streaming failed', error)
     })
     progress(1, 'Ready')
@@ -1019,7 +1105,8 @@ export class Engine {
       const radius = Math.max(30, ...foregrounds.map(([, b]) => Math.hypot(b[0] - centre[0], b[1] - centre[1]) + 9))
       const lawnOptions = {
         ground: this.ground, lawnAt: this.terrain!.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
-        renderer: this.mobileRenderer, compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
+        renderer: this.mobileRenderer, movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
+        compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
       }
       const lawn = resume ? await runSlices(buildLawnSlices(lawnOptions), resume) : buildLawn(lawnOptions)
       if (!lawn) return
@@ -1091,31 +1178,37 @@ export class Engine {
   }
 
   private async streamHome(spec: HomeSpec, view: ViewSpec, exteriorViews: ViewSpec[], textures: SceneTextures, signal: AbortSignal, active: () => boolean,
-    afterOpening: Promise<boolean>, furnishing: Promise<void>, report?: OpeningProgress): Promise<void> {
+    afterOpening: Promise<boolean>, furnishing: Promise<void>, openingPlanting?: Promise<void>): Promise<void> {
     let vegetationReady!: () => void
     this.vegetationReady = new Promise<void>((resolve) => { vegetationReady = resolve })
     if (!await afterOpening || !active()) { vegetationReady(); return }
     this.probesDeferred = false
     this.invalidate()
-    const refine = textures.refine(() => this.idle(active), this.quality.desktop ? this.world : undefined)
+    const refine = textures.refine(() => this.idle(active), this.quality.desktop || this.embedded ? this.world : undefined)
+    const terrain = this.terrain
+    const bakeGround = async () => {
+      if (!terrain?.bakeGround) return
+      const material = terrain.mesh.material
+      await textures.prepareMaterials(Array.isArray(material) ? material : [material])
+      if (!await this.idle(active)) return
+      if (this.embedded && this.paused) this.groundBakePending = true
+      else terrain.bakeGround(this.renderer)
+      this.invalidate()
+    }
     const work = [
-      this.quality.desktop ? this.prepareLawn(spec, view, exteriorViews, active, async () => await this.idle(active) ? 5 : 0) : undefined,
+      this.quality.desktop && !this.lawnObj ? this.prepareLawn(spec, view, exteriorViews, active, async () => await this.idle(active) ? 5 : 0) : undefined,
       this.post.clouds?.prepare(),
-      this.prepareVegetation(spec, textures, signal).finally(vegetationReady),
+      (openingPlanting ?? this.prepareVegetation(spec, textures, signal)).finally(vegetationReady),
       furnishing,
       this.atmosphere.loadStars(),
       hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
+      bakeGround(),
       refine,
     ]
-    const tasks = work.filter((task) => task !== undefined)
-    let done = 0
-    await Promise.all(report ? tasks.map((task) => task.then(() => {
-      if (active()) report('assets', 54 + Math.floor(19 * ++done / tasks.length))
-    })) : work)
+    await Promise.all(work)
     if (!await this.idle(active) || !this.home) return
     this.windowProbePending = true
-    if (!this.quality.desktop || this.paused) this.refreshWindowEnvironment()
-    report?.('scene', 76)
+    if (!this.embedded && (!this.quality.desktop || this.paused)) this.refreshWindowEnvironment()
     this.shadowsDirty = true
     this.refreshRoomLight()
     performance.mark('scene-settled')
@@ -1234,21 +1327,31 @@ export class Engine {
     this.updateLightmaps()
   }
 
-  private async prepareVegetation(spec: HomeSpec, textures: SceneTextures, signal: AbortSignal): Promise<void> {
+  private async prepareVegetation(spec: HomeSpec, textures: SceneTextures, signal: AbortSignal,
+    opening?: { ready: () => void; continue: Promise<boolean> }): Promise<void> {
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     const mobile = this.mobileRenderer ? { renderer: this.mobileRenderer, low: this.quality.tier === 'low' } : undefined
     const active = () => !signal.aborted && !this.disposed && !this.contextLost
-    const pause = () => this.idle(active)
     let mounted = false
+    const pause = async () => (!mounted || !opening || await opening.continue) && await this.idle(active)
     const register = async (root: THREE.Group, part?: THREE.Group): Promise<boolean> => {
-      if (active()) await textures.prepare(part ?? root)
+      if (active()) {
+        const frustum = opening && !part ? this.openingFrustum() : null
+        if (frustum) root.updateMatrixWorld(true)
+        await textures.prepare(part ?? root, frustum)
+      }
       if (!active()) {
         if (part) this.disposeBatches(part)
         return false
       }
       if (part) root.add(part)
-      else { this.world.add(root); this.vegObj = root; mounted = true }
+      else {
+        this.world.add(root)
+        this.vegObj = root
+        mounted = true
+        opening?.ready()
+      }
       if (this.quality.desktop) this.setFoliageMultisampling(root)
       if (this.landscapeDensity < 1) this.applyLandscapeDensity(root)
       this.shadowsDirty = true
@@ -1266,6 +1369,7 @@ export class Engine {
         ground: this.ground, lawnAt: terrain.lawnAt, clear: [...home.rooms.map((r) => r.poly), ...platforms.map((p) => p.poly)],
         circulation, roofHeight: home.bounds.max.y, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
+        movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
         exteriorViews: this.nav.exteriorCameraViews(home, spec.views),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
       }
@@ -1826,7 +1930,7 @@ export class Engine {
   }
 
   /** shadow camera hugging the house + near landscape */
-  private fitShadow(): void {
+  private fitShadow(refresh = true): void {
     if (!this.home) return
     const b = this.home.bounds.clone().expandByScalar(this.farSun || this.nav.mode === 'walk' ? 9 : 16)
     const c = b.getCenter(new THREE.Vector3())
@@ -1878,8 +1982,10 @@ export class Engine {
       }
     }
     cam.updateProjectionMatrix()
-    this.sun.shadow.needsUpdate = true
-    this.shadowsDirty = true
+    if (refresh) {
+      this.sun.shadow.needsUpdate = true
+      this.shadowsDirty = true
+    }
   }
 
   /** Exposure for the current sky. Walk mode indoors opens up like a camera would. */
@@ -1950,6 +2056,44 @@ export class Engine {
     if (hour !== this.hour) this.applyHour(hour)
   }
 
+  /** Consume only the newest slider input on each rendered frame. */
+  queueHour(hour: number, commit: boolean): void {
+    if (!Number.isFinite(hour)) return
+    this.queuedHour = { hour: THREE.MathUtils.clamp(hour, HOUR_MIN, HOUR_MAX), commit }
+    this.invalidate()
+  }
+
+  cancelQueuedHour(): void {
+    this.queuedHour = null
+    if (this.scrubbing) this.queueHour(this.hour, true)
+  }
+
+  private applyQueuedHour(): void {
+    const input = this.queuedHour
+    if (!input) return
+    this.queuedHour = null
+    if (input.commit) {
+      const wasScrubbing = this.scrubbing
+      this.scrubbing = false
+      this.scrubSteps = 0
+      if (input.hour !== this.hour) this.applyHour(input.hour)
+      else if (wasScrubbing) this.fitShadow()
+      this.releasedHour = Boolean(this.hourChangedAt)
+    } else {
+      this.scrubbing = true
+      this.releasedHour = false
+      if (this.quality.desktop) {
+        this.setStillResolution(false)
+        this.stillFrames = 0
+        this.stillSince = performance.now()
+      }
+      if (input.hour !== this.hour) {
+        const refresh = !this.quality.desktop || ++this.scrubSteps % 3 === 0
+        this.applyHour(input.hour, refresh)
+      }
+    }
+  }
+
   setSkyMode(mode: SkyMode): void {
     const weather = this.post.weather
     if (!weather || weather.mode === mode) return
@@ -1966,7 +2110,7 @@ export class Engine {
       this.spec && hasLaInteriors(this.spec) ? this.presetHour('day') : 13)
   }
 
-  private applyHour(hour: number): void {
+  private applyHour(hour: number, refreshShadow = true): void {
     this.invalidate()
     this.hour = hour
     const elevation = this.sunElevation = this.atmosphere.setHour(hour)
@@ -2018,24 +2162,29 @@ export class Engine {
     this.probes?.setDaylight(THREE.MathUtils.smoothstep(elevation, -4, 18))
     this.post.setLight(elevation, look.lights)
     this.setNightLights(look.lights)
-    if (!this.moonActive || !wasMoon) this.fitShadow()
+    if (!this.moonActive || !wasMoon) this.fitShadow(refreshShadow)
     this.hourChangedAt = performance.now()
     this.events.onHour?.(hour)
   }
 
-  private updateSkyEnvironment(refreshProbes = true): void {
-    this.atmosphere.captureEnvironment(this.scene.environmentIntensity)
-    this.applySkyEnvironment(refreshProbes)
+  private updateSkyEnvironment(refreshProbes = true, fade = false): void {
+    this.performanceReport.time('Sky capture', () => this.atmosphere.captureEnvironment(this.scene.environmentIntensity, fade))
+    this.applySkyEnvironment(refreshProbes, fade)
   }
 
-  private applySkyEnvironment(refreshProbes: boolean): void {
+  private applySkyEnvironment(refreshProbes: boolean, fade = false): void {
     this.hourChangedAt = 0
+    this.releasedHour = false
+    this.syncSkyReflection()
+    if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms, fade)
+  }
+
+  private syncSkyReflection(): void {
     const ocean = this.terrain?.ocean
     const fair = this.post.weather?.uniforms.weatherFair.value
     ocean?.setReflection(this.atmosphere.reflection, fair ? this.atmosphere.filteredReflection : null)
     // three uses the scene's intensity for an inherited environment. The panes have their own coating.
     this.windowEnvironment.setSky(this.scene.environment)
-    if (refreshProbes && this.home) this.probes?.invalidate(this.home.rooms)
   }
 
   private clearLightPool(keepLandscape = false): void {
@@ -2825,6 +2974,7 @@ export class Engine {
     cancelAnimationFrame(this.raf)
     this.timer.dispose()
     this.governor.reset()
+    this.performanceReport.setEnabled(false)
     window.removeEventListener('resize', this.resize)
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)

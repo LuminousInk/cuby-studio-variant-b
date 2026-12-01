@@ -19,6 +19,7 @@ export interface LawnOpts {
   foregrounds?: [V2, V2][]
   renderer?: THREE.WebGLRenderer
   compact?: boolean
+  movingView?: (camera: THREE.Camera) => boolean
   detailView?: ViewSpec
 }
 
@@ -178,7 +179,12 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
         batch.onFrustumEnter = (i, camera) => {
           eye.setFromMatrixPosition(camera.matrixWorld)
           position.fromArray(chunk.m, i * 16 + 12)
-          return position.distanceToSquared(eye) < 23 ** 2
+          const distanceSq = position.distanceToSquared(eye)
+          if (distanceSq >= 23 ** 2) return false
+          if (!o.movingView?.(camera)) return true
+          const bladePixels = 0.03 * o.renderer!.domElement.height * camera.projectionMatrix.elements[5] / Math.max(0.1, Math.sqrt(distanceSq))
+          const keep = 0.32 + 0.68 * THREE.MathUtils.smoothstep(bladePixels, 1.2, 3.5)
+          return (i * 0.61803398875) % 1 < keep
         }
         batch.computeBVH({ margin: 0.05 })
       } else if (im instanceof THREE.InstancedMesh) {

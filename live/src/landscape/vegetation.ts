@@ -280,6 +280,7 @@ export interface VegetationOpts {
   foliageMSAA: boolean
   grassCount: number
   mobile?: MobileScatter
+  movingView?: (camera: THREE.Camera) => boolean
   rng?: number
   /** exterior camera stations: forest trees keep a clear radius around them so no crown fills the frame */
   stations?: V2[]
@@ -479,7 +480,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     group.add(landscapeContacts(o.ground, rubble, [...groundedShrubs, ...bedContacts]))
   }
   // One plant that fails to load must not stop the rest of the planting.
-  if (o.mobile) batchProceduralPlants(group, o.mobile.renderer)
+  if (o.mobile) batchProceduralPlants(group, o.mobile.renderer, o.movingView)
   if (stream && !await stream.register(group)) return group
   const entries = [...models.values()]
   const width = stream ? 2 : Math.max(1, entries.length)
@@ -498,7 +499,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
 }
 
 /** Coalesce identical seeded variants across beds before building per-instance culling trees. */
-function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer): void {
+function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer, movingView?: VegetationOpts['movingView']): void {
   const variants = new Map<string, THREE.InstancedMesh[]>()
   group.traverse((o) => {
     const mesh = o as THREE.InstancedMesh
@@ -519,6 +520,22 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
     batch.receiveShadow = first.receiveShadow
     batch.userData.horizonFoliage = list.every((mesh) =>
       mesh.userData.horizonFoliage || mesh.parent?.userData.horizonFoliage || mesh.userData.forestInstances)
+    if (movingView && batch.userData.horizonFoliage) {
+      const position = new THREE.Vector3(), eye = new THREE.Vector3()
+      const transform = new THREE.Matrix4()
+      batch.onFrustumEnter = (id, camera) => {
+        if (!movingView(camera)) return true
+        batch.getMatrixAt(id, transform)
+        const scale = Math.hypot(transform.elements[4], transform.elements[5], transform.elements[6])
+        position.setFromMatrixPosition(transform)
+        // Match the mask on bark and crown batches that share this placement.
+        const seed = Math.abs(Math.sin(position.x * 12.9898 + position.z * 78.233) * 43758.5453) % 1
+        position.applyMatrix4(batch.matrixWorld)
+        eye.setFromMatrixPosition(camera.matrixWorld)
+        const pixels = 2.5 * scale * renderer.domElement.height * camera.projectionMatrix.elements[5] / Math.max(position.distanceTo(eye), 1)
+        return seed < 0.60 + 0.40 * THREE.MathUtils.smoothstep(pixels, 22, 72)
+      }
+    }
     let index = 0
     for (const mesh of list) {
       for (let i = 0; i < mesh.count; i++, index++) {
