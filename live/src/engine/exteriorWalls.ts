@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { WallRange } from '../builder/geo'
 import type { BuiltHome } from '../builder/buildHome'
-import { authoredRef, exteriorZones, wallKey } from '../model/exterior'
+import { authoredRef, exteriorStyle, exteriorZones, wallKey } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
 import type { HomeSpec } from '../model/spec'
 import type { MaterialLibrary } from './materials'
@@ -109,6 +109,17 @@ export class ExteriorWalls {
 
   private inherited(wall: Wall, design: ExteriorDesign): string {
     return design[wall.zone === this.primary ? 'primary' : 'secondary'] ?? authoredRef(wall.zone)
+  }
+
+  paintMaterials(target: 'siding' | 'stucco'): THREE.MeshStandardMaterial[] {
+    const values = new Set<string>()
+    for (const { value } of this.walls.values()) {
+      const style = exteriorStyle(value)?.style.id
+      const match = target === 'stucco' ? value === 'authored:stucco' || style === 'stucco' || style === 'limewash'
+        : /^(authored:(siding|board|batten|metal|panel)|cedar|charred|oak|ipe|batten|shiplap|standing-seam|galvalume)$/.test(style ?? value)
+      if (match) values.add(value)
+    }
+    return [...values].map((value) => this.lib.exterior(value))
   }
 
   prepare(design: ExteriorDesign): THREE.MeshStandardMaterial[] {

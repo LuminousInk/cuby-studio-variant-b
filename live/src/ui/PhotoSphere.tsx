@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  LinearFilter, MathUtils, PerspectiveCamera, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer,
+  LinearFilter, MathUtils, PerspectiveCamera, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader, WebGLRenderer,
 } from 'three'
 import type { Texture } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -94,31 +94,14 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
   const stop = stops[index]
   const pose = useRef(viewPose(stop.view))
   const canvas = useRef<HTMLCanvasElement>(null)
-  const hotspot = useRef<HTMLButtonElement>(null)
   const renderer = useRef<SphereRenderer | null>(null)
   const frame = useRef(0)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const nextIndex = (index + 1) % stops.length
-  const next = stops[nextIndex]
-  const bearing = useRef(new Vector3(0, 0, -1))
-  const projected = useRef(new Vector3())
-
   function invalidate() {
     if (frame.current) return
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
-      const sphere = renderer.current
-      const button = hotspot.current
-      if (!sphere || !button) return
-      sphere.draw(pose.current)
-      const camera = sphere.camera
-      const point = projected.current.copy(bearing.current).project(camera)
-      const visible = point.z < 1 && Math.abs(point.x) < 0.78 && Math.abs(point.y) < 0.75
-      button.hidden = !visible
-      if (!visible) return
-      const inset = `${button.offsetWidth / 2 + 8}px`
-      button.style.left = `clamp(${inset}, ${(0.5 + 0.5 * point.x) * 100}%, calc(100% - ${inset}))`
-      button.style.top = `${(0.5 - 0.5 * point.y) * 100}%`
+      renderer.current?.draw(pose.current)
     })
   }
 
@@ -156,11 +139,6 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
     const sphere = renderer.current
     if (!sphere) return
     pose.current = viewPose(stop.view)
-    bearing.current.set(
-      next.view.pos[0] - stop.view.pos[0],
-      -0.13 * Math.hypot(next.view.pos[0] - stop.view.pos[0], next.view.pos[2] - stop.view.pos[2]),
-      next.view.pos[2] - stop.view.pos[2],
-    ).normalize()
     setStatus('loading')
     sphere.setImage(null)
     let active = true
@@ -174,7 +152,7 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
       setStatus('ready')
     }, undefined, () => { if (active) setStatus('error') })
     return () => { active = false; texture.dispose() }
-  }, [stop, next])
+  }, [stop])
 
   useLayoutEffect(() => {
     if (status === 'ready') invalidate()
@@ -228,10 +206,6 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
             }
             event.preventDefault()
           }} />
-        <button ref={hotspot} type="button" className="presentation-hotspot" hidden
-          onClick={() => { onStop(nextIndex); canvas.current?.focus({ preventScroll: true }) }}>
-          <IconWalk size={19} /><span>{next.view.name}</span>
-        </button>
         {status !== 'ready' && <div className="presentation-status" role="status">
           {status === 'loading' ? 'Loading panorama…' : 'This panorama could not load.'}
         </div>}
@@ -242,9 +216,10 @@ export function PhotoSphere({ stops, index, onStop, onExplore }: {
         </div>
       </div>
       <div className="presentation-tour-footer">
-        <div className="presentation-stops" role="group" aria-label="Tour stops">
-          {stops.map(({ view }, i) => <button key={view.id} aria-pressed={i === index} onClick={() => onStop(i)}>{view.name}</button>)}
-        </div>
+        <select className="presentation-stop" aria-label="Tour stop" value={index}
+          onChange={(event) => onStop(Number(event.currentTarget.value))}>
+          {stops.map(({ view }, i) => <option key={view.id} value={i}>{view.name}</option>)}
+        </select>
         <button className="presentation-primary" onClick={() => onExplore({
           ...pose.current, fov: renderer.current?.displayFov(pose.current.fov) ?? pose.current.fov,
         })}>Explore in 3D <IconWalk size={17} /></button>

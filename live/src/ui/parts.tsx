@@ -5,7 +5,7 @@ import type { HomeSpec } from '../model/spec'
 import { isCustomHome } from '../model/homes/overrides'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
 import { SKY_MODES, type SkyMode } from '../engine/weather'
-import { CubyMark, IconClose, IconNext, IconPlan, IconPlay } from './icons'
+import { CubyMark, IconClose, IconNext, IconPlan } from './icons'
 import { homePoster, posterLayout } from './LoadingScene'
 import { fade, focusAfterRender, Selection, spring } from './motion'
 
@@ -59,8 +59,8 @@ export function SkyControl({ sky, onSky }: { sky: SkyMode; onSky: (sky: SkyMode)
   )
 }
 
-export function Collection({ homes, current, onPick, onClose, onTour, onGallery }: {
-  homes: HomeSpec[]; current: string; onPick: (id: string) => void; onClose: () => void; onTour?: () => void
+export function Collection({ homes, current, onPick, onClose, onGallery }: {
+  homes: HomeSpec[]; current: string; onPick: (id: string) => void; onClose: () => void
   onGallery: (trigger: HTMLElement) => void
 }) {
   const [filter, setFilter] = useState('All')
@@ -104,9 +104,6 @@ export function Collection({ homes, current, onPick, onClose, onTour, onGallery 
             {showFilters ? 'Home collection' : collections[0]}
           </h2>
           <button className="tour-launch collection-gallery" aria-haspopup="dialog" onClick={(event) => onGallery(event.currentTarget)}>Render gallery</button>
-          {onTour && <button className="tour-launch collection-tour" onClick={onTour}>
-            <IconPlay size={16} /> Tour {homes.find((home) => home.id === current)?.name}
-          </button>}
         </div>
         <button className="col-close glass" onClick={onClose} aria-label="Close collection"><IconClose /></button>
       </div>

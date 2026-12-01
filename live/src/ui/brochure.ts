@@ -1,3 +1,5 @@
+import { COLOR_TARGETS, PAINT_FINISHES, type SurfaceColors } from '../model/surfaceColor'
+import { DESIGNER_CHIPS } from './luxuryColorMath'
 import { canonicalInterior, hasInteriorPackages, interiorPackages } from '../furniture/interiorPackages'
 import { packageGroups } from '../model/configuration'
 import type { Upgrades } from '../model/configuration'
@@ -574,19 +576,29 @@ function drawSwatch(doc: Doc, hexes: string[], x: number, y: number, size: numbe
   doc.rect(x, y, size, size, 'S')
 }
 
-function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, stills: { view: ViewSpec; img: string }[]): void {
+function drawFinishes(doc: Doc, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, stills: { view: ViewSpec; img: string }[], colours: SurfaceColors): void {
   header(doc, home, 'Finishes & Materials', 'AS SELECTED')
 
   const zones = exteriorZones(home)
   const styles = (['primary', 'secondary'] as const).map((slot, index) => {
     const value = exteriorStyle(exterior[slot] ?? authoredStyle(zones[index], finishes))
-    return { title: EXTERIOR_SLOT_LABELS[slot], label: value ? `${value.style.name} · ${value.tone.name}` : 'Original', colors: value ? [value.tone.swatch] : [] }
+    const id = value?.style.id
+    const coating = id === 'stucco' || id === 'limewash' ? colours.stucco
+      : id && ['cedar', 'charred', 'oak', 'ipe', 'batten', 'shiplap', 'standing-seam', 'galvalume'].includes(id) ? colours.siding : undefined
+    return { title: EXTERIOR_SLOT_LABELS[slot],
+      label: coating && value ? value.style.name + ' · ' + PAINT_FINISHES[coating.finish] : value ? `${value.style.name} · ${value.tone.name}` : 'Original',
+      colors: coating ? [coating.hex] : value ? [value.tone.swatch] : [] }
   })
   const rows = [
     ...styles,
-    ...(['roof', 'trim', 'frames', 'door', 'interior'] as const).map((key) => ({
-      title: key === 'interior' && hasInteriorPackages(home) ? 'Interior design' : FINISH_TITLES[key], label: finishLabel(key, finishes[key]), colors: swatchHexes(key, finishes[key]),
-    })),
+    ...(['roof', 'trim', 'frames', 'door', 'interior'] as const).map((key) => {
+      const coating = key === 'door' ? colours.doors : key === 'roof' || key === 'trim' ? colours[key] : undefined
+      return {
+        title: key === 'interior' && hasInteriorPackages(home) ? 'Interior design' : FINISH_TITLES[key],
+        label: coating ? PAINT_FINISHES[coating.finish] + ' · ' + coating.hex.toUpperCase() : finishLabel(key, finishes[key]),
+        colors: coating ? [coating.hex] : swatchHexes(key, finishes[key]),
+      }
+    }),
   ]
   const painted = Object.keys(exterior.walls ?? {}).length
   if (painted) rows.push({ title: 'Wall paint', label: `${painted} individual ${painted === 1 ? 'wall' : 'walls'}`, colors: [] })
@@ -809,7 +821,25 @@ function drawSunlight(doc: Doc, home: HomeSpec, settings: StudySettings, days: D
   }
 }
 
-export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}, study: StudySettings = DEFAULT_STUDY): Promise<string> {
+function drawSurfaceColours(doc: Doc, home: HomeSpec, colours: SurfaceColors) {
+  const entries = Object.entries(colours)
+  const pageSize = 9
+  for (let offset = 0; offset < entries.length; offset += pageSize) {
+    doc.addPage('a4', 'landscape')
+    header(doc, home, 'Surface Colours', 'AS SELECTED')
+    for (const [index, [key, finish]] of entries.slice(offset, offset + pageSize).entries()) {
+      if (!finish) continue
+      const y = 48 + index * 16
+      const palette = DESIGNER_CHIPS.find(({ hex }) => hex === finish.hex)
+      drawSwatch(doc, [finish.hex], M, y - 5, 12)
+      text(doc, COLOR_TARGETS[key as keyof typeof COLOR_TARGETS] ?? 'Feature wall', M + 18, y, { size: pt(10), style: 'bold', color: INK })
+      text(doc, [palette?.name, PAINT_FINISHES[finish.finish], finish.hex.toUpperCase()].filter(Boolean).join(' · '),
+        M + 18, y + 5, { size: pt(8.5), color: MUTED })
+    }
+  }
+}
+
+export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: Finishes, exterior: ExteriorDesign, onStage?: (s: string) => void, upgrades: Upgrades = {}, study: StudySettings = DEFAULT_STUDY, colours: SurfaceColors = {}): Promise<string> {
   const originalScene = engine.home
   const activeHome = () => engine.home === originalScene && engine.spec?.id === home.id
   const checkHome = () => {
@@ -873,7 +903,8 @@ export async function exportBrochure(engine: Engine, home: HomeSpec, finishes: F
   doc.addPage('a4', 'landscape')
   drawPlans(doc, home)
   doc.addPage('a4', 'landscape')
-  drawFinishes(doc, home, finishes, exterior, stills)
+  drawFinishes(doc, home, finishes, exterior, stills, colours)
+  drawSurfaceColours(doc, home, colours)
 
   if (hasInteriorPackages(home)) {
     const roles = [

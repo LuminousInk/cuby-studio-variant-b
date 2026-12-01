@@ -8,6 +8,7 @@ import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallRoomKey } 
 import { decodeState, encodeState } from './state'
 import type { AppState } from './state'
 import { wallKey } from '../model/exterior'
+import { faceColorKey } from '../model/surfaceColor'
 
 const aspen = HOMES.find(({ id }) => id === 'aspen')!
 
@@ -63,6 +64,14 @@ describe('configuration share codes', () => {
       const state = { ...start, finishes: { ...home.finishes, interior: id }, wallPaint }
       expect(decodeState(encodeState(state), HOMES)).toEqual(state)
     }
+  })
+
+  it('retains exact colour and finish data alongside legacy state fields', () => {
+    const base = decodeState('cuby-woodland-modern', HOMES)!
+    const face = faceColorKey(JSON.stringify(['main', 'living', 'right']))
+    const state: AppState = { ...base, exterior: { primary: 'oak:honey' }, projection: 'top',
+      colors: { trim: { hex: '#622f39', finish: 'matte' }, [face]: { hex: '#a1aa93', finish: 'limewash' } } }
+    expect(decodeState(encodeState(state), HOMES)).toEqual(state)
   })
 
   it('share-links each design package with its matching furniture on every home', () => {

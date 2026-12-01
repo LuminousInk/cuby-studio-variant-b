@@ -268,7 +268,6 @@
 }
 @media (max-width: 760px) {
   .drawer.configurator { height: 55dvh; max-height: calc(100dvh - var(--safe-t) - 54px); border-radius: 17px 17px 0 0; }
-  .app[data-configuring] .card:not(.open) { display: none; }
   .app[data-configuring] .stage { top: -12dvh; }
   .app[data-configuring] .joystick { bottom: calc(55dvh + 10px); }
   .app[data-configuring] .plan-labels { top: -12dvh; }
