@@ -95,18 +95,45 @@ def save_webp(image, target, quality, maximum=None):
             raise ValueError(f'{target.name} does not fit within {maximum} bytes')
 
 
-def publish_frame(frame, output, shot_id, preview):
+def save_portrait(frame, target):
+    for quality in range(82, 77, -1):
+        save_webp(frame, target, quality)
+        if target.stat().st_size <= 170_000:
+            return quality
+    return None
+
+
+def soften_portrait_edges(frame):
+    # Keep the facade in focus and spend fewer bytes on the outer sky and foreground.
+    height = np.linspace(0, 1, frame.height)
+    alpha = np.clip(np.maximum(0.23 - height, height - 0.77) / 0.12, 0, 1)
+    mask = Image.fromarray((alpha[:, None] * 255).astype('uint8')).resize(frame.size)
+    return Image.composite(frame.filter(ImageFilter.GaussianBlur(3)), frame, mask)
+
+
+def publish_frame(frame, output, shot_id, preview, portrait=False):
     output.mkdir(parents=True, exist_ok=True)
+    delivery = {}
     with TemporaryDirectory(prefix='.webp-', dir=output) as scratch:
         stage = Path(scratch)
         if preview:
             save_webp(frame, stage / f'{shot_id}.webp', 88)
+        elif portrait:
+            hero = stage / f'{shot_id}.webp'
+            quality = save_portrait(frame, hero)
+            softened_edges = quality is None
+            if softened_edges:
+                quality = save_portrait(soften_portrait_edges(frame), hero)
+            if quality is None:
+                raise ValueError(f'{hero.name} exceeds 170,000 bytes at quality 78')
+            delivery = {'quality': quality, 'bytes': hero.stat().st_size, 'softened_edges': softened_edges}
         else:
             for width, quality in SIZES.items():
                 image = frame.resize((width, width * 9 // 16), Image.Resampling.LANCZOS)
                 save_webp(image, stage / f'{shot_id}-{width}.webp', quality, 380_000 if width == 2400 else None)
         for derivative in stage.iterdir():
             derivative.replace(output / derivative.name)
+    return delivery
 
 
 def main():
@@ -119,12 +146,17 @@ def main():
     parser.add_argument('--metrics', type=Path)
     parser.add_argument('--spp', type=int, default=10)
     parser.add_argument('--threads', type=int, choices=range(1, 4), default=3)
-    parser.add_argument('--width', type=int, default=2400)
+    parser.add_argument('--width', type=int)
     parser.add_argument('--time-limit', type=float, default=0)
     parser.add_argument('--preview', action='store_true')
+    parser.add_argument('--portrait', action='store_true', help='Render a 9:16 landing still with cloud sheets')
     args = parser.parse_args()
-    if args.spp < 1 or args.width < 16 or args.width % 16 or args.time_limit < 0:
-        parser.error('positive spp, 16px width increments and nonnegative time limit required')
+    if args.width is None:
+        args.width = (360 if args.preview else 1080) if args.portrait else 2400
+    if args.spp < 1 or args.width < 16 or args.width % (9 if args.portrait else 16) or args.time_limit < 0:
+        parser.error('use positive spp, a width divisible by the aspect ratio numerator, and a nonnegative time limit')
+    if args.portrait and not args.preview and args.width != 1080:
+        parser.error('portrait landing output requires a width of 1080')
     shot = json.loads(args.shot.read_text())
     meta = json.loads(args.export.with_suffix('.json').read_text())
     pose = {**meta['poses'][shot['id']], **{key: value for key, value in shot['camera'].items()
@@ -147,24 +179,30 @@ def main():
     if interior:
         print(f'Room staging: {stage_interior(scene, scans, pose)} tabletop details', flush=True)
     apply_materials(scene, is_desert, shot['light'])
+    if args.portrait:
+        shot.setdefault('skyTuning', {})['cloudSheets'] = True
     sun = lighting(scene, meta, shot)
-    cloud_layer(scene, shot, sun)
+    if not args.portrait:
+        cloud_layer(scene, shot, sun)
     if shot.get('skyTuning', {}).get('groundHaze', True):
         ground_haze(scene, shot['light'])
     scene.cycles.volume_bounces = 1
     scene.cycles.volume_max_steps = 256
     configure_camera(scene, pose)
+    if args.portrait:
+        scene.camera.data.sensor_fit = 'VERTICAL'
+        scene.camera.data.sensor_height = 36
     look = scene.view_settings
     look.look = 'AgX - Medium High Contrast'
     look.exposure = (2.45 if interior else {'golden': 1.32, 'day': 0.70, 'dusk': 1.55}[shot['light']]) + shot.get('ev', 0)
     look.use_white_balance = True
     look.white_balance_temperature = {'golden': 6250, 'day': 6550, 'dusk': 6800}[shot['light']]
     scene.render.resolution_x = args.width
-    scene.render.resolution_y = args.width * 9 // 16
+    scene.render.resolution_y = args.width * 16 // 9 if args.portrait else args.width * 9 // 16
     scene.render.use_file_extension = False
     with TemporaryDirectory(prefix='cuby-still-') as scratch:
         scratch = Path(scratch)
-        audit_sky = bool(args.metrics and not interior)
+        audit_sky = bool(args.metrics and not interior and not args.portrait)
         finish_compositor(scene, scratch, audit_sky)
         baseline = clear_sky(scene, scratch) if audit_sky else None
         started = monotonic()
@@ -176,11 +214,12 @@ def main():
         summary = {}
         if audit_sky:
             summary = measure_sky(frame, baseline, next(scratch.glob('sky*.png')), scene.camera.data)
-        publish_frame(frame, args.output, shot['id'], args.preview)
+        summary.update(publish_frame(frame, args.output, shot['id'], args.preview, args.portrait))
         if args.metrics:
             summary.update(setup_seconds=round(started - start, 2),
                            render_encode_seconds=round(monotonic() - started, 2), width=args.width,
-                           samples_cap=args.spp, threads=args.threads)
+                           height=scene.render.resolution_y, samples_cap=args.spp, threads=args.threads,
+                           time_limit_seconds=args.time_limit)
             args.metrics.parent.mkdir(parents=True, exist_ok=True)
             args.metrics.write_text(json.dumps(summary, indent=2) + '\n')
     print(f'{shot["id"]}: rendered and encoded in {monotonic() - started:.1f}s', flush=True)
