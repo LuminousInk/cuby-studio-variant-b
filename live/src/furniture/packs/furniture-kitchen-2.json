@@ -1,0 +1,1199 @@
+[
+  {
+    "key": "kt_bronze_dome",
+    "type": "pendant",
+    "styles": [
+      "california-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Diner Lamp",
+      "author": "mazormedia",
+      "license": "CC BY 4.0",
+      "uid": "9f0d6acab78e4a84904e4f8ba573118e",
+      "source": "https://sketchfab.com/3d-models/diner-lamp-9f0d6acab78e4a84904e4f8ba573118e"
+    },
+    "notes": "Aged bronze spun-metal shade with a narrow suspension and a dark rim. Shade bottom is the placement plane.",
+    "size": [
+      0.425,
+      0.425,
+      1.02
+    ],
+    "tris": 9700,
+    "tris50": 4510,
+    "textureMax": 1024,
+    "kb": 123.4,
+    "kb50": 61.37
+  },
+  {
+    "key": "kt_opal_globe",
+    "type": "pendant",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Modern Ceiling Lamp 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+      "uid": "modern_ceiling_lamp_01"
+    },
+    "notes": "Single opal globe with a small satin-metal cap and ceiling rose. Shade bottom is the placement plane.",
+    "size": [
+      0.338,
+      0.338,
+      0.83
+    ],
+    "tris": 5602,
+    "tris50": 2602,
+    "textureMax": 1024,
+    "kb": 236.62,
+    "kb50": 103.91
+  },
+  {
+    "key": "kt_honeycomb_pendant",
+    "type": "pendant",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Beehive Pendant Light",
+      "author": "Dezigne",
+      "license": "CC BY 4.0",
+      "uid": "5c2fc4a1cb0c4b0d8a60b4d26bf1f0c8",
+      "source": "https://sketchfab.com/3d-models/beehive-pendant-light-5c2fc4a1cb0c4b0d8a60b4d26bf1f0c8"
+    },
+    "notes": "Honeycomb-fibre shade with a warm natural texture, darkened canopy and slender suspension. Shade bottom is the placement plane.",
+    "size": [
+      0.365,
+      0.365,
+      0.795
+    ],
+    "tris": 1560,
+    "tris50": 775,
+    "textureMax": 256,
+    "kb": 50.84,
+    "kb50": 28.44
+  },
+  {
+    "key": "kt_sage_shaker_island",
+    "type": "island",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Shaker kitchen island",
+      "author": "Faith Teel",
+      "license": "CC BY 4.0",
+      "uid": "524fb34efd68497e96471cf5bd67b17b",
+      "source": "https://sketchfab.com/3d-models/shaker-kitchen-island-524fb34efd68497e96471cf5bd67b17b"
+    },
+    "notes": "Furniture-style recessed-panel island in muted mineral sage with a pale honed top and slim pulls. Loose countertop objects and showroom floor removed.",
+    "size": [
+      1.77,
+      0.86,
+      0.914
+    ],
+    "tris": 2898,
+    "tris50": 1346,
+    "textureMax": 1024,
+    "kb": 126.69,
+    "kb50": 66.98
+  },
+  {
+    "key": "kt_walnut_slab_island",
+    "type": "island",
+    "styles": [
+      "california-modern",
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "J.09 KITCHEN ISLAND 3D [-]",
+      "author": "DarioVenier",
+      "license": "CC BY 4.0",
+      "uid": "d699f134b9cb43df81f79bb7e071cc67",
+      "source": "https://sketchfab.com/3d-models/j09-kitchen-island-3d-d699f134b9cb43df81f79bb7e071cc67"
+    },
+    "notes": "Long slab island with a dark marble worktop and walnut-toned surround. Original accessories and signage removed.",
+    "size": [
+      2.28,
+      1.14,
+      0.914
+    ],
+    "tris": 1574,
+    "tris50": 728,
+    "textureMax": 1024,
+    "kb": 108.65,
+    "kb50": 47.77
+  },
+  {
+    "key": "kt_counter_depth_fridge_30",
+    "type": "fridge",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "French Door Fridge",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen-appliances#french-door-fridge",
+      "uid": "kitchen-appliances/french-door-fridge"
+    },
+    "notes": "30-inch French-door fridge with brushed doors and a lower freezer drawer. Width is 0.762 m, total depth includes pulls.",
+    "size": [
+      0.762,
+      0.696,
+      1.78
+    ],
+    "tris": 1682,
+    "tris50": 774,
+    "textureMax": 256,
+    "kb": 54.71,
+    "kb50": 34.28
+  },
+  {
+    "key": "kt_pro_range_36",
+    "type": "range",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Gas Range Cooker",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen#range-cooker",
+      "uid": "kitchen/range-cooker"
+    },
+    "notes": "36-inch stainless gas range with cast-iron grates, recessed controls and black oven glazing. The cooking deck aligns with a 36-inch counter.",
+    "size": [
+      0.914,
+      0.705,
+      0.957
+    ],
+    "tris": 3199,
+    "tris50": 1521,
+    "textureMax": 256,
+    "kb": 51.51,
+    "kb50": 32.44
+  },
+  {
+    "key": "kt_chimney_hood_36",
+    "type": "rangeHood",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Cooker Hood",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen#cooker-hood",
+      "uid": "kitchen/cooker-hood"
+    },
+    "notes": "Wall-facing chimney hood with a brushed-steel skirt, underside filter and compact switch strip. Install its lower edge at the specified range clearance.",
+    "size": [
+      0.914,
+      0.54,
+      0.7
+    ],
+    "tris": 1740,
+    "tris50": 818,
+    "textureMax": 256,
+    "kb": 27.69,
+    "kb50": 17.49
+  },
+  {
+    "key": "kt_bronze_hood_36",
+    "type": "rangeHood",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Range Hood (Kitchen Hood)",
+      "author": "govindu94",
+      "license": "CC BY 4.0",
+      "uid": "e846cb48e88446808af55976ff76b1da",
+      "source": "https://sketchfab.com/3d-models/range-hood-kitchen-hood-e846cb48e88446808af55976ff76b1da"
+    },
+    "notes": "Tapered 36-inch satin bronze canopy with chimney, dark filter inset and discrete underside controls.",
+    "size": [
+      0.914,
+      0.54,
+      0.76
+    ],
+    "tris": 7876,
+    "tris50": 3661,
+    "textureMax": 0,
+    "kb": 91.63,
+    "kb50": 51.57
+  },
+  {
+    "key": "kt_flush_wall_oven",
+    "type": "oven",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Built-in Wall Oven",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen-appliances#wall-oven",
+      "uid": "kitchen-appliances/wall-oven"
+    },
+    "notes": "Built-in oven with smoked glazing, a tubular pull and paired rotary controls. Source rack and interior lighting geometry removed.",
+    "size": [
+      0.762,
+      0.625,
+      0.727
+    ],
+    "tris": 2036,
+    "tris50": 936,
+    "textureMax": 256,
+    "kb": 48.94,
+    "kb50": 34.43
+  },
+  {
+    "key": "kt_microwave_drawer",
+    "type": "microwaveDrawer",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Microwave",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen#microwave",
+      "uid": "kitchen/microwave"
+    },
+    "notes": "Closed 24-inch microwave drawer adapted from a licensed steel appliance body. Full-width upper touch strip and recessed horizontal drawer grip.",
+    "size": [
+      0.61,
+      0.56,
+      0.385
+    ],
+    "tris": 3900,
+    "tris50": 1806,
+    "textureMax": 256,
+    "kb": 136.59,
+    "kb50": 64.08
+  },
+  {
+    "key": "kt_dishwasher_front",
+    "type": "dishwasher",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Built-in Dishwasher",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen-appliances#built-in-dishwasher",
+      "uid": "kitchen-appliances/built-in-dishwasher"
+    },
+    "notes": "Built-in dishwasher door with brushed grain, concealed black controls and horizontal pull. Shell, racks and plumbing removed.",
+    "size": [
+      0.598,
+      0.079,
+      0.692
+    ],
+    "tris": 1182,
+    "tris50": 540,
+    "textureMax": 256,
+    "kb": 30.19,
+    "kb50": 22.69
+  },
+  {
+    "key": "kt_undermount_double_sink",
+    "type": "kitchenSink",
+    "styles": [
+      "california-modern",
+      "mountain-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "KOHLER Undermount Double-Bowl Kitchen Sink",
+      "author": "allenbranch",
+      "license": "CC BY 4.0",
+      "uid": "8bc381a229e34834bd8e20ca6011e82f",
+      "source": "https://sketchfab.com/3d-models/kohler-undermount-double-bowl-kitchen-sink-8bc381a229e34834bd8e20ca6011e82f"
+    },
+    "notes": "Unequal double-bowl stainless undermount with a narrow flange. Align the top rim below the worktop cutout.",
+    "size": [
+      0.838,
+      0.48,
+      0.238
+    ],
+    "tris": 7854,
+    "tris50": 3652,
+    "textureMax": 0,
+    "kb": 68.33,
+    "kb50": 36.69
+  },
+  {
+    "key": "kt_charcoal_single_sink",
+    "type": "kitchenSink",
+    "styles": [
+      "desert-modern",
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Granite sink single",
+      "author": "Jan Orel",
+      "license": "CC BY 4.0",
+      "uid": "bad956f2f67a4cd5995fb1a46f5b94da",
+      "source": "https://sketchfab.com/3d-models/granite-sink-single-bad956f2f67a4cd5995fb1a46f5b94da"
+    },
+    "notes": "Compact single dark-composite bowl with inset drain. Source faucet, pipework and two machining inserts removed.",
+    "size": [
+      0.556,
+      0.447,
+      0.204
+    ],
+    "tris": 995,
+    "tris50": 461,
+    "textureMax": 1024,
+    "kb": 55.89,
+    "kb50": 25.65
+  },
+  {
+    "key": "kt_brushed_gooseneck",
+    "type": "kitchenFaucet",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Grohe G-32467002",
+      "author": "trendforward",
+      "license": "CC BY 4.0",
+      "uid": "8d28b4123c6641b19c6557cf8f2f80c6",
+      "source": "https://sketchfab.com/3d-models/grohe-g-32467002-8d28b4123c6641b19c6557cf8f2f80c6"
+    },
+    "notes": "Satin nickel single-lever gooseneck. +Z is the outlet direction. Place the deck flange on the counter or sink deck.",
+    "size": [
+      0.115,
+      0.192,
+      0.309
+    ],
+    "tris": 11176,
+    "tris50": 5193,
+    "textureMax": 0,
+    "kb": 105.88,
+    "kb50": 59.1
+  },
+  {
+    "key": "kt_graphite_spring_faucet",
+    "type": "kitchenFaucet",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Kraus 2021 Kitchen Faucet",
+      "author": "remlapjd",
+      "license": "CC BY 4.0",
+      "uid": "8f7f786450144e36b0e2ba8dd7ade290",
+      "source": "https://sketchfab.com/3d-models/kraus-2021-kitchen-faucet-8f7f786450144e36b0e2ba8dd7ade290"
+    },
+    "notes": "Commercial-style graphite spring tap with pull-down head. Pull-down hose and auxiliary handle retained. Coloured markers removed.",
+    "size": [
+      0.14,
+      0.268,
+      0.519
+    ],
+    "tris": 14572,
+    "tris50": 6761,
+    "textureMax": 512,
+    "kb": 542.64,
+    "kb50": 241.45
+  },
+  {
+    "key": "kt_steel_espresso",
+    "type": "espressoMachine",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Espresso Machine",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen#espresso-machine",
+      "uid": "kitchen/espresso-machine"
+    },
+    "notes": "Stainless home espresso machine with drip grate, pressure dial, steam wand and a single demitasse.",
+    "size": [
+      0.338,
+      0.549,
+      0.412
+    ],
+    "tris": 3164,
+    "tris50": 1465,
+    "textureMax": 256,
+    "kb": 63.11,
+    "kb50": 39.4
+  },
+  {
+    "key": "kt_graphite_gooseneck_kettle",
+    "type": "kettle",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Fellow, Stagg Ekg electric kettle.",
+      "author": "tiikeri",
+      "license": "CC BY 4.0",
+      "uid": "9d02f50339204aceae991da3ae251869",
+      "source": "https://sketchfab.com/3d-models/fellow-stagg-ekg-electric-kettle-9d02f50339204aceae991da3ae251869"
+    },
+    "notes": "Graphite pour-over kettle on a compact base, with a satin wood grip and an unobstructed rear edge.",
+    "size": [
+      0.248,
+      0.296,
+      0.242
+    ],
+    "tris": 5818,
+    "tris50": 2702,
+    "textureMax": 512,
+    "kb": 106.01,
+    "kb50": 59.68
+  },
+  {
+    "key": "kt_vintage_nickel_kettle",
+    "type": "kettle",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Vintage Electric Kettle",
+      "author": "SV Garip",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/vintage_electric_kettle",
+      "uid": "vintage_electric_kettle"
+    },
+    "notes": "Scanned vintage electric kettle with a warm patinated finish and dark turned grip.",
+    "size": [
+      0.321,
+      0.248,
+      0.304
+    ],
+    "tris": 5847,
+    "tris50": 2730,
+    "textureMax": 512,
+    "kb": 232.51,
+    "kb50": 102.46
+  },
+  {
+    "key": "kt_sage_two_slot_toaster",
+    "type": "toaster",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Smeg Toaster",
+      "author": "The Fresh Lab",
+      "license": "CC BY 4.0",
+      "uid": "646838d76f204c83ae952e049f2948b1",
+      "source": "https://sketchfab.com/3d-models/smeg-toaster-646838d76f204c83ae952e049f2948b1"
+    },
+    "notes": "Soft sage two-slot toaster with rolled corners, chrome rim and functional side controls.",
+    "size": [
+      0.313,
+      0.187,
+      0.204
+    ],
+    "tris": 5813,
+    "tris50": 2697,
+    "textureMax": 0,
+    "kb": 88.91,
+    "kb50": 51.29
+  },
+  {
+    "key": "kt_enamel_stand_mixer",
+    "type": "standMixer",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Stand Mixer",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/kitchen-appliances#stand-mixer",
+      "uid": "kitchen-appliances/stand-mixer"
+    },
+    "notes": "Muted enamel tilt-head mixer with stainless bowl and wire whisk. Countertop piece.",
+    "size": [
+      0.271,
+      0.346,
+      0.385
+    ],
+    "tris": 3532,
+    "tris50": 1640,
+    "textureMax": 256,
+    "kb": 57.25,
+    "kb50": 33.79
+  },
+  {
+    "key": "kt_seasoned_frying_pan",
+    "type": "cookware",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Frying Pan",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/cookware#frying-pan",
+      "uid": "cookware/frying-pan"
+    },
+    "notes": "28 cm charcoal skillet with a textured cooking surface and low-profile handle.",
+    "size": [
+      0.479,
+      0.28,
+      0.098
+    ],
+    "tris": 3432,
+    "tris50": 1589,
+    "textureMax": 256,
+    "kb": 55.75,
+    "kb50": 31.81
+  },
+  {
+    "key": "kt_umber_dutch_oven",
+    "type": "cookware",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Dutch Oven",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/cookware#dutch-oven",
+      "uid": "cookware/dutch-oven"
+    },
+    "notes": "Lidded enamel Dutch oven in umber, with brass knob and two cast side handles.",
+    "size": [
+      0.331,
+      0.269,
+      0.19
+    ],
+    "tris": 5816,
+    "tris50": 2700,
+    "textureMax": 0,
+    "kb": 58.69,
+    "kb50": 34.91
+  },
+  {
+    "key": "kt_wood_prep_board",
+    "type": "cuttingBoard",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wooden Cutting Board",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_cutting_board",
+      "uid": "wooden_cutting_board"
+    },
+    "notes": "Moderately worn wood cutting board with rounded corners and a shallow perimeter groove.",
+    "size": [
+      0.426,
+      0.276,
+      0.028
+    ],
+    "tris": 3520,
+    "tris50": 1636,
+    "textureMax": 512,
+    "kb": 130.94,
+    "kb50": 53.82
+  },
+  {
+    "key": "kt_hand_carved_serving_bowl",
+    "type": "diningCenterpiece",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wooden Bowl 02",
+      "author": "Kuutti Siitonen",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_bowl_02",
+      "uid": "wooden_bowl_02"
+    },
+    "notes": "Hand-carved oiled-wood serving bowl with a raised asymmetric rim and visible tool marks.",
+    "size": [
+      0.268,
+      0.256,
+      0.148
+    ],
+    "tris": 4666,
+    "tris50": 2168,
+    "textureMax": 512,
+    "kb": 262.59,
+    "kb50": 101.89
+  },
+  {
+    "key": "kt_warm_stoneware_bowl",
+    "type": "bowl",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Ceramic Bowl",
+      "author": "Thomas McDougall",
+      "license": "CC BY 4.0",
+      "uid": "90f68f14efca4d398526f32f1507f50b",
+      "source": "https://sketchfab.com/3d-models/ceramic-bowl-90f68f14efca4d398526f32f1507f50b"
+    },
+    "notes": "Thin-rimmed satin stoneware bowl in warm grey. Open interior and a quiet profile for a place setting.",
+    "size": [
+      0.185,
+      0.185,
+      0.064
+    ],
+    "tris": 2944,
+    "tris50": 1368,
+    "textureMax": 512,
+    "kb": 60.78,
+    "kb50": 32.76
+  },
+  {
+    "key": "kt_speckled_dinner_plate",
+    "type": "plate",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Ceramic Dinner Plate",
+      "author": "Thomas McDougall",
+      "license": "CC BY 4.0",
+      "uid": "d045ad82b6fb4102b06c05eaea80961d",
+      "source": "https://sketchfab.com/3d-models/ceramic-dinner-plate-d045ad82b6fb4102b06c05eaea80961d"
+    },
+    "notes": "Low, wide dinner plate with mineral speckling and a shallow lip.",
+    "size": [
+      0.268,
+      0.268,
+      0.014
+    ],
+    "tris": 5820,
+    "tris50": 2706,
+    "textureMax": 512,
+    "kb": 103.62,
+    "kb50": 43.38
+  },
+  {
+    "key": "kt_clear_wine_glass",
+    "type": "wineGlass",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wine Glass",
+      "author": "Gamedirection",
+      "license": "CC BY 4.0",
+      "uid": "480cfc5b09ce4a1bb6b262e3686077c7",
+      "source": "https://sketchfab.com/3d-models/wine-glass-480cfc5b09ce4a1bb6b262e3686077c7"
+    },
+    "notes": "Clear stemmed wine glass with a fine rim and transmissive material. Use without solid glass shadows.",
+    "size": [
+      0.092,
+      0.092,
+      0.222
+    ],
+    "tris": 5216,
+    "tris50": 2424,
+    "textureMax": 0,
+    "kb": 77.38,
+    "kb50": 49.51
+  },
+  {
+    "key": "kt_orchard_fruit_bowl",
+    "type": "fruitBowl",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse",
+      "california-modern"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Fruit Bowl",
+      "author": "Meerschaum Digital",
+      "license": "CC BY 4.0",
+      "uid": "373c679b7bd644aea12373945834e973",
+      "source": "https://sketchfab.com/3d-models/fruit-bowl-373c679b7bd644aea12373945834e973"
+    },
+    "notes": "Low blue-and-white fruit dish containing apples, banana, orange and stone fruit. Baked fruit textures preserve natural variation.",
+    "size": [
+      0.313,
+      0.313,
+      0.134
+    ],
+    "tris": 5815,
+    "tris50": 2697,
+    "textureMax": 384,
+    "kb": 493.18,
+    "kb50": 201.5
+  },
+  {
+    "key": "kt_olive_oil_tin",
+    "type": "oliveOil",
+    "styles": [
+      "modern-farmhouse",
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Olive Oil",
+      "author": "KSFX.NO",
+      "license": "CC BY 4.0",
+      "uid": "db96970b2e1643bdbfa4090ed87b7365",
+      "source": "https://sketchfab.com/3d-models/olive-oil-db96970b2e1643bdbfa4090ed87b7365"
+    },
+    "notes": "Scanned green olive-oil tin with a printed front and a screw cap.",
+    "size": [
+      0.103,
+      0.089,
+      0.164
+    ],
+    "tris": 5820,
+    "tris50": 2706,
+    "textureMax": 512,
+    "kb": 160.32,
+    "kb50": 81.92
+  },
+  {
+    "key": "kt_windowsill_herbs",
+    "type": "herbs",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Herb Planter",
+      "author": "Grab3D",
+      "license": "CC0",
+      "source": "https://grab3d.com/models/nature/herb-pot/",
+      "uid": "herb-pot"
+    },
+    "notes": "Compact terracotta planter with basil, rosemary and parsley silhouettes. Intended for a bright counter or windowsill.",
+    "size": [
+      0.342,
+      0.133,
+      0.242
+    ],
+    "tris": 5819,
+    "tris50": 2705,
+    "textureMax": 384,
+    "kb": 240.43,
+    "kb50": 119.37
+  },
+  {
+    "key": "kt_cookbook",
+    "type": "cookbook",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Cookbook 3D Model",
+      "author": "roxyspring",
+      "license": "CC BY 4.0",
+      "uid": "c713c850634b466ba6666f906253a253",
+      "source": "https://sketchfab.com/3d-models/cookbook-3d-model-c713c850634b466ba6666f906253a253"
+    },
+    "notes": "Closed illustrated cookbook laid flat at countertop scale. Source geometry was levelled and rebound with original cover artwork.",
+    "size": [
+      0.203,
+      0.274,
+      0.02
+    ],
+    "tris": 282,
+    "tris50": 129,
+    "textureMax": 512,
+    "kb": 15.96,
+    "kb50": 10.45
+  },
+  {
+    "key": "kt_cobalt_pitcher_set",
+    "type": "pitcher",
+    "styles": [
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Stoneware Jug",
+      "author": "vinish.dev",
+      "license": "CC BY 4.0",
+      "source": "https://vinish.dev/free-3d-models/tableware#stoneware-jug",
+      "uid": "tableware/stoneware-jug"
+    },
+    "notes": "Speckled cobalt pitcher and two matching cups with cream interiors. A low dining or drinks-station grouping.",
+    "size": [
+      0.312,
+      0.214,
+      0.229
+    ],
+    "tris": 5656,
+    "tris50": 2627,
+    "textureMax": 256,
+    "kb": 150.35,
+    "kb50": 78.86
+  },
+  {
+    "key": "kt_glass_shaker_pair",
+    "type": "saltPepper",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Salt And Pepper Shakers",
+      "author": "Yanez Designs",
+      "license": "CC BY 4.0",
+      "uid": "5f2adebdda754e40915d1330a61fa70c",
+      "source": "https://sketchfab.com/3d-models/salt-and-pepper-shakers-5f2adebdda754e40915d1330a61fa70c"
+    },
+    "notes": "Two tabletop salt and pepper shakers with perforated steel crowns and distinct granules.",
+    "size": [
+      0.12,
+      0.075,
+      0.108
+    ],
+    "tris": 3732,
+    "tris50": 1730,
+    "textureMax": 256,
+    "kb": 166.05,
+    "kb50": 58.46
+  },
+  {
+    "key": "kt_chalkware_table_jug",
+    "type": "diningCenterpiece",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "dining"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Ceramic Vase 04",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/ceramic_vase_04",
+      "uid": "ceramic_vase_04"
+    },
+    "notes": "Scanned chalk-white jug vase with a narrow mouth and slender handle. Suitable as a single dining centrepiece.",
+    "size": [
+      0.181,
+      0.181,
+      0.342
+    ],
+    "tris": 5820,
+    "tris50": 2706,
+    "textureMax": 512,
+    "kb": 134.16,
+    "kb50": 61.33
+  },
+  {
+    "key": "kt_oak_bar_tray",
+    "type": "barTray",
+    "styles": [
+      "california-modern",
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wood Tray",
+      "author": "Martin Ibbett",
+      "license": "CC BY 4.0",
+      "uid": "857eb67de4114e899789eb17de16711a",
+      "source": "https://sketchfab.com/3d-models/wood-tray-857eb67de4114e899789eb17de16711a"
+    },
+    "notes": "Pale wood drinks tray with raised sides and cut-out handholds. The unobstructed centre fits bottles and stemware.",
+    "size": [
+      0.5,
+      0.3,
+      0.085
+    ],
+    "tris": 548,
+    "tris50": 252,
+    "textureMax": 512,
+    "kb": 60.59,
+    "kb50": 30.84
+  },
+  {
+    "key": "kt_bronze_counter_wine_rack",
+    "type": "wineRack",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wine Rack",
+      "author": "MrSully",
+      "license": "CC BY 4.0",
+      "uid": "d74746fa103746d892e08e98a2411c72",
+      "source": "https://sketchfab.com/3d-models/wine-rack-d74746fa103746d892e08e98a2411c72"
+    },
+    "notes": "Countertop bottle rack with curled metal rails and staggered wine bottles. Place with the bottle necks facing the service side.",
+    "size": [
+      0.351,
+      0.36,
+      0.46
+    ],
+    "tris": 11629,
+    "tris50": 5396,
+    "textureMax": 384,
+    "kb": 472.49,
+    "kb50": 196.89
+  },
+  {
+    "key": "kt_cellar_red_wine",
+    "type": "wineBottle",
+    "styles": [
+      "mountain-modern",
+      "desert-modern",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wine Bottles 01",
+      "author": "Rico Cilliers, Jurita Burger",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wine_bottles_01",
+      "uid": "wine_bottles_01"
+    },
+    "notes": "Burgundy-shaped red wine bottle with capsule and printed label. One bottle extracted from the original set.",
+    "size": [
+      0.08,
+      0.08,
+      0.306
+    ],
+    "tris": 5400,
+    "tris50": 2508,
+    "textureMax": 512,
+    "kb": 158.47,
+    "kb50": 65.28
+  },
+  {
+    "key": "kt_coastal_sparkling_wine",
+    "type": "wineBottle",
+    "styles": [
+      "california-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "front": "+z",
+    "credit": {
+      "title": "Wine Bottles 01",
+      "author": "Rico Cilliers, Jurita Burger",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wine_bottles_01",
+      "uid": "wine_bottles_01"
+    },
+    "notes": "Green sparkling-wine bottle with foil capsule and printed label. One bottle extracted from the original set.",
+    "size": [
+      0.08,
+      0.08,
+      0.316
+    ],
+    "tris": 5819,
+    "tris50": 2701,
+    "textureMax": 512,
+    "kb": 166.56,
+    "kb50": 68.46
+  }
+]
