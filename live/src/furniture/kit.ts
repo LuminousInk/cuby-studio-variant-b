@@ -211,11 +211,12 @@ export function mergeByMaterial(parts: Part[], name = 'item'): THREE.Group {
 }
 
 /** clone a material with a different colour (cached per material+colour) */
-const tintCache = new Map<string, THREE.Material>()
+const tintCache = new WeakMap<THREE.Material, Map<string, THREE.Material>>()
 const textiles = new Set(['fabric', 'sofaFabric', 'fabricAccent', 'linen', 'mattress', 'rug'])
 export function tinted(mat: THREE.Material, color: string): THREE.Material {
-  const key = mat.uuid + color
-  let m = tintCache.get(key)
+  let colors = tintCache.get(mat)
+  if (!colors) tintCache.set(mat, colors = new Map())
+  let m = colors.get(color)
   if (!m) {
     m = mat.clone()
     if (m instanceof THREE.MeshStandardMaterial) {
@@ -225,7 +226,7 @@ export function tinted(mat: THREE.Material, color: string): THREE.Material {
       const tint = (m as THREE.MeshBasicMaterial).color
       tint?.set(color)
     }
-    tintCache.set(key, m)
+    colors.set(color, m)
   }
   return m
 }

@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { FIXTURE_HOMES } from '../test/fixtures'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'
+import { wallFrames } from '../builder/walls'
 import { placeFurniture } from '../furniture/catalog'
 import { stats } from '../test/golden'
 import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { isInstanceBatch } from './instances'
+import type { LevelSpec } from '../model/spec'
 
 describe('furniture batching', () => {
   it('keeps per-material triangles and bounds while cutting draw calls', async () => {
@@ -118,5 +120,34 @@ describe('furniture batching', () => {
     expect(walls.occludes(bounds(2, -3))).toBe(true)
     expect(walls.occludes(bounds(0, -3))).toBe(false)
     expect(walls.occludes(bounds(1, -1))).toBe(false)
+  })
+
+  it('culls beneath a sill while keeping the sightline through its opening', () => {
+    const level: LevelSpec = {
+      id: 'main', name: 'Main', elevation: 0, ceiling: 2.7, rooms: [],
+      corners: { left: [-3, -2], right: [3, -2] },
+      walls: [{
+        id: 'wall', a: 'left', b: 'right',
+        openings: [{ id: 'window', kind: 'window', at: 3, width: 1, sill: 0.8, head: 2.2 }],
+      }],
+    }
+    const walls = new WallOcclusion()
+    walls.updateFrames(new Map([[level.id, wallFrames(level, [])]]), new THREE.Vector3(0, 1.5, 0))
+    const size = new THREE.Vector3(0.1, 0.1, 0.1)
+    expect(walls.occludes(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(0, 0.2, -3), size))).toBe(true)
+    expect(walls.occludes(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(0, 1.5, -3), size))).toBe(false)
+  })
+
+  it('culls the lower storey only where a built floor blocks the sightline', () => {
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2))
+    floor.userData.matKey = 'floorWood'
+    const walls = new WallOcclusion()
+    const frames = new Map()
+    walls.updateFrames(frames, new THREE.Vector3(0, 1, 0), floor)
+    const lower = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(-2, -1, 1), new THREE.Vector3(0.1, 0.1, 0.1))
+    expect(walls.occludes(lower)).toBe(true)
+    expect(walls.occludes(lower.clone().translate(new THREE.Vector3(-10, 0, 0)))).toBe(false)
+    walls.updateFrames(frames, new THREE.Vector3(0, -2, 0), floor)
+    expect(walls.occludes(lower)).toBe(false)
   })
 })

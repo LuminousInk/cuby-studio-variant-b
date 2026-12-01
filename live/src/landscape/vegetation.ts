@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { SiteSpec, TreeSpec, V2, ViewSpec } from '../model/spec'
 import { loadModelLod, modelLodKey, modelParts, variantNames } from '../engine/models'
 import { batchByCluster } from '../engine/batch'
-import { createInstanceBatch, instanceGeometry, isInstanceBatch } from '../engine/instances'
+import { createInstanceBatch, instanceGeometry, isInstanceBatch, releaseInstanceIndex } from '../engine/instances'
 import { mulberry, pointInPoly } from '../builder/geo'
 import { oceanLevel } from './terrain'
 import { makeCoast, isStreet, type Coast } from './coastalSite'
@@ -60,12 +60,12 @@ interface ModelOptions {
 
 async function instanceModel(key: string, place: Placement[], opts: ModelOptions, multisample: boolean,
   mobile?: MobileScatter, clears?: ClearsPlanting): Promise<THREE.Group> {
-  const quiverLOD = mobile?.low && key === 'quiver_tree'
+  const quiverLOD = (mobile?.low || mobile?.phone) && key === 'quiver_tree'
   const treeLOD = mobile && opts.tree && opts.castShadow && modelLodKey(key, 50) !== modelLodKey(key, 15)
   const level = mobile ? (mobile.low && !treeLOD ? 15 : 50) : undefined
   const [loaded, lower] = await Promise.all([
     loadModelLod(key, level),
-    quiverLOD ? loadModelLod(key, 5) : treeLOD ? loadModelLod(key, 15) : null,
+    quiverLOD && mobile?.low ? loadModelLod(key, 5) : treeLOD || quiverLOD ? loadModelLod(key, 15) : null,
   ])
   const rockSet = key.startsWith('rock_moss_')
   const root = mobile && !lower && !opts.variants && !opts.radialNormals && !rockSet
@@ -74,8 +74,8 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
   const group = new THREE.Group()
   group.name = `scatter:${key}`
   // Small bed scans often share just two materials across a dozen variant parts.
-  // Bake their placements together on low, keeping the authored variants and their textures.
-  const mergeBedPlants = mobile?.low && opts.variants && !opts.tree
+  // Bake their placements together, keeping every authored variant and its textures.
+  const mergeBedPlants = (mobile?.low || mobile?.phone) && opts.variants && !opts.tree
   const names: string[] = opts.variants ? variantNames(root) : []
   if (rockSet) {
     root.traverse((node) => {
@@ -146,10 +146,11 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
             ? radialize(lowerPart.geometry, p.matrix, centre, opts.radialNormals)
             : lowerPart.geometry
           if (leaf) lowerGeo = withFoliageFlex(lowerGeo, lowerPart.matrix)
-          im.addLOD(instanceGeometry(lowerGeo), mat, quiverLOD ? 25 : mobile?.low ? 32 : 48)
+          im.addLOD(instanceGeometry(lowerGeo), mat, quiverLOD && mobile?.low ? 25 : quiverLOD ? 18 : mobile?.low ? 32 : 48)
           const lod = im.LODinfo.render.levels[1].object
           lod.name = im.name + ' (distance LOD)'
           lod.receiveShadow = true
+          releaseInstanceIndex(lod, mobile!.renderer)
           // Use a fixed LOD in sun space so orbiting never invalidates the cached shadow map.
           if (im.castShadow) im.addShadowLOD(im.geometry)
         }
@@ -159,7 +160,7 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       group.add(im)
     }
   }
-  return mergeBedPlants ? batchByCluster(group, () => key, { decodeAssets: true }) : group
+  return mergeBedPlants ? batchByCluster(group, () => key, { decodeAssets: true, keepPartBounds: mobile?.phone }) : group
 }
 
 const scanLeafMaterials = new WeakMap<THREE.MeshStandardMaterial, Map<boolean, THREE.MeshStandardMaterial>>()
@@ -222,10 +223,12 @@ function mirroredRock(source: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** colour-graded clone of a model material (e.g. turn warm sandstone into grey granite) */
-const gradeCache = new Map<string, THREE.Material>()
+const gradeCache = new WeakMap<THREE.MeshStandardMaterial, Map<string, THREE.Material>>()
 function gradedMaterial(src: THREE.MeshStandardMaterial, g: { sat: number; gain: number; tint?: string }): THREE.Material {
-  const key = src.uuid + JSON.stringify(g)
-  let m = gradeCache.get(key) as THREE.MeshStandardMaterial | undefined
+  const key = JSON.stringify(g)
+  let grades = gradeCache.get(src)
+  if (!grades) gradeCache.set(src, grades = new Map())
+  let m = grades.get(key) as THREE.MeshStandardMaterial | undefined
   if (!m) {
     m = src.clone()
     const tint = new THREE.Color(g.tint ?? '#ffffff')
@@ -238,7 +241,7 @@ function gradedMaterial(src: THREE.MeshStandardMaterial, g: { sat: number; gain:
         diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, uSat) * uGain * uTint;`)
     }
     m.customProgramCacheKey = () => 'grade' + key
-    gradeCache.set(key, m)
+    grades.set(key, m)
   }
   return m
 }
@@ -264,7 +267,7 @@ function radialize(geo: THREE.BufferGeometry, mat: THREE.Matrix4, centre: THREE.
 
 // ---------------------------------------------------------------------------------------------
 
-interface MobileScatter { renderer: THREE.WebGLRenderer; low: boolean }
+interface MobileScatter { renderer: THREE.WebGLRenderer; low: boolean; phone: boolean }
 
 export interface VegetationOpts {
   ground: GroundFn
@@ -403,7 +406,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     }
     for (const [kind, list] of plants) {
       if (kind === 'grassPlume') {
-        const clumps = makeGrassClumps(list, rnd, bedClear, compact)
+        const clumps = makeGrassClumps(list, rnd, bedClear, compact, o.mobile?.phone && !compact ? o.mobile.renderer : undefined)
         if (clumps) group.add(clumps)
         continue
       }
@@ -787,19 +790,22 @@ plumeMaterial.onBeforeCompile = (shader) => {
   addLeafTransmission(shader)
 }
 
-function makeGrassClumps(list: Placement[], rnd: () => number, clears: ClearsPlanting, low: boolean): THREE.Object3D | null {
+function makeGrassClumps(list: Placement[], rnd: () => number, clears: ClearsPlanting, low: boolean,
+  renderer?: THREE.WebGLRenderer): THREE.Object3D | null {
   const source = makeGrassClump(Math.floor(rnd() * 1000), low ? { blades: 18, plumes: 7 } : {})
   const geo = withFoliageFlex(source, new THREE.Matrix4())
-  const im = new THREE.InstancedMesh(geo, plumeMaterial, list.length)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion()
-  let count = 0
+  const matrices: THREE.Matrix4[] = []
   for (const p of list) {
     q.setFromEuler(new THREE.Euler(0, p.rot, 0))
     m4.compose(new THREE.Vector3(p.x, p.y - 0.02, p.z), q, new THREE.Vector3(p.scale, p.scale * (0.85 + rnd() * 0.3), p.scale))
-    if (clears(geo, m4)) im.setMatrixAt(count++, m4)
+    if (clears(geo, m4)) matrices.push(m4.clone())
   }
-  if (!count) { im.dispose(); geo.dispose(); return null }
-  im.count = count
+  if (!matrices.length) { geo.dispose(); return null }
+  const im = renderer ? createInstanceBatch(geo, plumeMaterial, matrices.length, renderer)
+    : new THREE.InstancedMesh(geo, plumeMaterial, matrices.length)
+  matrices.forEach((matrix, i) => im.setMatrixAt(i, matrix))
+  if (isInstanceBatch(im) && matrices.length >= 12) im.computeBVH({ margin: 0.15 })
   im.castShadow = true
   im.receiveShadow = true
   im.name = 'grassPlumes'
