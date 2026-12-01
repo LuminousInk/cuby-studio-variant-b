@@ -444,6 +444,7 @@ export class Navigator {
     this.camera.position.copy(pose.position)
     this.camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
     this.setFov(pose.fov)
+    this.setLensShift(pose.lensShift ?? 0)
     this.setModeRaw(pose.mode)
     if (pose.mode === 'walk') {
       this.feet.copy(pose.position).y -= EYE

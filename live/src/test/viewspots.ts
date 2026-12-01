@@ -86,7 +86,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   home.root.updateMatrixWorld(true)
   furniture.updateMatrixWorld(true)
   const subjects: Record<string, Record<string, string>> = {
-    'woodland-modern': { great: 'fire', kitchen: 'krun' },
+    'woodland-modern': { great: 'window-nook-art', kitchen: 'krun' },
     aspen: { kitchen: 'krun' },
     'la-rebuild': { kitchen: 'kitchen-run', master: 'primary-bed', bedroom: 'guest-bed', bath: 'shower', vanity: 'vanity', closet: 'closet-storage', garage: 'shelves' },
     'desert-694': { living: 'sofa', kitchen: 'krun', bedroom: 'bed' },
@@ -112,7 +112,7 @@ export async function walkViewFailures(spec: HomeSpec): Promise<string[]> {
   })
   const ray = new THREE.Raycaster()
   ray.firstHitOnly = true
-  const greatWindows: Record<string, string> = { aspen: 'gr-slider', 'desert-1118': 'gw-front' }
+  const greatWindows: Record<string, string> = { 'woodland-modern': 'c-kitchen-win', aspen: 'gr-slider', 'desert-1118': 'gw-front' }
   const localEye = new THREE.Vector3()
   const failures: string[] = []
   for (const authored of spec.views.filter((view) => view.mode === 'walk')) {

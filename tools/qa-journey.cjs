@@ -507,6 +507,7 @@ async function run() {
           const name = await button('Save PNG').isVisible() ? 'Save PNG' : 'Save preview';
           await download(id + '.png', () => press(name), (buf) => assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a'));
           await press('Close photo panel');
+          await hidden(button('Close photo panel'));
         });
       }
       if (phase === 'all' || phase === 'brochure') {
