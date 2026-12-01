@@ -58,6 +58,8 @@ export interface WallSpec {
   thickness?: number
   /** which side (looking from a to b) faces outside; omitted = interior partition */
   outside?: 'left' | 'right'
+  /** Infer the exterior side when the drawing's enclosed rooms change. */
+  autoOutside?: boolean
   cladding?: CladdingZone
   /** absolute height where the outside face switches from interior finish (below) to cladding (above) */
   claddingFrom?: number
@@ -78,6 +80,8 @@ export interface RoomSpec {
   kind: RoomKind
   /** corner ids, counter-clockwise or clockwise */
   poly: string[]
+  /** The editor updates this outline from enclosing walls. */
+  autoFromWalls?: boolean
   floor?: FloorZone
   floorVisible?: boolean
   /** 'flat' (default, level ceiling) or 'vault' (follows the roof underside) */
@@ -122,6 +126,8 @@ export interface LevelSpec {
   corners: Record<string, V2>
   walls: WallSpec[]
   rooms: RoomSpec[]
+  /** Detect enclosed rooms when editing the wall graph of this drawing. */
+  autoRooms?: boolean
   /** stairs from this level up to the next level */
   stairs?: StairSpec[]
   dimensions?: PlanDimension[]

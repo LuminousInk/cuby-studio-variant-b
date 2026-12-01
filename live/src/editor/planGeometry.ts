@@ -1,7 +1,8 @@
 import type { HomeSpec, LevelSpec, OpeningSpec, V2, WallSpec } from '../model/spec'
 import type { WallFrame } from '../builder/walls'
 import { centroid, pointInPoly, signedArea } from '../builder/geo'
-import { addWall, level, moveCorners, nearestCorner, nearestWall, OPENING_DEFAULTS, snap, splitWall, wallLength } from './ops'
+import { addWall, level, moveCorners, nearestCorner, nearestWall, OPENING_DEFAULTS, snap, splitWall, uid, wallLength } from './ops'
+import { refreshWallRooms } from './roomDetection'
 
 const INCH = 0.0254
 export const distance = (a: V2, b: V2) => Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -48,49 +49,118 @@ export function project(a: V2, b: V2, p: V2) {
   return { point, t, at: len * t, dist: distance(p, point), len }
 }
 
-export type WallAnchor = { point: V2; corner?: string; wallId?: string }
+export type SnapMode = 'grid' | 'lines' | 'angles' | 'off'
+export type AlignmentGuide = { from: V2; to: V2; axis: 0 | 1 }
+export type WallAnchor = { point: V2; corner?: string; wallId?: string; guides?: AlignmentGuide[] }
+
+export function alignPoint(L: LevelSpec, p: V2, radius: number, exclude: ReadonlySet<string> = new Set(), start?: V2): WallAnchor {
+  const point: V2 = [...p]
+  const guides: AlignmentGuide[] = []
+  const points = [...new Set(L.walls.flatMap((wall) => [wall.a, wall.b]))]
+    .flatMap((id) => !exclude.has(id) && L.corners[id] ? [L.corners[id]] : [])
+  if (start) points.unshift(start)
+  for (const axis of [0, 1] as const) {
+    let dist = radius
+    let anchor: V2 | undefined
+    for (const candidate of points) {
+      const offset = Math.abs(candidate[axis] - p[axis])
+      if (offset >= dist) continue
+      anchor = candidate
+      dist = offset
+    }
+    if (anchor) {
+      point[axis] = anchor[axis]
+      guides.push({ from: anchor, to: point, axis })
+    }
+  }
+  return { point, guides }
+}
 
 function canSplit(w: WallSpec, at: number, length: number) {
   return at >= 0.2 && at <= length - 0.2 && !(w.openings ?? []).some((o) => Math.abs(o.at - at) < o.width / 2 + 0.12)
 }
 
 /** Endpoint and wall snaps take precedence over the free 15-degree direction. */
-export function wallAnchor(L: LevelSpec, p: V2, radius: number, start?: V2, guide?: V2): WallAnchor {
+export function wallAnchor(L: LevelSpec, p: V2, radius: number, start?: V2, guide?: V2, mode: SnapMode = 'grid'): WallAnchor {
+  if (mode === 'off') return { point: p }
   const corner = nearestCorner(L, p, radius)
   if (corner) return { point: L.corners[corner], corner }
   const hit = nearestWall(L, p)
-  if (hit && hit.dist < radius && canSplit(hit.wall, hit.at, wallLength(L, hit.wall))) {
-    return { point: lerp(L.corners[hit.wall.a], L.corners[hit.wall.b], hit.t), wallId: hit.wall.id }
+  const run = hit ? wallLength(L, hit.wall) : 0
+  if (hit && hit.dist < radius && canSplit(hit.wall, hit.at, run)) {
+    const a = L.corners[hit.wall.a], b = L.corners[hit.wall.b]
+    const point = lerp(a, b, hit.t)
+    if (mode === 'lines') {
+      const aligned = alignPoint(L, point, radius, undefined, start)
+      for (const line of aligned.guides ?? []) {
+        const span = b[line.axis] - a[line.axis]
+        if (Math.abs(span) < 1e-6) continue
+        const t = (line.from[line.axis] - a[line.axis]) / span
+        const target = lerp(a, b, t)
+        if (distance(p, target) < radius && canSplit(hit.wall, t * run, run)) {
+          return { point: target, wallId: hit.wall.id, guides: [{ ...line, to: target }] }
+        }
+      }
+    }
+    return { point, wallId: hit.wall.id }
   }
   if (guide) return { point: guide }
-  if (!start) return { point: [snap(p[0]), snap(p[1])] }
+  if (mode === 'lines') return alignPoint(L, p, radius, undefined, start)
+  if (!start) return { point: mode === 'grid' ? [snap(p[0]), snap(p[1])] : p }
   const d = delta(p, start)
   const step = Math.PI / 12
   const angle = Math.round(Math.atan2(d[1], d[0]) / step) * step
-  return { point: offset(start, [Math.cos(angle), Math.sin(angle)], snap(distance(p, start))) }
+  const length = distance(p, start)
+  return { point: offset(start, [Math.cos(angle), Math.sin(angle)], mode === 'grid' ? snap(length) : length) }
+}
+
+export function exactWallAnchor(L: LevelSpec, start: V2, aim: V2, length: number): WallAnchor | null {
+  const run = distance(start, aim)
+  if (run < 1e-6 || length < 0.2 || length > 100) return null
+  const point = lerp(start, aim, length / run)
+  // Keep a junction only if it coincides with the requested length.
+  const hosted = wallAnchor(L, point, 1e-6, undefined, undefined, 'angles')
+  return hosted.corner || hosted.wallId ? hosted : { point }
+}
+
+export function planDimension(a: V2, b: V2, offset: number) {
+  const length = distance(a, b)
+  if (length < 1e-5) return null
+  const dir: V2 = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+  const sign = offset < 0 ? -1 : 1
+  return { a, b, dir, n: [dir[1] * sign, -dir[0] * sign] as V2, halfThickness: 0 }
 }
 
 /** Resolve drawn T-junctions as shared corners in the authored wall graph. */
-export function drawWall(spec: HomeSpec, levelId: string, a: WallAnchor, b: WallAnchor) {
+export function drawWall(spec: HomeSpec, levelId: string, a: WallAnchor, b: WallAnchor, precise = false) {
   if (distance(a.point, b.point) < 0.2 || (a.wallId && a.wallId === b.wallId)) return null
   let next = spec
   const resolve = (anchor: WallAnchor) => {
     if (anchor.corner) return anchor.corner
     const L = level(next, levelId)
     const wall = L.walls.find((w) => w.id === anchor.wallId)
-    if (!wall) return anchor.point
-    const { t } = project(L.corners[wall.a], L.corners[wall.b], anchor.point)
-    const split = splitWall(next, levelId, wall.id, t)
-    next = split.spec
-    return split.corner ?? anchor.point
+    if (wall) {
+      const { t } = project(L.corners[wall.a], L.corners[wall.b], anchor.point)
+      const split = splitWall(next, levelId, wall.id, t)
+      next = split.spec
+      if (split.corner) return split.corner
+    }
+    if (!precise) return anchor.point
+    const exact = nearestCorner(L, anchor.point, 1e-6)
+    if (exact) return exact
+    const id = uid('c')
+    next = { ...next, levels: next.levels.map((l) => l === L ? { ...l, corners: { ...l.corners, [id]: anchor.point } } : l) }
+    return id
   }
   const start = resolve(a), end = resolve(b)
   const L = level(next, levelId)
   if (typeof start === 'string' && typeof end === 'string' &&
     L.walls.some((w) => (w.a === start && w.b === end) || (w.a === end && w.b === start))) return null
-  next = addWall(next, levelId, start, end)
-  const created = level(next, levelId).walls.at(-1)!
-  return { spec: next, end: { point: b.point, corner: created.b } }
+  next = addWall(next, levelId, start, end, L.autoRooms ? { autoOutside: true } : {})
+  const result = level(next, levelId)
+  if (result.walls.length === L.walls.length) return null
+  const created = result.walls.at(-1)!
+  return { spec: refreshWallRooms(next, levelId), end: { point: result.corners[created.b], corner: created.b } }
 }
 
 /** Carry the implicit T-junctions of older specs along with the walls they sit on. */

@@ -8,6 +8,7 @@ import { ITEM_FINISHES, itemFinishKinds } from '../furniture/catalog'
 import type { CatalogEntry } from '../furniture/catalog'
 import { SURFACE_ITEMS } from '../model/lint'
 import { roomOfPoint } from '../layout/room'
+import { updatePlanGeometry } from '../model/planHome'
 import { WALL_HUNG } from '../furniture/snap'
 import { IconClose, IconEdit } from '../ui/icons'
 import { PlanCanvas, type DrawingAction, type Selection, type Tool } from './PlanCanvas'
@@ -21,6 +22,9 @@ import type { FurniturePreview, FurnitureTarget, PlanTarget } from './furnitureE
 import { distance, feetInches } from './planGeometry'
 import { addTracedRoom, blankPlan, calibrateDrawing, newCollectionHome, openDrawing, validTrace } from './drawingImport'
 import type { DrawingUnderlay } from './drawingImport'
+import { addLevel, deleteRoof, drawRoof, moveLevel, orderedLevels, setDimension } from './drafting'
+import draftingStyles from './drafting.css?inline'
+import { refreshWallRooms } from './roomDetection'
 import {
   History, addFurniture, clone, deleteFurniture, deleteOpening, deleteWall, level, splitWall, updateFurniture, updateOpening, updateRoof, updateRoom, updateWall, wallLength,
 } from './ops'
@@ -30,9 +34,9 @@ import { PanelSurface } from '../ui/motion'
 import { ExportMenu } from '../ui/ExportMenu'
 import type { ExportOptions } from '../export/geometry'
 
-type Tab = 'layout' | 'site' | 'roof' | 'furniture' | 'file'
+type Tab = 'layout' | 'levels' | 'site' | 'roof' | 'furniture' | 'file'
 
-const TABS: Tab[] = ['layout', 'site', 'roof', 'furniture', 'file']
+const TABS: Tab[] = ['layout', 'levels', 'site', 'roof', 'furniture', 'file']
 
 const CLADDINGS: CladdingZone[] = ['siding', 'board', 'batten', 'metal', 'stucco', 'stone', 'panel', 'concrete']
 const FLOORS: FloorZone[] = ['wood', 'tile', 'stone', 'concrete', 'carpet']
@@ -63,14 +67,15 @@ function FinishSwatch({ color, texture }: { color: string; texture: string | nul
 }
 
 export function newBuildPlan(source: HomeSpec): HomeSpec {
+  const blank = blankPlan(source)
   return {
-    ...blankPlan(source),
+    ...blank, levels: blank.levels.map((l) => ({ ...l, autoRooms: true })),
     views: [{ id: 'lot', name: 'Lot', mode: 'orbit', pos: [14, 18, 20], target: [0, 0, 0], fov: 45 }],
   }
 }
 
 export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, showModel, onToggleView, onClose, onToast, onSaveHome,
-  newBuild, showCoach, onDismissCoach, embedded, exportFinishes, exportOptions }: {
+  newBuild, showCoach, onDismissCoach, exportFinishes, exportOptions }: {
   engine: Engine; home: HomeSpec; showModel: boolean; onToggleView: () => void; onClose: () => void; onToast: (m: string) => void; onSaveHome: (home: HomeSpec, isNew: boolean) => Promise<boolean>
   sharedHistory?: History
   onHistoryChange?: (history: History) => void
@@ -95,6 +100,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const editorTop = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<Selection | null>(null)
   const [tab, setTab] = useState<Tab>('layout')
+  const [roofToRedraw, setRoofToRedraw] = useState<string>()
   const [drawings, setDrawings] = useState<Record<string, DrawingUnderlay | undefined>>({})
   const [drawingSettings, setDrawingSettings] = useState(false)
   const [drawingAction, setDrawingAction] = useState<DrawingAction | null>(null)
@@ -195,6 +201,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   }, [engine, home.id, rebuild, present])
 
   const L = level(spec, levelId)
+  const floors = orderedLevels(spec)
+  const floorIndex = floors.indexOf(L)
   const ctx = useMemo(() => placementContext(spec, L, bounds, engine), [spec, L, bounds, engine])
   const selectedRoom = sel?.kind === 'room' ? L.rooms.find((room) => room.id === sel.id) : undefined
   const selectedPiece = sel?.kind === 'furniture' ? ctx.items.find(({ item }) => item.id === sel.id) : undefined
@@ -265,6 +273,34 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     if (next !== 'select') setDrawingSettings(false)
     setTool(next)
     if (next !== 'furniture') { setArmed(null); setGhost(null) }
+  }
+
+  const chooseLevel = (id: string, home = spec) => {
+    setLevelId(id)
+    select(null)
+    changeTool('select')
+    setDrawingSettings(false)
+    if (showModel) focusModel(engine, level(home, id))
+  }
+
+  const createLevel = (copy: boolean) => {
+    const next = addLevel(spec, copy ? L.id : undefined)
+    apply(next.spec)
+    chooseLevel(next.id, next.spec)
+  }
+
+  const reorderLevel = (direction: -1 | 1) => {
+    const next = moveLevel(spec, L.id, direction)
+    if (!next) { onToast('Move would disconnect an existing stair.'); return }
+    apply(next)
+    if (showModel) focusModel(engine, level(next, L.id))
+  }
+
+  const beginRoof = (id?: string) => {
+    setRoofToRedraw(id)
+    select(null)
+    setFitVersion((n) => n + 1)
+    changeTool('roof')
   }
 
   useEffect(() => {
@@ -375,9 +411,10 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
 
   const del = useCallback(() => {
     if (!sel) return
-    if (sel.kind === 'wall') apply(deleteWall(spec, levelId, sel.id))
+    if (sel.kind === 'wall') apply(refreshWallRooms(deleteWall(spec, levelId, sel.id), levelId))
     else if (sel.kind === 'opening' && sel.wallId) apply(deleteOpening(spec, levelId, sel.wallId, sel.id))
     else if (sel.kind === 'furniture') apply(deleteFurniture(spec, sel.id))
+    else if (sel.kind === 'dimension') apply(setDimension(spec, levelId, null, Number(sel.id)))
     setSel(null)
   }, [sel, spec, levelId, apply])
 
@@ -480,13 +517,14 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   }
 
   const saveNew = async () => {
-    if (traceDraft && !L.walls.length && !L.rooms.length) {
+    if (traceDraft && !spec.levels.some((l) => l.walls.length || l.rooms.length)) {
       onToast(newBuild ? 'Draw a wall or room before saving the home.' : 'Trace a wall or room before saving the home.')
       return
     }
     const authoredDraft = newBuild && spec.views.some((v) => v.id === 'hero')
-    const next = newCollectionHome(spec, homeName.trim() || (authoredDraft ? spec.name :
-      newBuild ? 'My new home' : traceOnly ? 'My traced home' : `${spec.name} copy`), traceDraft && !authoredDraft)
+    const next = newCollectionHome(newBuild ? updatePlanGeometry(spec, false) : spec,
+      homeName.trim() || (authoredDraft ? spec.name : newBuild ? 'My new home' : traceOnly ? 'My traced home' : `${spec.name} copy`),
+      traceDraft && !newBuild)
     if (!await onSaveHome(next, true)) onToast('The home could not be saved on this device.')
   }
 
@@ -556,8 +594,22 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
 
   // ---------- inspector for the current selection
   const inspector = (() => {
+    if (!sel && tool === 'measure' && L.dimensions?.length) return <div className="ed-props ed-draft-inspector">
+      <p className="ed-hint">Tap two points. Pin the dimension to keep it with this floor.</p>
+      <Row label="Pinned dimensions"><select value="" onChange={(e) => {
+        if (!e.target.value) return
+        select({ kind: 'dimension', id: e.target.value })
+        changeTool('select')
+      }}>
+        <option value="">Choose dimension</option>
+        {L.dimensions.map((dim, index) => <option key={index} value={index}>
+          {dim.text || feetInches(distance(dim.a, dim.b))} · {index + 1}
+        </option>)}
+      </select></Row>
+    </div>
     if (!sel) return <p className="ed-hint">{tool === 'select' ? 'Select an object to edit it. Drag a wall or an endpoint to reshape the plan.'
-      : tool === 'wall' ? `Tap to start a wall, tap again to finish each segment. ${embedded ? 'Choose Select to end the chain.' : 'Esc ends the chain.'}`
+      : tool === 'wall' ? 'Tap to start a wall, then tap to aim and finish each segment. Enter a length for exact sizing.'
+      : tool === 'measure' ? 'Tap two points. Pin the dimension to keep it with this floor.'
       : `Drag or tap on a wall to add a ${tool}.`}</p>
     if (sel.kind === 'wall') {
       const w = L.walls.find((x) => x.id === sel.id)
@@ -568,7 +620,13 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           <div className="ed-title">Wall · {len.toFixed(2)} m · {feetInches(len)}</div>
           <Row label="Thickness"><Range min={0.08} max={0.45} step={0.01} value={w.thickness ?? (w.outside ? 0.32 : 0.12)} onChange={(v) => apply(updateWall(spec, levelId, w.id, { thickness: v }))} unit="m" /></Row>
           <Row label="Exterior">
-            <select value={w.outside ?? 'none'} onChange={(e) => apply(updateWall(spec, levelId, w.id, { outside: e.target.value === 'none' ? undefined : (e.target.value as 'left' | 'right') }))}>
+            <select value={w.autoOutside ? 'auto' : w.outside ?? 'none'} onChange={(e) => {
+              const value = e.target.value
+              const next = updateWall(spec, levelId, w.id, { autoOutside: value === 'auto' || undefined,
+                outside: value === 'left' || value === 'right' ? value : undefined })
+              apply(value === 'auto' ? refreshWallRooms(next, levelId) : next)
+            }}>
+              {L.autoRooms && <option value="auto">Detect from rooms</option>}
               <option value="none">Interior wall</option><option value="right">Outside on the right</option><option value="left">Outside on the left</option>
             </select>
           </Row>
@@ -580,11 +638,23 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             </Row>
           )}
           <div className="ed-buttons">
-            <button onClick={() => { const r = splitWall(spec, levelId, w.id, 0.5); apply(r.spec); if (r.corner) setSel({ kind: 'corner', id: r.corner }) }}>Split</button>
+            <button onClick={() => { const r = splitWall(spec, levelId, w.id, 0.5); apply(refreshWallRooms(r.spec, levelId)); if (r.corner) setSel({ kind: 'corner', id: r.corner }) }}>Split</button>
             <button className="danger" onClick={del}>Delete wall</button>
           </div>
         </div>
       )
+    }
+    if (sel.kind === 'dimension') {
+      const index = Number(sel.id)
+      const dim = L.dimensions?.[index]
+      if (!dim) return null
+      const len = distance(dim.a, dim.b)
+      return <div className="ed-props ed-draft-inspector">
+        <div className="ed-title">Dimension · {feetInches(len)} · {len.toFixed(2)} m</div>
+        <Row label="Offset (m)"><DraftNumber name="Dimension offset" value={dim.offset} min={-30} max={30}
+          onCommit={(offset) => apply(setDimension(spec, levelId, { ...dim, offset }, index))} /></Row>
+        <div className="ed-buttons"><button className="danger" onClick={del}>Delete dimension</button></div>
+      </div>
     }
     if (sel.kind === 'opening' && sel.wallId) {
       const w = L.walls.find((x) => x.id === sel.wallId)
@@ -679,8 +749,11 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
     return null
   })()
 
+  const drafting = !showModel && tab === 'layout' && (tool === 'wall' || tool === 'measure')
   return (
-    <PanelSurface id="editor-panel" className={`editor glass ${showModel ? 'editor-model' : ''} ${tab === 'furniture' ? 'editor-catalog' : ''} ${canvasExpanded ? 'editor-wide-canvas' : ''}`} label="Floor plan editor" side="left">
+    <PanelSurface id="editor-panel" className={`editor glass ${showModel ? 'editor-model' : ''} ${tab === 'furniture' ? 'editor-catalog' : ''} ${canvasExpanded ? 'editor-wide-canvas' : ''} ${drafting ? 'editor-drafting' : ''}`}
+      label="Floor plan editor" side="left">
+      <style>{draftingStyles}</style>
       <div ref={editorTop} className="ed-top">
         <div className="drawer-head">
           <span className="ed-heading"><IconEdit size={16} /> Floor plan</span>
@@ -702,32 +775,26 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
               setCanvasExpanded(false)
               setTab(t); changeTool('select'); setDrawingSettings(false)
             }}>{t}</button>)}
-            {!siteMode && spec.levels.length > 1 && (
-              <select className="ed-level" aria-label="Plan level" value={levelId} onChange={(e) => {
-                const id = e.target.value
-                setLevelId(id); select(null); changeTool('select'); setDrawingSettings(false)
-                if (showModel) focusModel(engine, level(spec, id))
-              }}>
-                {spec.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </div>
+          {!siteMode && <div className="ed-workspace-pickers">
+            {spec.levels.length > 1 && (
+              <select className="ed-level" aria-label="Plan level" value={levelId} onChange={(e) => chooseLevel(e.target.value)}>
+                {floors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             )}
-          </div>
-          {!siteMode && <div className="ed-room-select">
-            <select aria-label="Select room" value={selectedRoom?.id ?? ''} onChange={(e) => chooseRoom(e.target.value)}>
-              <option value="">Room</option>
-              {L.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
-            </select>
+            {(tab === 'layout' || tab === 'furniture') && !!L.rooms.length && tool === 'select' && <div className="ed-room-select">
+              <select aria-label="Select room" value={selectedRoom?.id ?? ''} onChange={(e) => chooseRoom(e.target.value)}>
+                <option value="">Room</option>
+                {L.rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+              </select>
+            </div>}
           </div>}
         </div>
       </div>
       {newBuild && showCoach && tab === 'layout' && !showModel && <section className="ed-coach" aria-label="Start your new home">
         <strong>Start your new home</strong>
         <button aria-label="Dismiss new home guide" onClick={onDismissCoach}><IconClose size={16} /></button>
-        <ol>
-          <li>Draw walls on the grid.</li>
-          <li>Add rooms, doors and windows.</li>
-          <li>Choose finishes and furnish.</li>
-        </ol>
+        <p>Choose Wall and close a loop to create a room.</p>
       </section>}
       {newBuild && tab === 'layout' && !showModel && <ArchPlanInput spec={spec} onLoad={loadArchPlan} />}
       {!showModel && (tab === 'layout' || siteMode) && <div className="ed-drawing-bar">
@@ -760,6 +827,12 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         onAimFurniture={(p) => { if (activeEntry) place(activeEntry, p ? { point: p } : null, false) }}
         onChange={apply} onPreview={preview} onTool={changeTool} onDelete={del} onRotate={rotate} bounds={bounds}
         showTools={tab === 'layout'} roof={tab === 'roof'} site={siteMode} highlightGrid={newBuild}
+        onRoof={(a, b) => {
+          const next = drawRoof(spec, levelId, a, b, roofToRedraw)
+          if (!next) return false
+          apply(next); changeTool('select')
+          return true
+        }}
         drawing={tab === 'layout' || siteMode ? drawing : undefined} drawingAction={drawingAction} drawingPoints={drawingPoints}
         onDrawingPoint={drawingPoint} onDrawingMove={(centre) => changeDrawing({ centre })}
         onDrawingCancel={() => changeTool('select')} fitVersion={fitVersion} />
@@ -834,24 +907,59 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
           </div>}
         </div>}
         {tab === 'layout' && !drawingAction && (!drawingSettings || !drawing || showModel) && inspector}
+        {tab === 'levels' && <div className="ed-props ed-draft-inspector" aria-label="Manage levels">
+          <div className="ed-buttons">
+            <button className="ed-primary" onClick={() => createLevel(false)}>Add level</button>
+            <button onClick={() => createLevel(true)}>Duplicate level</button>
+            <button aria-label="Move down" disabled={floorIndex === 0} onClick={() => reorderLevel(-1)}>↓</button>
+            <button aria-label="Move up" disabled={floorIndex === floors.length - 1} onClick={() => reorderLevel(1)}>↑</button>
+          </div>
+          <Row label="Level name"><input aria-label="Level name" key={L.id + L.name} defaultValue={L.name} maxLength={64}
+            onBlur={(e) => {
+              const name = e.target.value.trim()
+              if (name && name !== L.name) apply({ ...spec, levels: spec.levels.map((l) => l === L ? { ...l, name } : l) })
+              else e.target.value = L.name
+            }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /></Row>
+          <p className="ed-hint">{L.name} · elevation {L.elevation.toFixed(2)} m · clear height {L.ceiling.toFixed(2)} m</p>
+        </div>}
         {tab === 'furniture' && (sel?.kind === 'furniture' ? inspector : <FurnitureCatalog
           library={engine.lib} armed={activeEntry?.type ?? null} onPoint={catalogPoint} onCancel={() => setGhost(null)}
           onArm={(entry) => { setArmed(entry); setGhost(null); setTool('furniture') }} />)}
         {tab === 'roof' && (
-          <div>
+          <div className="ed-draft-inspector">
+            <div className="ed-buttons">
+              {!showModel && tool !== 'roof' && <button className="ed-primary" onClick={() => beginRoof()}>Draw roof</button>}
+              {!showModel && tool === 'roof' && <button onClick={() => changeTool('select')}>Cancel roof drawing</button>}
+            </div>
+            {!showModel && tool === 'roof' && <p className="ed-hint" role="status">Tap opposite corners of the roof footprint.</p>}
             {spec.roofs.map((r) => (
               <div key={r.id} className="ed-props ed-roof">
-                <div className="ed-title">{r.posts?.length ? 'Porch cover' : 'Roof'} · {r.kind}</div>
-                <Row label="Shape"><select value={r.kind} onChange={(e) => apply(updateRoof(spec, r.id, { kind: e.target.value as 'shed' | 'gable' | 'flat', dir: e.target.value === 'gable' ? 'ns' : e.target.value === 'shed' ? 's' : r.dir }))}><option value="shed">Shed</option><option value="gable">Gable</option><option value="flat">Flat</option></select></Row>
+                <div className="ed-title">{r.posts?.length ? 'Porch cover' : 'Roof'} · {r.kind} · {r.w.toFixed(2)} × {r.d.toFixed(2)} m</div>
+                <Row label="Shape"><select aria-label="Roof shape" value={r.kind} onChange={(e) => {
+                  const kind = e.target.value as 'shed' | 'gable' | 'flat'
+                  apply(updateRoof(spec, r.id, { kind, dir: kind === 'gable' ? 'ns' : kind === 'shed' ? 's' : r.dir,
+                    ridge: kind === 'flat' ? r.eave : Math.max(r.ridge, r.eave + 0.6) }))
+                }}><option value="shed">Shed</option><option value="gable">Gable</option><option value="flat">Flat</option></select></Row>
                 {r.kind !== 'flat' && (
                   <Row label="Slopes to"><select value={r.dir} onChange={(e) => apply(updateRoof(spec, r.id, { dir: e.target.value as typeof r.dir }))}>
                     {(r.kind === 'gable' ? ['ns', 'ew'] : ['n', 's', 'e', 'w']).map((d) => <option key={d} value={d}>{ROOF_DIR_LABEL[d]}</option>)}
                   </select></Row>
                 )}
-                <Row label="Eave"><Range min={2} max={8} step={0.05} value={r.eave} onChange={(v) => apply(updateRoof(spec, r.id, { eave: v, ridge: Math.max(v, r.ridge) }))} unit="m" /></Row>
-                {r.kind !== 'flat' && <Row label="Peak"><Range min={r.eave} max={r.eave + 4} step={0.05} value={r.ridge} onChange={(v) => apply(updateRoof(spec, r.id, { ridge: v }))} unit="m" /></Row>}
-                <Row label="Overhang"><Range min={0} max={1.5} step={0.05} value={Math.max(r.overhang.s, r.overhang.n)} onChange={(v) => apply(updateRoof(spec, r.id, { overhang: { n: r.overhang.n > 0 ? v : 0, s: r.overhang.s > 0 ? v : 0, e: r.overhang.e > 0 ? v : 0, w: r.overhang.w > 0 ? v : 0 } }))} unit="m" /></Row>
+                <Row label="Eave (m)"><DraftNumber name="Roof eave height" value={r.eave} min={-50} max={100}
+                  onCommit={(eave) => apply(updateRoof(spec, r.id, { eave, ridge: r.kind === 'flat' ? eave : Math.max(eave, r.ridge) }))} /></Row>
+                {r.kind !== 'flat' && <Row label="Peak (m)"><DraftNumber name="Roof peak height" value={r.ridge} min={r.eave} max={100}
+                  onCommit={(ridge) => apply(updateRoof(spec, r.id, { ridge }))} /></Row>}
+                <Row label="Overhang (m)"><DraftNumber name="Roof overhang" min={0} max={1.5}
+                  value={Math.max(...Object.values(r.overhang))} onCommit={(v) => {
+                    const zero = Object.values(r.overhang).every((edge) => edge === 0)
+                    const at = (edge: number) => edge > 0 || zero ? v : 0
+                    apply(updateRoof(spec, r.id, { overhang: { n: at(r.overhang.n), s: at(r.overhang.s), e: at(r.overhang.e), w: at(r.overhang.w) } }))
+                  }} /></Row>
                 <Row label="Solar"><Range min={0} max={8} step={1} value={r.solar?.cols ?? 0} onChange={(v) => apply(updateRoof(spec, r.id, { solar: v > 0 ? { rows: r.solar?.rows ?? 2, cols: v, fromTop: r.solar?.fromTop ?? 0.5 } : undefined }))} /></Row>
+                <div className="ed-buttons">
+                  {!showModel && !r.posts?.length && <button disabled={tool === 'roof'} onClick={() => beginRoof(r.id)}>Redraw footprint</button>}
+                  <button className="danger" onClick={() => { changeTool('select'); apply(deleteRoof(spec, r.id)) }}>Delete roof</button>
+                </div>
               </div>
             ))}
           </div>
@@ -895,6 +1003,16 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return <label className="ed-row"><span>{label}</span>{children}</label>
+}
+
+function DraftNumber({ name, value, min, max, onCommit }: { name: string; value: number; min: number; max: number; onCommit: (value: number) => void }) {
+  const initial = String(Number(value.toFixed(3)))
+  return <input key={value} type="number" aria-label={name} defaultValue={initial} min={min} max={max} step="any"
+    onBlur={(e) => {
+      const field = e.currentTarget
+      if (field.value !== initial && field.validity.valid && Number.isFinite(field.valueAsNumber)) onCommit(field.valueAsNumber)
+      else field.value = initial
+    }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
 }
 
 function Range({ value, min, max, step, onChange, unit }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; unit?: string }) {

@@ -8,6 +8,13 @@
 | [3D New Era AI](https://github.com/leandrodaf/3d-new-era-ai) | `a25cd6d` | [MIT](https://github.com/leandrodaf/3d-new-era-ai/blob/a25cd6d/LICENSE-MIT) OR [Apache-2.0](https://github.com/leandrodaf/3d-new-era-ai/blob/a25cd6d/LICENSE-APACHE) | `tools/cuby-mcp/`. Reference for the local design tool surface, typed arguments, and actionable placement feedback. Independent Node implementation. |
 | [Roomsmith](https://github.com/Rumeasiyan/roomsmith) | `0e1c042` | [MIT](https://github.com/Rumeasiyan/roomsmith/blob/0e1c042/LICENSE) | `live/src/layout/furnish.ts`, `tools/cuby-mcp/design.mjs`. Workflow reference for reporting room measurements, proposed placements, and design reasoning. |
 
+**[Pascal Editor](https://github.com/pascalorg/editor/tree/d1a23f1)** · `d1a23f1` · [MIT](https://github.com/pascalorg/editor/blob/d1a23f1/LICENSE), Copyright (c) 2026 Pascal Group Inc. Workflow and geometry references. Cuby's implementation uses HomeSpec and its own canvas and history.
+
+- Pascal `packages/editor/src/components/tools/wall/wall-typed-entry.ts`, `packages/editor/src/lib/snapping-mode.ts` and `packages/editor/src/lib/measurement-parser.ts` informed snap-mode controls and exact wall length entry in `live/src/editor/planGeometry.ts`, `PlanCanvas.tsx` and `units.ts`.
+- Pascal `packages/core/src/lib/space-detection.ts` and `packages/editor/src/components/tools/zone/zone-tool.tsx` informed regeneration of wall-bounded rooms in `live/src/editor/roomDetection.ts`.
+- Pascal `packages/editor/src/components/editor-2d/floorplan-measurement-tool-layer.tsx` informed draft and pinned measurement interaction in `live/src/editor/PlanCanvas.tsx` and `planDrawing.ts`.
+- Pascal `packages/editor/src/components/ui/floating-level-selector.tsx`, `packages/core/src/agent-operations/duplicate-level.ts` and `packages/editor/src/components/systems/roof/roof-edit-system.tsx` informed level management and on-plan roof editing in `live/src/editor/EditorPanel.tsx` and `drafting.ts`.
+
 ## Architectural export
 
 - **ArchLang**, MIT, reference commit `1756dc3`. `live/src/export/plan.ts`, `drawings.ts`, `dxf.ts` and `geometry.ts` use its conventions for shared drawing primitives, wall poché, dimension ticks, unit declarations and input validation. The implementation is specific to Cuby HomeSpec. [ArchLang source and license](https://github.com/ChanMeng666/archlang/tree/1756dc3)
