@@ -34,8 +34,8 @@ def direction_dot(nodes, links, direction, axis):
     return node.outputs['Value']
 
 
-def cloud_sheets(nodes, links, ray, z, solar, clear):
-    # The movie uses two direction-space noise layers, keeping the sky stable as the camera moves.
+def cloud_sheets(nodes, links, ray, z, solar, clear, opacity):
+    # Two direction-space noise layers keep the sky stable as the camera moves.
     layers = []
     for scale, offset, detail, distortion, low, high in (
         ((2.4, 2.4, 10), (0.3, 0.1, 0.0), 7, 0.6, 0.51, 0.64),
@@ -58,7 +58,7 @@ def cloud_sheets(nodes, links, ray, z, solar, clear):
     mask = math_node(nodes, links, 'MULTIPLY', coverage, math_node(nodes, links, 'MULTIPLY', lower, upper))
     sunlit = remap(nodes, links, solar, -0.60, 0.75)
     cloud = mix_color(nodes, links, sunlit, (0.35, 0.41, 0.53, 1), (1.25, 0.93, 0.68, 1))
-    return mix_color(nodes, links, mask, clear, cloud)
+    return mix_color(nodes, links, math_node(nodes, links, 'MULTIPLY', mask, opacity), clear, cloud)
 
 
 def atmosphere(scene, shot, azimuth):
@@ -136,7 +136,7 @@ def atmosphere(scene, shot, azimuth):
     fill = mix_color(nodes, links, 1, fill, (fill_scale, fill_scale, fill_scale, 1), 'MULTIPLY')
     gain = 0.46 if interior else {'golden': 0.63, 'day': 0.86, 'dusk': 0.82}[preset]
     if tuning.get('cloudSheets'):
-        visible = cloud_sheets(nodes, links, ray, z, solar, visible)
+        visible = cloud_sheets(nodes, links, ray, z, solar, visible, tuning.get('cloudOpacity', 1.0))
     gain *= tuning.get('exposureScale', 1)
     visible = mix_color(nodes, links, 1, visible, (gain, gain, gain, 1), 'MULTIPLY')
     rays = nodes.new('ShaderNodeLightPath')

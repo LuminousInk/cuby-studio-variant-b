@@ -16,7 +16,7 @@
   background: #222;
 }
 
-.landing-media, .landing-track, .landing-photo, .landing-shade, .landing-gesture {
+.landing-media, .landing-track, .landing-frame, .landing-photo, .landing-shade, .landing-gesture {
   position: absolute;
   inset: 0;
 }
@@ -34,6 +34,19 @@
   background:
     linear-gradient(180deg, rgb(10 12 12 / .78), rgb(10 12 12 / .68) 17%, transparent 37%),
     linear-gradient(0deg, rgb(10 12 12 / .94), rgb(10 12 12 / .72) min(136px, 27%), transparent min(260px, 46%));
+}
+.landing-frame { display: block; }
+@media (orientation: portrait) {
+  .landing-track { inset-inline: -4%; }
+  .landing-photo {
+    object-position: 50% 48%;
+    background: var(--portrait-preview) center / cover no-repeat;
+  }
+  .landing-shade {
+    background:
+      linear-gradient(180deg, rgb(10 12 12 / .64), rgb(10 12 12 / .43) 15%, transparent 29%),
+      linear-gradient(0deg, rgb(10 12 12 / .93), rgb(10 12 12 / .66) min(125px, 24%), transparent min(224px, 37%));
+  }
 }
 .landing-gesture { touch-action: pan-y pinch-zoom; }
 
