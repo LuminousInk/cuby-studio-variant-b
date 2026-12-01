@@ -4,7 +4,7 @@ import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
 import { assetTexture, setTextureDependencies } from '../engine/materials'
-import { pointInPoly } from '../builder/geo'
+import { mulberry, pointInPoly } from '../builder/geo'
 import { exteriorForegrounds, shorelineGLSL, streetGLSL, STREET_END, makeCoast, isStreet, type Coast } from './coastalSite'
 
 export const PATH_SHOULDER = 0.31
@@ -118,7 +118,9 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
 
   }
   const map = new THREE.DataTexture(data, res, res)
-  map.minFilter = map.magFilter = THREE.LinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
   map.needsUpdate = true
   const sample = (x: number, z: number, channel: number) => {
     const px = (x - origin.x) / dx - 0.5, pz = (z - origin.y) / dz - 0.5
@@ -139,6 +141,68 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
 
 type GroundMask = ReturnType<typeof makeGroundMask>
 
+const MICRO_SIZE = 384
+const MICRO_PERIOD = 0.60
+let turfMicroMap: THREE.DataTexture | undefined
+
+/** Repeatable blade and soil relief, with the slopes prefiltered independently of height. */
+function turfMicroTexture(): THREE.DataTexture {
+  if (turfMicroMap) return turfMicroMap
+  const random = mulberry(6829)
+  const height = new Float32Array(MICRO_SIZE ** 2)
+  const blades = new Float32Array(height.length)
+  const grain = new Float32Array(height.length)
+  const wrap = (n: number) => (n + MICRO_SIZE) % MICRO_SIZE
+  const index = (x: number, y: number) => wrap(y) * MICRO_SIZE + wrap(x)
+  for (let i = 0; i < grain.length; i++) {
+    const soil = random() - 0.5
+    grain[i] = soil
+    height[i] = soil * 0.16
+  }
+  for (let i = 0; i < 3100; i++) {
+    const x = random() * MICRO_SIZE, y = random() * MICRO_SIZE
+    const angle = random() * Math.PI * 2
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const reach = 1.8 + random() * 8
+    const width = 0.47 + random() * 1.28
+    const bend = (random() - 0.5) * 2.1
+    const color = 0.12 + random() * 0.32
+    const bounds = Math.ceil(reach + width + Math.abs(bend))
+    for (let iy = Math.floor(y) - bounds; iy <= y + bounds; iy++) {
+      for (let ix = Math.floor(x) - bounds; ix <= x + bounds; ix++) {
+        const dx = ix - x, dy = iy - y
+        const along = (c * dx + s * dy) / reach
+        if (Math.abs(along) >= 1) continue
+        const across = (-s * dx + c * dy - bend * along * along) / (width * (1.0 - 0.62 * along))
+        const profile = (1 - along * along) * (1 - across * across)
+        if (Math.abs(across) >= 1) continue
+        const j = index(ix, iy)
+        height[j] = Math.max(height[j], profile * (0.28 + color))
+        blades[j] = Math.max(blades[j], profile * color)
+      }
+    }
+  }
+  const data = new Uint8Array(height.length * 4)
+  for (let y = 0; y < MICRO_SIZE; y++) {
+    for (let x = 0; x < MICRO_SIZE; x++) {
+      const i = index(x, y)
+      data[i * 4] = 128 + 123 * (height[index(x - 1, y)] - height[index(x + 1, y)])
+      data[i * 4 + 1] = 128 + 123 * (height[index(x, y - 1)] - height[index(x, y + 1)])
+      data[i * 4 + 2] = 127 + 197 * (blades[i] - 0.12 + grain[i] * 0.15)
+      data[i * 4 + 3] = 127 + grain[i] * 116
+    }
+  }
+  const texture = new THREE.DataTexture(data, MICRO_SIZE, MICRO_SIZE)
+  texture.name = 'Ground.TurfRelief'
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.generateMipmaps = true
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return turfMicroMap = texture
+}
+
 const BAKE_HALF_SIZE = 75
 
 /** Cache the static base color and bump height in world space. Roughness is uniform. */
@@ -153,7 +217,7 @@ export class GroundBake {
   render(renderer: THREE.WebGLRenderer, source: THREE.MeshStandardMaterial, surfaces: readonly THREE.Mesh[]): void {
     if (this.target || !source.map?.image) return
     const target = new THREE.WebGLRenderTarget(1536, 1536, {
-      depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true,
+      depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true,
       type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType,
     })
     target.texture.name = 'Ground.BaseColorHeight'
@@ -209,7 +273,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   const tile = gravel ? 1.6 : 2.2
   const mat = new THREE.MeshStandardMaterial({
     map: assetTexture(`${yard}/color.webp`, true, tile),
-    normalMap: compact ? null : assetTexture(`${yard}/normal.webp`, false, tile),
+    normalMap: compact || !gravel ? null : assetTexture(`${yard}/normal.webp`, false, tile),
     normalScale: new THREE.Vector2(0.65, 0.65),
     roughness: 0.97, vertexColors: true,
   })
@@ -217,13 +281,15 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   const soil = assetTexture('tex/forest_ground/color.webp')
   const stone = assetTexture('tex/coastal_rock/color.webp')
   const drainage = assetTexture('tex/sandy_gravel/color.webp')
-  setTextureDependencies(mat, [straw, soil, stone, drainage])
+  const micro = gravel ? null : turfMicroTexture()
+  setTextureDependencies(mat, micro ? [straw, soil, stone, drainage, micro] : [straw, soil, stone, drainage])
   const olive = new THREE.Color('#3e482d'), sage = new THREE.Color('#5b6549')
   const turfRoot = new THREE.Color(kind === 'meadow' ? '#607242' : '#557039')
   const terrainRoad = compact && coast !== null
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGroundMask: { value: mask.map },
+      ...(micro && { uTurfMicro: { value: micro } }),
       ...(bake && { uGroundBake: bake.texture, uGroundBakeEnabled: bake.ready, uGroundDetailRange: bake.detailRange }),
       uGroundSkyDiffuse: groundSkyDiffuse,
       uGroundValleyHaze: groundValleyHaze,
@@ -253,6 +319,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       varying vec3 vSiteNormal;
       varying float vCurvature;
       uniform sampler2D uGroundMask, uStraw, uSoil, uStone, uDrainage;
+      ${micro ? 'uniform sampler2D uTurfMicro;' : ''}
       uniform vec2 uMaskOrigin, uMaskSize;
       uniform vec3 uOlive, uSage, uCoastFrame, uTurfRoot;
       uniform float uSeaLevel, uShoreBase, uSiteDaylight, uGroundSkyDiffuse, uGroundValleyHaze;
@@ -333,7 +400,9 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         #endif
         float groundHeight = 0.0, groundBorder = 0.0, groundTurf = 0.0, windowNormal = 0.0;
         vec2 groundOffset = vec2(0.0);
+        ${micro ? 'vec3 microNormal = vec3(0.0);' : ''}
         float bakedBlend = 0.0;
+        float microTurf = 0.0, microCover = 0.0, microPhase = 0.0;
         ${bake ? `
         #ifndef GROUND_BAKE
           if (uGroundBakeEnabled && uGroundWindowDetail < 0.5) {
@@ -473,6 +542,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
           graniteHeight = 0.0025 * aggregate * nearYard;
           closeDetail = 0.0;
         }` : ''}
+        ${gravel ? `
         // Each scan supplies both fine albedo contrast and a signed height for surface-gradient normals.
         // The world-space period is 45 cm and the same phase is used by both channels.
         const vec2 detailScale = vec2(1.0, -1.0) / 0.45;
@@ -482,7 +552,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         if (closeDetail > 0.0) {
           if (yardCover > 0.0) {
             detailSample.x = yardCover * (terrainLuma(textureGrad(map, detailUV, detailDx, detailDy).rgb)
-              - ${gravel ? '0.377' : '0.137'});
+              - 0.377);
           }
           float wildCover = 1.0 - yardCover;
           float litter = wildCover * (1.0 - exposed);
@@ -502,8 +572,18 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
             detailSample.w = wildCover * exposed * (terrainLuma(mix(rockSide, rockTop, projection.y)) - 0.161);
           }
         }
-        float albedoDetail = dot(detailSample, vec4(${gravel ? '2.5' : '4.6'}, 8.0, 3.2, 2.8));
+        float albedoDetail = dot(detailSample, vec4(2.5, 8.0, 3.2, 2.8));
         groundColor *= 1.0 + clamp(albedoDetail, -0.43, 0.49) * closeDetail;
+        ` : `
+        // The live micro layer takes over the foreground independently of the macro cache.
+        microTurf = yardCover;
+        microCover = (1.0 - exposed) * closeDetail;
+        ${bake ? `
+        #ifndef GROUND_BAKE
+          if (uGroundBakeEnabled) microCover *= 1.0 - smoothstep(uGroundDetailRange.y * 0.65, uGroundDetailRange.y, eyeDistance);
+        #endif` : ''}
+        microPhase = phaseShift;
+        `}
         vec3 gravel = vec3(0.0);
         if (border > 0.0) {
           float gravelScale = 1.78;
@@ -516,8 +596,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         diffuseColor.rgb = mix(groundColor * mix(1.0, mix(0.84, 1.13, broad), (1.0 - turf) * (1.0 - upland)), gravel, border) * (1.0 - contact);
       float bankDetail = 1.0 - smoothstep(50.0, 115.0, eyeDistance);
       groundHeight = terrainLuma(sandstone) * 0.063 * exposed * bankDetail
-        + dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail
-        + macroDetail * 0.31 * midDetail * (1.0 - turf) * (1.0 - upland)
+        ${gravel ? '+ dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail' : ''}
+        + macroDetail * 0.31 * midDetail * (1.0 - turf) * (1.0 - upland) * smoothstep(3.0, 13.0, eyeDistance)
         + mottle * scrub * (1.0 - turf) * 0.09 * bankDetail;
       ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
         float foreground = 1.0 - smoothstep(24.0, 44.0, eyeDistance);
@@ -540,9 +620,26 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
           diffuseColor.rgb = mix(diffuseColor.rgb, cached.rgb, bakedBlend);
           float height = (cached.a - 0.5) * 0.5 * (1.0 - smoothstep(50.0, 155.0, eyeDistance));
           groundHeight = mix(groundHeight * (1.0 - groundBorder), height, bakedBlend);
-          groundBorder = 0.0;
+          groundBorder *= 1.0 - bakedBlend;
         }
       #endif` : ''}
+      ${micro ? `
+      #ifndef GROUND_BAKE
+        if (microCover > 0.0) {
+          // Rotate the grain off the world axes and warp it continuously with the
+          // low-frequency phase noise already used for the substrate.
+          const mat2 grainFrame = mat2(0.8, 0.6, -0.6, 0.8);
+          const float microScale = ${1 / MICRO_PERIOD};
+          vec2 microUV = grainFrame * p * microScale + microPhase * vec2(0.77, 0.43);
+          vec4 grain = textureGrad(uTurfMicro, microUV, grainFrame * dx * microScale, grainFrame * dy * microScale);
+          float grainContrast = mix((grain.a - 0.5) * 0.54, (grain.b - 0.5) * 1.68, microTurf);
+          diffuseColor.rgb *= 1.0 + grainContrast * microCover;
+          vec2 grainTilt = transpose(grainFrame) * (grain.rg - 0.5)
+            * (microCover * mix(0.18, 0.52, microTurf));
+          microNormal = mat3(viewMatrix) * vec3(grainTilt.x, 0.0, grainTilt.y);
+        }
+      #endif
+      ` : ''}
     `)
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `
       vec3 groundNormal = normal;
@@ -554,6 +651,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
           normal = normalize(tbn * mapN);
         }
       #endif
+      ${micro ? 'normal += microNormal;' : ''}
       ${windowDetail ? 'normal = normalize(mix(normal, groundNormal, windowNormal));' : ''}
       vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
       vec3 bx = cross(sy, groundNormal), by = cross(groundNormal, sx);
