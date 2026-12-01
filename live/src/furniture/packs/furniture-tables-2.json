@@ -1,0 +1,996 @@
+[
+  {
+    "key": "tb_coffee_oak_platform",
+    "type": "coffeeTable",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.65,
+      1.05,
+      0.35
+    ],
+    "front": "+z",
+    "tris": 11200,
+    "tris50": 5264,
+    "textureMax": 1024,
+    "kb": 256.3,
+    "kb50": 102,
+    "credit": {
+      "title": "Free 3D model 003 - Coffee table",
+      "author": "3D Furniture Gallery",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/free-3d-model-003-coffee-table-0699b84cc8c84f6c86577da1ac86676c",
+      "uid": "0699b84cc8c84f6c86577da1ac86676c"
+    },
+    "notes": "Low oak planes with end-grain blocks and a recessed base. Use in a generous seating group."
+  },
+  {
+    "key": "tb_coffee_rattan_oval",
+    "type": "coffeeTable",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.25,
+      0.69,
+      0.4
+    ],
+    "front": "+z",
+    "tris": 6088,
+    "tris50": 2895,
+    "textureMax": 1024,
+    "kb": 424.5,
+    "kb50": 138.5,
+    "credit": {
+      "title": "Coffee Tables Three Legs with Rattan I Low-Poly",
+      "author": "Pascal Garten",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/coffee-tables-three-legs-with-rattan-i-low-poly-c434f22ec51846cc8142e95f7f2495eb",
+      "uid": "c434f22ec51846cc8142e95f7f2495eb"
+    },
+    "notes": "Pale oak oval with tapered legs and a woven lower shelf. The open base keeps the footprint visually light."
+  },
+  {
+    "key": "tb_coffee_walnut_inlay",
+    "type": "coffeeTable",
+    "styles": [
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.1,
+      1.1,
+      0.36
+    ],
+    "front": "+z",
+    "tris": 12968,
+    "tris50": 6224,
+    "textureMax": 768,
+    "kb": 372.2,
+    "kb50": 187.5,
+    "credit": {
+      "title": "Giotto-C Coffee Table",
+      "author": "Digital_MHC",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/giotto-c-coffee-table-f440fa9d5c074f3aa6af5902c71d109d",
+      "uid": "f440fa9d5c074f3aa6af5902c71d109d"
+    },
+    "notes": "Round walnut top, pale inlay strip and restrained dark steel ring. Option for the current round coffee table."
+  },
+  {
+    "key": "tb_coffee_travertine",
+    "type": "coffeeTable",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.19,
+      0.56,
+      0.39
+    ],
+    "front": "+z",
+    "tris": 2214,
+    "tris50": 1038,
+    "textureMax": 1024,
+    "kb": 276.2,
+    "kb50": 95.2,
+    "credit": {
+      "title": "Modern Coffee Table - Asset",
+      "author": "thekiross",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/modern-coffee-table-asset-d4292b33836a46289b670b0d7f9fdd82",
+      "uid": "d4292b33836a46289b670b0d7f9fdd82"
+    },
+    "notes": "Vein-cut travertine across a thick rectangular slab. Slim warm-grey steel bands cross the top."
+  },
+  {
+    "key": "tb_coffee_glass_steel",
+    "type": "coffeeTable",
+    "styles": [
+      "california-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.2,
+      0.6,
+      0.37
+    ],
+    "front": "+z",
+    "tris": 5143,
+    "tris50": 2423,
+    "textureMax": 0,
+    "kb": 56.8,
+    "kb50": 42,
+    "credit": {
+      "title": "coffee table",
+      "author": "wosh.productions",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/coffee-table-1a3a21e8cc5948a1a6049ddfa0cedb34",
+      "uid": "1a3a21e8cc5948a1a6049ddfa0cedb34"
+    },
+    "notes": "Split clear glass over a folded black steel frame. Uses glTF transmission."
+  },
+  {
+    "key": "tb_coffee_nesting_pair",
+    "type": "coffeeTable",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      0.99,
+      0.55,
+      0.51
+    ],
+    "front": "+z",
+    "tris": 14944,
+    "tris50": 7023,
+    "textureMax": 768,
+    "kb": 215.2,
+    "kb50": 112.1,
+    "credit": {
+      "title": "Elnaz Nesting Side Tables",
+      "author": "Protarus",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/elnaz-nesting-side-tables-b8a06cf0d4e94ee88a8db89554d247f0",
+      "uid": "b8a06cf0d4e94ee88a8db89554d247f0"
+    },
+    "notes": "Small table tucks under the larger top. The pair has one centred footprint, two-tone tops and slim dark steel frames."
+  },
+  {
+    "key": "tb_coffee_turned_wood",
+    "type": "coffeeTable",
+    "styles": [
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.28,
+      0.57,
+      0.42
+    ],
+    "front": "+z",
+    "tris": 6232,
+    "tris50": 2929,
+    "textureMax": 768,
+    "kb": 180.3,
+    "kb50": 78.5,
+    "credit": {
+      "title": "Wood Coffee Table",
+      "author": "G1NGERBOY",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/wood-coffee-table-bced80b703d34192a711aeb4b7df711c",
+      "uid": "bced80b703d34192a711aeb4b7df711c"
+    },
+    "notes": "Warm wood rectangle with turned legs, a framed top edge, a drawer and an open lower shelf."
+  },
+  {
+    "key": "tb_side_marble_bronze",
+    "type": "sideTable",
+    "styles": [
+      "mountain-modern",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living",
+      "bedroom",
+      "primary"
+    ],
+    "size": [
+      0.48,
+      0.48,
+      0.48
+    ],
+    "front": "+z",
+    "tris": 7834,
+    "tris50": 3756,
+    "textureMax": 512,
+    "kb": 136.4,
+    "kb50": 66.7,
+    "credit": {
+      "title": "Round side coffee table marble top",
+      "author": "3DTechDesign",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/round-side-coffee-table-marble-top-49e5ede6a16d4dd39386d6aa705fdbeb",
+      "uid": "49e5ede6a16d4dd39386d6aa705fdbeb"
+    },
+    "notes": "Dark veined stone, proud brass rim, and slim pedestal. Works beside a deep sofa or as an accent beside a bed."
+  },
+  {
+    "key": "tb_side_open_oak",
+    "type": "sideTable",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "bedroom",
+      "primary"
+    ],
+    "size": [
+      0.52,
+      0.43,
+      0.53
+    ],
+    "front": "+z",
+    "tris": 2756,
+    "tris50": 1295,
+    "textureMax": 576,
+    "kb": 143.7,
+    "kb50": 65.7,
+    "credit": {
+      "title": "Side Table 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/side_table_01",
+      "uid": "side_table_01"
+    },
+    "notes": "Open timber joinery and two visible shelves give a small end table useful depth."
+  },
+  {
+    "key": "tb_console_walnut_rail",
+    "type": "consoleTable",
+    "styles": [
+      "mountain-modern",
+      "modern-farmhouse",
+      "california-modern"
+    ],
+    "rooms": [
+      "entry",
+      "living"
+    ],
+    "size": [
+      1.77,
+      0.41,
+      0.81
+    ],
+    "front": "+z",
+    "tris": 14697,
+    "tris50": 6905,
+    "textureMax": 768,
+    "kb": 404.9,
+    "kb50": 238.6,
+    "credit": {
+      "title": "Credenza Mid Century",
+      "author": "sergiosainz93",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/credenza-mid-century-79f835f3ddc34b5a93521441b6e1094d",
+      "uid": "79f835f3ddc34b5a93521441b6e1094d"
+    },
+    "notes": "Shallow walnut console with shaped rails and pegged-looking joints. The open base leaves the entry floor visible."
+  },
+  {
+    "key": "tb_console_steel_oak",
+    "type": "consoleTable",
+    "styles": [
+      "desert-modern",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "entry",
+      "living"
+    ],
+    "size": [
+      1.25,
+      0.34,
+      0.81
+    ],
+    "front": "+z",
+    "tris": 1656,
+    "tris50": 778,
+    "textureMax": 768,
+    "kb": 116,
+    "kb50": 43.5,
+    "credit": {
+      "title": "Console Table",
+      "author": "AK STUDIO",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/console-table-a0a0b26f64604e53b81002db4fc39de7",
+      "uid": "a0a0b26f64604e53b81002db4fc39de7"
+    },
+    "notes": "Slim light timber top on a dark steel frame. Suits narrow circulation paths."
+  },
+  {
+    "key": "tb_dining_oak_taper",
+    "type": "diningTable",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining"
+    ],
+    "size": [
+      2.1,
+      0.98,
+      0.75
+    ],
+    "front": "+z",
+    "tris": 14698,
+    "tris50": 6914,
+    "textureMax": 1024,
+    "kb": 328.9,
+    "kb50": 157.8,
+    "credit": {
+      "title": "Edile 150\u30c0\u30a4\u30cb\u30f3\u30b0\u30c6\u30fc\u30d6\u30eb OAK",
+      "author": "classe-saga",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/edile-150-oak-293f1d1f22894eda9fcb0046d8b30ac8",
+      "uid": "293f1d1f22894eda9fcb0046d8b30ac8"
+    },
+    "notes": "Six to eight places. Oak grain follows the long axis, with a subtly eased top and tapered splayed legs."
+  },
+  {
+    "key": "tb_dining_oak_round",
+    "type": "diningTable",
+    "styles": [
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "size": [
+      1.29,
+      1.29,
+      0.75
+    ],
+    "front": "+z",
+    "tris": 14698,
+    "tris50": 7052,
+    "textureMax": 768,
+    "kb": 373.1,
+    "kb50": 203.4,
+    "credit": {
+      "title": "Round dining table made of solid ash or oak.",
+      "author": "ariy400",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/round-dining-table-made-of-solid-ash-or-oak-f89ed38bc0384737b3d45da4dd827a85",
+      "uid": "f89ed38bc0384737b3d45da4dd827a85"
+    },
+    "notes": "Four to five places. Pale radial oak above a compact angular dark base."
+  },
+  {
+    "key": "tb_dining_stone_pedestal",
+    "type": "diningTable",
+    "styles": [
+      "mountain-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "dining"
+    ],
+    "size": [
+      2.03,
+      0.98,
+      0.75
+    ],
+    "front": "+z",
+    "tris": 264,
+    "tris50": 126,
+    "textureMax": 1024,
+    "kb": 208.8,
+    "kb50": 56.6,
+    "credit": {
+      "title": "Dining table Fabrice Grande",
+      "author": "tahax",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/dining-table-fabrice-grande-5a9c7c1899c84a8e87fb3930132cf478",
+      "uid": "5a9c7c1899c84a8e87fb3930132cf478"
+    },
+    "notes": "Six to eight places. Pale stone slab on a sculpted dark timber pedestal, with clear end seating."
+  },
+  {
+    "key": "tb_dining_round_pedestal",
+    "type": "diningTable",
+    "styles": [
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "size": [
+      1.29,
+      1.29,
+      0.75
+    ],
+    "front": "+z",
+    "tris": 1232,
+    "tris50": 612,
+    "textureMax": 768,
+    "kb": 412.8,
+    "kb50": 123.1,
+    "credit": {
+      "title": "Round Dining Table",
+      "author": "RaynaudL",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/round-dining-table-e1b3aba3a64b4017a79b7b824dfccce3",
+      "uid": "e1b3aba3a64b4017a79b7b824dfccce3"
+    },
+    "notes": "Four to five places. Darker timber, weathered round top, and curved pedestal feet for a farmhouse breakfast or dining room."
+  },
+  {
+    "key": "tb_desk_writing_ash",
+    "type": "desk",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "desert-modern"
+    ],
+    "rooms": [
+      "office",
+      "bedroom"
+    ],
+    "size": [
+      1.4,
+      0.6,
+      0.757
+    ],
+    "front": "+z",
+    "tris": 7100,
+    "tris50": 3334,
+    "textureMax": 768,
+    "kb": 380.5,
+    "kb50": 136.1,
+    "credit": {
+      "title": "Office Desk 140x60",
+      "author": "AleixoAlonso",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/office-desk-140x60-9262f311271c4c4390341e526d3fe103",
+      "uid": "9262f311271c4c4390341e526d3fe103"
+    },
+    "notes": "Asymmetric bleached wood writing desk with side storage and visible finger pulls."
+  },
+  {
+    "key": "tb_desk_standing_oak",
+    "type": "desk",
+    "styles": [
+      "universal"
+    ],
+    "rooms": [
+      "office"
+    ],
+    "size": [
+      1.6,
+      0.775,
+      1.098
+    ],
+    "front": "+z",
+    "tris": 13198,
+    "tris50": 6534,
+    "textureMax": 768,
+    "kb": 327.1,
+    "kb50": 161.8,
+    "credit": {
+      "title": "Standing Desk",
+      "author": "Ryan_Nein",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/standing-desk-65a7f4b06a5f4954a0d43eb8812dd165",
+      "uid": "65a7f4b06a5f4954a0d43eb8812dd165"
+    },
+    "notes": "Standing-height top on telescoping black columns with controller retained. Uses a white oak top."
+  },
+  {
+    "key": "tb_sideboard_walnut_slats",
+    "type": "sideboard",
+    "styles": [
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "entry"
+    ],
+    "size": [
+      1.9,
+      0.46,
+      0.66
+    ],
+    "front": "+z",
+    "tris": 14697,
+    "tris50": 7052,
+    "textureMax": 1024,
+    "kb": 598.8,
+    "kb50": 252.5,
+    "credit": {
+      "title": "Modern Wooden Cabinet",
+      "author": "Patrik Pangerl",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/modern_wooden_cabinet",
+      "uid": "modern_wooden_cabinet"
+    },
+    "notes": "Dark low-slung cabinet with vertical timber fronts, black sled feet, and an inset case reveal."
+  },
+  {
+    "key": "tb_sideboard_cane_ebonized",
+    "type": "sideboard",
+    "styles": [
+      "palisades-coastal",
+      "california-modern"
+    ],
+    "rooms": [
+      "living",
+      "dining",
+      "entry"
+    ],
+    "size": [
+      1.83,
+      0.47,
+      0.8
+    ],
+    "front": "+z",
+    "tris": 14697,
+    "tris50": 6903,
+    "textureMax": 768,
+    "kb": 315.6,
+    "kb50": 158.4,
+    "credit": {
+      "title": "Storage cabinet Pavia",
+      "author": "Kallaan",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/storage-cabinet-pavia-f35e8a53e4eb44f5a80db9722065b746",
+      "uid": "f35e8a53e4eb44f5a80db9722065b746"
+    },
+    "notes": "Warm woven door panels inset into an ebonized frame. Short legs keep the base light."
+  },
+  {
+    "key": "tb_media_console_oak_slats",
+    "type": "mediaConsole",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "living"
+    ],
+    "size": [
+      1.91,
+      0.43,
+      0.56
+    ],
+    "front": "+z",
+    "tris": 4656,
+    "tris50": 2233,
+    "textureMax": 768,
+    "kb": 283.2,
+    "kb50": 102.7,
+    "credit": {
+      "title": "Cabinet tv",
+      "author": "Thomas Binder",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/cabinet-tv-0de6f66f2656437ead91318eabadc503",
+      "uid": "0de6f66f2656437ead91318eabadc503"
+    },
+    "notes": "Pale slatted fronts flank an open equipment bay. Use a separate TV object."
+  },
+  {
+    "key": "tb_shelf_oak_steel",
+    "type": "shelving",
+    "styles": [
+      "california-modern",
+      "desert-modern",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "office",
+      "entry"
+    ],
+    "size": [
+      0.59,
+      0.34,
+      1.77
+    ],
+    "front": "+z",
+    "tris": 4348,
+    "tris50": 2042,
+    "textureMax": 768,
+    "kb": 208.1,
+    "kb50": 88.3,
+    "credit": {
+      "title": "Steel Frame Shelves 02",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/steel_frame_shelves_02",
+      "uid": "steel_frame_shelves_02"
+    },
+    "notes": "Narrow open shelving with dark steel uprights and visible shelf thickness."
+  },
+  {
+    "key": "tb_bookcase_weathered",
+    "type": "shelving",
+    "styles": [
+      "modern-farmhouse",
+      "palisades-coastal"
+    ],
+    "rooms": [
+      "living",
+      "office",
+      "bedroom"
+    ],
+    "size": [
+      0.91,
+      0.33,
+      1.52
+    ],
+    "front": "+z",
+    "tris": 10106,
+    "tris50": 4748,
+    "textureMax": 576,
+    "kb": 343.1,
+    "kb50": 126.4,
+    "credit": {
+      "title": "Wooden Bookshelf Worn",
+      "author": "Ulan Cabanilla",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
+      "uid": "wooden_bookshelf_worn"
+    },
+    "notes": "Weathered light timber, fixed shelves, and a visible toe kick. Keep the shelf bays open for staging."
+  },
+  {
+    "key": "tb_dresser_smoked_wood",
+    "type": "dresser",
+    "styles": [
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      1.57,
+      0.43,
+      0.99
+    ],
+    "front": "+z",
+    "tris": 1836,
+    "tris50": 844,
+    "textureMax": 768,
+    "kb": 204.6,
+    "kb50": 63.2,
+    "credit": {
+      "title": "Wood Dresser",
+      "author": "Quantum3D",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/wood-dresser-0861eb7230564385bba6ade4425b5c9a",
+      "uid": "0861eb7230564385bba6ade4425b5c9a"
+    },
+    "notes": "Smoked wood drawer bank with recessed pulls and a shallow overhanging top."
+  },
+  {
+    "key": "tb_dresser_light_wood",
+    "type": "dresser",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "desert-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      1.68,
+      0.48,
+      0.82
+    ],
+    "front": "+z",
+    "tris": 204,
+    "tris50": 100,
+    "textureMax": 768,
+    "kb": 70.9,
+    "kb50": 23.4,
+    "credit": {
+      "title": "Dresser - modern light wood",
+      "author": "MozillaHubs",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/dresser-modern-light-wood-25134a84c07e420b93cae181731fd7a0",
+      "uid": "25134a84c07e420b93cae181731fd7a0"
+    },
+    "notes": "Wide six-drawer dresser in pale wood with slim metal pulls and shallow drawer reveals."
+  },
+  {
+    "key": "tb_chest_brass_pulls",
+    "type": "dresser",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "bedroom",
+      "primary",
+      "entry"
+    ],
+    "size": [
+      1.12,
+      0.5,
+      0.78
+    ],
+    "front": "+z",
+    "tris": 5184,
+    "tris50": 2435,
+    "textureMax": 768,
+    "kb": 334.1,
+    "kb50": 146.6,
+    "credit": {
+      "title": "Vintage Wooden Drawer 01",
+      "author": "James Ray Cock",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/vintage_wooden_drawer_01",
+      "uid": "vintage_wooden_drawer_01"
+    },
+    "notes": "Six small drawers, cased side panel, and aged brass drop handles."
+  },
+  {
+    "key": "tb_nightstand_walnut_open",
+    "type": "nightstand",
+    "styles": [
+      "mountain-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      0.61,
+      0.44,
+      0.6
+    ],
+    "front": "+z",
+    "tris": 2743,
+    "tris50": 1288,
+    "textureMax": 768,
+    "kb": 108.6,
+    "kb50": 55.6,
+    "credit": {
+      "title": "Nigthstand - JLRIN",
+      "author": "Craneo",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/nigthstand-jlrin-2df4843b75114b93b2db4ab6f7c4b044",
+      "uid": "2df4843b75114b93b2db4ab6f7c4b044"
+    },
+    "notes": "Walnut drawer, recessed front and open lower shelf on slim legs."
+  },
+  {
+    "key": "tb_nightstand_oak_taper",
+    "type": "nightstand",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      0.47,
+      0.37,
+      0.55
+    ],
+    "front": "+z",
+    "tris": 1484,
+    "tris50": 712,
+    "textureMax": 576,
+    "kb": 200.3,
+    "kb50": 63.5,
+    "credit": {
+      "title": "Modern Nightstand",
+      "author": "Bla\u017e Mraz",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/modern-nightstand-65bf302726be4dbdb31fc9394cd83746",
+      "uid": "65bf302726be4dbdb31fc9394cd83746"
+    },
+    "notes": "Pale wood case and tapered legs with a light drawer front. More floor reveal than the current oak cube."
+  },
+  {
+    "key": "tb_wardrobe_oak_panel",
+    "type": "wardrobe",
+    "styles": [
+      "desert-modern",
+      "california-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      1.32,
+      0.59,
+      2.05
+    ],
+    "front": "+z",
+    "tris": 2764,
+    "tris50": 1298,
+    "textureMax": 768,
+    "kb": 117.9,
+    "kb50": 51,
+    "credit": {
+      "title": "Wardrobe",
+      "author": "CK.",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/wardrobe-8ffba4c79332454b8e410f7c9a087568",
+      "uid": "8ffba4c79332454b8e410f7c9a087568"
+    },
+    "notes": "Tall light-wood closet with two inset door lines for a clean bedroom storage wall."
+  },
+  {
+    "key": "tb_armoire_warm_wood",
+    "type": "wardrobe",
+    "styles": [
+      "modern-farmhouse",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "primary",
+      "bedroom"
+    ],
+    "size": [
+      1.28,
+      0.66,
+      1.96
+    ],
+    "front": "+z",
+    "tris": 2432,
+    "tris50": 1142,
+    "textureMax": 768,
+    "kb": 256.5,
+    "kb50": 99.1,
+    "credit": {
+      "title": "Antique Wooden Wardrobe",
+      "author": "Kuutti Siitonen",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/antique-wooden-wardrobe-a3c221e5504d40a8ba019f8f1bf5ab0e",
+      "uid": "a3c221e5504d40a8ba019f8f1bf5ab0e"
+    },
+    "notes": "Warm freestanding armoire with moulded top, paired raised panels and dark vertical hardware."
+  },
+  {
+    "key": "tb_bench_painted_shelf",
+    "type": "bench",
+    "styles": [
+      "modern-farmhouse"
+    ],
+    "rooms": [
+      "entry"
+    ],
+    "size": [
+      1.17,
+      0.5,
+      0.89
+    ],
+    "front": "+z",
+    "tris": 630,
+    "tris50": 296,
+    "textureMax": 576,
+    "kb": 122.4,
+    "kb50": 41.7,
+    "credit": {
+      "title": "Painted Wooden Bench",
+      "author": "Kirill Sannikov",
+      "license": "CC0",
+      "source": "https://polyhaven.com/a/painted_wooden_bench",
+      "uid": "painted_wooden_bench"
+    },
+    "notes": "Painted entry settle with shaped arms, curved back and an open shoe shelf."
+  },
+  {
+    "key": "tb_shoe_cabinet_oak",
+    "type": "shoeStorage",
+    "styles": [
+      "palisades-coastal",
+      "california-modern",
+      "desert-modern"
+    ],
+    "rooms": [
+      "entry"
+    ],
+    "size": [
+      0.85,
+      0.39,
+      0.72
+    ],
+    "front": "+z",
+    "tris": 9800,
+    "tris50": 4703,
+    "textureMax": 576,
+    "kb": 343.6,
+    "kb50": 149.3,
+    "credit": {
+      "title": "Shoe Cabinet",
+      "author": "3DWALKABOUT",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/shoe-cabinet-d4205cbd80f4459c80a0257b97ab95a2",
+      "uid": "d4205cbd80f4459c80a0257b97ab95a2"
+    },
+    "notes": "Compact closed shoe storage with soft corners, vertical grain and tapered legs."
+  },
+  {
+    "key": "tb_bar_cart_brass",
+    "type": "barCart",
+    "styles": [
+      "california-modern",
+      "palisades-coastal",
+      "mountain-modern"
+    ],
+    "rooms": [
+      "living",
+      "dining"
+    ],
+    "size": [
+      0.68,
+      0.48,
+      0.82
+    ],
+    "front": "+z",
+    "tris": 11864,
+    "tris50": 5575,
+    "textureMax": 576,
+    "kb": 329.2,
+    "kb50": 152.5,
+    "credit": {
+      "title": "Trolley Bar",
+      "author": "mattruszala",
+      "license": "CC BY 4.0",
+      "source": "https://sketchfab.com/3d-models/trolley-bar-ab8f2a2449a3431bbf0ac57dcb86b933",
+      "uid": "ab8f2a2449a3431bbf0ac57dcb86b933"
+    },
+    "notes": "Two-tier brass drinks trolley with hoop sides and casters. Loose props removed and the tray maps cleaned."
+  }
+]
