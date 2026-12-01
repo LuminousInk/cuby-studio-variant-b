@@ -58,7 +58,7 @@ function artMaterial(id: number): THREE.MeshStandardMaterial {
 
 const abstracts = new Map<string, THREE.MeshStandardMaterial>()
 
-function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial {
+export function abstractArt(motif: string, aspect: number): THREE.MeshStandardMaterial {
   const key = `${motif}:${aspect.toFixed(3)}`
   const existing = abstracts.get(key)
   if (existing) return existing
@@ -244,11 +244,12 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   const options = artworks.map((work) => ({ ...work, mismatch: Math.abs(Math.log((work.width / work.height) / aspect)) }))
   const best = Math.min(...options.map((work) => work.mismatch))
   const suitable = options.filter((work) => work.mismatch <= best + 0.24)
-  const motif = typeof p.print === 'string' && p.print.startsWith('gen:') ? p.print.slice(4) : null
+  const generated = typeof p.print === 'string' && p.print.startsWith('gen:') ? p.print.slice(4) : undefined
+  const motif = generated ?? (p.generatedArt ? ['california-gesture', 'enso', 'clay-relief'][seed % 3] : null)
   const work = artworks.find(({ id }) => id === p.print) ?? suitable[seed % suitable.length]
   const matBorder = frame === 'float' ? 0.007 : hasFrame ? Math.min(maxW, maxH) * 0.065 : 0
   const border = hasFrame ? fw + matBorder : 0
-  const artAspect = motif ? aspect : work.width / work.height
+  const artAspect = generated ? aspect : work.width / work.height
   const artW = Math.min(maxW - 2 * border, (maxH - 2 * border) * artAspect)
   const artH = artW / artAspect
   const w = artW + 2 * border, h = artH + 2 * border
@@ -290,9 +291,18 @@ export function makeArt(p: Params, m: FurnMats): THREE.Group {
   // the painted surface (UV 0..1 by design — this one texture is intentionally not metre-mapped)
   parts.push({
     geo: new THREE.PlaneGeometry(artW, artH).translate(0, h / 2, hasFrame ? 0.0105 : backT + 0.0005),
-    mat: motif ? abstractArt(motif, aspect) : artMaterial(work.id),
+    mat: motif ? abstractArt(motif, artAspect) : artMaterial(work.id),
   })
 
+  const lean = Math.max(0, Math.min(12, num(p, 'lean', 0))) * Math.PI / 180
+  if (lean) {
+    // The rear top rests on the wall and the entire bottom edge stays on its support.
+    const backOffset = h * Math.sin(lean)
+    for (const { geo } of parts) {
+      geo.rotateX(-lean)
+      geo.translate(0, 0, backOffset)
+    }
+  }
   return mergeByMaterial(parts, 'art')
 }
 

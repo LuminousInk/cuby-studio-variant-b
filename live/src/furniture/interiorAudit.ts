@@ -97,7 +97,7 @@ function auditSupport(p: Placed, placed: Placed[], W: Wall[], report: Report): v
     }
     return
   }
-  if (WALL_HUNG.has(it.type) || p.object.children[0].userData.wallHung || ['curtain', 'sconce', 'tv', 'wallShelf'].includes(it.type)) {
+  if (WALL_HUNG.has(it.type) && !it.p?.lean || p.object.children[0].userData.wallHung || ['curtain', 'sconce', 'tv', 'wallShelf'].includes(it.type)) {
     const wall = W.find((wall) => fitsWall(p, wall, it.type === 'curtain' ? 0.12 : CONTACT))
     if (!wall) report('FLOATING', it.id, 'Back does not meet a wall face in the declared orientation.')
     if (wall && WALL_HUNG.has(it.type)) {

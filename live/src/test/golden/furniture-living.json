@@ -119,11 +119,17 @@
   "meshes": 4,
   "instances": 4,
   "byMat": {
+   "TV screen": {
+    "meshes": 1,
+    "tris": 2,
+    "verts": 6,
+    "checksum": 8.06
+   },
    "blackMetal": {
-    "meshes": 2,
-    "tris": 600,
-    "verts": 1800,
-    "checksum": 2344.318
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 424.051
    },
    "wood": {
     "meshes": 1,
@@ -241,6 +247,32 @@
    0.1,
    0.55,
    0.1
+  ]
+ },
+ "tv": {
+  "meshes": 2,
+  "instances": 2,
+  "byMat": {
+   "TV screen": {
+    "meshes": 1,
+    "tris": 2,
+    "verts": 6,
+    "checksum": 3.6670000000000003
+   },
+   "blackMetal": {
+    "meshes": 1,
+    "tris": 108,
+    "verts": 324,
+    "checksum": 186.792
+   }
+  },
+  "bounds": [
+   -0.7250000000000001,
+   0,
+   0,
+   0.7250000000000001,
+   0.8300000000000001,
+   0.039
   ]
  }
 }
