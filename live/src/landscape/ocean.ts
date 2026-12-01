@@ -148,9 +148,11 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           // GGX microfacets broaden the reflection of the finite sun into a glitter path.
           vec3 H = normalize(V + sunDirection);
           float NoH = max(dot(N, H), 0.0);
-          float a2 = 0.0025;
+          // Unresolved wave slopes still broaden the glitter path as normals
+          // flatten in the distance. Close water retains individual highlights.
+          float a2 = mix(0.0023, 0.0082, smoothstep(160.0, 1900.0, distanceToEye));
           float d = 1.0 + NoH * NoH * (a2 - 1.0);
-          float glitter = min(9.0, 0.038 * a2 / (d * d)) * smoothstep(0.0, 0.065, sunDirection.y);
+          float glitter = min(6.0, 0.051 * a2 / (d * d)) * smoothstep(0.0, 0.065, sunDirection.y);
           vec3 color = mix(water, reflection, fresnel * 0.66) + sunIrradiance * glitter;
           ${coast ? `
           // The tide leaves a porous swash line, and successive waves break at different distances alongshore.
@@ -171,8 +173,9 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           color = mix(color, illumination * vec3(0.60, 0.71, 0.71), foam);
 ` : ''}
           // Coastal aerosol evens out the far water as the view approaches the horizon.
-          vec3 horizon = textureCube(sky, vec3(-V.x, 0.009, -V.z)).rgb;
-          color = mix(color, horizon, 1.0 - exp(-distanceToEye * distanceHaze));
+          vec3 horizon = textureCube(sky, vec3(-V.x, 0.002, -V.z)).rgb;
+          float grazingHaze = 1.0 - smoothstep(0.006, 0.076, V.y);
+          color = mix(color, horizon, 1.0 - exp(-distanceToEye * distanceHaze * (1.0 + 1.4 * grazingHaze)));
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -198,7 +201,7 @@ export class OceanMaterial extends THREE.ShaderMaterial {
   setAtmosphere(direction: THREE.Vector3, irradiance: THREE.Color, low: boolean): void {
     this.uniforms.sunDirection.value.copy(direction)
     this.uniforms.sunIrradiance.value.copy(irradiance)
-    this.uniforms.distanceHaze.value = low ? 0.00045 : 0.00019
+    this.uniforms.distanceHaze.value = low ? 0.00042 : 0.00018
   }
 
   setReflection(sky: THREE.CubeTexture, filtered: THREE.CubeTexture | null): void {

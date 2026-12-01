@@ -9,6 +9,7 @@ import { exteriorForegrounds, shorelineGLSL, streetGLSL, STREET_END, makeCoast, 
 
 export const PATH_SHOULDER = 0.31
 export const groundSkyDiffuse = new THREE.Uniform(1)
+export const groundValleyHaze = new THREE.Uniform(0)
 
 export function segmentDistance(x: number, z: number, [ax, az]: V2, [bx, bz]: V2): number {
   const dx = bx - ax, dz = bz - az
@@ -218,13 +219,14 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   const drainage = assetTexture('tex/sandy_gravel/color.webp')
   setTextureDependencies(mat, [straw, soil, stone, drainage])
   const olive = new THREE.Color('#3e482d'), sage = new THREE.Color('#5b6549')
-  const turfRoot = new THREE.Color('#4f5a2a')
+  const turfRoot = new THREE.Color(kind === 'meadow' ? '#607242' : '#557039')
   const terrainRoad = compact && coast !== null
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGroundMask: { value: mask.map },
       ...(bake && { uGroundBake: bake.texture, uGroundBakeEnabled: bake.ready, uGroundDetailRange: bake.detailRange }),
       uGroundSkyDiffuse: groundSkyDiffuse,
+      uGroundValleyHaze: groundValleyHaze,
       uGroundWindowDetail: windowDetail ?? { value: 0 },
       ...backplate?.uniforms,
       uMaskOrigin: { value: mask.origin },
@@ -253,7 +255,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       uniform sampler2D uGroundMask, uStraw, uSoil, uStone, uDrainage;
       uniform vec2 uMaskOrigin, uMaskSize;
       uniform vec3 uOlive, uSage, uCoastFrame, uTurfRoot;
-      uniform float uSeaLevel, uShoreBase, uSiteDaylight, uGroundSkyDiffuse;
+      uniform float uSeaLevel, uShoreBase, uSiteDaylight, uGroundSkyDiffuse, uGroundValleyHaze;
       float terrainHash(vec2 p) {
         vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
         q += dot(q, q.yzx + 33.33);
@@ -294,6 +296,20 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       .replace('#include <map_fragment>', '')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= uGroundSkyDiffuse;')
       .replace('#include <opaque_fragment>', `
+        ${coast ? `if (eyeDistance > 120.0) {
+          // Integrate the first ridges into a shallow coastal inversion.
+          // Higher crests stay clearer than the valleys at the same depth.
+          float nearHaze = smoothstep(120.0, 410.0, eyeDistance);
+          float middleHaze = smoothstep(360.0, 920.0, eyeDistance);
+          float farHaze = smoothstep(780.0, 2400.0, eyeDistance);
+          float valley = 1.0 - smoothstep(22.0, 135.0, vSite.y - uSeaLevel);
+          float inversion = valley * nearHaze * uGroundValleyHaze;
+          vec3 air = mix(vec3(0.075, 0.097, 0.148), vec3(0.29, 0.40, 0.52), uSiteDaylight);
+          air = mix(air, vec3(0.44, 0.35, 0.28), inversion * 0.52);
+          float fog = (0.12 * nearHaze + 0.18 * middleHaze + 0.27 * farHaze + 0.16 * inversion)
+            * mix(0.28, 1.0, uSiteDaylight);
+          outgoingLight = mix(outgoingLight, air, fog);
+        }` : ''}
         ${backplate ? `if (uLaBackplateOn) {
           // Keep the real parcel and transition into the photographed distance
           // along the same world-space ray used by the sky.
@@ -414,24 +430,29 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
             smoothstep(0.18, 1.9, aboveSea)) * (0.87 + 0.66 * wash), sand);
         }
 
-        vec3 yard = terrainTile(map, vMapUv, phases, phaseBlend, yardDx, yardDy, eyeDistance);
-        ${gravel ? `
-        yard *= vec3(0.88, 0.87, 0.79);` : `
-        float grain = terrainNoise(p * 3.3 + vec2(5.4, -7.2));
-        float growth = terrainNoise(p * 0.36 + vec2(31.0, -16.0));
-        vec2 stripeDir = ${coast ? 'vec2(uCoastFrame.y, -uCoastFrame.x)' : 'vec2(1.0, 0.0)'};
-        float stripeCoord = dot(p, stripeDir) / 1.6;
-        float stripe = sin((stripeCoord + broad * 0.13) * 6.283185)
-          * (1.0 - smoothstep(0.08, 0.55, fwidth(stripeCoord))) * mix(0.52, 1.0, growth);
+        vec3 yard = vec3(0.0);
+        if (turf > 0.0) {
+          yard = terrainTile(map, vMapUv, phases, phaseBlend, yardDx, yardDy, eyeDistance);
+          ${gravel ? `
+          yard *= vec3(0.88, 0.87, 0.79);` : `
+          float grain = mottle;
+          float growth = mix(patches, mottle, 0.36);
+          vec2 stripeDir = ${coast ? 'vec2(uCoastFrame.y, -uCoastFrame.x)' : 'vec2(1.0, 0.0)'};
+          const float stripeWidth = 2.15;
+          float stripeCoord = dot(p, stripeDir) / stripeWidth;
+          float stripeFootprint = (abs(dot(dx, stripeDir)) + abs(dot(dy, stripeDir))) / (stripeWidth * mip);
+          float stripe = sin((stripeCoord + broad * 0.13) * 6.283185)
+            * (1.0 - smoothstep(0.08, 0.55, stripeFootprint)) * mix(0.30, 1.0, growth);
         #ifdef GROUND_BAKE
-          float side = clamp(dot((uBakeEye.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
+            float side = clamp(dot((uBakeEye.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
         #else
-          float side = clamp(dot((cameraPosition.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
+            float side = clamp(dot((cameraPosition.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
         #endif
-        float wear = (1.0 - smoothstep(0.27, 0.92, turf)) * (0.40 + 0.60 * growth);
-        yard = mix(uTurfRoot, yard * vec3(0.82, 0.77, 1.02), 0.41) * vec3(0.71, 0.90, 0.72);
-        yard *= (1.0 + 0.24 * (growth - 0.5) + 0.15 * (grain - 0.5) + 0.13 * stripe * side);
-        yard = mix(yard, yard * vec3(1.33, 1.13, 0.69), wear * 0.72);`}
+          float wear = max(1.0 - smoothstep(0.27, 0.92, turf), mask.b * 0.85) * (0.40 + 0.60 * growth);
+          yard = mix(uTurfRoot, yard * vec3(0.90, 0.82, 0.96), 0.46);
+          yard *= (1.0 + 0.35 * (growth - 0.5) + 0.20 * (grain - 0.5) + 0.11 * stripe * side);
+          yard = mix(yard, yard * vec3(1.24, 1.08, 0.72), wear * 0.72);`}
+        }
         float transition = 4.0 * turf * (1.0 - turf);
         float yardCover = clamp(turf + (mottle - 0.53) * transition * 0.32, 0.0, 1.0);
         vec3 groundColor = mix(wild, yard, yardCover);
