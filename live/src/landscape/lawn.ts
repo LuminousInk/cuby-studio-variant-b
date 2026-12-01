@@ -1,11 +1,11 @@
 import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
-import { createInstanceBatch, instanceGeometry, releaseInstanceIndex } from '../engine/instances'
+import { createInstanceBatch } from '../engine/instances'
 import { mulberry } from '../builder/geo'
 import type { GroundFn } from './terrain'
 import type { V2, ViewSpec } from '../model/spec'
 
-// Lawn: instanced clumps of real blades with per-instance colour and a vertex-shader breeze.
+// Turf and meadow use crossed cutout cards with per-instance colour and a vertex-shader breeze.
 // Density is highest around the house and the hero lawn, fading toward the forest edge.
 // The clumps are partitioned into 8 m chunks so each InstancedMesh gets a tight bounding sphere and the
 // renderer can frustum-cull the parts of the lawn that are off screen (a single 70k-clump mesh never culls).
@@ -19,7 +19,9 @@ export interface LawnOpts {
   foregrounds?: [V2, V2][]
   renderer?: THREE.WebGLRenderer
   compact?: boolean
-  phoneLod?: boolean
+  batchedDetail?: boolean
+  alphaToCoverage?: boolean
+  meadow?: boolean
   movingView?: (camera: THREE.Camera) => boolean
   detailView?: ViewSpec
 }
@@ -29,96 +31,127 @@ export type Lawn = THREE.Group & { setDetailView?: (view?: ViewSpec) => void }
 /** chunk edge in metres: small enough to cull, large enough to keep the draw-call count sane */
 const CHUNK = 8
 
-function bladeClump(blades: number, pointedTip = false): THREE.BufferGeometry {
-  const rnd = mulberry(4242)
-  const pos: number[] = [], nrm: number[] = [], h01: number[] = []
-  const idx: number[] = []
-  for (let b = 0; b < blades; b++) {
-    const a = rnd() * Math.PI * 2
-    const ox = Math.cos(a) * rnd() * 0.07, oz = Math.sin(a) * rnd() * 0.07
-    const h = 0.033 + rnd() * 0.035
-    const w = 0.0055 + rnd() * 0.003
-    const face = rnd() * Math.PI
-    const sx = Math.cos(face), sz = Math.sin(face)
-    const bend = (rnd() - 0.5) * 0.05
-    const seg = 2
-    const base = pos.length / 3
-    for (let i = 0; i <= seg; i++) {
-      const t = i / seg
-      const ww = w * (1 - t * 0.92)
-      const bx = ox + bend * t * t * -sz, bz = oz + bend * t * t * sx
-      if (pointedTip && i === seg) {
-        pos.push(bx, h, bz)
-        nrm.push(-sz * 0.18, 1, sx * 0.18)
-        h01.push(1)
-      } else {
-        pos.push(bx - sx * ww, h * t, bz - sz * ww, bx + sx * ww, h * t, bz + sz * ww)
-        nrm.push(-sz * 0.18, 1, sx * 0.18, -sz * 0.18, 1, sx * 0.18)
-        h01.push(t, t)
-      }
+const GRASS_RANGE = 12
+const VARIANTS = 3
+const TILE_PIXELS = 128
+const UV_MARGIN = 5 / TILE_PIXELS
+
+let clumpAtlas: THREE.DataTexture | undefined
+
+function grassAtlas(): THREE.DataTexture {
+  if (clumpAtlas) return clumpAtlas
+  const canvas = document.createElement('canvas')
+  canvas.width = TILE_PIXELS * VARIANTS
+  canvas.height = TILE_PIXELS
+  const ctx = canvas.getContext('2d')!
+  for (let variant = 0; variant < VARIANTS; variant++) {
+    const random = mulberry(6701 + variant * 79)
+    ctx.save()
+    ctx.translate(variant * TILE_PIXELS, 0)
+    for (let i = 0; i < 22; i++) {
+      const root = 64 + (random() - 0.5) * 72
+      const tip = THREE.MathUtils.clamp(root + (random() - 0.5) * 79, 8, 120)
+      const top = 10 + random() * 79
+      const width = 0.8 + random() * 1.8
+      const dry = random() < 0.1
+      const green = Math.round(95 + random() * 30)
+      const color = ctx.createLinearGradient(0, 123, 0, top)
+      color.addColorStop(0, 'rgb(65, 77, 35)')
+      color.addColorStop(0.48, dry ? 'rgb(140, 128, 65)' : `rgb(${green - 21}, ${green}, ${Math.round(green * 0.48)})`)
+      color.addColorStop(1, dry ? 'rgb(155, 140, 79)' : `rgb(${green + 3}, ${green + 14}, ${Math.round(green * 0.58)})`)
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(root - width, 123)
+      ctx.quadraticCurveTo(root - width, top + (123 - top) * 0.46, tip, top)
+      ctx.quadraticCurveTo(root + width * 1.6, top + (123 - top) * 0.38, root + width, 123)
+      ctx.fill()
     }
-    idx.push(base, base + 1, base + 3, base, base + 3, base + 2)
-    if (pointedTip) idx.push(base + 2, base + 3, base + 4)
-    else idx.push(base + 2, base + 3, base + 5, base + 2, base + 5, base + 4)
+    ctx.restore()
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
-  g.setAttribute('h01', new THREE.Float32BufferAttribute(h01, 1))
-  g.setIndex(idx)
-  return g
+  // Extend the blade colour into transparent pixels so the mip chain has no dark fringe.
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  for (let i = 0; i < image.data.length; i += 4) {
+    if (image.data[i + 3]) continue
+    image.data[i] = 87
+    image.data[i + 1] = 107
+    image.data[i + 2] = 49
+  }
+  // Canvas premultiplies transparent pixels, so upload the straight-alpha bytes.
+  const stride = canvas.width * 4
+  const pixels = new Uint8Array(image.data.length)
+  for (let y = 0; y < canvas.height; y++) {
+    pixels.set(image.data.subarray(y * stride, (y + 1) * stride), (canvas.height - 1 - y) * stride)
+  }
+  const texture = new THREE.DataTexture(pixels, canvas.width, canvas.height)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.generateMipmaps = true
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return clumpAtlas = texture
 }
 
-/** The bend between the base and tip is subpixel at this distance. Keep each
- * blade's position, width, material and wind and omit only its middle section. */
-function addFarBlades(batch: ReturnType<typeof createInstanceBatch>, source: THREE.BufferGeometry,
-  renderer: THREE.WebGLRenderer, pointed: boolean): void {
-  const geometry = instanceGeometry(source)
-  const stride = pointed ? 5 : 6
-  const indices = []
-  for (let start = 0; start < source.getAttribute('position').count; start += stride) {
-    indices.push(start, start + 1, start + 4)
-    if (!pointed) indices.push(start + 1, start + 5, start + 4)
+function clumpCards(meadow: boolean): THREE.BufferGeometry {
+  const position: number[] = [], normal: number[] = [], uv: number[] = [], indices: number[] = []
+  const halfWidth = meadow ? 0.105 : 0.081
+  const height = meadow ? 0.113 : 0.072
+  for (let i = 0; i < 2; i++) {
+    const angle = i * Math.PI * 0.5
+    const x = Math.cos(angle), z = Math.sin(angle), offset = position.length / 3
+    position.push(-x * halfWidth, 0, -z * halfWidth, x * halfWidth, 0, z * halfWidth,
+      -x * halfWidth, height, -z * halfWidth, x * halfWidth, height, z * halfWidth)
+    for (let j = 0; j < 4; j++) normal.push(-z * 0.21, 0.978, x * 0.21)
+    const left = UV_MARGIN / VARIANTS, right = (1 - UV_MARGIN) / VARIANTS
+    uv.push(left, UV_MARGIN, right, UV_MARGIN, left, 1 - UV_MARGIN, right, 1 - UV_MARGIN)
+    indices.push(offset, offset + 1, offset + 3, offset, offset + 3, offset + 2)
   }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
-  batch.addLOD(geometry, batch.material, 9)
-  const lower = batch.LODinfo.render.levels[1].object
-  lower.name = batch.name + ' (distance LOD)'
-  lower.receiveShadow = true
-  releaseInstanceIndex(lower, renderer)
+  return geometry
 }
 
 export const windUniforms = { uTime: { value: 0 }, uWind: { value: 1 } }
 
-/** one material for every chunk: the colour variation rides on the instance colour, the breeze on the shader */
-function bladeMaterial(mobile: boolean, dense = false): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82, side: THREE.DoubleSide })
+function grassMaterial(alphaToCoverage: boolean): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    map: grassAtlas(), roughness: 0.92, side: THREE.DoubleSide, alphaTest: 0.32, alphaToCoverage,
+  })
+  mat.userData.foliageCoverage = true
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = windUniforms.uTime
-    sh.uniforms.uWind = windUniforms.uWind
-    sh.vertexShader = 'attribute float h01;\nuniform float uTime;\nuniform float uWind;\nvarying float vH;\n' + sh.vertexShader
+    Object.assign(sh.uniforms, windUniforms)
+    sh.vertexShader = 'uniform float uTime;\nuniform float uWind;\nvarying float vGrassHeight;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vH = h01;
+        vGrassHeight = uv.y;
         #if defined USE_INSTANCING || defined USE_INSTANCING_INDIRECT
-          vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          vec3 root = instanceMatrix[3].xyz;
         #else
-          vec3 ip = vec3(0.0);
+          vec3 root = vec3(0.0);
         #endif
-        float w = sin(uTime * 1.7 + ip.x * 0.35 + ip.z * 0.21) * 0.5 + sin(uTime * 3.1 + ip.x * 1.3) * 0.25;
-        transformed.x += w * 0.035 * h01 * h01 * uWind;
-        transformed.z += w * 0.02 * h01 * h01 * uWind;`)
-    if (mobile || dense) {
-      sh.vertexShader = sh.vertexShader.replace('float w =', `
-        float fade = 1.0 - smoothstep(${dense ? '7.0, 12.0' : '13.0, 23.0'}, length(ip - cameraPosition));
+        vec3 worldRoot = (modelMatrix * vec4(root, 1.0)).xyz;
+        float seed = fract(dot(worldRoot.xz, vec2(0.75487767, 0.56984029)));
+        vMapUv.x += floor(seed * ${VARIANTS}.0) / ${VARIANTS}.0;
+        // Randomize the disappearance distance so the short clumps grade into the turf.
+        float fade = 1.0 - smoothstep(7.0 + seed * 2.0, ${GRASS_RANGE}.0, distance(worldRoot, cameraPosition));
+        float w = sin(uTime * 1.7 + root.x * 0.35 + root.z * 0.21) * 0.66
+                + sin(uTime * 3.1 + root.x * 1.3) * 0.23;
+        float bend = w * vGrassHeight * vGrassHeight * fade * uWind;
+        transformed.xz += bend * vec2(0.030, 0.020);
         transformed.y *= fade;
-        float w =`)
-    }
-    sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= mix(vec3(0.046, 0.065, 0.021), vec3(0.083, 0.128, 0.038), smoothstep(0.0, 0.95, vH));`)
+        transformed.xz *= fade;`)
+    sh.fragmentShader = 'varying float vGrassHeight;\n' + sh.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(
+        /(getDirectionalLightInfo[\s\S]*?)(RE_Direct\()/,
+        `$1reflectedLight.directDiffuse += directLight.color * material.diffuseColor * vec3(1.0, 0.97, 0.52)
+          * (pow(max(dot(directLight.direction, -geometryViewDir), 0.0), 2.0) * vGrassHeight * vGrassHeight * 0.37);
+        $2`,
+      ))
   }
-  mat.customProgramCacheKey = () => `lawnBlades-${mobile}-${dense}`
+  mat.customProgramCacheKey = () => 'lawn-cards'
   return mat
 }
 
@@ -171,8 +204,8 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
   const group: Lawn = new THREE.Group()
   group.name = 'lawn'
   if (n === 0) return group
-  const geo = bladeClump(o.compact ? 4 : o.renderer ? 6 : 9, o.compact)
-  const mat = bladeMaterial(!!o.renderer)
+  const geo = clumpCards(!!o.meadow)
+  const mat = grassMaterial(!!o.alphaToCoverage)
 
   let complete = false
   try {
@@ -180,6 +213,10 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
       const count = chunk.c.length / 3
       const batch = o.renderer ? createInstanceBatch(geo, mat, count, o.renderer) : null
       const im = batch ?? new THREE.InstancedMesh(geo, mat, count)
+      if (group.children.length === 0) {
+        im.addEventListener('dispose', () => mat.dispose())
+        if (!batch) im.userData.ownsBatchGeometry = true
+      }
       group.add(im)
       for (let i = 0; i < count; i++) {
         if (i % 256 === 0) yield
@@ -194,9 +231,9 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
           eye.setFromMatrixPosition(camera.matrixWorld)
           position.fromArray(chunk.m, i * 16 + 12)
           const distanceSq = position.distanceToSquared(eye)
-          if (distanceSq >= 23 ** 2) return false
+          if (distanceSq >= GRASS_RANGE ** 2) return false
           if (!o.movingView?.(camera)) return true
-          const bladePixels = 0.03 * o.renderer!.domElement.height * camera.projectionMatrix.elements[5] / Math.max(0.1, Math.sqrt(distanceSq))
+          const bladePixels = 0.06 * o.renderer!.domElement.height * camera.projectionMatrix.elements[5] / Math.max(0.1, Math.sqrt(distanceSq))
           const keep = 0.32 + 0.68 * THREE.MathUtils.smoothstep(bladePixels, 1.2, 3.5)
           return (i * 0.61803398875) % 1 < keep
         }
@@ -211,27 +248,25 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
       im.frustumCulled = true
       // sphere around this chunk's own instances, otherwise culling would use the whole lawn's extent
       im.computeBoundingSphere()
-      im.name = 'lawnBlades'
-      if (batch && o.phoneLod) addFarBlades(batch, geo, o.renderer!, false)
+      im.name = 'lawn cards'
+      im.userData.rasterOnly = true
     }
     if (!o.compact && o.detailView) {
       const capacity = 8200
-      const geometry = bladeClump(6, true)
-      const material = bladeMaterial(false, true)
-      const batch = o.phoneLod && o.renderer ? createInstanceBatch(geometry, material, capacity, o.renderer) : null
+      const geometry = clumpCards(!!o.meadow)
+      const material = mat
+      const batch = o.batchedDetail && o.renderer ? createInstanceBatch(geometry, material, capacity, o.renderer) : null
       const detail = batch ?? new THREE.InstancedMesh(geometry, material, capacity)
-      detail.name = 'near lawn blades'
+      detail.name = 'near lawn cards'
       detail.userData.ownsBatchGeometry = true
       if (batch) {
-        addFarBlades(batch, geometry, o.renderer!, true)
         const eye = new THREE.Vector3(), position = new THREE.Vector3(), transform = new THREE.Matrix4()
         batch.onFrustumEnter = (i, camera) => {
           batch.getMatrixAt(i, transform)
           position.setFromMatrixPosition(transform)
-          return position.distanceToSquared(eye.setFromMatrixPosition(camera.matrixWorld)) < 12 ** 2
+          return position.distanceToSquared(eye.setFromMatrixPosition(camera.matrixWorld)) < GRASS_RANGE ** 2
         }
       }
-      detail.addEventListener('dispose', () => material.dispose())
       detail.receiveShadow = true
       if (detail instanceof THREE.InstancedMesh) detail.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       group.add(detail)
@@ -249,9 +284,9 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
         let n = 0
         for (let i = 0; i < 12300 && n < capacity; i++) {
           if (i % 256 === 0) yield
-          // Close blades are concentrated in the photographed half of the lawn.
+          // Close clumps are concentrated in the photographed half of the lawn.
           const a = direction + (random() - 0.5) * Math.PI * 1.36
-          const r = 12 * Math.sqrt(random())
+          const r = GRASS_RANGE * Math.sqrt(random())
           const px = x + r * Math.cos(a), pz = z + r * Math.sin(a)
           const cover = Number(o.lawnAt(px, pz))
           if (cover < 0.55 || random() > cover) continue
@@ -297,7 +332,7 @@ export function updateLawnLod(lawn: THREE.Object3D, eye: THREE.Vector3, density 
     const im = c as THREE.InstancedMesh
     if (!im.isInstancedMesh || !im.boundingSphere || im.userData.full === undefined) continue
     const d = Math.max(0, im.boundingSphere.center.distanceTo(eye) - im.boundingSphere.radius)
-    const share = 1 - THREE.MathUtils.smoothstep(d, 12, 25)
+    const share = 1 - THREE.MathUtils.smoothstep(d, 8, GRASS_RANGE)
     im.count = Math.round((im.userData.full as number) * share * density)
     im.visible = im.count > 0
   }

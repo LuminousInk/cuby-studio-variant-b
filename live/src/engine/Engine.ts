@@ -322,7 +322,7 @@ export class Engine {
     shadowMap.render = (...args) => shadowMap.needsUpdate || shadowMap.autoUpdate
       ? this.performanceReport.time('Shadow refresh', () => drawShadows(...args)) : drawShadows(...args)
     const deviceAniso = this.renderer.capabilities.getMaxAnisotropy()
-    setMaxAnisotropy(Math.min(this.quality.aniso, deviceAniso), deviceAniso)
+    setMaxAnisotropy(Math.min(this.quality.aniso, deviceAniso), Math.min(Math.max(4, this.quality.aniso), deviceAniso))
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
     this.lib = new MaterialLibrary(true)
     this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
@@ -1200,7 +1200,9 @@ export class Engine {
         ground: this.ground, lawnAt: this.terrain!.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
         renderer: this.mobileRenderer, movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
         compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
-        phoneLod: !this.quality.desktop && this.quality.tier === 'medium',
+        batchedDetail: !this.quality.desktop && this.quality.tier === 'medium',
+        alphaToCoverage: this.post.composer.multisampling > 0,
+        meadow: spec.site.ground === 'meadow',
       }
       const lawn = resume ? await runSlices(buildLawnSlices(lawnOptions), resume) : buildLawn(lawnOptions)
       if (!lawn) return
