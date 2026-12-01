@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { SceneTextures } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
-import { CATALOG, CATALOG_GROUPS, makeObject } from '../furniture/catalog'
+import { CATALOG, catalogItem, CATALOG_GROUPS, makeObject } from '../furniture/catalog'
 import type { CatalogEntry } from '../furniture/catalog'
-import { catalogItem } from './furnitureEditing'
 
 const TILE_WIDTH = 216, TILE_HEIGHT = 144, COLUMNS = 6, PAGE_SIZE = 3
 const atlasCache = new WeakMap<MaterialLibrary, ThumbnailAtlas>()

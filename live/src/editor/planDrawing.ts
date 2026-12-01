@@ -1,6 +1,6 @@
 import type { DrawingAction } from './PlanCanvas'
 import type { DrawingUnderlay } from './drawingImport'
-import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, V2 } from '../model/spec'
+import type { FurnitureItem, HomeSpec, LevelSpec, OpeningSpec, PlanDimension, V2 } from '../model/spec'
 import type { WallFrame } from '../builder/walls'
 import type { ItemBounds } from '../model/lint'
 import { pointInPoly } from '../builder/geo'
@@ -146,11 +146,11 @@ function stair(ctx: Ctx, from: V2, to: V2, width: number, steps: number, u: numb
   ctx.restore()
 }
 
-function dimension(ctx: Ctx, f: ReturnType<typeof facadeDimensions>[number], u: number, color: string) {
+function dimension(ctx: Ctx, f: ReturnType<typeof facadeDimensions>[number], u: number, color: string, authored?: PlanDimension) {
   const { a, b, dir, n, halfThickness } = f
   const length = distance(a, b)
   if (length / u < 26) return
-  const shift = halfThickness + 15 * u
+  const shift = authored ? Math.abs(authored.offset) : halfThickness + 15 * u
   const p = offset(a, n, shift), q = offset(b, n, shift)
   ctx.lineWidth = 0.75 * u
   ctx.strokeStyle = color
@@ -169,7 +169,7 @@ function dimension(ctx: Ctx, f: ReturnType<typeof facadeDimensions>[number], u: 
   ctx.strokeStyle = '#202b32'
   ctx.lineJoin = 'round'
   ctx.lineWidth = 3 * u
-  const label = feetInches(length)
+  const label = authored?.text ?? feetInches(length)
   ctx.strokeText(label, 0, 0)
   ctx.fillStyle = color
   ctx.fillText(label, 0, 0)
@@ -355,7 +355,20 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
   }
 
   for (const r of rooms) roomLabel(ctx, r, u, selected('room', r.room.id))
-  for (const f of dimensions) dimension(ctx, f, u, '#b4c4c8')
+  for (const f of dimensions) {
+    const sameRun = level.dimensions?.some(({ a, b }) => Math.min(
+      distance(a, f.a) + distance(b, f.b), distance(a, f.b) + distance(b, f.a),
+    ) < 0.01)
+    if (!sameRun) dimension(ctx, f, u, '#b4c4c8')
+  }
+  for (const authored of level.dimensions ?? []) {
+    const { a, b } = authored
+    const length = distance(a, b)
+    if (length < 0.00001) continue
+    const dir: V2 = [(b[0] - a[0]) / length, (b[1] - a[1]) / length]
+    const sign = authored.offset < 0 ? -1 : 1
+    dimension(ctx, { a, b, dir, n: [dir[1] * sign, -dir[0] * sign], halfThickness: 0 }, u, '#d9e6e7', authored)
+  }
   const wall = level.walls.find((w) => selected('wall', w.id))
   if (wall && !wall.outside) {
     const a = level.corners[wall.a], b = level.corners[wall.b], len = distance(a, b)

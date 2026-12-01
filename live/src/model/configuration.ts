@@ -38,7 +38,7 @@ export function showsSolar(home: HomeSpec, upgrade: Upgrades['solar']): boolean 
 /** Optional arrays use the existing roof builder and the largest suitable roof on each plan. */
 export const OPTIONAL_SOLAR: Record<string, { roof: string; array: SolarSpec }> = {
   aspen: { roof: 'roof-great-e', array: { rows: 3, cols: 7, fromTop: 1 } },
-  'la-rebuild': { roof: 'roof-main', array: { rows: 2, cols: 7, fromTop: 0.65 } },
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': { roof: 'roof-main', array: { rows: 2, cols: 7, fromTop: 0.65 } } }),
 }
 
 export function packageGroups(home: HomeSpec, finishes: Finishes, upgrades: Upgrades): PackageGroup[] {
@@ -113,7 +113,9 @@ export function validUpgrade<K extends UpgradeKey>(home: HomeSpec, key: K, value
   }
 }
 
-const BASE_RATES: Record<string, number> = { aspen: 485, 'woodland-modern': 385, 'la-rebuild': 405 }
+const BASE_RATES: Record<string, number> = {
+  aspen: 485, 'woodland-modern': 385, ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': 405 }),
+}
 
 export function baseEstimate(home: HomeSpec): { price: number; basis: string } {
   const listed = home.facts.price?.match(/^(?:from\s+)?(?:USD\s*)?\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|m)?(?:\s*USD)?$/i)

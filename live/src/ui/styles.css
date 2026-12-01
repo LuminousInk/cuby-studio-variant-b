@@ -67,6 +67,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   display: grid; place-items: center; background: #212c2af2; }
 .app[data-embed] .top .brand { margin-left: 50px; }
 .new-build-title, .new-build-edit { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; }
+.new-build-title { display: block; align-content: center; max-width: 52vw; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .new-build-edit { justify-self: end; }
 .new-build-edit[aria-expanded=true] { visibility: hidden; }
 .brand { justify-self: start; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px 0 11px; }
@@ -830,4 +831,24 @@ button.ed-primary { color: #1b2428; background: #f1d5a4; border-color: #f6dfba; 
   .buy-placement { top: calc(var(--safe-t) + 123px); font-size: 12px; }
   .buy-tray .catalog-image, .buy-tray .catalog-image canvas { height: 64px; }
   .buy-swatches button { min-width: 38px; min-height: 38px; }
+}
+
+.editor:has(.ed-arch[open]) .ed-coach { display: none; }
+.ed-arch { flex: none; min-width: 0; margin: 0 8px 6px; border: 1px solid #dbe6ea35; border-radius: 11px; background: #15262f99; font-size: 12px; }
+.ed-arch > summary { padding: 9px 11px; cursor: pointer; font-weight: 650; }
+.ed-arch-fields { display: grid; gap: 7px; padding: 0 9px 9px; max-height: min(255px, 34dvh); overflow: auto; }
+.ed-arch-fields textarea { box-sizing: border-box; width: 100%; min-height: 64px; resize: vertical; color: #edf3f2; background: #17232c;
+  border: 1px solid #dbe6ea50; border-radius: 6px; padding: 7px; font: 11px/1.35 ui-monospace, monospace; }
+.ed-arch-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.ed-arch-actions button { min-height: 35px; padding: 5px 8px; background: #dbe6ea13; border: 1px solid #dbe6ea35; border-radius: 7px; }
+.ed-arch-actions .ed-primary, .ed-drawing-bar .ed-primary { background: #d9eadf; color: #142822; font-weight: 700; }
+.ed-arch-actions button:disabled { opacity: .55; }
+.ed-arch-diagnostics { margin: 0 9px 9px; padding: 0; display: grid; gap: 5px; list-style: none; max-height: min(104px, 17dvh); overflow: auto; }
+.ed-arch-diagnostics li { border-left: 2px solid #f5cf92; padding: 4px 6px; color: #ffdfb1; background: #60472148; }
+.ed-arch-diagnostics li[data-severity=error] { border-color: #ff9c87; color: #ffdfd6; background: #683b354a; }
+.ed-arch-diagnostics code { display: block; margin-top: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ed-furnish-status { flex: none; margin: 0 12px 5px; font-size: 12px; }
+@media (max-width: 600px) {
+  .ed-arch-fields textarea { font-size: 16px; }
+  .ed-arch-actions button { min-height: 40px; padding-inline: 6px; font-size: 11px; }
 }

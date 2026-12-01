@@ -11,7 +11,7 @@ const landingRenders: Record<string, { line: string; focus: [number, number] }> 
   'woodland-modern': { line: 'Canyon living above the Pacific.', focus: [51, 43] },
   aspen: { line: 'A hillside retreat above the canyon.', focus: [60, 56] },
   'modern-farmhouse': { line: 'White gables and a deep front porch.', focus: [48, 58] },
-  'la-rebuild': { line: 'A new beginning in the Palisades.', focus: [56, 53] },
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': { line: 'A new beginning in the Palisades.', focus: [56, 53] } }),
   'desert-694': { line: 'Open living under one long roof.', focus: [47, 56] },
   'desert-1118': { line: 'Travertine, cedar and shaded terraces.', focus: [46, 52] },
 }
