@@ -743,7 +743,7 @@ export class Engine {
     const windowView = laInterior && this.exposureRoom?.kind !== 'bath'
     // The distant listing plate is composed for brochure stills. Walking up
     // to a live window should keep the same coastline and sky as the orbit.
-    this.setListingExterior(windowView && this.renderPerspectiveCapture)
+    this.setListingExterior(windowView && this.capturing && !this.comparing)
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
     const bakedWeight = this.lightmaps?.strength ?? 0
     // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
