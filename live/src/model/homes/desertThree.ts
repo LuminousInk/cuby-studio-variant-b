@@ -1,3 +1,4 @@
+import { standardVariants } from '../options'
 import { listingView } from './listingView'
 import type { HomeSpec } from '../spec'
 
@@ -495,6 +496,17 @@ export const desertThree: HomeSpec = {
     { id: 'l-sconce-porch', kind: 'sconce', pos: [5.9, E + 2.1, 4.35], rot: 180, color: '#ffd7a8', intensity: 0.8 },
     { id: 'l-sconce-terrace', kind: 'sconce', pos: [-5.9, E + 2.05, -5.4], rot: 0, color: '#ffd7a8', intensity: 0.8 },
     { id: 'l-porch-down', kind: 'downlight', pos: [2.6, E + 2.25, 5.5], color: '#ffd9b0', intensity: 0.6 },
+  ],
+  variants: standardVariants(
+    { label: 'Greige stucco', slot: 'primary', finish: 'stucco:greige' },
+    { standard: 'Mono-pitch', alternate: 'Gable', changes: { 'roof-main': { kind: 'gable', dir: 'ew' } } },
+    ['k-island', 'k-stool1', 'k-stool2', 'k-stool3'],
+  ),
+  hotspots: [
+    { id: 'cedar-terrace', level: 'main', position: [-3.3, 1.35, 4.6], kind: 'view', view: 'terrace',
+      title: 'Cedar soffits', body: 'Cedar soffits line the roof over the two covered terraces.' },
+    { id: 'desert-great-room', level: 'main', room: 'great', position: [-4.5, 1.55, 4.47], kind: 'view', view: 'great',
+      title: 'Full-depth great room', body: 'The great room spans the west end of the plan from front to back.' },
   ],
   views: [
     { id: 'front', name: 'Front', mode: 'orbit', pos: [3.0, 2.4, 26.0], target: [0.0, 1.8, 2.0], fov: 45 },

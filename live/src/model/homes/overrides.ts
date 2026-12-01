@@ -50,8 +50,9 @@ async function writeMeshHome(write: (store: IDBObjectStore) => void): Promise<bo
 }
 
 export async function setOverride(spec: HomeSpec): Promise<boolean> {
-  // Embedded meshes and textures often exceed the Web Storage quota.
-  if (meshHomes.has(spec.id) || spec.furniture?.some((item) => item.imported?.mesh)) {
+  // Embedded meshes and photos can exceed the Web Storage quota.
+  if (meshHomes.has(spec.id) || spec.furniture?.some((item) => item.imported?.mesh) ||
+      spec.hotspots?.some(({ image }) => image?.startsWith('data:'))) {
     const saved = await writeMeshHome((store) => store.put(spec))
     if (saved) {
       meshHomes.set(spec.id, spec)
