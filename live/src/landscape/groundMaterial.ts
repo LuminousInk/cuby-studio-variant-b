@@ -1,3 +1,5 @@
+import { laBackplateGLSL } from '../engine/laBackplate'
+import type { LaBackplate } from '../engine/laBackplate'
 import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
@@ -138,7 +140,7 @@ type GroundMask = ReturnType<typeof makeGroundMask>
 
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
 export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compact: boolean, coast: Coast | null, sea: number,
-  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, windowContrast?: THREE.Uniform<number>): THREE.MeshStandardMaterial {
+  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate): THREE.MeshStandardMaterial {
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
   const tile = gravel ? 1.6 : 2.2
@@ -161,7 +163,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       uGroundMask: { value: mask.map },
       uGroundSkyDiffuse: groundSkyDiffuse,
       uGroundWindowDetail: windowDetail ?? { value: 0 },
-      uGroundWindowContrast: windowContrast ?? { value: 0 },
+      ...backplate?.uniforms,
       uMaskOrigin: { value: mask.origin },
       uMaskSize: { value: mask.size },
       uStraw: { value: straw },
@@ -207,7 +209,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         vec2 b = vec2(terrainHash(vec2(cell + 1.0, 4.7)), terrainHash(vec2(cell + 1.0, 8.1)));
         return vec4(a, b);
       }
-      uniform float uGroundWindowDetail, uGroundWindowContrast;
+      uniform float uGroundWindowDetail;
+      ${backplate ? laBackplateGLSL : ''}
       vec3 terrainTile(sampler2D tex, vec2 uv, vec4 phases, float blend, vec2 dx, vec2 dy, float eyeDistance) {
         ${compact ? `if (uGroundWindowDetail < 0.5 || eyeDistance >= 28.0)
           return textureGrad(tex, uv + mix(phases.xy, phases.zw, blend), dx, dy).rgb;` : ''}
@@ -224,14 +227,12 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       .replace('#include <map_fragment>', '')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= uGroundSkyDiffuse;')
       .replace('#include <opaque_fragment>', `
-        ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
-          // Blue coastal air lifts distant slopes without removing their silhouette or relief.
-          float haze = smoothstep(25.0, 240.0, eyeDistance) * uSiteDaylight;
-          vec3 horizon = vec3(0.055, 0.079, 0.104);
-          vec3 terrain = outgoingLight * mix(vec3(1.0), vec3(0.61, 0.69, 0.75), uSiteDaylight);
-          // Preserve the darker land below the horizon in the guest-room view.
-          terrain *= 1.0 - 0.43 * uGroundWindowContrast * uSiteDaylight;
-          outgoingLight = mix(terrain, horizon, 0.26 * haze);
+        ${backplate ? `if (uLaBackplateOn) {
+          // Keep the real parcel and transition into the photographed distance
+          // along the same world-space ray used by the sky.
+          float farWeight = laExteriorWeight(eyeDistance);
+          vec3 landscape = laExterior(cameraPosition, normalize(vSite - cameraPosition));
+          outgoingLight = mix(outgoingLight, landscape, farWeight);
         }` : ''}
         #include <opaque_fragment>`)
       // The path tracer uses the baked vertex tint. Use the full splat instead in the raster view.

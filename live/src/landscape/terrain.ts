@@ -1,3 +1,5 @@
+import { laBackplateGLSL } from '../engine/laBackplate'
+import type { LaBackplate } from '../engine/laBackplate'
 import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -155,19 +157,19 @@ export interface TerrainResult {
   ocean: OceanMaterial | null
   daylight: THREE.Uniform<number>
   paths: PathSpec[]
-  setWindowDetail?: (active: boolean, shadedForeground: boolean) => void
+  setWindowDetail?: (active: boolean) => void
   /** Lawn cover from zero on wild ground to one on maintained turf. */
   lawnAt: (x: number, z: number) => number
   dispose: () => void
 }
 
 export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], detailThroughWindows = false): TerrainResult {
-  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, detailThroughWindows))
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate): TerrainResult {
+  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate))
 }
 
 export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], detailThroughWindows = false): Generator<void, TerrainResult> {
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
@@ -176,9 +178,8 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const g = yield* adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
   const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
   const daylight = new THREE.Uniform(1)
-  const windowDetail = detailThroughWindows ? new THREE.Uniform(0) : undefined
-  const windowContrast = windowDetail ? new THREE.Uniform(0) : undefined
-  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, windowContrast)
+  const windowDetail = backplate ? new THREE.Uniform(0) : undefined
+  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, backplate)
     : lawnMaterial(site.ground)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
@@ -207,6 +208,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   if (neighbours) group.add(neighbours.group)
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
   let ocean: OceanMaterial | null = null
+  let sea: THREE.Mesh | undefined
   if (site.ocean && site.slope) {
     const a = THREE.MathUtils.degToRad(site.slope.toward)
     let shore = coast ? coast.shoreBase - 38 : 25
@@ -224,7 +226,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     }
     geometry.computeVertexNormals()
     ocean = new OceanMaterial(coast, shore)
-    const sea = new THREE.Mesh(geometry, ocean)
+    sea = new THREE.Mesh(geometry, ocean)
     sea.position.set(Math.sin(a) * shore, oceanLevel(site), Math.cos(a) * shore)
     sea.rotation.y = a
     sea.name = 'ocean'
@@ -253,7 +255,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   }
   for (const p of paths) {
     yield
-    const path = buildPath(p, ground, lib, compact, windowDetail)
+    const path = buildPath(p, ground, lib, compact, backplate)
     if (compact && p.kind === 'gravel') addSurface('gravel paths', path)
     else group.add(path)
   }
@@ -299,9 +301,9 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     }
   }
   return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose,
-    setWindowDetail: windowDetail && windowContrast ? (active, shadedForeground) => {
+    setWindowDetail: windowDetail ? (active) => {
       windowDetail.value = Number(active)
-      windowContrast.value = Number(active && shadedForeground)
+      if (sea) sea.visible = !active
       neighbours?.setWindowDetail(active)
     } : undefined }
 }
@@ -385,7 +387,7 @@ export function drapePolygon(poly: V2[], ground: GroundFn, mat: THREE.Material, 
 // Matching end rows let bends share the same cross section. The rolled kerb and buried
 // side faces are part of the paved surface's mesh, with their own vertex tint.
 function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean,
-  windowDetail?: THREE.Uniform<number>): THREE.Mesh {
+  backplate?: LaBackplate): THREE.Mesh {
   const isGravel = p.kind === 'gravel'
   const mat = isGravel ? pbr('gravel_light', { tile: 0.55, color: '#c3af91', normalScale: 0.86, roughness: 0.95 }) : (p.kind === 'pavers' ? lib.m.pavers : lib.m.concrete).clone()
   mat.vertexColors = true
@@ -490,14 +492,21 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
     }
     mat.customProgramCacheKey = () => 'paved-path-joints'
   }
-  if (windowDetail && !isGravel) {
+  if (backplate && !isGravel) {
     const compile = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
     mat.onBeforeCompile = (shader, renderer) => {
       compile.call(mat, shader, renderer)
-      shader.uniforms.uPathWindow = windowDetail
-      shader.fragmentShader = 'uniform float uPathWindow;\n' + shader.fragmentShader.replace('#include <opaque_fragment>',
-        'outgoingLight *= mix(vec3(1.0), vec3(0.55, 0.58, 0.65), uPathWindow);\n#include <opaque_fragment>')
+      Object.assign(shader.uniforms, backplate.uniforms)
+      shader.fragmentShader = laBackplateGLSL + shader.fragmentShader.replace('#include <opaque_fragment>', `
+        if (uLaBackplateOn) {
+          vec3 ray = transformDirectionByInverseViewMatrix(-vViewPosition, viewMatrix);
+          vec3 background = laExterior(cameraPosition, ray);
+          // The drive extends across the graded parcel and into the distance.
+          // Match the ground transition so its far end doesn't cut the skyline.
+          outgoingLight = mix(outgoingLight * vec3(0.55, 0.58, 0.65), background, laExteriorWeight(length(vViewPosition)));
+        }
+        #include <opaque_fragment>`)
     }
     mat.customProgramCacheKey = () => key + '|listing-path'
   }
@@ -517,8 +526,8 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
 
 /** Stepping stones, or a continuous strip for drives, pavers, gravel and concrete. */
 function buildPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact: boolean,
-  windowDetail?: THREE.Uniform<number>): THREE.Mesh {
-  if (p.kind !== 'stepping') return pavedPath(p, ground, lib, compact, windowDetail)
+  backplate?: LaBackplate): THREE.Mesh {
+  if (p.kind !== 'stepping') return pavedPath(p, ground, lib, compact, backplate)
   const rnd = mulberry(p.pts.length * 977 + Math.round(p.width * 100))
   const geos: THREE.BufferGeometry[] = []
   const step = 0.68
