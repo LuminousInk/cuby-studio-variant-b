@@ -70,3 +70,4 @@ borg-editor-1
 borg-render-recipes-1
 desktop-perf-2
 shapespark-parity-1
+furniture-hires-1
