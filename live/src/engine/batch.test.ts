@@ -9,6 +9,7 @@ import { placeFurniture } from '../furniture/catalog'
 import { stats } from '../test/golden'
 import { batchByCluster, batchGeometryOnLevel, batchInstanceOnLevel, setBatchLevel, StaticBatchCuller, WallOcclusion } from './batch'
 import { isInstanceBatch } from './instances'
+import { furnitureLod } from './models'
 import type { LevelSpec } from '../model/spec'
 
 describe('furniture batching', () => {
@@ -75,6 +76,35 @@ describe('furniture batching', () => {
     expect(setBatchLevel(instances)).toBe(true)
     expect(instances.getVisibilityAt(0)).toBeTruthy()
     expect(instances.getVisibilityAt(1)).toBeTruthy()
+  })
+
+  it('keeps phone LODs for repeated palette-mapped scans while merging the other shared finishes', () => {
+    const renderer = {
+      getContext: () => ({ createBuffer: () => ({}), bindBuffer() {}, bufferData() {} }),
+    } as unknown as THREE.WebGLRenderer
+    const root = new THREE.Group()
+    const material = new THREE.MeshStandardMaterial()
+    const scan = new THREE.PlaneGeometry()
+    const other = new THREE.PlaneGeometry()
+    furnitureLod.set(scan, { error: 0.01, index: btoa(String.fromCharCode(0, 0, 1, 0, 2, 0)) })
+    for (const geometry of [scan, scan, other, other]) {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.userData.sharedFinish = true
+      root.add(mesh)
+    }
+
+    const phone = batchByCluster(root, () => 'inside', { renderer, mergeSharedFinishes: true, phoneLod: true })
+    expect(phone.children).toHaveLength(2)
+    const instances = phone.children.find(isInstanceBatch)!
+    expect(instances.instancesCount).toBe(2)
+    expect(instances.LODinfo.render.levels[1].object.geometry.index?.count).toBe(3)
+    const merged = phone.children.find((object) => !isInstanceBatch(object)) as THREE.Mesh
+    expect(merged.material).toBe(material)
+    expect(merged.geometry.index?.count).toBe(12)
+
+    const fullDetail = batchByCluster(root, () => 'inside', { renderer, mergeSharedFinishes: true })
+    expect(fullDetail.children).toHaveLength(1)
+    expect((fullDetail.children[0] as THREE.Mesh).geometry.index?.count).toBe(24)
   })
 
   it('trims offscreen furniture parts for the live camera and restores the full batch', () => {
