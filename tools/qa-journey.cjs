@@ -672,6 +672,7 @@ async function run() {
         await press('Restore saved configuration');
         await visible(app.getByText('Saved configuration restored.', { exact: true }));
         await press('Close design');
+        await hidden(drawer);
       });
       await at('plan-edit', async () => {
         await closePanels();
