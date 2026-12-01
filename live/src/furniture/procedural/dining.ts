@@ -220,8 +220,7 @@ export function makeDiningSet(p: Params, m: FurnMats, models?: {
 /**
  * Pendant light. ORIGIN IS THE CEILING (y = 0 at ceiling, everything hangs at negative y).
  * Params: style 'dome' | 'globe' | 'cone' (dome), dia (0.40), drop (0.9) — shade top at
- * y = -drop. Brass canopy + 3 mm black cord; dome/cone are brass shells with a white inner
- * liner and a glowing bulb peeking below the rim; globe is an opal sphere.
+ * y = -drop. A canopy and rigid stem connect the ceiling to the shade.
  */
 export function pendantShadeDepth(p: Params): number {
   const style = str(p, 'style', 'dome')
@@ -237,45 +236,56 @@ export function pendantShadeDepth(p: Params): number {
 export function makePendant(p: Params, m: FurnMats): THREE.Group {
   const style = str(p, 'style', 'dome')
   const R = Math.max(0.12, num(p, 'dia', 0.4) / 2)
-  const topY = -num(p, 'drop', 0.9)
+  const topY = -Math.max(0.045, num(p, 'drop', 0.9))
+  const depth = pendantShadeDepth(p)
+  const sourceY = topY - depth * 0.65
   const parts: Part[] = []
-  // brass canopy (top face 1 mm below the ceiling plane)
-  parts.push(cyl(new THREE.Vector3(0, -0.001, 0), new THREE.Vector3(0, -0.02, 0), 0.05, 0.042, m.brass, 24))
+  const mount = mergeByMaterial([
+    cyl(new THREE.Vector3(0, 0.003, 0), new THREE.Vector3(0, -0.026, 0), 0.056, 0.048, m.brass, 24),
+    cyl(new THREE.Vector3(0, -0.021, 0), new THREE.Vector3(0, topY - 0.006, 0), 0.007, 0.007, m.blackMetal, 12),
+  ], 'pendant-mount')
+  const assemble = () => {
+    const shade = mergeByMaterial(parts, 'pendant-shade')
+    const group = new THREE.Group().add(mount, shade)
+    group.name = 'pendant'
+    group.userData.lightSource = [0, sourceY, 0]
+    return group
+  }
 
   if (style === 'drum') {
-    const h = pendantShadeDepth(p)
-    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY, 0), 0.004, 0.004, m.blackMetal, 8))
+    const h = depth
+    parts.push(cyl(new THREE.Vector3(0, topY + 0.007, 0), new THREE.Vector3(0, topY - 0.015, 0), 0.021, 0.021, m.brass, 16))
+    parts.push(lathe([[0, h - 0.004], [R - 0.003, h - 0.004]], 0, topY - h, 0, m.lampShade, 32))
     parts.push(lathe([[R, 0], [R, h], [R - 0.006, h], [R - 0.006, 0], [R, 0]], 0, topY - h, 0, m.lampShade, 32))
     parts.push(lathe([[0, 0], [R - 0.009, 0]], 0, topY - h + 0.014, 0, m.lampShade, 32))
-    return mergeByMaterial(parts, 'pendant')
+    return assemble()
   }
 
   if (style === 'globe') {
     parts.push(cyl(new THREE.Vector3(0, topY + 0.014, 0), new THREE.Vector3(0, topY - 0.035, 0), 0.026, 0.026, m.brass, 20))
-    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY + 0.018, 0), 0.003, 0.003, m.blackMetal, 8))
     const g = new THREE.SphereGeometry(R, 40, 24)
     g.translate(0, topY - R, 0)
     parts.push({ geo: metreUV(g), mat: m.lampShade })
-    return mergeByMaterial(parts, 'pendant')
+    return assemble()
   }
 
   if (style === 'bell') {
-    const height = pendantShadeDepth(p)
+    const height = depth
     const shell = tinted(m.plaster ?? m.ceramic, '#eee4d5')
     const profile: [number, number][] = [[R, 0], [R, height * 0.09], [R * 0.77, height * 0.27],
       [R * 0.62, height * 0.55], [R * 0.56, height * 0.85], [R * 0.40, height],
       [0.019, height], [0.019, height - 0.01], [R * 0.38, height - 0.01],
       [R * 0.54, height * 0.76], [R * 0.62, height * 0.35], [R - 0.012, 0], [R, 0]]
     parts.push(lathe(profile, 0, topY - height, 0, shell, 36))
-    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY, 0), 0.003, 0.003, m.brass, 8))
+    parts.push(cyl(new THREE.Vector3(0, topY + 0.008, 0), new THREE.Vector3(0, topY - 0.008, 0), 0.021, 0.021, m.brass, 16))
     parts.push(cyl(new THREE.Vector3(0, topY - height + 0.026, 0),
       new THREE.Vector3(0, topY - height + 0.035, 0), R * 0.5, R * 0.5, m.lampShade, 24))
-    return mergeByMaterial(parts, 'pendant')
+    return assemble()
   }
 
   if (style === 'paper' || style === 'washi' || style === 'woven') {
     const paper = style !== 'woven'
-    const height = pendantShadeDepth(p)
+    const height = depth
     const steps = paper ? 28 : 16
     const profile = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
       const u = i / steps
@@ -295,15 +305,14 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
         parts.push(lathe([[radius, y - 0.003], [radius + 0.004, y], [radius, y + 0.003]], 0, topY - height, 0, m.woodDark, 28))
       }
     }
-    parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY - 0.07, 0), 0.003, 0.003, m.blackMetal, 8))
+    parts.push(cyl(new THREE.Vector3(0, topY + 0.009, 0), new THREE.Vector3(0, topY - 0.008, 0), R * 0.46, R * 0.46, m.blackMetal, 22))
     parts.push(cyl(new THREE.Vector3(0, topY - height + 0.028, 0), new THREE.Vector3(0, topY - height + 0.04, 0), R * 0.36, R * 0.36, m.lampShade, 32))
-    return mergeByMaterial(parts, 'pendant')
+    return assemble()
   }
 
-  const H = pendantShadeDepth(p) - 0.012
+  const H = depth - 0.012
   // brass cord fitter at the shade apex + cord up to the canopy
   parts.push(cyl(new THREE.Vector3(0, topY + 0.006, 0), new THREE.Vector3(0, topY - 0.03, 0), 0.016, 0.016, m.brass, 14))
-  parts.push(cyl(new THREE.Vector3(0, -0.018, 0), new THREE.Vector3(0, topY + 0.01, 0), 0.003, 0.003, m.blackMetal, 8))
   // outer brass shell (rim -> apex); the dome is built from a quarter-circle profile
   const outer: [number, number][] = []
   if (style === 'cone') {
@@ -331,14 +340,14 @@ export function makePendant(p: Params, m: FurnMats): THREE.Group {
     liner.push([R - 0.005, -0.012])
   }
   parts.push(lathe(liner, 0, topY - H, 0, tinted(m.lampShade, '#f6f1e6'), 48))
-  // bulb hanging just below the rim, held by a small black socket
-  const bulbR = Math.min(0.032, R * 0.32)
-  const bulbY = topY - H - bulbR * 0.35
+  // Keep the bulb and light origin inside the shade.
+  const bulbR = Math.min(0.03, depth * 0.25)
+  const bulbY = sourceY
   const bg = new THREE.SphereGeometry(bulbR, 24, 16)
   bg.translate(0, bulbY, 0)
   parts.push({ geo: metreUV(bg), mat: m.glow })
   parts.push(cyl(new THREE.Vector3(0, topY - 0.02, 0), new THREE.Vector3(0, bulbY + bulbR - 0.004, 0), 0.011, 0.011, m.blackMetal, 10))
-  return mergeByMaterial(parts, 'pendant')
+  return assemble()
 }
 
 /**

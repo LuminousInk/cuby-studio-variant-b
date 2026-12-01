@@ -5,9 +5,9 @@
   "byMat": {
    "baseboard": {
     "meshes": 1,
-    "tris": 768,
-    "verts": 1536,
-    "checksum": 17352.933
+    "tris": 816,
+    "verts": 1632,
+    "checksum": 18495.577
    },
    "blackMetal": {
     "meshes": 1,
@@ -41,9 +41,9 @@
    },
    "door": {
     "meshes": 1,
-    "tris": 96,
-    "verts": 192,
-    "checksum": 2841.801
+    "tris": 48,
+    "verts": 96,
+    "checksum": 1699.1580000000001
    },
    "fascia": {
     "meshes": 2,

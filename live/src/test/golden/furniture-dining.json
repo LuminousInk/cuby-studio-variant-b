@@ -124,26 +124,26 @@
   ]
  },
  "pendant": {
-  "meshes": 4,
-  "instances": 4,
+  "meshes": 6,
+  "instances": 6,
   "byMat": {
    "blackMetal": {
-    "meshes": 1,
-    "tris": 72,
-    "verts": 216,
-    "checksum": -208.573
+    "meshes": 2,
+    "tris": 88,
+    "verts": 264,
+    "checksum": -235.392
    },
    "brass": {
-    "meshes": 1,
+    "meshes": 2,
     "tris": 1112,
     "verts": 3336,
-    "checksum": -3859.952
+    "checksum": -3860.329
    },
    "glow": {
     "meshes": 1,
     "tris": 720,
     "verts": 2160,
-    "checksum": -2929.202
+    "checksum": -2796.777
    },
    "lampShade": {
     "meshes": 1,
@@ -154,10 +154,10 @@
   },
   "bounds": [
    -0.2,
-   -1.0672000000000001,
+   -1.036,
    -0.2,
    0.2,
-   -0.001,
+   0.003,
    0.2
   ]
  }

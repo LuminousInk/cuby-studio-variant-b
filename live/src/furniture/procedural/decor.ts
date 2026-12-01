@@ -306,11 +306,13 @@ export function makeDownlight(p: Params, m: FurnMats): THREE.Group {
 
   // porcelain bezel: closed revolved profile (bottom annulus, outer wall, top, inner wall)
   const prof: [number, number][] = [[rIn, -0.0032], [rOut, -0.0032], [rOut, -0.0006], [rIn, -0.0006], [rIn, -0.0032]]
-  return mergeByMaterial([
+  const downlight = mergeByMaterial([
     lathe(prof, 0, 0, 0, m.porcelain, 32),
     // glow disc: 2 mm below the ceiling, tucked 1 mm into the bezel
     cyl(new THREE.Vector3(0, -0.0007, 0), new THREE.Vector3(0, -0.002, 0), glowR, glowR, m.glow, 32),
   ], 'downlight')
+  downlight.userData.lightSource = [0, -0.002, 0]
+  return downlight
 }
 
 // ---------------------------------------------------------------------------------------------

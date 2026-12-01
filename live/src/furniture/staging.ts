@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 import type { FurnitureItem } from '../model/spec'
+import type { LevelSpec } from '../model/spec'
+import { doorSwing, faceRect, openingZones, overlap, rect, walls } from '../model/lint'
+import { pointInPoly } from '../builder/geo'
 import type { FurnMats } from './kit'
 import { pillow, clothShell } from './cloth'
 import { cushion, mergeByMaterial, metreUV, num, str, tinted } from './kit'
@@ -343,13 +346,58 @@ export function tuckStools(entries: StageEntry[]): void {
       if (Math.cos(relative) > -0.98 || z < max.z - 0.04 || z > max.z + 0.45) continue
       const halfWidth = Math.max(-bounds.min.x, bounds.max.x) + Math.abs(Math.sin(relative)) * (bounds.max.z - bounds.min.z)
       if (x - halfWidth < min.x + 0.055 || x + halfWidth > max.x - 0.055 || bounds.max.y > 0.85) continue
-      // The fluted fascia is 300 mm inside the seating edge. Keep a 30 mm gap to it.
-      const tuck = max.z - 0.30 + 0.03 + bounds.max.z + Math.abs(Math.sin(relative)) * halfWidth
+      const body = island.object.userData.baseFootprint
+      const tuck = (body?.maxZ ?? max.z - 0.3) + 0.03 + bounds.max.z + Math.abs(Math.sin(relative)) * halfWidth
       if (z <= tuck) continue
       const [worldX, worldZ] = worldPoint(island.item, x, tuck)
       item.x = worldX
       item.z = worldZ
       break
+    }
+  }
+}
+
+/** Keep tall plants in their authored room and clear solid walls, furniture and door approaches. */
+export function clearPlantCorners(entries: StageEntry[], levels: LevelSpec[]): void {
+  for (const level of levels) {
+    const items = entries.filter((entry) => entry.level === level.id)
+    const plants = items.filter(({ item, room }) => item.type === 'plantPot' && item.y === undefined && room)
+    if (!plants.length) continue
+    const W = walls(level)
+    const rooms = level.rooms.map((r) => ({ r, poly: r.poly.map((id) => level.corners[id]) }))
+    const roomAt = (x: number, z: number) => rooms.find(({ poly }) => pointInPoly(x, z, poly))
+    const passages = openingZones(W, roomAt).flatMap((zone) => {
+      if (zone.kind !== 'door' || !zone.indoor) return []
+      const { X, o, side } = zone
+      const sweep = doorSwing(zone)
+      const half = Math.min(o.width, 0.91) / 2
+      return [faceRect(X, o.at - half, o.at + half, side, 0.91, 0.015), ...(sweep ? [sweep] : [])]
+    })
+    const shapes = new Map(items.filter(({ item }) => item.y === undefined && !['rug', 'curtain'].includes(item.type))
+      .map(({ item, bounds }) => [item, rect(item, { min: bounds.min.toArray(), max: bounds.max.toArray() })]))
+    for (const { item, bounds } of plants) {
+      const room = roomAt(item.x, item.z)
+      if (!room) continue
+      const box = { min: bounds.min.toArray(), max: bounds.max.toArray() }
+      const clear = (x: number, z: number) => {
+        if (!pointInPoly(x, z, room.poly)) return false
+        const fp = rect({ ...item, x, z }, box)
+        return W.every(({ band }) => !overlap(fp, band)) &&
+          passages.every((area) => !overlap(fp, area)) &&
+          [...shapes].every(([other, area]) => other === item || !overlap(fp, area))
+      }
+      if (clear(item.x, item.z)) continue
+      let found = false
+      for (let radius = 0.10; radius <= 0.81 && !found; radius += 0.10) for (let i = 0; i < 16; i++) {
+        const angle = i * Math.PI / 8
+        const x = item.x + Math.cos(angle) * radius, z = item.z + Math.sin(angle) * radius
+        if (!clear(x, z)) continue
+        item.x = x
+        item.z = z
+        shapes.set(item, rect(item, box))
+        found = true
+        break
+      }
     }
   }
 }

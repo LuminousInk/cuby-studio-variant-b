@@ -392,7 +392,10 @@ export function batchByCluster(
     mesh.removeFromParent()
     rel.copy(rootInv).multiply(world)
     rel.decompose(mesh.position, mesh.quaternion, mesh.scale)
-    mesh.updateMatrix()
+    // A rotated scan under nonuniform furniture fitting can have affine shear.
+    // Preserve its full transform when flattening instead of recomposing it as TRS.
+    mesh.matrix.copy(rel)
+    mesh.matrixAutoUpdate = false
     out.add(mesh)
   }
 
