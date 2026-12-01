@@ -33,7 +33,7 @@ const captureShots = !flag('no-shots');
 // Optional diagnostic cadence for CPU-bound software rasterizers. Measurements
 // from such runs are not equivalent to the default continuous rendering.
 const renderGapMs = Number(option('render-gap-ms', '0'));
-const [width, height] = option('viewport', '1600x1000').split('x').map(Number);
+const [width, height] = option('viewport', phone ? '390x844' : '1600x1000').split('x').map(Number);
 
 async function run() {
   fs.mkdirSync(out, { recursive: true });
@@ -71,7 +71,7 @@ async function run() {
       }
     }, origin);
     page.on('crash', () => { results.events.push({ type: 'pagecrash' }); persist(); });
-    if (phone && landscapeOnly) await page.setViewportSize({ width: 844, height: 390 });
+    if (phone) await page.setViewportSize(landscapeOnly ? { width: 844, height: 390 } : { width, height });
     await viewer.navigate();
     if (!page.frames().some((frame) => frame.url().startsWith(origin))) {
       await page.waitForEvent('framenavigated', { predicate: (frame) => frame.url().startsWith(origin), timeout });
@@ -101,7 +101,7 @@ async function run() {
       });
       try {
         await wakeChrome();
-        if (!renderGapMs) {
+        if (!renderGapMs || await locator.evaluate((target) => !!target.closest('[aria-modal="true"]'), null, { timeout })) {
           return await (phone ? locator.tap({ timeout, ...options }) : locator.click({ timeout, ...options }));
         }
         // Resolve a visible hit target before dispatching a real pointer gesture
@@ -287,7 +287,7 @@ async function run() {
       });
     }
 
-    if (phone && ((full && interactive) || landscapeOnly)) {
+    if (phone && ((full && interactive && !flag('skip-landscape')) || landscapeOnly)) {
       await page.setViewportSize({ width: 844, height: 390 });
       await step('phone-landscape-dock', async () => {
         await choose('Walk in');
@@ -322,7 +322,7 @@ async function run() {
         assert.ok(box && box.y >= 0 && box.y + box.height <= 390);
         if (!landscapeOnly) await press('Close editor');
       });
-      if (!landscapeOnly) await page.setViewportSize({ width: 390, height: 844 });
+      if (!landscapeOnly) await page.setViewportSize({ width, height });
     }
     if (!full || landscapeOnly) {
       results.finished = true;

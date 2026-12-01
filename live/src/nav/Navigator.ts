@@ -80,7 +80,7 @@ function exteriorBounds(home: BuiltHome, box: THREE.Box3): THREE.Box3 {
   return box.setFromObject(home.walls).expandByObject(home.roofs)
 }
 
-/** Eye-level full-house views change lens angle from the authored station. */
+/** Eye-level full-house views widen the lens before moving the station. */
 export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Box3): ViewSpec {
   if (!aspect || aspect >= 1.25 || view.mode === 'plan') return view
   const k = 1.25 / aspect
@@ -94,12 +94,13 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
   if ((view.id === 'front' || view.fitHouseInPortrait) && !bounds.isEmpty() && view.id !== 'aerial') {
     const back = offset.clone().normalize()
     const right = new THREE.Vector3().crossVectors(UP, back).normalize()
-    const corner = new THREE.Vector3()
+    const corners: THREE.Vector3[] = []
     let left = Infinity, farRight = -Infinity
     for (const x of [bounds.min.x, bounds.max.x]) {
       for (const z of [bounds.min.z, bounds.max.z]) {
         for (const y of [bounds.min.y, bounds.max.y]) {
-          corner.set(x, y, z).sub(eye)
+          const corner = new THREE.Vector3(x, y, z).sub(eye)
+          corners.push(corner)
           const angle = Math.atan2(corner.dot(right), Math.max(0.1, -corner.dot(back)))
           left = Math.min(left, angle)
           farRight = Math.max(farRight, angle)
@@ -113,7 +114,14 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
     const yaw = (farRight + left) * 0.5
     const aim = target.sub(eye).applyAxisAngle(UP, -yaw).add(eye)
     const fit = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan((farRight - left) * 0.5) / frameSlope))
-    return { ...view, target: aim.toArray(), fov: Math.min(95, Math.max(fov, fit)) }
+    if (fit > 95) {
+      back.copy(eye).sub(aim).normalize()
+      right.crossVectors(UP, back).normalize()
+      const slope = Math.tan(THREE.MathUtils.degToRad(95 / 2)) * aspect * 0.999
+      const setback = Math.max(0, ...corners.map((corner) => corner.dot(back) + Math.abs(corner.dot(right)) / slope))
+      return { ...view, pos: eye.addScaledVector(back, setback).toArray(), target: aim.toArray(), fov: 95 }
+    }
+    return { ...view, target: aim.toArray(), fov: Math.max(fov, fit) }
   }
 
   // Elevated aerials and looser compositions retain the traditional portrait offset.

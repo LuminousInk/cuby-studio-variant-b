@@ -56,9 +56,11 @@ export function PanelSurface({ id, label, className, side = 'right', modal, surf
     <motion.aside ref={ref} id={id} role="dialog" aria-label={label} aria-modal={modal} className={className} style={style} inert={!present}
       onKeyDown={modal ? (event) => {
         if (event.key !== 'Tab') return
-        const controls = event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]')
-        const first = controls[0] as HTMLElement | undefined
-        const last = controls[controls.length - 1] as HTMLElement | undefined
+        const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], summary, [tabindex]')]
+          .filter((control) => control.tabIndex >= 0 && !control.matches(':disabled') &&
+            !control.closest('[inert]') && control.getClientRects().length && getComputedStyle(control).visibility === 'visible')
+        const first = controls[0]
+        const last = controls.at(-1)
         const edge = event.shiftKey ? first : last
         if (document.activeElement !== edge) return
         event.preventDefault()

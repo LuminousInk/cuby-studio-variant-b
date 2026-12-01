@@ -3,7 +3,7 @@ import { HOMES } from '../model/homes'
 import { wallRoomKey } from '../model/wallFinish'
 import { decodeQueryState, decodeState, encodeQueryState, encodeState } from './state'
 import type { AppState } from './state'
-import { embedSnippet, websiteLink } from './ShareLinks'
+import { artifactLink, artifactPage, embedSnippet, websiteLink } from './ShareLinks'
 
 it('restores finishes, options, precise time, view and local surface changes from a website URL', () => {
   const base = decodeState('cuby-woodland-modern', HOMES)!
@@ -39,4 +39,17 @@ it('rejects invalid query values independently and leaves a normal landing link 
   expect(decodeQueryState(query.toString(), HOMES)).toMatchObject({
     viewId: null, upgrades: { flooring: 'smoked' }, variants: { kitchen: 'open' }, finishes: { frames: 'black', siding: 'charcoal' },
   })
+})
+
+it('shares artifact settings with a recipient who has no local configuration or custom colours', () => {
+  const state = { ...decodeState('cuby-woodland-modern', HOMES)!, hour: 12, viewId: 'great',
+    exterior: { primary: 'oak:honey' }, upgrades: { kitchen: 'dark' } }
+  const base = artifactPage(['http://localhost/viewer', 'https://claude.ai/artifact/example?old=1#aspen'])!
+  const shared = artifactLink(state, base)
+  expect(shared.pathname).toBe('/artifact/example')
+  expect(shared.search).toBe('')
+  expect(decodeState(shared.hash, HOMES)).toEqual(state)
+  const readOnly = artifactLink({ ...state, viewOnly: true }, base)
+  expect(readOnly.hash).toBe('#view-' + shared.hash.slice(1))
+  expect(artifactPage(['https://claude.ai/artifacts/example'])).toBeDefined()
 })

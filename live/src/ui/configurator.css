@@ -47,7 +47,7 @@
   padding-inline: 8px;
 }
 .config-tabs {
-  height: 40px;
+  height: 45px;
   gap: 2px;
   border-bottom: 1px solid var(--config-line);
 }
