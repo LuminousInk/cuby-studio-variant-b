@@ -160,6 +160,10 @@ export class RoomProbes {
   }
 
   get pending(): boolean { return this.mats.length > 0 && this.stale.size > 0 }
+  get occupiedReflection(): THREE.Texture | null {
+    return this.current && !this.stale.has(this.current) ? this.envs.get(this.current)?.texture ?? null : null
+  }
+
   get currentPending(): boolean { return this.pending && this.current !== null && this.stale.has(this.current) }
   get active(): boolean { return this.applied !== null && this.envs.get(this.applied)?.texture === this.appliedEnv }
 

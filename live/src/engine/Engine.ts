@@ -24,6 +24,7 @@ import { Post } from './post'
 import './shadowKernel'
 import { LandscapeLights } from './landscapeLights'
 import { WindowEnvironment } from './windowEnvironment'
+import { LaBackplate } from './laBackplate'
 import type { Look } from './looks'
 import { desktopDpr, detectGpu, isTouchDevice, pickQuality, QualityGovernor, type Quality, type QualityMode } from './quality'
 import { Atmosphere, HOUR_MAX, HOUR_MIN, hourForHome, hourForSky, lookFor, type TimeKey } from './sky'
@@ -109,6 +110,10 @@ export interface ComparisonStills {
   height: number
 }
 
+function lowSunWeight(elevation: number): number {
+  return THREE.MathUtils.smoothstep(elevation, 1, 10) * (1 - THREE.MathUtils.smoothstep(elevation, 16, 31))
+}
+
 export class Engine {
   readonly canvas: HTMLCanvasElement
   private paused = false
@@ -134,6 +139,7 @@ export class Engine {
   private readonly farSun: THREE.DirectionalLight | null
   private readonly atmosphere: Atmosphere
   private readonly windowEnvironment: WindowEnvironment
+  private readonly laBackplate = new LaBackplate()
   private windowProbePending = false
   private readonly distanceFog: THREE.FogExp2 | null
   private readonly staticBatchCuller: StaticBatchCuller | null
@@ -290,7 +296,7 @@ export class Engine {
       this.scene.add(far, far.target)
     }
     this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
-    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds, opts.resume)
+    this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds, opts.resume, this.laBackplate)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
     this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
@@ -605,30 +611,30 @@ export class Engine {
     if (!this.comparing && !touring && !this.hourChangedAt && pending === 0 && !this.frameMoving) this.refreshWindowEnvironment()
     if ((!this.comparing || this.comparingRoom) && probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes)
     const plan = this.nav.mode === 'plan'
+    const windowView = laInterior && this.exposureRoom?.kind !== 'bath'
+    this.setListingExterior(windowView)
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
-    const guestWindow = laInterior && this.exposureRoom?.id === 'bedroom'
-    this.terrain?.setWindowDetail?.(laInterior && this.exposureRoom?.kind !== 'bath', guestWindow)
-    this.atmosphere.setWindowView(laInterior ? THREE.MathUtils.smoothstep(this.sunElevation, -4, 24) : 0, guestWindow)
     const bakedWeight = this.lightmaps?.strength ?? 0
     // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
     const isBath = this.exposureRoom?.kind === 'bath'
+    const nightLiving = laInterior && this.exposureRoom?.id === 'great' ? this.practicals : 0
+    const goldenBounce = laInterior && !isBath ? lowSunWeight(this.sunElevation) * bakedWeight : 0
+    const goldenPrimary = laInterior && this.exposureRoom?.id === 'master' ? lowSunWeight(this.sunElevation) : 0
     const bathBounce = isBath ? 0.72 * bakedWeight : 0
     const practicalBounce = this.quality.tier === 'low' && this.exposureRoom?.kind === 'bed' ? 0.085 : 0.067
     const floorBounce = laInterior
       ? (0.16 * (1 - bakedWeight) + bathBounce + (this.quality.tier === 'medium' ? 0.22 : 0.09) * bakedWeight) *
-        this.skyBrightness + practicalBounce * this.practicals
+        this.skyBrightness + practicalBounce * this.practicals + 0.085 * nightLiving
       : 0.27 * this.skyBrightness + 0.31 * this.practicals
     if (laInterior) this.interiorTaskLight.intensity = this.taskLightPower * (1 - 0.50 * bakedWeight)
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
     this.lib.windowRoomSide.value = interiorWalk
-    const roomReflection = this.lib.m.floorWood.envMap
-    this.windowEnvironment.setInteriorPull(
-      laInterior && !isBath ? THREE.MathUtils.lerp(0.92, THREE.MathUtils.lerp(0.32, 0.39, this.skyBrightness), bakedWeight) : 0,
-      laInterior && !isBath && roomReflection?.userData.roomProbe ? roomReflection : null,
-    )
-    this.lightmaps?.setCeilingBalance(laInterior && this.quality.tier === 'medium' ? this.skyBrightness : 0)
+    const reflectionGain = this.quality.tier === 'low' ? 0.74 : this.quality.tier === 'medium' ? 0.91 : 1.08
+    this.windowEnvironment.setInterior(windowView, windowView ? probes?.occupiedReflection ?? null : null,
+      reflectionGain * this.practicals)
+    this.lightmaps?.setListingBounce(laInterior && !isBath ? this.skyBrightness : 0, goldenBounce)
     const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
     this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
     if (this.windowLights.visible) {
@@ -637,6 +643,7 @@ export class Engine {
       }
     }
     this.post.setInterior(interiorWalk, laInterior)
+    this.post.setListingRoomLook(goldenPrimary, nightLiving)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
     const target = this.walkExposure(interiorWalk)
     const adaptation = target > this.exposureNow ? 2.2 : 4.5
@@ -873,7 +880,8 @@ export class Engine {
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
     progress(0.32, 'Preparing the landscape')
-    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, hasLaInteriors(spec)] as const
+    const backplate = hasLaInteriors(spec) ? this.laBackplate : undefined
+    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
     if (!terrain || !active()) return
     this.terrain = terrain
@@ -897,7 +905,8 @@ export class Engine {
     const initialTextures = textures.prepare(this.world, openingFrustum, report
       ? (done, total) => { if (active()) report('assets', 24 + Math.floor(14 * done / total)) }
       : undefined)
-    await Promise.all([this.atmosphere.ready, initialTextures, wallTextures]).catch((error) => {
+    const openingBackplate = view.mode === 'walk' ? backplate?.prepare() : undefined
+    await Promise.all([this.atmosphere.ready, initialTextures, wallTextures, openingBackplate]).catch((error) => {
       if (token === this.loadToken) this.preparingScene = false
       throw error
     })
@@ -1073,6 +1082,7 @@ export class Engine {
       this.prepareVegetation(spec, textures, signal),
       furnishing,
       this.atmosphere.loadStars(),
+      hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
       refine,
     ]
     const tasks = work.filter((task) => task !== undefined)
@@ -1089,6 +1099,17 @@ export class Engine {
     performance.mark('scene-settled')
   }
 
+  private setListingExterior(interior: boolean): void {
+    if (!this.spec || !hasLaInteriors(this.spec)) return
+    const active = this.laBackplate.setView(interior)
+    this.terrain?.setWindowDetail?.(active)
+    // Distant coverage is already in the photograph. Keep the authored
+    // planting and the neighbouring buildings where they meet the real parcel.
+    for (const part of this.vegObj?.children ?? []) {
+      if (part.userData.forestInstances || part.userData.horizonFoliage) part.visible = !active
+    }
+  }
+
   private refreshWindowEnvironment(): void {
     if (!this.windowProbePending || !this.home || !this.spec || !this.scene.environment ||
       this.daylight < 0.45 || this.nav.mode === 'plan') return
@@ -1097,6 +1118,8 @@ export class Engine {
     if (this.cutaway) hidden.push(this.cutaway.group)
     if (this.furnitureRoot) hidden.push(this.furnitureRoot)
     if (this.solarUpgrade) hidden.push(this.solarUpgrade)
+    const backplateActive = this.laBackplate.uniforms.uLaBackplateOn.value
+    this.setListingExterior(false)
     const bounce = this.exteriorBounce.intensity
     this.exteriorBounce.intensity = this.bounceAtHour
     this.windowProbePending = false
@@ -1109,6 +1132,7 @@ export class Engine {
       console.warn('Window environment capture failed', error)
     } finally {
       this.exteriorBounce.intensity = bounce
+      this.setListingExterior(backplateActive)
     }
   }
 
@@ -1296,7 +1320,7 @@ export class Engine {
                 shade.emissiveMap = null
                 this.scannedLampShades.set(source, shade)
               }
-              shade.emissiveIntensity = 0.75 * this.practicals
+              shade.emissiveIntensity = 0.53 * this.practicals
               return shade
             }
             object.material = Array.isArray(object.material) ? object.material.map(lightShade) : lightShade(object.material)
@@ -1578,7 +1602,9 @@ export class Engine {
   private refreshRoomLight(): void {
     if (!this.home) return
     const { floorWood, floorStone, floorTile, counter, stainless, brass } = this.lib.m
-    const reflective = [floorWood, floorStone, floorTile, counter, this.lib.kitchenCounter, stainless, brass]
+    const la = this.spec !== null && hasLaInteriors(this.spec)
+    const reflective = [floorWood, floorStone, floorTile, counter, stainless, brass]
+    if (!la) reflective.splice(4, 0, this.lib.kitchenCounter)
     this.post.reflections?.setReceivers([this.home.root, ...(this.furnitureRoot ? [this.furnitureRoot] : [])],
       [...reflective, ...(this.lightmaps?.variantsOf(reflective) ?? [])])
     if (!this.probes) return
@@ -1586,12 +1612,11 @@ export class Engine {
       this.probes.clear()
       return
     }
-    const la = this.spec && hasLaInteriors(this.spec)
-    this.probes.useNeutralDaylight(!!la, la ? (this.quality.tier === 'high' ? 512 : 256) * this.probeScale : 0, this.quality.desktop && this.nav.mode !== 'walk')
+    this.probes.useNeutralDaylight(la, la ? (this.quality.tier === 'high' ? 512 : 256) * this.probeScale : 0, this.quality.desktop && this.nav.mode !== 'walk')
     const interior = INTERIOR_MATS.map((k) => this.lib.m[k])
     if (la) interior.push(this.lib.m.mirror)
     this.lib.m.mirror.roughness = la ? 0 : 0.02
-    this.prepareVanityLighting(!!la)
+    this.prepareVanityLighting(la)
     const mats: THREE.Material[] = [...interior, ...(this.lightmaps?.variantsOf(interior) ?? []), ...this.wallFinishes.activeMaterials()]
     this.furnitureRoot?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
     this.probes.setMaterials(mats)
@@ -1633,6 +1658,12 @@ export class Engine {
   private setRoomWindows(room: BuiltHome['rooms'][number] | undefined): void {
     const spec = this.spec
     const taskLight = this.interiorTaskLight
+    if (room && spec && hasLaInteriors(spec)) {
+      const bounds = new THREE.Box3()
+      for (const [x, z] of room.poly) bounds.expandByPoint(new THREE.Vector3(x, room.floorY, z))
+      bounds.max.y += room.kind === 'living' ? 4.3 : 2.6
+      this.windowEnvironment.setRoom(bounds, new THREE.Vector3(room.center[0], room.floorY + 1.3, room.center[1]))
+    }
     this.taskLightPower = 0
     if (spec && hasLaInteriors(spec) && room && ['bath', 'closet', 'garage', 'hall'].includes(room.kind)) {
       const fixture = spec.lights?.find((light) => light.interior && pointInPoly(light.pos[0], light.pos[2], room.poly))
@@ -1713,6 +1744,7 @@ export class Engine {
     this.probes?.clear()
     this.clearLightmaps()
     this.windowEnvironment.clear()
+    this.laBackplate.setView(false)
     this.windowProbePending = false
     this.lawnObj = null
     this.vegObj = null
@@ -1766,11 +1798,11 @@ export class Engine {
     this.sun.shadow.bias = room ? -0.00015 : -0.0002
     // The low-tier map has larger texels, so keep its kernel narrow at wall caps and jambs.
     const laRoom = room && this.spec && hasLaInteriors(this.spec)
-    const golden = THREE.MathUtils.smoothstep(this.sunElevation, 1, 10) *
-      (1 - THREE.MathUtils.smoothstep(this.sunElevation, 16, 31))
-    const listingKernel = THREE.MathUtils.lerp(1.15, this.quality.tier === 'low' ? 3.6 : 4.4, golden)
-    // The signed radius selects the wider PCF tent only for the listing sun.
-    const listingRadius = golden > 0.36 ? -listingKernel : listingKernel
+    const golden = lowSunWeight(this.sunElevation)
+    const goldenRadius = this.quality.tier === 'high' ? 8 : this.quality.tier === 'medium' ? 6.8 : 5.8
+    // The signed radius selects the denser PCF tent only for the listing sun.
+    const guestSun = room && room.id === 'bedroom' && this.sunElevation > 0
+    const listingRadius = golden > 0.36 ? -THREE.MathUtils.lerp(4, goldenRadius, golden) : guestSun ? -4.8 : 1.15
     this.sun.shadow.radius = room ? (laRoom ? listingRadius : 1.8) : this.quality.tier === 'low' ? 1.0 : this.quality.tier === 'high' ? 3.2 : 2.7
     if (room) {
       // Crop the receiver region in light space. Preserve the depth of the roof,
@@ -1832,7 +1864,8 @@ export class Engine {
     // floor plan, overcast weather and darkness.
     const bakedGain = neutral && interior ? 1 + 1.7 * (this.lightmaps?.strength ?? 0) : 1
     const nightExposure = neutral && interior ? -0.70 * this.practicals : 0
-    return this.viewExposure(interior) * daylightGain * bakedGain * 2 ** (bias * weight + bathExposure + nightExposure)
+    const primaryGolden = neutral && room?.id === 'master' ? -0.24 * lowSunWeight(this.sunElevation) : 0
+    return this.viewExposure(interior) * daylightGain * bakedGain * 2 ** (bias * weight + bathExposure + nightExposure + primaryGolden)
   }
 
   /** Snap the live exposure for stills and visual QA. */
@@ -1908,6 +1941,7 @@ export class Engine {
     }
     this.baseExposure = Math.max(0.001, num('exp', look.exposure) || look.exposure)
     this.daylight = THREE.MathUtils.smoothstep(elevation, -4, 10)
+    this.laBackplate.setLight(this.daylight, lowSunWeight(elevation))
     if (this.terrain) this.terrain.daylight.value = this.daylight
     this.scene.environmentIntensity = num('env', 2.1) * THREE.MathUtils.lerp(0.075, 1, this.daylight)
     // The fair-weather reflection cube contains bright cloud highlights. Limit the
@@ -2030,7 +2064,7 @@ export class Engine {
         const tableLamp = fixture && fixture.type === 'tableLamp'
         const floorLamp = fixture && fixture.type === 'floorLamp'
         const light = pendant || tableLamp || floorLamp
-          ? new THREE.SpotLight(color, 0, reach, THREE.MathUtils.degToRad(50), 0.6, tableLamp ? -0.16 : floorLamp ? -0.20 : 2)
+          ? new THREE.SpotLight(color, 0, reach, THREE.MathUtils.degToRad(50), 0.6, tableLamp ? -0.16 : floorLamp ? -0.36 : 2)
           : new THREE.PointLight(color, 0, reach, 2)
         light.position.copy(position)
         if (floorLamp && fixture.p?.arc === true) {
@@ -2050,7 +2084,7 @@ export class Engine {
             light.target.position.copy(position).y -= 1
           }
         }
-        const power = tableLamp ? Math.min(10.0, intensity * 2.45) : floorLamp ? intensity * 2.60 : intensity
+        const power = tableLamp ? Math.min(10.0, intensity * 2.45) : floorLamp ? intensity * 1.72 : intensity
         this.roomLights.push({ light, intensity: power })
       }
     }
@@ -2082,8 +2116,8 @@ export class Engine {
     this.practicals = level
     m.glow.emissiveIntensity = 0.08 + level * 0.90
     const listing = this.spec !== null && hasLaInteriors(this.spec)
-    m.lampShade.emissiveIntensity = level * (listing ? 1.02 : 0.32)
-    if (listing) for (const shade of this.scannedLampShades.values()) shade.emissiveIntensity = 0.75 * level
+    m.lampShade.emissiveIntensity = level * (listing ? 0.88 : 0.32)
+    if (listing) for (const shade of this.scannedLampShades.values()) shade.emissiveIntensity = 0.53 * level
     this.lib.setPaperLight(level, listing)
     this.prepareVanityLighting(listing)
     if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
@@ -2751,6 +2785,7 @@ export class Engine {
     for (const shade of this.scannedLampShades.values()) shade.dispose()
     this.wallFinishes.dispose()
     this.atmosphere.dispose()
+    this.laBackplate.dispose()
     this.post.dispose()
     this.sun.dispose()
     this.farSun?.dispose()

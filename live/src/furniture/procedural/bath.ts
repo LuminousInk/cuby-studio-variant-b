@@ -148,9 +148,12 @@ export function makeVanity(p: Params, m: FurnMats): THREE.Group {
             [inner - 0.002, 0.023],
           ].map(([r, z]) => new THREE.Vector2(r, z))
           const frame = fixture.clone()
-          if (frame instanceof THREE.MeshStandardMaterial) frame.roughness = Math.max(frame.roughness, 0.46)
+          if (frame instanceof THREE.MeshStandardMaterial) {
+            frame.roughness = Math.max(frame.roughness, 0.78)
+            frame.metalness *= 0.28
+          }
           parts.push({ geo: fit(new THREE.LatheGeometry(profile, 96).rotateX(Math.PI / 2)), mat: frame })
-          disc(inner, 0.040, m.mirror)
+          disc(inner + 0.0015, 0.043, m.mirror)
         } else {
           disc(mw * 0.53, 0.021, m.glow)
           disc(mw * 0.51, 0.038, fixture)

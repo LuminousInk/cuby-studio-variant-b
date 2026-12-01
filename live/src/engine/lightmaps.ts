@@ -303,6 +303,7 @@ export class ShellLightmaps {
   private readonly occlusionMask = new THREE.Uniform(0)
   private readonly golden = new THREE.Uniform(0)
   private readonly ceilingBalance = new THREE.Uniform(0)
+  private readonly bouncedSun = new THREE.Uniform(0)
   private readonly environmentBlend: THREE.Uniform<number>
   private readonly materials: THREE.MeshStandardMaterial[] = []
   private readonly variants = new Map<THREE.MeshStandardMaterial, Map<string, THREE.MeshStandardMaterial>>()
@@ -318,7 +319,10 @@ export class ShellLightmaps {
 
   get strength(): number { return this.weight.value }
   setOcclusionMask(enabled: boolean): void { this.occlusionMask.value = Number(enabled) }
-  setCeilingBalance(strength: number): void { this.ceilingBalance.value = strength }
+  setListingBounce(daylight: number, lowSun: number): void {
+    this.ceilingBalance.value = daylight
+    this.bouncedSun.value = lowSun
+  }
 
   variant(source: THREE.MeshStandardMaterial, level: string): THREE.MeshStandardMaterial {
     let variants = this.variants.get(source)
@@ -335,8 +339,12 @@ export class ShellLightmaps {
     const listingSurface = listingCeiling || listingWall || paintedCabinet
     const surfaceGain = listingCeiling ? 0.18 : listingWall ? 1.4 : 1
     const gain = listingCeiling ? 'listingCeilingGain()' : surfaceGain.toFixed(2)
+    const surfaceIrradiance = `lightMapIrradiance * ${gain}`
+    const bounce = listingCeiling || listingWall
+      ? `(${surfaceIrradiance}) * listingBounceTint() + listingBouncedSun()`
+      : surfaceIrradiance
     const lighting = listingSurface ? listingSurfaceLighting.replace(
-      'irradiance += lightMapIrradiance;', `irradiance += lightMapIrradiance * ${gain};`,
+      'irradiance += lightMapIrradiance;', `irradiance += ${bounce};`,
     ) : this.styled ? styledBakedLighting : bakedLighting
     material.lightMap = day
     material.lightMapIntensity = 0
@@ -347,23 +355,42 @@ export class ShellLightmaps {
       shader.uniforms.bakedOcclusionMask = this.occlusionMask
       shader.uniforms.goldenBlend = this.golden
       shader.uniforms.goldenLightMap = new THREE.Uniform(golden)
-      if (listingCeiling) {
+      if (listingCeiling || listingWall) {
         shader.uniforms.ceilingBalance = this.ceilingBalance
-        shader.vertexShader = 'varying vec2 vCeilingXZ;\n' + shader.vertexShader.replace('#include <project_vertex>',
-          '#include <project_vertex>\nvCeilingXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
+        shader.uniforms.bouncedSun = this.bouncedSun
+        shader.vertexShader = 'varying vec2 vListingXZ;\n' + shader.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\nvListingXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
         shader.fragmentShader = `
-          varying vec2 vCeilingXZ;
+          varying vec2 vListingXZ;
           uniform float ceilingBalance;
+          uniform float bouncedSun;
+
+          float windowReturn(vec2 opening, vec2 spread) {
+            vec2 d = (vListingXZ - opening) / spread;
+            return exp(-dot(d, d));
+          }
+
           float listingCeilingGain() {
-            float x = vCeilingXZ.x, z = vCeilingXZ.y;
-            // Side light fills the dining half of the vault. Keep a darker
-            // return above the great-room windows and the primary-suite bed.
-            float dining = (1.0 - smoothstep(-1.05, 0.35, z)) * smoothstep(4.0, 5.6, x)
-              * (1.0 - smoothstep(8.0, 9.4, x));
-            float kitchen = (1.0 - smoothstep(5.4, 7.0, x)) * smoothstep(-1.0, 0.6, z);
-            float living = smoothstep(7.0, 8.5, x) * (1.0 - smoothstep(10.7, 11.7, x)) * (1.0 - dining);
-            float primary = smoothstep(12.0, 12.8, x) * (1.0 - smoothstep(-2.5, -1.85, z));
-            return 0.18 * (1.0 + ceilingBalance * (1.43 * dining + 0.22 * kitchen - 0.54 * living - 0.32 * primary));
+            float front = max(windowReturn(vec2(7.9, 3.4), vec2(4.8, 4.1)),
+                              0.74 * windowReturn(vec2(4.4, 3.4), vec2(3.3, 4.0)));
+            float dining = windowReturn(vec2(7.0, -1.65), vec2(2.6, 2.7));
+            float great = 1.0 - smoothstep(10.7, 11.9, vListingXZ.x);
+            float primary = windowReturn(vec2(14.3, -5.9), vec2(3.1, 2.8));
+            float guest = windowReturn(vec2(14.2, 3.4), vec2(3.0, 3.0));
+            float returnLight = great * (0.041 + 0.10 * front + 0.23 * dining);
+            returnLight += (1.0 - great) * (0.19 * guest + 0.039 * primary - 0.047);
+            return 0.18 + ceilingBalance * returnLight;
+          }
+
+          vec3 listingBounceTint() {
+            float primary = smoothstep(12.0, 13.0, vListingXZ.x) * (1.0 - smoothstep(-2.5, -1.3, vListingXZ.y));
+            return mix(vec3(1.0), vec3(1.08, 0.86, 0.63), primary * bouncedSun);
+          }
+
+          vec3 listingBouncedSun() {
+            // The broad return comes from the floor around the low sun patch.
+            float rug = windowReturn(vec2(8.25, 0.2), vec2(3.4, 3.25));
+            return vec3(0.074, 0.038, 0.013) * bouncedSun * rug * ${listingCeiling ? '1.0' : '0.76'};
           }
         ` + shader.fragmentShader
       }

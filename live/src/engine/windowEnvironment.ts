@@ -14,7 +14,11 @@ export class WindowEnvironment {
   private readonly sky = new THREE.Uniform<THREE.Texture | null>(null)
   private readonly skyGain = new THREE.Uniform(0)
   private readonly daylight = new THREE.Uniform(0)
-  private readonly windowPull = new THREE.Uniform(0)
+  private readonly interior = new THREE.Uniform(false)
+  private readonly nightReflection = new THREE.Uniform(0)
+  private readonly roomOrigin = new THREE.Uniform(new THREE.Vector3())
+  private readonly roomMin = new THREE.Uniform(new THREE.Vector3())
+  private readonly roomMax = new THREE.Uniform(new THREE.Vector3())
   private readonly roomProbe = new THREE.Uniform<THREE.Texture | null>(null)
   private readonly roomProbeReady = new THREE.Uniform(false)
 
@@ -30,7 +34,11 @@ export class WindowEnvironment {
       shader.uniforms.uWindowSky = this.sky
       shader.uniforms.uWindowSkyGain = this.skyGain
       shader.uniforms.uWindowDaylight = this.daylight
-      shader.uniforms.uWindowPull = this.windowPull
+      shader.uniforms.uWindowInterior = this.interior
+      shader.uniforms.uWindowNightReflection = this.nightReflection
+      shader.uniforms.uWindowRoomOrigin = this.roomOrigin
+      shader.uniforms.uWindowRoomMin = this.roomMin
+      shader.uniforms.uWindowRoomMax = this.roomMax
       shader.uniforms.uWindowRoomProbe = this.roomProbe
       shader.uniforms.uWindowRoomProbeReady = this.roomProbeReady
       shader.vertexShader = 'varying vec3 vPanePosition;\n' + shader.vertexShader.replace(
@@ -56,7 +64,11 @@ export class WindowEnvironment {
         uniform samplerCube uWindowSky;
         uniform float uWindowSkyGain;
         uniform float uWindowDaylight;
-        uniform float uWindowPull;
+        uniform bool uWindowInterior;
+        uniform float uWindowNightReflection;
+        uniform vec3 uWindowRoomOrigin;
+        uniform vec3 uWindowRoomMin;
+        uniform vec3 uWindowRoomMax;
         uniform samplerCube uWindowRoomProbe;
         uniform bool uWindowRoomProbeReady;
       ` + shader.fragmentShader
@@ -92,13 +104,20 @@ export class WindowEnvironment {
             diffuseColor.a = 1.0 - (1.0 - fresnel) * mix(0.94, 0.72, uWindowDaylight);
           } else {
             diffuseColor.a = 0.032 + 0.24 * grazing;
-            if (uWindowPull > 0.0) {
-              diffuseColor.a = 1.0 - uWindowPull * (1.0 - 0.32 * fresnel);
+            if (uWindowInterior) {
+              // Low-iron glazing. The day view is governed by the transmitted
+              // scene; the room reflected in dark glass becomes visible at night.
+              float reflectance = 0.018 + 0.16 * grazing;
+              diffuseColor.a = reflectance;
               #ifdef ENVMAP_TYPE_PMREM
-                if (uWindowRoomProbeReady) {
+                if (uWindowRoomProbeReady && uWindowNightReflection > 0.0) {
                   vec3 ray = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, normal), viewMatrix);
-                  vec3 room = textureLod(uWindowRoomProbe, ray, roughnessToMip(0.22)).rgb;
-                  outgoingLight = min(room, vec3(0.20)) * fresnel * mix(0.14, 0.23, uWindowDaylight);
+                  vec3 face = mix(uWindowRoomMin, uWindowRoomMax, step(0.0, ray));
+                  vec3 distances = max(vec3(0.05), (face - vPanePosition) * sign(ray)) / max(abs(ray), vec3(0.0001));
+                  float hit = min(distances.x, min(distances.y, distances.z));
+                  vec3 projected = normalize(vPanePosition + ray * hit - uWindowRoomOrigin);
+                  vec3 room = textureLod(uWindowRoomProbe, projected, roughnessToMip(0.095)).rgb;
+                  outgoingLight = min(room, vec3(0.85)) * (reflectance + 0.035) * uWindowNightReflection;
                 }
               #endif
             }
@@ -156,16 +175,23 @@ export class WindowEnvironment {
     if (!this.target) this.glass.envMap = sky
   }
 
-  setInteriorPull(transmission: number, room: THREE.Texture | null): void {
+  setInterior(active: boolean, room: THREE.Texture | null, night: number): void {
     this.roomProbe.value = room
     this.roomProbeReady.value = room !== null
-    if (this.windowPull.value === transmission) return
-    this.windowPull.value = transmission
-    this.glass.blending = transmission > 0 ? THREE.CustomBlending : THREE.NormalBlending
+    this.nightReflection.value = night
+    if (this.interior.value === active) return
+    this.interior.value = active
+    this.glass.blending = active ? THREE.CustomBlending : THREE.NormalBlending
     this.glass.blendSrc = THREE.OneFactor
     this.glass.blendDst = THREE.OneMinusSrcAlphaFactor
     this.glass.blendSrcAlpha = THREE.ZeroFactor
     this.glass.blendDstAlpha = THREE.OneFactor
+  }
+
+  setRoom(bounds: THREE.Box3, center: THREE.Vector3): void {
+    this.roomOrigin.value.copy(center)
+    this.roomMin.value.copy(bounds.min)
+    this.roomMax.value.copy(bounds.max)
   }
 
   setLight(daylight: number, skyIntensity: number): void {
@@ -179,8 +205,7 @@ export class WindowEnvironment {
     this.glass.envMap = null
     this.sky.value = null
     this.enabled.value = false
-    this.roomProbe.value = null
-    this.roomProbeReady.value = false
+    this.setInterior(false, null, 0)
     this.target?.dispose()
     this.target = null
   }

@@ -307,12 +307,12 @@ function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
 
   for (const { holder, bounds, rug, tabletop, skirt } of items) {
     const { min, max } = bounds
-    if (Math.min(max.x - min.x, max.z - min.z) < 0.015 || min.y > 0.18) continue
+    if (tabletop || Math.min(max.x - min.x, max.z - min.z) < 0.015 || min.y > 0.18) continue
     holder.updateMatrixWorld(true)
     const y = holder.getWorldPosition(p).y
     const floorY = y + 0.0015
     const inverse = holder.matrixWorld.clone().invert()
-    const receivers = rug || tabletop ? [] : rugs.filter((receiver) => Math.abs(receiver.y - y) < 0.008)
+    const receivers = rug ? [] : rugs.filter((receiver) => Math.abs(receiver.y - y) < 0.008)
 
     const shadow = (contour: THREE.Vector2[], reach: number, strength: number, kind: 'support' | 'pool' | 'edge') => {
       if (contour.length < 3) return
@@ -324,7 +324,7 @@ function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
       })
       const box = new THREE.Box2().setFromPoints(outer)
       const nearby = receivers.filter((receiver) => receiver.bounds.intersectsBox(box))
-      const core = kind === 'pool' ? 0 : 0.68
+      const core = kind === 'pool' ? 0 : 0.82
       const emit = (facet: ContactVertex[]) => {
         append(facet, floorY, strength, core)
         for (const receiver of nearby) {
@@ -357,13 +357,6 @@ function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
       if (receiver) shadow(receiver.contour, 0.018, 0.105, 'edge')
       continue
     }
-    if (tabletop) {
-      const corners = [new THREE.Vector2(min.x, min.z), new THREE.Vector2(max.x, min.z),
-        new THREE.Vector2(max.x, max.z), new THREE.Vector2(min.x, max.z)]
-      shadow(outlineInWorld(holder, corners), 0.018, 0.29, 'pool')
-      continue
-    }
-
     const supports = contactClusters(holder, inverse, min.y + 0.014, true)
       .map(supportHull).filter((hull) => hull.length >= 3)
     const size = (hull: THREE.Vector2[]) => Math.sqrt(Math.abs(THREE.ShapeUtils.area(hull)))
@@ -371,18 +364,18 @@ function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
     if (skirt && !hasPlinth) {
       // Low upholstered skirts and bed frames sit above their feet. Project
       // their own lower edges, keeping a shallower occlusion than a solid base.
-      const lower = supportHull(contactClusters(holder, inverse, min.y + 0.085, true).flat())
-      if (size(lower) >= 0.18) shadow(outlineInWorld(holder, lower), 0.14, 0.35, 'support')
+      const lower = supportHull(contactClusters(holder, inverse, min.y + 0.105, true).flat())
+      if (size(lower) >= 0.18) shadow(outlineInWorld(holder, lower), 0.088, 0.36, 'support')
     } else if (!hasPlinth && supports.length > 1) {
       const pool = supportHull(supports.flat())
-      shadow(outlineInWorld(holder, pool), 0.16, 0.145, 'pool')
+      shadow(outlineInWorld(holder, pool), 0.14, 0.110, 'pool')
     }
     for (const support of supports) {
       const scale = size(support)
       const close = 1 - THREE.MathUtils.smoothstep(min.y, 0.012, 0.16)
       const weight = THREE.MathUtils.smoothstep(scale, 0.012, 0.22)
-      shadow(outlineInWorld(holder, support), THREE.MathUtils.lerp(0.042, 0.13, weight),
-        THREE.MathUtils.lerp(0.235, 0.48, weight) * close, 'support')
+      shadow(outlineInWorld(holder, support), THREE.MathUtils.lerp(0.058, 0.095, weight),
+        THREE.MathUtils.lerp(0.52, 0.44, weight) * close, 'support')
     }
   }
 
@@ -404,7 +397,7 @@ function listingContacts(items: FloorFurniture[]): THREE.Mesh | null {
       varying vec3 contactProfile;
       void main() {
         float t = contactProfile.x;
-        float core = 1.0 - smoothstep(0.0, 0.44, t);
+        float core = 1.0 - smoothstep(0.0, 0.49, t);
         float pool = 1.0 - smoothstep(0.0, 1.0, t);
         gl_FragColor = vec4(0.0, 0.0, 0.0, contactProfile.y * mix(pool, core, contactProfile.z));
       }
