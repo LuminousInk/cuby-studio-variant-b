@@ -1,0 +1,179 @@
+import * as THREE from 'three'
+import { unzlibSync } from 'fflate'
+import { assetUrl } from '../engine/materials'
+import type { SiteSpec } from '../model/spec'
+import type { Coast } from './coastalSite'
+import type { GroundFn } from './terrain'
+
+const SIDE = 512
+const PIXELS = SIDE ** 2
+const EXTENT = 6000
+const HEIGHT_METRES = 0.01
+const { clamp, lerp, smoothstep } = THREE.MathUtils
+
+export interface PalisadesDem {
+  heights: Uint16Array
+  slopes: Uint8Array
+  coastAndDrainage: Uint8Array
+}
+
+export function decodePalisadesDem(data: ArrayBuffer): PalisadesDem {
+  const header = new DataView(data)
+  if (header.getUint32(0) !== 0x5044454d || header.getUint16(4, true) !== SIDE) {
+    throw new Error('Invalid Palisades DEM header')
+  }
+  const bytes = unzlibSync(new Uint8Array(data, 6))
+  if (bytes.byteLength !== 4 * PIXELS) throw new Error('Invalid Palisades DEM payload')
+  const heights = new Uint16Array(PIXELS)
+  const encoded = new DataView(bytes.buffer, bytes.byteOffset, 2 * PIXELS)
+  for (let i = 0; i < PIXELS; i++) heights[i] = encoded.getUint16(i * 2, true)
+  return { heights, slopes: bytes.slice(2 * PIXELS, 3 * PIXELS), coastAndDrainage: bytes.slice(3 * PIXELS) }
+}
+
+const loads = new Map<string, Promise<PalisadesDem | undefined>>()
+
+/** Load the baked asset alongside the home's opening data. A failed fetch leaves the procedural backdrop usable. */
+export function loadPalisadesDem(site: SiteSpec): Promise<PalisadesDem | undefined> | undefined {
+  if (site.climate !== 'palisades' || !site.ocean || !site.slope) return
+  const url = assetUrl('terrain/palisades-dem.bin')
+  let request = loads.get(url)
+  if (!request) {
+    request = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error('Palisades DEM unavailable')
+      return decodePalisadesDem(await response.arrayBuffer())
+    }).catch(() => {
+      loads.delete(url)
+      return undefined
+    })
+    loads.set(url, request)
+  }
+  return request
+}
+
+export const PALISADES_BLEND_START = 205
+const END = 470
+const dry = new THREE.Color('#817758')
+const chaparral = new THREE.Color('#535d42')
+const rock = new THREE.Color('#97846c')
+const draw = new THREE.Color('#424e41')
+
+function sample(values: Uint16Array | Uint8Array, x: number, z: number, mask = 65535): number {
+  const u = clamp((x / EXTENT + 0.5) * SIDE - 0.5, 0, SIDE - 1)
+  const v = clamp((z / EXTENT + 0.5) * SIDE - 0.5, 0, SIDE - 1)
+  const i = Math.min(SIDE - 2, Math.floor(u)), j = Math.min(SIDE - 2, Math.floor(v))
+  const k = j * SIDE + i
+  return lerp(lerp(values[k] & mask, values[k + 1] & mask, u - i),
+    lerp(values[k + SIDE] & mask, values[k + SIDE + 1] & mask, u - i), v - j)
+}
+
+// Capture a different part of the same generic ridge for each home. The east/south raster frame
+// follows the local coast bearing, plus a small rotation and an offset derived from the home key.
+export function makePalisadesBackdrop(
+  dem: PalisadesDem, coast: Coast, sea: number, near: GroundFn, homeKey: string, kind?: SiteSpec['ground'],
+) {
+  let hash = 2166136261
+  for (let i = 0; i < homeKey.length; i++) hash = Math.imul(hash ^ homeKey.charCodeAt(i), 16777619)
+  const variation = (shift: number) => ((hash >>> shift) & 255) / 255 - 0.5
+  const angle = THREE.MathUtils.degToRad(-29 + 16 * variation(0))
+  const sin = Math.sin(angle), cos = Math.cos(angle)
+  // Match the ground texture's reference tint for standard PBR and photo mode.
+  const textureColour = new THREE.Color(kind === 'gravel' || kind === 'desert' ? '#ada396' : '#606d30')
+  const tintScale = new THREE.Color().setRGB(1 / textureColour.r, 1 / textureColour.g, 1 / textureColour.b)
+  // Centre the samples on the foothills just inland of the reference point.
+  const east = 470 * variation(8), south = -210 - 430 * variation(16)
+  const raster = (u: number, v: number) => [east + cos * u + sin * v, south - sin * u + cos * v] as const
+  const demHeight = (e: number, s: number) => sample(dem.heights, e, s) * HEIGHT_METRES
+  const ground: GroundFn = (x, z) => {
+    const radius = Math.hypot(x, z)
+    if (radius <= PALISADES_BLEND_START) return near(x, z)
+    const u = coast.across(x, z), v = coast.along(x, z)
+    const inland = coast.shore(u) - v
+    if (inland <= 0) return near(x, z)
+    const [e, s] = raster(u, v)
+    // Match the existing model's vertical datum at the water and retain the site-specific bluff.
+    const height = sea + demHeight(e, s) * smoothstep(inland, 0, 155)
+    const blend = smoothstep(radius, PALISADES_BLEND_START, END) * smoothstep(inland, 12, 78)
+    // Taper the last few hundred metres behind the visible ridges to close the finite mesh.
+    const boundary = Math.max(Math.abs(x), Math.abs(z))
+    const taper = smoothstep(boundary, 2700, 3200)
+    return lerp(blend < 1 ? lerp(near(x, z), height, blend) : height, sea - 3, taper)
+  }
+  const colour = (x: number, z: number, target: THREE.Color): number => {
+    const [e, s] = raster(coast.across(x, z), coast.along(x, z))
+    const grade = sample(dem.slopes, e, s) * 1.5 / 255
+    const water = sample(dem.coastAndDrainage, e, s, 128) / 128
+    const drainage = sample(dem.coastAndDrainage, e, s, 127) / 127 * (1 - water)
+    const downhillSouth = (demHeight(e, s - 23) - demHeight(e, s + 23)) / 46
+    const patches = Math.sin(e * 0.027 + Math.sin(s * 0.017) * 2.1) * Math.cos(s * 0.031 - e * 0.009)
+    const cover = clamp(0.55 - 0.77 * downhillSouth + patches * 0.24, 0, 1)
+    const ledge = smoothstep(grade + patches * 0.075, 0.40, 0.78)
+    target.copy(dry).lerp(chaparral, cover).lerp(rock, ledge * 0.77).lerp(draw, drainage * 0.65).multiply(tintScale)
+    return drainage
+  }
+  return { ground, colour, textureColour }
+}
+
+export type PalisadesBackdrop = ReturnType<typeof makePalisadesBackdrop>
+
+/** Reuse the near surface's lighting, bake, fog and backplate hooks for the shared terrain draw. */
+export function shadePalisadesBackdrop(material: THREE.MeshStandardMaterial, textureColour: THREE.Color): void {
+  const compile = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer)
+    shader.uniforms.uDemTextureColour = { value: textureColour }
+    shader.fragmentShader = 'uniform vec3 uDemTextureColour;\n' + shader.fragmentShader
+      .replace('float bakedBlend = 0.0;', `float bakedBlend = 0.0;
+        float demAlong = dot(p, uCoastFrame.xy);
+        float demAcross = dot(p, vec2(uCoastFrame.y, -uCoastFrame.x));
+        float demWeight = smoothstep(${PALISADES_BLEND_START}.0, 375.0, length(p))
+          * (1.0 - smoothstep(24.0, 85.0, demAlong - 0.055 * abs(demAcross)));
+        if (demWeight < 1.0) {`)
+      .replace('#include <alphamap_fragment>', `}
+        diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * uDemTextureColour * mix(0.76, 1.0, uSiteDaylight), demWeight);
+        #include <alphamap_fragment>`)
+  }
+  material.customProgramCacheKey = () => key + '|palisades-dem'
+}
+
+const INNER = 220
+const OUTER = 3300
+
+/** A square heightfield grid with its centre removed for the existing transition rings. */
+export function* appendPalisadesGrid(
+  compact: boolean, add: (x: number, z: number) => number, indices: number[],
+  offshore?: (x: number, z: number) => boolean,
+) {
+  const half = compact ? 32 : 64
+  const hole = compact ? 7 : 12
+  const side = 2 * half + 1
+  const coords = Array.from({ length: side }, (_, i) => {
+    const distance = Math.abs(i - half)
+    const t = (distance - hole) / (half - hole)
+    const radius = distance <= hole ? INNER * distance / hole : INNER + t * (950 + t * (OUTER - INNER - 950))
+    return Math.sign(i - half) * radius
+  })
+  const grid = new Int32Array(side * side).fill(-1)
+  const vertex = (i: number, j: number) => {
+    const at = j * side + i
+    if (grid[at] < 0) grid[at] = add(coords[i], coords[j])
+    return grid[at]
+  }
+  const water = offshore && coords.map((z) => coords.map((x) => offshore(x, z)))
+  const min = half - hole, max = half + hole
+  for (let j = 0; j < side - 1; j++) {
+    if (j % 4 === 0) yield
+    for (let i = 0; i < side - 1; i++) {
+      if (j >= min && j < max && i >= min && i < max) continue
+      if (water && water[j][i] && water[j + 1][i] && water[j][i + 1] && water[j + 1][i + 1]) continue
+      const a = vertex(i, j), b = vertex(i + 1, j), c = vertex(i, j + 1), d = vertex(i + 1, j + 1)
+      indices.push(a, c, b, b, c, d)
+    }
+  }
+  const perimeter: number[] = []
+  for (let i = min; i < max; i++) perimeter.push(vertex(i, min))
+  for (let j = min; j < max; j++) perimeter.push(vertex(max, j))
+  for (let i = max; i > min; i--) perimeter.push(vertex(i, max))
+  for (let j = max; j > min; j--) perimeter.push(vertex(min, j))
+  return perimeter
+}
