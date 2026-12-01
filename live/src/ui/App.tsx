@@ -2,7 +2,7 @@ import type { SurfaceColor, SurfaceColorEditor, SurfaceColors } from '../model/s
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig } from 'motion/react'
-import { Engine } from '../engine/Engine'
+import type { Engine } from '../engine/Engine'
 import { classifyGpu, readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
 import type { RoomInfo } from '../builder/buildHome'
 import { PerformancePanel } from './PerformancePanel'
@@ -282,15 +282,19 @@ export function App() {
     const start = async () => {
       const scheduled = landingWork.background
       if (scheduled && !await landingWork.next(lifetime.signal)) return
-      if (!canvasRef.current) return
       let engine: Engine
       try {
+        const { Engine } = await import('../engine/Engine')
+        // The module can finish loading after the user starts another swipe.
+        if (landingWork.background && !await landingWork.next(lifetime.signal)) return
+        if (lifetime.signal.aborted || !canvasRef.current) return
         engine = new Engine(canvasRef.current, {
           qualityMode: graphics,
           embed: entry.embed,
           resume: scheduled ? () => landingWork.next(lifetime.signal) : undefined,
         })
       } catch (error) {
+        if (lifetime.signal.aborted) return
         console.error('Graphics initialization failed', error)
         setProgress({ p: 0, label: 'WebGL 2 could not start' })
         if (entry.embed) postStudioMessage({ type: 'error', message: 'WebGL 2 could not start' })
@@ -773,12 +777,9 @@ export function App() {
     setLandingHomeId(null)
   }, [home.id, landingEntering, landingHomeId, landingSelection, ready])
 
-  const stepLanding = (step: number) => {
+  const selectLanding = (id: string) => {
     landingWork.activity()
-    setLandingHomeId((id) => {
-      const i = featuredHomes.findIndex((entry) => entry.id === id)
-      return featuredHomes[(i + step + featuredHomes.length) % featuredHomes.length].id
-    })
+    setLandingHomeId(id)
   }
 
   const explorePhoto = (homeId: string, view: ViewSpec, pose: PhotoPose) => {
@@ -1475,9 +1476,9 @@ export function App() {
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} instant={entry.embed} />}
-            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} entering={landingEntering}
+            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} homes={featuredHomes} entering={landingEntering}
               progress={showLandingProgress ? (ready ? { p: 1, label: 'Opening the scene' } : progress) : null}
-              onDisplayed={displayLanding} onPointer={holdLanding} onStep={stepLanding} onExplore={(id) => {
+              onDisplayed={displayLanding} onPointer={holdLanding} onSelect={selectLanding} onExplore={(id) => {
                 opener.current = brandRef.current
                 setShowLandingProgress(!ready || state.homeId !== id)
                 setLandingHomeId(id)
