@@ -28,6 +28,14 @@ function measurement(lines: readonly string[], pattern: RegExp, fallback: number
   return range ? (Number(range[1]) + Number(range[2])) / 200 : fallback
 }
 
+const FLATWEAVE_FIELDS = {
+  'california-modern': '#c7a773',
+  'mountain-modern': '#bda07c',
+  'desert-modern': '#c8a078',
+  'modern-farmhouse': '#bb9575',
+  'palisades-coastal': '#c9bfae',
+} satisfies Record<RecipePackage['id'], string>
+
 function choose(item: FurnitureItem, kit: RecipePackage, home: HomeSpec): [string, string] {
   const type = item.type === 'model:lounge_chair' ? 'armchair' : item.type
   let key = kit.pieces[item.p?.outdoor && type === 'diningSet' ? 'outdoorDining' : type]
@@ -37,7 +45,7 @@ function choose(item: FurnitureItem, kit: RecipePackage, home: HomeSpec): [strin
   if (type === 'coffeeTable' && number(item.p?.len, 1) < 0.65) key = ''
   if (type === 'bed' && item.p?.size === 'twin') key = 'bb_painted_twin'
   if (type === 'curtain' && item.p?.kind === 'shade') key = ''
-  if (type === 'rug' && item.p?.kind === 'mat') key = ''
+  if (type === 'rug' && (item.p?.kind === 'mat' || item.p?.pattern === 'jute')) key = ''
   if (type === 'armchair' && item.type === 'armchair' && item.p?.procedural && kit.id === 'palisades-coastal') key = ''
   if (type === 'plantPot' && typeof item.y === 'number') key = ''
   return [type, key]
@@ -140,6 +148,10 @@ export function stageRecipe(home: HomeSpec, kit: RecipePackage, inventory = home
     }
     if (['armchair', 'sofa'].includes(type) && roomAt(item, level)?.kind === 'office') return item
     const p = { ...next.p }
+    if (type === 'rug' && p.pattern === 'jute') {
+      p.field = FLATWEAVE_FIELDS[kit.id]
+      p.woven = true
+    }
     if (type === 'coffeeTable') {
       p.staging = kit.styling
       if (roomAt(item, level)?.kind === 'office' && typeof p.modelDepth === 'number' && p.modelDepth > 0.65) {
