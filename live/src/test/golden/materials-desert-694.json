@@ -1836,7 +1836,7 @@
    "custom": true,
    "color": "ae7854",
    "emissive": "000000",
-   "roughness": 0.58,
+   "roughness": 0.5,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -3093,7 +3093,7 @@
    "ior": 1.5,
    "clearcoat": 0,
    "clearcoatRoughness": 0,
-   "sheen": 0.4,
+   "sheen": 0.19,
    "sheenRoughness": 0.6,
    "specularIntensity": 1,
    "polygonOffsetFactor": 0,
@@ -3979,8 +3979,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.25,
-    0.25
+    0.36,
+    0.36
    ],
    "map": {
     "src": "Texture:0",
@@ -4060,7 +4060,7 @@
    "custom": true,
    "color": "ffffff",
    "emissive": "000000",
-   "roughness": 0.66,
+   "roughness": 0.62,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -4071,8 +4071,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.45,
-    0.45
+    0.56,
+    0.56
    ],
    "map": {
     "src": "Texture:0",
@@ -5020,7 +5020,7 @@
    ]
   },
   "leather": {
-   "type": "MeshStandardMaterial",
+   "type": "MeshPhysicalMaterial",
    "side": 0,
    "transparent": false,
    "opacity": 1,
@@ -5028,11 +5028,22 @@
    "custom": true,
    "color": "ae7854",
    "emissive": "000000",
-   "roughness": 0.58,
+   "sheenColor": "000000",
+   "specularColor": "ffffff",
+   "attenuationColor": "ffffff",
+   "roughness": 0.5,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
    "aoMapIntensity": 0.18,
+   "transmission": 0,
+   "thickness": 0,
+   "ior": 1.5,
+   "clearcoat": 0.17,
+   "clearcoatRoughness": 0.38,
+   "sheen": 0,
+   "sheenRoughness": 1,
+   "specularIntensity": 1,
    "polygonOffsetFactor": 0,
    "flatShading": false,
    "vertexColors": false,
@@ -5699,7 +5710,7 @@
    "ior": 1.5,
    "clearcoat": 0,
    "clearcoatRoughness": 0,
-   "sheen": 0.4,
+   "sheen": 0.19,
    "sheenRoughness": 0.6,
    "specularIntensity": 1,
    "polygonOffsetFactor": 0,
@@ -6014,7 +6025,7 @@
    "custom": true,
    "color": "ffffff",
    "emissive": "000000",
-   "roughness": 0.66,
+   "roughness": 0.62,
    "metalness": 0,
    "envMapIntensity": 0.32,
    "emissiveIntensity": 1,
@@ -6025,8 +6036,8 @@
    "polygonOffset": false,
    "depthWrite": true,
    "normalScale": [
-    0.45,
-    0.45
+    0.56,
+    0.56
    ],
    "map": {
     "src": "Texture:0",

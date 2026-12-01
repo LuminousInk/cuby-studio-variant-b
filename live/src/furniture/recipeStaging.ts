@@ -158,6 +158,15 @@ export function stageRecipe(home: HomeSpec, kit: RecipePackage, inventory = home
       p.clearance = measurement(room?.rules ?? [], /pendant|bottom/i, 0.82)
     }
     if (type === 'tableLamp' || type === 'floorLamp') p.colorTemperature = kit.temperature
+    const artTv = kit.id === 'palisades-coastal' || kit.id === 'california-modern' || kit.id === 'desert-modern'
+    if (artTv && roomAt(item, level)?.kind === 'living' && (type === 'tv' || type === 'mediaConsole' && p.tv)) {
+      p.tvFrame ??= true
+      p.tvArt ??= kit.id === 'desert-modern' ? 'clay-relief' : 'california-gesture'
+    }
+    if (type === 'art' && home.id === 'woodland-modern' && item.id === 'living-art') {
+      delete p.centerY
+      return { ...next, y: undefined, p: { ...p, lean: 9 } }
+    }
     if (type === 'art' && typeof p.centerY === 'number') {
       p.centerY = Math.max(p.centerY, measurement(room?.art ?? [], /centre|center/i, 1.48))
     }

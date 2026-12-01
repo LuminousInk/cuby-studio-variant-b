@@ -712,6 +712,7 @@ export class MaterialLibrary {
   private readonly floorAlbedo = new THREE.Uniform(new THREE.Color(1, 1, 1))
   private readonly floorSource = new THREE.Uniform(new THREE.Color(1, 1, 1))
   private listingFloor = false
+  private recipeLeather?: THREE.MeshPhysicalMaterial
   private listingTextiles?: Record<'fabric' | 'fabricAccent' | 'leather', THREE.MeshPhysicalMaterial>
   private readonly moonlightOnRoofEdges = new THREE.Uniform(1)
 
@@ -951,7 +952,8 @@ export class MaterialLibrary {
       wood: m.wood, woodDark: m.woodDark, cabinet: m.cabinet, counter: m.counter, tile: tiled ? this.backsplash! : m.tile, brass: m.brass,
       chrome: m.chrome, blackMetal: m.blackMetal, porcelain: m.porcelain, glass: m.glass, mirror: m.mirror,
       ceramic: m.ceramic, rug: m.rug, ...this.interiorFixtures, glow: m.glow, lampShade: m.lampShade, leaf: m.leaf, soil: m.soil, stainless: m.stainless,
-      ...(this.listingFloor ? this.listingTextiles : null), ...(kitchen ? this.kitchenMaterials : null),
+      ...(this.listingFloor ? this.listingTextiles : this.recipeLeather && this.finishes && recipePalette(this.finishes.interior)
+        ? { leather: this.recipeLeather } : null), ...(kitchen ? this.kitchenMaterials : null),
     }
   }
 
@@ -1131,7 +1133,7 @@ export class MaterialLibrary {
       this.floorSource.value.multiply(m.floorWood.color)
     }
     m.wallInt.color.set(p.wall)
-    m.wallInt.normalScale.setScalar(style ? 0.44 : 0.25)
+    m.wallInt.normalScale.setScalar(style ? 0.44 : p.surface?.plasterNormal ?? 0.25)
     m.ceiling.color.set(p.ceiling)
     m.ceiling.normalScale.setScalar(style ? 0.24 : 0.15)
     m.baseboard.color.set(p.trim ?? p.wall).multiplyScalar(p.trim ? 1 : 0.98)
@@ -1153,7 +1155,7 @@ export class MaterialLibrary {
     sofa.sheenColor.copy(sofa.color)
     swapTex(sofa, style ? 'linen' : 'fabric_weave', 0, style ? 0.24 : 1 / 7)
     sofa.normalScale.setScalar(style ? 0.65 : 0.48)
-    sofa.sheen = style ? 0.24 : 0.4
+    sofa.sheen = style ? 0.24 : p.surface?.upholsterySheen ?? 0.4
     swapTex(m.fabricAccent, style ? 'wool_weave' : 'fabric_weave', 0, 0.32)
     m.fabricAccent.normalScale.setScalar(style ? 0.63 : 0.6)
     m.fabricAccent.color.set(key === 'warm-minimal-organic' ? '#b9a18a' : p.fabricAccent)
@@ -1179,7 +1181,8 @@ export class MaterialLibrary {
     m.ceramic.color.set(p.ceramic ?? '#e8e2d6')
     m.lampShade.color.set(p.lampShade ?? '#f1e9dc')
     swapTex(m.wood, p.wood?.tex ?? 'white_oak_veneer', 0, 0.85)
-    m.wood.normalScale.setScalar(style ? 0.72 : 0.45)
+    m.wood.normalScale.setScalar(style ? 0.72 : p.surface ? 0.56 : 0.45)
+    m.wood.roughness = p.surface?.woodRoughness ?? 0.66
     if (p.wood?.albedo) m.wood.color.copy(albedoMultiplier(p.wood.albedo, new THREE.Color(ALBEDO_AVERAGES[p.wood.tex])))
     else m.wood.color.set(p.wood?.tint ?? '#ffffff')
     m.woodDark.color.set(key === 'mid-century-modern' ? '#b68468' : key === 'japandi' ? '#514c46' : '#ffffff')
@@ -1190,7 +1193,15 @@ export class MaterialLibrary {
     m.leather.normalMap = leather.normalMap
     m.leather.roughnessMap = m.leather.aoMap = leather.arm
     m.leather.normalScale.setScalar(style ? 0.61 : 0.45)
-    m.leather.roughness = style ? 1 : 0.58
+    m.leather.roughness = style ? 1 : p.surface ? 0.50 : 0.58
+    if (p.surface) {
+      const finish = this.recipeLeather ??= new THREE.MeshPhysicalMaterial()
+      copyPhysicalFinish(m.leather, finish)
+      finish.clearcoat = p.surface.leatherClearcoat
+      finish.clearcoatRoughness = 0.38
+      finish.clearcoatNormalMap = leather.normalMap
+      finish.clearcoatNormalScale.setScalar(0.18)
+    }
     if (style) {
       const finish = this.listingTextiles ??= {
         fabric: new THREE.MeshPhysicalMaterial(),
