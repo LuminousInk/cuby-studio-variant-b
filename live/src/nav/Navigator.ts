@@ -21,6 +21,27 @@ CameraControls.install({
   },
 })
 
+const pickBounds = new WeakMap<THREE.BufferGeometry, { start: number; count: number }>()
+const localPickRay = new THREE.Ray()
+const inversePickMatrix = new THREE.Matrix4()
+
+function preparePickBounds(mesh: THREE.Mesh, ray: THREE.Ray): void {
+  const { geometry } = mesh
+  if ((mesh as THREE.SkinnedMesh).isSkinnedMesh || mesh.morphTargetInfluences?.length) return
+  const { start, count } = geometry.drawRange
+  const previous = pickBounds.get(geometry)
+  if (previous && (previous.start !== start || previous.count !== count)) geometry.disposeBoundsTree()
+  if (geometry.boundsTree || Math.min(count, geometry.index?.count ?? geometry.getAttribute('position')?.count ?? 0) < 512 * 3) return
+  // Build only when the pointer reaches a dense mesh. Keep the original indices
+  // for cladding ranges, material groups and per-face design selection.
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  localPickRay.copy(ray).applyMatrix4(inversePickMatrix.copy(mesh.matrixWorld).invert())
+  const instanced = (mesh as THREE.InstancedMesh).isInstancedMesh
+  if (!instanced && !localPickRay.intersectsBox(geometry.boundingBox!)) return
+  geometry.computeBoundsTree({ indirect: true })
+  pickBounds.set(geometry, { start, count })
+}
+
 export type NavMode = 'orbit' | 'walk' | 'plan'
 export type NavGesture = 'orbit' | 'zoom' | 'walk'
 
@@ -971,11 +992,16 @@ export class Navigator {
     let objects = this.pickables
     if (furniture) objects = [...objects, furniture]
     if (foreground?.visible) objects = [...objects, foreground]
-    this.raycaster.intersectObjects(objects, true, hits)
+    for (const root of objects) root.traverseVisible((object) => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh || mesh === this.marker || mesh.userData.matKey === 'glass' || (furniture && mesh.userData.rasterOnly)) return
+      preparePickBounds(mesh, this.raycaster.ray)
+      this.raycaster.intersectObject(mesh, false, hits)
+    })
+    hits.sort((a, b) => a.distance - b.distance)
     for (const h of hits) {
       const o = h.object as THREE.Mesh
-      if (!o.isMesh || o === this.marker) continue
-      if (o.userData.matKey === 'glass' || (furniture && o.userData.rasterOnly) || !isVisible(o)) continue
+      if (!isVisible(o)) continue
       const material = Array.isArray(o.material) ? o.material[h.face?.materialIndex ?? 0] : o.material
       if (foreground && material?.transparent && !material.depthWrite) continue
       if (material?.clippingPlanes?.some((plane) => plane.distanceToPoint(h.point) < 0)) continue

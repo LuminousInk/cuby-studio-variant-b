@@ -12,6 +12,8 @@ export interface PhotoSettings {
   longEdge: number
   tiles: number
   depthOfField: boolean
+  focusDistance?: number
+  filmicGrade?: boolean
 }
 
 export function photoProfile(tier: Quality['tier']) {
