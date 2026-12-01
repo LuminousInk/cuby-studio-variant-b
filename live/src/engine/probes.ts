@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RoomInfo } from '../builder/buildHome'
+import { EnvironmentFade } from './environmentFade'
 
 /**
  * Per-room light capture. A small cube render at each room's centre, prefiltered with PMREM, becomes that room's
@@ -14,7 +15,7 @@ export class RoomProbes {
   private bathProbe: { rt: THREE.WebGLCubeRenderTarget; cam: THREE.CubeCamera } | null = null
   private bathSize = 0
   private readonly pmrem: THREE.PMREMGenerator
-  private envs = new Map<string, THREE.WebGLRenderTarget>()
+  private envs = new Map<string, THREE.WebGLCubeRenderTarget>()
   private rooms = new Map<string, RoomInfo>()
   private stale = new Set<string>()
   private mats: { m: THREE.MeshStandardMaterial; env: THREE.Texture | null; k: number }[] = []
@@ -25,6 +26,8 @@ export class RoomProbes {
   private appliedEnv: THREE.Texture | null = null
   private occupied: string | null = null
   private nextFace = 0
+  private blendRefresh = false
+  private fade: { key: string; environment: EnvironmentFade } | null = null
   /** Currently occupied room, if any. */
   get current(): string | null { return this.occupied }
   set current(key: string | null) {
@@ -66,6 +69,7 @@ export class RoomProbes {
 
   setSize(size: number, bathSize: number): void {
     if (this.rt.width === size && this.bathSize === bathSize) return
+    this.finishFade()
     this.rt.setSize(size, size)
     this.useNeutralDaylight(this.neutralDaylight, bathSize, true)
     this.nextFace = 0
@@ -147,9 +151,11 @@ export class RoomProbes {
       })
   }
 
-  invalidate(rooms: RoomInfo[]): void {
+  invalidate(rooms: RoomInfo[], blend = false): void {
     this.nextFace = 0
+    this.blendRefresh = blend
     this.rooms = new Map(rooms.map((room) => [RoomProbes.key(room), room]))
+    if (this.fade && !this.rooms.has(this.fade.key)) this.finishFade()
     this.stale = new Set(this.rooms.keys())
     for (const [key, target] of this.envs) {
       if (this.rooms.has(key)) continue
@@ -160,12 +166,29 @@ export class RoomProbes {
   }
 
   get pending(): boolean { return this.mats.length > 0 && this.stale.size > 0 }
+  get fading(): boolean { return this.fade !== null }
   get occupiedReflection(): THREE.Texture | null {
-    return this.current && !this.stale.has(this.current) ? this.envs.get(this.current)?.texture ?? null : null
+    return this.current ? this.environmentFor(this.current) ?? null : null
+  }
+
+  private environmentFor(key: string): THREE.Texture | undefined {
+    return this.fade?.key === key ? this.fade.environment.target.texture : this.envs.get(key)?.texture
+  }
+
+  advance(dt: number): void {
+    if (this.fade && !this.fade.environment.step(dt)) this.finishFade()
+  }
+
+  private finishFade(): void {
+    if (!this.fade) return
+    const { environment } = this.fade
+    this.fade = null
+    this.apply(this.current)
+    environment.dispose()
   }
 
   get currentPending(): boolean { return this.pending && this.current !== null && this.stale.has(this.current) }
-  get active(): boolean { return this.applied !== null && this.envs.get(this.applied)?.texture === this.appliedEnv }
+  get active(): boolean { return this.applied !== null && this.environmentFor(this.applied) === this.appliedEnv }
 
   /** Advance capture using the scene environment. Returns true when a room's map is ready. */
   step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
@@ -219,7 +242,11 @@ export class RoomProbes {
         }
         const env = this.pmrem.fromCubemap(rt.texture)
         env.texture.userData.roomProbe = true
-        this.envs.get(key)?.dispose()
+        const previous = this.envs.get(key)
+        if (this.blendRefresh && this.current === key && previous && previous.width === env.width && previous.height === env.height) {
+          this.finishFade()
+          this.fade = { key, environment: new EnvironmentFade(r, previous, env) }
+        } else previous?.dispose()
         this.envs.set(key, env)
         this.stale.delete(key)
         this.nextFace = 0
@@ -256,7 +283,7 @@ export class RoomProbes {
 
   /** light interior materials with a room's capture (null = back to the scene environment) */
   apply(key: string | null): void {
-    const captured = key ? this.envs.get(key)?.texture : undefined
+    const captured = key ? this.environmentFor(key) : undefined
     const env = captured ?? (key && this.neutralDaylight ? this.neutralEnvironment?.texture : undefined)
     if (!env) { this.restore(); return }
     if (this.appliedEnv === env && this.applied === key) return
@@ -298,6 +325,8 @@ export class RoomProbes {
   }
 
   clear(): void {
+    this.finishFade()
+    this.blendRefresh = false
     this.restore()
     for (const t of this.envs.values()) t.dispose()
     this.envs.clear()

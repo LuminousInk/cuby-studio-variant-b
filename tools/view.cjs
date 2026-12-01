@@ -202,9 +202,11 @@ async function offlinePreview() {
   const timing = await f.evaluate(() => {
     const mark = (name) => performance.getEntriesByName(name)[0]?.startTime ?? null;
     const firstFrameMs = mark('first-scene-frame'), readyMs = mark('scene-ready'), settledMs = mark('scene-settled');
+    const firstUsableFrameMs = mark('first-usable-frame') || readyMs;
+    const openingProgramsMs = performance.getEntriesByName('opening-programs').at(-1)?.duration ?? null;
     const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')]
       .filter((e) => e.transferSize > 0);
-    return { firstFrameMs, readyMs, settledMs, openingTextures: performance.getEntriesByName('opening-textures')[0]?.detail ?? [], entries: entries.map((e) => ({
+    return { firstFrameMs, firstUsableFrameMs, openingProgramsMs, readyMs, settledMs, openingTextures: performance.getEntriesByName('opening-textures')[0]?.detail ?? [], entries: entries.map((e) => ({
       path: new URL(e.name).pathname, bytes: e.encodedBodySize, startMs: e.startTime, endMs: e.responseEnd,
     })) };
   });

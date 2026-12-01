@@ -4,6 +4,7 @@
 // For the gated build, pass its dist directory and --home la-rebuild.
 // Use --profile desktop or --profile iphone-13 to run one profile at a time.
 // Pass --angle-backend vulkan to use a locally configured Vulkan driver.
+// Pass --headless 1 and --viewport 960x600 for a lower-cost protocol run.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const http = require('node:http')
@@ -71,13 +72,13 @@ const server = http.createServer((request, response) => {
 async function drawRoom(page, editor, phone) {
   const tap = async (points) => {
     await page.evaluate(() => new Promise(requestAnimationFrame))
-    const grid = await editor.getByRole('region', { name: '2D floor plan' }).boundingBox()
-    assert(grid && grid.width > 136 && grid.height > 100, 'The room corners fit on the plan grid')
+    const plan = editor.getByRole('region', { name: '2D floor plan' })
     for (const [dx, dy] of points) {
-      const x = grid.x + grid.width / 2 + dx
-      const y = grid.y + grid.height / 2 + dy
-      if (phone) await page.touchscreen.tap(x, y)
-      else await page.mouse.click(x, y)
+      const grid = await plan.boundingBox()
+      assert(grid && grid.width > 136 && grid.height > 100, 'The room corners fit on the plan grid')
+      const position = { x: grid.width / 2 + dx, y: grid.height / 2 + dy }
+      if (phone) await plan.tap({ position })
+      else await plan.click({ position })
     }
   }
   const corners = [[-62, -42], [62, -42], [62, 42], [-62, 42]]
@@ -87,8 +88,9 @@ async function drawRoom(page, editor, phone) {
 
 async function check(browser, origin, profile) {
   const phone = profile === 'iphone-13'
+  const [width, height] = option('viewport', '1280x760').split('x').map(Number)
   const context = await browser.newContext({
-    ...(phone ? devices['iPhone 13'] : { viewport: { width: 1280, height: 760 } }),
+    ...(phone ? devices['iPhone 13'] : { viewport: { width, height } }),
     reducedMotion: 'reduce',
   })
   const errors = []
@@ -209,7 +211,7 @@ async function check(browser, origin, profile) {
     const blank = direct.getByRole('dialog', { name: 'Floor plan editor' })
     const coach = blank.getByRole('region', { name: 'Start your new home' })
     await coach.waitFor()
-    assert.match(await coach.textContent(), /Choose Wall and close a loop to create a room/)
+    await coach.getByText('Choose Wall and close a loop to create a room.', { exact: true }).waitFor()
     assert.equal(await direct.evaluate(() => engine.spec.levels[0].rooms.length), 0)
     const tier = await direct.evaluate(() => engine.quality.tier)
     await shot(direct, 'new-build')
@@ -240,7 +242,7 @@ async function check(browser, origin, profile) {
   const origin = 'http://127.0.0.1:' + server.address().port
   let browser
   try {
-    browser = await chromium.launch({ headless: false, args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+    browser = await chromium.launch({ headless: option('headless') === '1', args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
       '--use-angle=' + option('angle-backend', 'swiftshader'), '--disable-gpu-watchdog', '--disable-gpu-compositing'] })
     const profiles = option('profile') ? [option('profile')] : ['desktop', 'iphone-13']
     const results = []

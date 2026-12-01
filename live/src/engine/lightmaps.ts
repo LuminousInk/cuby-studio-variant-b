@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { hasLaInteriors, laInteriorStyle } from '../model/homes/laRebuildStyles'
 import type { HomeSpec } from '../model/spec'
 import { assetUrl } from './materials'
+import { decodeOnWorker } from './assetDecodeClient'
 import {
   LIGHTMAP_PRESETS, LIGHTMAP_VERSION, lightmapFingerprint, lightmapShellKey,
 } from './lightmapFormat'
@@ -43,69 +44,9 @@ interface LevelAtlases {
 }
 
 async function readAtlas(response: Response, width: number, height: number, compact: boolean, packed: boolean): Promise<THREE.DataTexture> {
-  const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' })
-  try {
-    if (bitmap.width !== width || bitmap.height !== height * 2) throw new Error('Invalid RGBE atlas dimensions')
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height * 2
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) throw new Error('Could not decode RGBE atlas')
-    context.drawImage(bitmap, 0, 0)
-    const pixels = context.getImageData(0, 0, width, height * 2).data
-    canvas.width = canvas.height = 0
-    const exponentOffset = width * height * 4
-    if (packed) {
-      // RGB9_E5 is linearly filterable in WebGL2 and uses half the storage of RGBA16F.
-      // Preserve the atlas density on LA phones without adding a sampler or a variant on disk.
-      const data = new Uint32Array(width * height)
-      const exponents = Uint8Array.from({ length: 256 }, (_, e) => THREE.MathUtils.clamp(e - 113, 0, 31))
-      const scales = Float32Array.from(exponents, (e, source) => 2 ** (source - 112 - e))
-      for (let i = 0, p = 0; i < data.length; i++, p += 4) {
-        const e = pixels[p + exponentOffset]
-        if (!e) continue
-        const scale = scales[e]
-        const r = Math.min(511, Math.round(pixels[p] * scale))
-        const g = Math.min(511, Math.round(pixels[p + 1] * scale))
-        const b = Math.min(511, Math.round(pixels[p + 2] * scale))
-        data[i] = (exponents[e] << 27) | (b << 18) | (g << 9) | r
-      }
-      return makeAtlas(data, width, height, THREE.RGBFormat, THREE.UnsignedInt5999Type)
-    }
-
-    // The lower half of the WebP stores the exponent. Decode before filtering it as linear HDR.
-    const outWidth = compact ? Math.ceil(width / 2) : width
-    const outHeight = compact ? Math.ceil(height / 2) : height
-    const data = new Uint16Array(outWidth * outHeight * 4)
-    const toHalf = THREE.DataUtils.toHalfFloat
-    const exponentScale = Float32Array.from({ length: 256 }, (_, i) => i === 0 ? 0 : 2 ** (i - 136))
-    for (let y = 0; y < outHeight; y++) {
-      for (let x = 0; x < outWidth; x++) {
-        const i = (y * outWidth + x) * 4
-        if (compact) {
-          const a = 4 * (2 * y * width + 2 * x)
-          const b = a + (2 * x + 1 < width ? 4 : 0)
-          const c = a + (2 * y + 1 < height ? width * 4 : 0)
-          const d = c + b - a
-          const sa = exponentScale[pixels[a + exponentOffset]]
-          const sb = exponentScale[pixels[b + exponentOffset]]
-          const sc = exponentScale[pixels[c + exponentOffset]]
-          const sd = exponentScale[pixels[d + exponentOffset]]
-          for (let k = 0; k < 3; k++) {
-            data[i + k] = toHalf(Math.min(65504, (pixels[a + k] * sa + pixels[b + k] * sb
-              + pixels[c + k] * sc + pixels[d + k] * sd) * 0.25))
-          }
-        } else {
-          const scale = exponentScale[pixels[i + exponentOffset]]
-          for (let k = 0; k < 3; k++) data[i + k] = toHalf(Math.min(65504, pixels[i + k] * scale))
-        }
-        data[i + 3] = 0x3c00 // half-float 1
-      }
-    }
-    return makeAtlas(data, outWidth, outHeight, THREE.RGBAFormat, THREE.HalfFloatType)
-  } finally {
-    bitmap.close()
-  }
+  const atlas = await decodeOnWorker('atlas', { blob: await response.blob(), width, height, compact, packed })
+  return makeAtlas(atlas.data, atlas.width, atlas.height,
+    packed ? THREE.RGBFormat : THREE.RGBAFormat, packed ? THREE.UnsignedInt5999Type : THREE.HalfFloatType)
 }
 
 function makeAtlas(data: Uint16Array | Uint32Array, width: number, height: number, format: THREE.PixelFormat, type: THREE.TextureDataType): THREE.DataTexture {
@@ -152,13 +93,11 @@ export async function fetchLightmapData(
     ])
     const uv = results[0]
     if (uv.status !== 'fulfilled' || results.some((result) => result.status === 'rejected') || signal.aborted) return null
-    const { inflateSync } = await import('fflate')
-    if (signal.aborted) return null
     if (slice && (!Number.isSafeInteger(slice.offset) || !Number.isSafeInteger(slice.length)
       || slice.offset < 0 || slice.length < 1 || slice.offset + slice.length > uv.value.byteLength)) return null
     const compressed = slice ? new Uint8Array(uv.value, slice.offset, slice.length) : new Uint8Array(uv.value)
-    const bytes = inflateSync(compressed, { out: new Uint8Array(manifest.geometryBytes) })
-    if (bytes.byteLength !== manifest.geometryBytes) return null
+    const bytes = await decodeOnWorker('inflate', { compressed, size: manifest.geometryBytes })
+    if (signal.aborted || bytes.byteLength !== manifest.geometryBytes) return null
     const atlases = new Map<string, LevelAtlases>()
     for (const [id, { day, golden }] of textures) {
       if (!day || !golden) return null

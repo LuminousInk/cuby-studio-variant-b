@@ -9,7 +9,7 @@ import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import { OceanMaterial } from './ocean'
 import { coastalHeight, coastalShoulder, makeCoast, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { buildNeighbours } from './siteContext'
-import { coastalGround, colorPhotoGround, groundMaskSlices, PATH_SHOULDER, pathSides, segmentDistance } from './groundMaterial'
+import { coastalGround, colorPhotoGround, GroundBake, groundMaskSlices, PATH_SHOULDER, pathSides, segmentDistance } from './groundMaterial'
 import type { GroundContact } from './groundMaterial'
 
 // ---------------------------------------------------------------------------------------------
@@ -158,18 +158,19 @@ export interface TerrainResult {
   daylight: THREE.Uniform<number>
   paths: PathSpec[]
   setWindowDetail?: (active: boolean) => void
+  bakeGround?: (renderer: THREE.WebGLRenderer) => void
   /** Lawn cover from zero on wild ground to one on maintained turf. */
   lawnAt: (x: number, z: number) => number
   dispose: () => void
 }
 
 export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate): TerrainResult {
-  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate))
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false): TerrainResult {
+  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround))
 }
 
 export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate): Generator<void, TerrainResult> {
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
@@ -179,7 +180,9 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
   const daylight = new THREE.Uniform(1)
   const windowDetail = backplate ? new THREE.Uniform(0) : undefined
-  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, backplate)
+  const bakeEye = views.find((view) => view.id === 'hero' && view.mode === 'orbit') ?? views.find((view) => view.mode === 'orbit')
+  const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25]))) : undefined
+  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, backplate, bake)
     : lawnMaterial(site.ground)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
@@ -196,10 +199,12 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const farMesh = new THREE.Mesh(far, lawn)
   farMesh.name = 'coastal slopes and ridges'
   const mergedTerrain = compact && coast ? mergeGeometries([g, far]) : null
+  let bakeSurfaces: THREE.Mesh[] = [farMesh, mesh]
   if (mergedTerrain) {
     const surface = new THREE.Mesh(mergedTerrain, lawn)
     surface.name = 'coastal terrain'
     surface.receiveShadow = true
+    bakeSurfaces = [surface]
     far.dispose()
     group.add(surface)
   } else group.add(mesh, farMesh)
@@ -290,6 +295,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     return mask.turfAt(x, z) * (1 - THREE.MathUtils.smoothstep(slope, 0.36, 0.83))
   }
   const dispose = () => {
+    bake?.dispose()
     if (mergedTerrain) g.dispose()
     mask?.map.dispose()
     neighbours?.dispose()
@@ -301,6 +307,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     }
   }
   return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose,
+    bakeGround: bake && ((renderer) => bake.render(renderer, lawn, bakeSurfaces)),
     setWindowDetail: windowDetail ? (active) => {
       windowDetail.value = Number(active)
       if (sea) sea.visible = !active

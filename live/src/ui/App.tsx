@@ -2,8 +2,9 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { KeyboardEvent } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react'
 import { Engine } from '../engine/Engine'
-import { readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
+import { classifyGpu, readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
 import type { RoomInfo } from '../builder/buildHome'
+import { PerformancePanel } from './PerformancePanel'
 import type { NavSnapshot, NavMode } from '../nav/Navigator'
 import { isProjectionMode, PROJECTION_MODES } from '../nav/projections'
 import type { TourStatus } from '../nav/TourPlayer'
@@ -151,7 +152,6 @@ export function App() {
   const embedProgress = useRef(-1)
   const draftHistory = useRef<History | null>(null)
   const [newBuildCoach, setNewBuildCoach] = useState(entry.startNew)
-  const pendingHour = useRef<number | null>(null)
   const editHistory = useRef<History | null>(null)
   const [designSpec, setDesignSpec] = useState<HomeSpec | null>(null)
   const [wallView, setWallView] = useState<WallView>('up')
@@ -175,6 +175,7 @@ export function App() {
   const [landingWork] = useState(() => new LandingWork(landingHomeId === null))
   const [sceneStarted, setSceneStarted] = useState(0)
   const [graphics, setGraphics] = useState(readQualityMode)
+  const [performanceOpen, setPerformanceOpen] = useState(() => new URLSearchParams(location.search).get('perf') === '1')
   const graphicsNotice = useRef(false)
   const restoreGraphicsPose = useRef<{ pose: NavSnapshot; homeId: string; level: string | null; wall: WallView } | null>(null)
   const releaseStreaming = useRef<(() => void) | null>(null)
@@ -346,6 +347,8 @@ export function App() {
         } else setTimeout(() => done(5), 0)
       }),
       report: reportEmbed,
+      requireFurniture: !!state.furniture?.length,
+      revealed: new Promise<void>((resolve) => { releaseStreaming.current = resolve }),
     } : undefined
     const afterPaint = (callback: () => void) => {
       frame = requestAnimationFrame(() => { frame = requestAnimationFrame(callback) })
@@ -367,6 +370,7 @@ export function App() {
       setMode(engine.nav.mode)
       setRequestedMode(null)
       if (!landingOpen) document.body.dataset.ready = '1'
+      if (entry.embed && !hostHidden.current) releaseStreaming.current?.()
       setProgress({ p: 1, label: 'Ready' })
     }
 
@@ -460,14 +464,14 @@ export function App() {
 
   function showGraphicsNotice(engine: Engine, adjusted = false) {
     if (hideUi || graphicsNotice.current || !engine.quality.desktop) return
-    const message = engine.gpu.software
-      ? 'Software graphics detected. In Edge, turn on Use graphics acceleration under Settings › System.'
+    const message = engine.gpu.software || classifyGpu(engine.gpu.renderer) === 'software'
+      ? 'Your browser is using software graphics. Turn on hardware acceleration in Edge settings (edge://settings/system) and, on laptops with two GPUs, set Edge to the high-performance GPU in Windows Graphics settings.'
       : graphics === 'auto' && (adjusted || engine.quality.tier !== 'high')
         ? 'Auto selected lighter graphics for this GPU.'
         : null
     if (!message) return
     graphicsNotice.current = true
-    flash(message, 3500)
+    flash(message, message.startsWith('Your browser') ? 9000 : 3500)
   }
 
   useEffect(() => {
@@ -597,7 +601,7 @@ export function App() {
 
   const loadRoute = useCallback((next: AppState) => {
     if (pendingPhoto.current?.homeId !== next.homeId) pendingPhoto.current = null
-    pendingHour.current = null
+    engineRef.current?.cancelQueuedHour()
     document.body.dataset.ready = '0'
     setRequestedMode(null)
     setProgress({ p: 0, label: 'Preparing scene' })
@@ -654,6 +658,7 @@ export function App() {
           hostHidden.current = hidden
           const engine = engineRef.current
           if (engine) engine.renderPaused = hidden || canvasCovered.current || engine.canvas.clientWidth === 0
+          if (!hidden && document.body.dataset.ready === '1') releaseStreaming.current?.()
           setEmbedHidden(hidden)
           break
         }
@@ -984,24 +989,8 @@ export function App() {
   const setLook = (look: Look) => setState((s) => ({ ...s, look }))
   const setSky = (sky: SkyMode) => setState((s) => ({ ...s, sky }))
 
-  // TimeControl keeps the thumb under the pointer while the engine applies at most one update per frame.
-  const hourRaf = useRef(0)
   const setHour = useCallback((hour: number, commit: boolean) => {
-    const engine = engineRef.current
-    if (commit) {
-      pendingHour.current = null
-      if (engine) void engine.setHour(hour)
-      return
-    }
-    if (!engine) return
-    pendingHour.current = hour
-    if (hourRaf.current) return
-    hourRaf.current = requestAnimationFrame(() => {
-      hourRaf.current = 0
-      const h = pendingHour.current
-      pendingHour.current = null
-      if (h !== null) void engine.setHour(h)
-    })
+    engineRef.current?.queueHour(hour, commit)
   }, [])
 
   const goMode = (m: NavMode) => {
@@ -1055,7 +1044,7 @@ export function App() {
   }
 
   const startTour = (interior = false) => {
-    pendingHour.current = null
+    engineRef.current?.cancelQueuedHour()
     if (!engineRef.current?.startTour(interior)) { flash('A tour is unavailable for this layout'); return }
     opener.current = tourLaunch.current
     setRequestedMode(null)
@@ -1355,7 +1344,7 @@ export function App() {
               <AnimatePresence>
                 {panel === 'design' && (
                   <DesignDrawer key={`design-${home.id}`} home={home} state={state} engine={ready ? engineRef.current : null} ready={ready} shareLink={shareLink.href}
-                    graphics={graphics} onGraphics={changeGraphics}
+                    graphics={graphics} onGraphics={changeGraphics} onPerformanceReport={() => setPerformanceOpen(true)}
                     hasSaved={hasSaved} onSave={saveConfiguration} onLoad={restoreConfiguration} onShare={copyConfigurationLink}
                     roomName={room} onStartWallPainting={startWallPainting} canUndoWallPaint={wallUndo.current.length > 0}
                     onUndoWallPaint={undoWallPaint} onWallDefault={(key, finish) => updateWallPaint(paintRoom(wallPaint.current, key, finish))}
@@ -1521,6 +1510,8 @@ export function App() {
             <Presentation initialTour={panel === 'photo-tour' ? home.id : undefined} onClose={closePresentation} onExplore={explorePhoto} />
           </Suspense>}
           {!hideUi && toast && <div className="toast glass" role="status">{toast}</div>}
+          {performanceOpen && ready && !viewerCovered && engineRef.current &&
+            <PerformancePanel engine={engineRef.current} onClose={() => setPerformanceOpen(false)} />}
         </div>
       </LayoutGroup>
     </MotionConfig>

@@ -138,9 +138,71 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
 
 type GroundMask = ReturnType<typeof makeGroundMask>
 
+const BAKE_HALF_SIZE = 75
+
+/** Cache the static base color and bump height in world space. Roughness is uniform. */
+export class GroundBake {
+  private target: THREE.WebGLRenderTarget | null = null
+  readonly texture = new THREE.Uniform<THREE.Texture | null>(null)
+  readonly ready = new THREE.Uniform(false)
+  readonly detailRange = new THREE.Uniform(new THREE.Vector2(4, 10))
+
+  constructor(private readonly eye: THREE.Vector3) {}
+
+  render(renderer: THREE.WebGLRenderer, source: THREE.MeshStandardMaterial, surfaces: readonly THREE.Mesh[]): void {
+    if (this.target || !source.map?.image) return
+    const target = new THREE.WebGLRenderTarget(1536, 1536, {
+      depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true,
+      type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    })
+    target.texture.name = 'Ground.BaseColorHeight'
+    const material = source.clone()
+    material.onBeforeCompile = (shader, renderer) => {
+      source.onBeforeCompile(shader, renderer)
+      shader.fragmentShader = '#define GROUND_BAKE\n' + shader.fragmentShader
+      shader.uniforms.uBakeEye = { value: this.eye }
+      shader.uniforms.uGroundWindowDetail = { value: 0 }
+      shader.uniforms.uSiteDaylight = { value: 1 }
+    }
+    material.customProgramCacheKey = () => source.customProgramCacheKey() + '-bake'
+    material.toneMapped = false
+    material.blending = THREE.NoBlending
+    const scene = new THREE.Scene()
+    for (const [i, surface] of surfaces.entries()) {
+      const mesh = new THREE.Mesh(surface.geometry, material)
+      mesh.renderOrder = i
+      scene.add(mesh)
+    }
+    const half = BAKE_HALF_SIZE
+    const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 10000)
+    camera.position.set(0, 4000, 0)
+    camera.up.set(0, 0, -1)
+    camera.lookAt(0, 0, 0)
+    const previous = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel()
+    try {
+      renderer.setRenderTarget(target)
+      renderer.render(scene, camera)
+      this.target = target
+      this.texture.value = target.texture
+      this.ready.value = true
+    } finally {
+      renderer.setRenderTarget(previous, face, mip)
+      material.dispose()
+      if (this.target !== target) target.dispose()
+    }
+  }
+
+  dispose(): void {
+    this.ready.value = false
+    this.texture.value = null
+    this.target?.dispose()
+    this.target = null
+  }
+}
+
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
 export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compact: boolean, coast: Coast | null, sea: number,
-  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate): THREE.MeshStandardMaterial {
+  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate, bake?: GroundBake): THREE.MeshStandardMaterial {
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
   const tile = gravel ? 1.6 : 2.2
@@ -161,6 +223,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGroundMask: { value: mask.map },
+      ...(bake && { uGroundBake: bake.texture, uGroundBakeEnabled: bake.ready, uGroundDetailRange: bake.detailRange }),
       uGroundSkyDiffuse: groundSkyDiffuse,
       uGroundWindowDetail: windowDetail ?? { value: 0 },
       ...backplate?.uniforms,
@@ -210,6 +273,10 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         return vec4(a, b);
       }
       uniform float uGroundWindowDetail;
+      ${bake ? `uniform highp sampler2D uGroundBake;
+      uniform bool uGroundBakeEnabled;
+      uniform vec2 uGroundDetailRange;
+      uniform vec3 uBakeEye;` : ''}
       ${backplate ? laBackplateGLSL : ''}
       vec3 terrainTile(sampler2D tex, vec2 uv, vec4 phases, float blend, vec2 dx, vec2 dy, float eyeDistance) {
         ${compact ? `if (uGroundWindowDetail < 0.5 || eyeDistance >= 28.0)
@@ -241,8 +308,26 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         // 0.25 mip of sharpening, with stable gradients through phase changes and distance fades.
         const float mip = 0.841;
         vec2 dx = dFdx(p) * mip, dy = dFdy(p) * mip;
-        vec4 mask = texture2D(uGroundMask, (p - uMaskOrigin) / uMaskSize);
-        float eyeDistance = length(vViewPosition);
+        vec3 siteDx = dFdx(vSite) * mip, siteDy = dFdy(vSite) * mip;
+        vec2 yardDx = dFdx(vMapUv) * mip, yardDy = dFdy(vMapUv) * mip;
+        #ifdef GROUND_BAKE
+          float eyeDistance = length(vSite - uBakeEye);
+        #else
+          float eyeDistance = length(vViewPosition);
+        #endif
+        float groundHeight = 0.0, groundBorder = 0.0, groundTurf = 0.0, windowNormal = 0.0;
+        vec2 groundOffset = vec2(0.0);
+        float bakedBlend = 0.0;
+        ${bake ? `
+        #ifndef GROUND_BAKE
+          if (uGroundBakeEnabled && uGroundWindowDetail < 0.5) {
+            float edge = max(abs(p.x), abs(p.y));
+            bakedBlend = smoothstep(uGroundDetailRange.x, uGroundDetailRange.y, eyeDistance)
+              * (1.0 - smoothstep(${BAKE_HALF_SIZE - 7}.0, ${BAKE_HALF_SIZE - 1}.0, edge));
+          }
+          if (bakedBlend < 1.0) {
+        #endif` : ''}
+        vec4 mask = textureGrad(uGroundMask, (p - uMaskOrigin) / uMaskSize, dx / (uMaskSize * mip), dy / (uMaskSize * mip));
         vec3 n = normalize(vSiteNormal);
         float slope = length(n.xz) / max(n.y, 0.1);
         float broad = terrainNoise(p * 0.059 + 12.5);
@@ -295,8 +380,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         vec2 rockXZ = p * vec2(0.62, 0.85);
         vec2 rockYZ = vec2(p.y * 0.66, -vSite.y * 1.12);
         vec2 rockXY = vec2(p.x * 0.66, -vSite.y * 1.12);
-        vec2 rockYZdx = dFdx(rockYZ) * mip, rockYZdy = dFdy(rockYZ) * mip;
-        vec2 rockXYdx = dFdx(rockXY) * mip, rockXYdy = dFdy(rockXY) * mip;
+        vec2 rockYZdx = siteDx.zy * vec2(0.66, -1.12), rockYZdy = siteDy.zy * vec2(0.66, -1.12);
+        vec2 rockXYdx = siteDx.xy * vec2(0.66, -1.12), rockXYdy = siteDy.xy * vec2(0.66, -1.12);
         bool sideX = projection.x > projection.z;
         vec2 sideUV = sideX ? rockYZ : rockXY;
         vec2 sideDx = sideX ? rockYZdx : rockXYdx;
@@ -329,7 +414,6 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
             smoothstep(0.18, 1.9, aboveSea)) * (0.87 + 0.66 * wash), sand);
         }
 
-        vec2 yardDx = dFdx(vMapUv) * mip, yardDy = dFdy(vMapUv) * mip;
         vec3 yard = terrainTile(map, vMapUv, phases, phaseBlend, yardDx, yardDy, eyeDistance);
         ${gravel ? `
         yard *= vec3(0.88, 0.87, 0.79);` : `
@@ -339,7 +423,11 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         float stripeCoord = dot(p, stripeDir) / 1.6;
         float stripe = sin((stripeCoord + broad * 0.13) * 6.283185)
           * (1.0 - smoothstep(0.08, 0.55, fwidth(stripeCoord))) * mix(0.52, 1.0, growth);
-        float side = clamp(dot((cameraPosition.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
+        #ifdef GROUND_BAKE
+          float side = clamp(dot((uBakeEye.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
+        #else
+          float side = clamp(dot((cameraPosition.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
+        #endif
         float wear = (1.0 - smoothstep(0.27, 0.92, turf)) * (0.40 + 0.60 * growth);
         yard = mix(uTurfRoot, yard * vec3(0.82, 0.77, 1.02), 0.41) * vec3(0.71, 0.90, 0.72);
         yard *= (1.0 + 0.24 * (growth - 0.5) + 0.15 * (grain - 0.5) + 0.13 * stripe * side);
@@ -405,33 +493,55 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         float contact = mask.a * 0.54 + smoothstep(0.37, 0.99, mask.g) * 0.12
           + smoothstep(0.56, 0.99, mask.b) * 0.16;
         diffuseColor.rgb = mix(groundColor * mix(1.0, mix(0.84, 1.13, broad), (1.0 - turf) * (1.0 - upland)), gravel, border) * (1.0 - contact);
-    `)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `
-      vec3 groundNormal = normal;
-      #ifdef USE_NORMALMAP_TANGENTSPACE
-        vec3 mapN = textureGrad(normalMap, vNormalMapUv + tileOffset, yardDx, yardDy).xyz * 2.0 - 1.0;
-        mapN.xy *= normalScale * turf * (1.0 - smoothstep(12.0, 92.0, eyeDistance)) * (1.0 - border);
-        ${windowDetail ? 'if (uGroundWindowDetail > 0.5) mapN.xy *= 0.33;' : ''}
-        normal = normalize(tbn * mapN);
-      #endif
       float bankDetail = 1.0 - smoothstep(50.0, 115.0, eyeDistance);
-      float height = terrainLuma(sandstone) * 0.063 * exposed * bankDetail
+      groundHeight = terrainLuma(sandstone) * 0.063 * exposed * bankDetail
         + dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail
         + macroDetail * 0.31 * midDetail * (1.0 - turf) * (1.0 - upland)
         + mottle * scrub * (1.0 - turf) * 0.09 * bankDetail;
       ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
         float foreground = 1.0 - smoothstep(24.0, 44.0, eyeDistance);
-        height = mix(height, graniteHeight + mottle * 0.010, foreground);
-        normal = normalize(mix(normal, groundNormal, 0.85 * foreground));
+        groundHeight = mix(groundHeight, graniteHeight + mottle * 0.010, foreground);
+        windowNormal = 0.85 * foreground;
       }` : ''}
+      groundTurf = turf;
+      groundBorder = border;
+      groundOffset = tileOffset;
+      ${bake ? `
+      #ifdef GROUND_BAKE
+        gl_FragColor = vec4(diffuseColor.rgb, clamp(groundHeight * (1.0 - groundBorder) * 2.0 + 0.5, 0.0, 1.0));
+        return;
+      #else
+        }
+        if (bakedBlend > 0.0) {
+          const float bakeSize = ${2 * BAKE_HALF_SIZE}.0;
+          vec4 cached = textureGrad(uGroundBake, vec2(p.x, -p.y) / bakeSize + 0.5,
+            vec2(dx.x, -dx.y) / bakeSize, vec2(dy.x, -dy.y) / bakeSize);
+          diffuseColor.rgb = mix(diffuseColor.rgb, cached.rgb, bakedBlend);
+          float height = (cached.a - 0.5) * 0.5 * (1.0 - smoothstep(50.0, 155.0, eyeDistance));
+          groundHeight = mix(groundHeight * (1.0 - groundBorder), height, bakedBlend);
+          groundBorder = 0.0;
+        }
+      #endif` : ''}
+    `)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `
+      vec3 groundNormal = normal;
+      #ifdef USE_NORMALMAP_TANGENTSPACE
+        if (bakedBlend < 1.0) {
+          vec3 mapN = textureGrad(normalMap, vNormalMapUv + groundOffset, yardDx, yardDy).xyz * 2.0 - 1.0;
+          mapN.xy *= normalScale * groundTurf * (1.0 - smoothstep(12.0, 92.0, eyeDistance)) * (1.0 - groundBorder) * (1.0 - bakedBlend);
+          ${windowDetail ? 'if (uGroundWindowDetail > 0.5) mapN.xy *= 0.33;' : ''}
+          normal = normalize(tbn * mapN);
+        }
+      #endif
+      ${windowDetail ? 'normal = normalize(mix(normal, groundNormal, windowNormal));' : ''}
       vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
       vec3 bx = cross(sy, groundNormal), by = cross(groundNormal, sx);
       float det = dot(sx, bx) * faceDirection;
-      vec3 grad = sign(det) * (dFdx(height) * bx + dFdy(height) * by);
-      normal = normalize(max(abs(det), 0.00000001) * normal - grad * (1.0 - border));
+      vec3 grad = sign(det) * (dFdx(groundHeight) * bx + dFdy(groundHeight) * by);
+      normal = normalize(max(abs(det), 0.00000001) * normal - grad * (1.0 - groundBorder));
     `)
   }
-  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}`
+  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}-${!!bake}`
   return mat
 }
 

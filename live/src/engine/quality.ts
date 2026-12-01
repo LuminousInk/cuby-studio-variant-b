@@ -42,8 +42,9 @@ export function detectGpu(gl: WebGL2RenderingContext, majorCaveat: boolean, over
   return { kind, renderer, software: kind === 'software' }
 }
 
-export function desktopDpr(q: Quality, width: number, height: number, deviceDpr: number, scale: number, still: boolean): number {
-  const pixels = q.tier === 'high' ? 3_700_000 : q.tier === 'low' ? 1_200_000 : still ? 2_100_000 : 1_450_000
+export function desktopDpr(q: Quality, width: number, height: number, deviceDpr: number, scale: number,
+  still: boolean, movingMediumPixels = 1_450_000): number {
+  const pixels = q.tier === 'high' ? 3_700_000 : q.tier === 'low' ? 1_200_000 : still ? 2_100_000 : movingMediumPixels
   return Math.min(deviceDpr, q.maxDpr, Math.sqrt(pixels / (width * height))) * scale
 }
 
@@ -92,8 +93,9 @@ export class QualityGovernor {
     this.queries.push(query)
   }
 
-  sample(now: number, allowAdjustment: boolean, maxStep: number): boolean {
+  sample(now: number, allowAdjustment: boolean, maxStep: number, minStep = 0, measuredGpu?: number): boolean {
     if (this.lastFrame) this.frameSamples.push(now - this.lastFrame)
+    if (measuredGpu !== undefined) this.gpuSamples.push(measuredGpu)
     this.lastFrame = now
     if (this.frameSamples.length < 18) return false
     const median = (samples: number[]) => samples.sort((a, b) => a - b)[samples.length >> 1]
@@ -108,7 +110,7 @@ export class QualityGovernor {
     if (!allowAdjustment || now - this.changedAt < 3000) return false
     const before = this.step
     if ((this.slow >= 3 || (this.slow >= 2 && gpuMs > 30)) && before < maxStep) this.step++
-    else if (this.fast >= 8 && before > 0 && now - this.changedAt >= 9000) this.step--
+    else if (this.fast >= 8 && before > minStep && now - this.changedAt >= 9000) this.step--
     if (before === this.step) return false
     this.changedAt = now
     this.reset()

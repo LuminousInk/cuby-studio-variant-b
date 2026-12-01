@@ -27,6 +27,7 @@ interface Props {
   ready: boolean
   graphics: QualityMode
   onGraphics: (mode: QualityMode) => void
+  onPerformanceReport: () => void
   shareLink: string
   hasSaved: boolean
   roomName: string | null
@@ -57,7 +58,7 @@ interface Props {
 }
 
 export function DesignDrawer({
-  home, state, engine, ready, graphics, onGraphics, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
+  home, state, engine, ready, graphics, onGraphics, onPerformanceReport, shareLink, hasSaved, roomName, canUndoWallPaint, onStartWallPainting,
   onUndoWallPaint, onWallDefault, onChange, onExterior, onUndo, onRedo, canUndo, canRedo,
   onSky, onSunStudy, onLook, onSave, onLoad, onShare, onCompare, onClose,
   loadingStyle, canUndoInterior, canRedoInterior, onUndoInterior, onRedoInterior, onStyleTour,
@@ -276,6 +277,8 @@ export function DesignDrawer({
           <p className="config-estimate-note">Planning estimate in USD. Land, permits, taxes and site-specific work are separate.</p>
           {hasSaved && <button className="config-load" onClick={() => setNotice(onLoad() ? 'Saved configuration restored.' : 'Could not load the saved configuration.')}>Restore saved configuration</button>}
         </>}
+        <button type="button" className="config-load perf-report-button" disabled={!ready}
+          onClick={onPerformanceReport}>Performance report</button>
       </div>
 
       {screen !== 'exterior' && <footer className="config-footer">
