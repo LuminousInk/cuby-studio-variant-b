@@ -71,10 +71,13 @@ export function hourForHome(home: HomeSpec, sky = home.openingLight?.sky ?? home
 }
 
 /** Each lot has its own yaw. Its authored axes retain the spec's +Z-toward-+X golden sun azimuth. */
-export function siteFrame(goldenAzimuth: number, goldenElevation: number): THREE.Matrix4 {
+export function siteYaw(goldenAzimuth: number, goldenElevation: number): number {
   const reference = solarDirection(hourForElevation(goldenElevation)).transformDirection(ecefToLocal)
-  const yaw = Math.atan2(reference.x, reference.z) - degToRad(goldenAzimuth)
-  return eastUpSouth.clone().multiply(new THREE.Matrix4().makeRotationY(yaw))
+  return Math.atan2(reference.x, reference.z) - degToRad(goldenAzimuth)
+}
+
+export function siteFrame(goldenAzimuth: number, goldenElevation: number): THREE.Matrix4 {
+  return eastUpSouth.clone().multiply(new THREE.Matrix4().makeRotationY(siteYaw(goldenAzimuth, goldenElevation)))
 }
 
 export function lookFor(elevation: number): { exposure: number; lights: number; night: boolean } {

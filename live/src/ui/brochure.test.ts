@@ -4,8 +4,16 @@ import { HOMES } from '../model/homes'
 import { exportBrochure } from './brochure'
 import { saveFile } from './save'
 import { EMPTY_EXTERIOR } from '../model/exterior'
+import { runSunStudy } from '../sun/study'
 
 vi.mock('./save', () => ({ saveFile: vi.fn(async () => 'Saved brochure') }))
+vi.mock('../sun/study', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../sun/study')>(),
+  runSunStudy: vi.fn(async (_engine, _site, dates: string[]) => ({
+    days: dates.map((date) => ({ date, rooms: [], windows: [], first: null, last: null })),
+    elapsedMs: 0,
+  })),
+}))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -32,7 +40,8 @@ it('captures the five selected LA interior views without rebuilding the edited l
   expect(setFinishes).not.toHaveBeenCalled()
   expect(engine.spec).toBe(original)
   expect(setHour).toHaveBeenLastCalledWith(16)
-  expect(new TextDecoder().decode(window.__lastBrochure)).toMatch(/\/Count 5\b/)
+  expect(new TextDecoder().decode(window.__lastBrochure)).toMatch(/\/Count 6\b/)
+  expect(runSunStudy).toHaveBeenCalledWith(engine, expect.any(Object), ['2026-12-21', '2026-03-20', '2026-06-21'], expect.any(AbortSignal), expect.any(Function))
   expect(saveFile).toHaveBeenCalledWith('la-rebuild-brochure.pdf', expect.any(Blob))
 })
 
