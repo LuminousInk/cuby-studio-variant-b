@@ -5,7 +5,7 @@ import type { Engine } from '../engine/Engine'
 import { IconClose } from './icons'
 import { PanelSurface } from './motion'
 
-const heights = [28, 55, 90]
+const heights = [28, 56, 90]
 const names = ['Peek', 'Half', 'Full']
 const storageKey = 'cuby-live:design-sheet-height'
 let lastSnap = 1

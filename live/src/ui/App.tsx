@@ -40,7 +40,7 @@ import { Joystick } from './Joystick'
 import { GestureHints } from './GestureHints'
 import { useIdleChrome } from './idleChrome'
 import { useSceneTransition } from './sceneTransition'
-import { artifactConfiguration, artifactPage, ShareLinks, websiteLink } from './ShareLinks'
+import { artifactConfiguration, artifactLink, artifactPage, ShareLinks, websiteLink } from './ShareLinks'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { ExportMenu } from './ExportMenu'
@@ -250,12 +250,9 @@ export function App() {
   const golden = hourForHome(home, 'golden')
   const storageKey = `cuby.configuration.${home.id}`
   const shareCode = encodeState(state)
-  const shareLink = artifact ? new URL(artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
+  const shareLink = artifact ? artifactLink(state, artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
   shareLink.searchParams.delete('projection')
-  if (artifact) {
-    shareLink.hash = state.colors ? shareCode : state.homeId
-    shareLink.search = ''
-  } else if (!queryEntry) shareLink.hash = shareCode
+  if (!artifact && !queryEntry) shareLink.hash = shareCode
 
   useEffect(() => {
     try { setHasSaved(!!localStorage.getItem(storageKey)) }
@@ -447,13 +444,15 @@ export function App() {
   useEffect(() => {
     if (landingOpen || newBuild || !ready) return
     if (artifact) {
+      let hash = '#' + (state.viewOnly ? 'view-' : '') + shareCode
       if (!state.viewOnly) {
         try {
           localStorage.setItem(artifactConfiguration(state.homeId), shareCode)
           localStorage.setItem('cuby.artifact.last-home', state.homeId)
+          hash = '#' + state.homeId
         } catch { /* Continue with this session. */ }
       }
-      if (!entry.embed) history.replaceState(null, '', '#' + (state.viewOnly ? 'view-' : '') + state.homeId)
+      if (!entry.embed && location.hash !== hash) history.replaceState(null, '', hash)
     } else if (queryEntry) {
       const url = websiteLink(state, location.href, entry.embed)
       if (url.href !== location.href) history.replaceState(null, '', url)
