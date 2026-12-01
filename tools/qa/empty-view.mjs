@@ -2,24 +2,24 @@
 // xvfb-run -a node tools/qa/empty-view.mjs --dist live/dist --out /tmp/empty-view
 // Use --shots to save phone views, and --compare BEFORE/empty-view.json to
 // recapture the same views after changes. --resume restores a partial report.
-// Private builds are audited locally.
+// Use --free to sample walkable rooms, with --shots for paired phone sheets or
+// --worst-shots for the full per-room image set. Private builds are audited locally.
+// The free sweep uses this checkout's geometry. --dist supplies a built viewer
+// for photographs. --free-report reuses measurements from an earlier checkout.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { createServer } from '../../live/node_modules/vite/dist/node/index.js'
 import harness from '../view-harness.cjs'
+import { collectFreeVantages, ownerFov, ownerReference } from './free-vantage.mjs'
+import { captureFreeVantages, freeVantageTable, routeMaterialPass, writeGalleries } from './free-vantage-report.mjs'
 
 const viewports = [[412, 915], [390, 844], [1440, 900]]
 const owner = 'walk-in'
 // A room-menu fallback can become a named walk view once it has been composed.
 const key = ({ home, style, station, name }) => JSON.stringify([home, style, station.split('/').at(-1), name])
 const percent = value => (100 * value).toFixed(1) + '%'
-const three = new URL('../../live/node_modules/three/build/', import.meta.url)
-const modules = new Map([
-  ['empty-view-browser.mjs', new URL('./empty-view-browser.mjs', import.meta.url)],
-  ...['three.module.js', 'three.core.js'].map(name => [name, new URL(name, three)]),
-])
 
 async function inventory({ home, publicOnly }) {
   const root = fileURLToPath(new URL('../../live/', import.meta.url))
@@ -37,7 +37,7 @@ async function inventory({ home, publicOnly }) {
 
 async function measureViewport(frame, viewer, width, height, capture, shotsDir) {
   await viewer.page.setViewportSize({ width, height })
-  const rows = await frame.evaluate(async ({ width, height, capture }) => {
+  const rows = await frame.evaluate(async ({ width, height, capture, reference }) => {
     const engine = window.engine
     // Export the full CSS viewport even if the viewer lowered its canvas scale.
     if (capture) engine.dprScale = 1
@@ -57,14 +57,14 @@ async function measureViewport(frame, viewer, width, height, capture, shotsDir) 
       ...views.map(view => [view.id, view.name, () => engine.flyTo(view, true)]),
       ...rooms.map(room => [room.level + '/' + room.id, room.name, () => engine.flyToRoom(room, true)]),
     ]
-    if (spec.id === 'woodland-modern' && spec.finishes.interior === 'design-california-modern') {
+    if (spec.id === reference.home && spec.finishes.interior === reference.style) {
       // interior-fill-1's reconstruction of the owner photo. Keep this reference
       // camera fixed to distinguish layout changes from the new Walk in framing.
-      stations.push(['owner-reference', 'Owner photo reference', () => nav.jumpTo({
-        id: 'owner-reference', name: 'Owner photo reference', mode: 'walk',
-        pos: [1.75, 2.5, 2.8], target: [-0.85, -0.35, -4.9], fov: width < height ? 92 : 58,
-        eyeHeight: 1.6, lensShift: 0,
-      }, { immediate: true, fit: false })])
+      stations.push([reference.id, 'Owner photo reference', () => {
+        const eye = camera.position.clone().fromArray(reference.pos)
+        const dir = eye.clone().fromArray(reference.target).sub(eye).normalize()
+        nav.enterWalk(eye, Math.atan2(-dir.x, -dir.z), Math.asin(dir.y), reference.fov, 1.6, 0, true)
+      }])
     }
     if (capture) {
       const station = stations.find(([id]) => id === capture)
@@ -82,7 +82,7 @@ async function measureViewport(frame, viewer, width, height, capture, shotsDir) 
           fov: camera.fov, ...pass.measure() }
       })
     } finally { pass.dispose() }
-  }, { width, height, capture })
+  }, { width, height, capture, reference: { ...ownerReference, fov: ownerFov(width, height) } })
   if (!capture) return rows
   const { png, ...lighting } = await harness.settleViewer(frame, { frames: 0, maxSettleFrames: 2, profile: true, captureCanvas: true })
   if (lighting.size[0] !== width || lighting.size[1] !== height) throw new Error('Unexpected phone capture size')
@@ -111,12 +111,7 @@ export async function collectViews({ dist, home, style: onlyStyle, publicOnly = 
         width: 412, height: 915, phone: true, deviceScaleFactor: 1, qs: search(style).toString(),
       })
       try {
-        await viewer.context.route(viewer.origin + '/__empty-view/*', async route => {
-          const name = new URL(route.request().url()).pathname.split('/').at(-1)
-          const file = modules.get(name)
-          if (!file) return route.abort()
-          return route.fulfill({ path: fileURLToPath(file), contentType: 'text/javascript' })
-        })
+        await routeMaterialPass(viewer)
         await viewer.navigate()
         if (!viewer.page.frames().some(frame => frame.url().startsWith(viewer.origin))) {
           await viewer.page.waitForEvent('framenavigated', {
@@ -185,12 +180,40 @@ async function main() {
     dist: { type: 'string', default: 'live/dist' }, out: { type: 'string', default: '/tmp/cuby-shots/empty-view' },
     home: { type: 'string' }, style: { type: 'string' }, public: { type: 'boolean' }, shots: { type: 'boolean' },
     compare: { type: 'string' }, resume: { type: 'string' }, graphics: { type: 'string', default: 'swiftshader' },
+    free: { type: 'boolean' }, 'free-report': { type: 'string' }, 'worst-shots': { type: 'boolean' },
   } })
-  const compare = values.compare ? JSON.parse(await readFile(values.compare, 'utf8')).results : []
+  const compare = values.compare ? JSON.parse(await readFile(values.compare, 'utf8')) : undefined
   const resume = values.resume ? JSON.parse(await readFile(values.resume, 'utf8')) : undefined
   await mkdir(values.out, { recursive: true })
+  if (values.free) {
+    const out = resolve(values.out)
+    const included = ({ home, style }) => (!values.public || home !== 'la-rebuild') &&
+      (!values.home || home === values.home) && (!values.style || style === values.style)
+    const subset = ({ results, references, captures }) => ({
+      results: results.filter(included), references: references.filter(included), captures: captures?.filter(included),
+    })
+    const report = values['free-report'] ? subset(JSON.parse(await readFile(values['free-report'], 'utf8'))) :
+      await collectFreeVantages({ ...values, publicOnly: values.public,
+        onProgress: async (home, style, partial) => {
+          await writeFile(resolve(out, 'free-vantage.partial.json'), JSON.stringify(partial))
+          console.log(`Sampled ${home} / ${style}`)
+        },
+      })
+    if (!report.results.length && !report.references.length) throw new Error('No room samples match the audit selection')
+    const baseline = compare && subset(compare)
+    if (values.shots || values['worst-shots']) report.captures = await captureFreeVantages(report, {
+      dist: resolve(values.dist), out, compare: baseline, graphics: values.graphics, gallery: !!values.shots,
+      allWorst: values['worst-shots'], resume: (resume?.captures ?? resume ?? report.captures)?.filter(included),
+    })
+    await Promise.all([
+      writeFile(resolve(out, 'free-vantage.json'), JSON.stringify(report, null, 2) + '\n'),
+      writeFile(resolve(out, 'free-vantage.md'), freeVantageTable(report, baseline, out)),
+      ...(baseline && values.shots ? [writeGalleries(baseline, report, out)] : []),
+    ])
+    return
+  }
   const report = await collectViews({ ...values, dist: resolve(values.dist), publicOnly: values.public,
-    shots: values.shots && resolve(values.out, 'phones'), compare, resume,
+    shots: values.shots && resolve(values.out, 'phones'), compare: compare?.results, resume,
     onProgress: async (home, style, rows, partial) => {
       await writeFile(resolve(values.out, 'empty-view.partial.json'), JSON.stringify(partial))
       console.log(`${home} / ${style} / ${rows.filter(row => row.empty).length} of ${rows.length} empty`)
@@ -198,7 +221,7 @@ async function main() {
   })
   await Promise.all([
     writeFile(resolve(values.out, 'empty-view.json'), JSON.stringify(report, null, 2) + '\n'),
-    writeFile(resolve(values.out, 'empty-view.md'), table(report.results, compare)),
+    writeFile(resolve(values.out, 'empty-view.md'), table(report.results, compare?.results ?? [])),
   ])
 }
 

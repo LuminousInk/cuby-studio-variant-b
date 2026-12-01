@@ -3,6 +3,7 @@
  * Geometry audit of the shipped home inventory and every selectable interior package.
  * node tools/qa/interior-validate.mjs [--out DIRECTORY] [--public] [--tier low|high] [--home ID]
  * Use --view-dist DIRECTORY to run the browser audit, or --view-report PATH to use its JSON.
+ * Use --free to run the population audit, or --free-report PATH to reuse its JSON.
  * Writes interior-validation.json and interior-validation.md with --out. Exit 1 on errors.
  * Uses local packed glTF geometry, normal procedural generators and the production staging pipeline.
  * Warnings identify candidates that require visual review (bounds, design intent and proximate clearance).
@@ -34,11 +35,12 @@ async function main() {
   const { values } = parseArgs({ options: {
     out: { type: 'string' }, public: { type: 'boolean' }, tier: { type: 'string', default: 'low' }, home: { type: 'string' },
     'view-report': { type: 'string' }, 'view-dist': { type: 'string' },
+    free: { type: 'boolean' }, 'free-report': { type: 'string' },
   } })
   const started = performance.now()
   const results = await collectInteriors({ tier: values.tier, publicOnly: values.public, home: values.home })
   const seconds = (performance.now() - started) / 1000
-  const categories = ['FLOATING', 'INTERPENETRATION', 'SCALE', 'ORIENTATION', 'FIXTURES', 'EMPTY FLOOR', 'EMPTY VIEW']
+  const categories = ['FLOATING', 'INTERPENETRATION', 'SCALE', 'ORIENTATION', 'FIXTURES', 'EMPTY FLOOR', 'EMPTY VIEW', 'FREE VANTAGE']
   const viewReport = values['view-report']
   const viewDist = values['view-dist']
   if (viewReport && viewDist) throw new Error('Choose either --view-report or --view-dist')
@@ -58,6 +60,26 @@ async function main() {
       }
     }
   }
+  const freeAudit = values.free || values['free-report'] || viewDist
+  if (freeAudit) {
+    const free = values['free-report'] ? JSON.parse(await readFile(values['free-report'], 'utf8')) :
+      await (await import('./free-vantage.mjs')).collectFreeVantages({ home: values.home, publicOnly: values.public })
+    const freePackages = Map.groupBy(free.results, ({ home, style }) => JSON.stringify([home, style]))
+    for (const row of results) {
+      const samples = freePackages.get(JSON.stringify([row.home, row.style]))
+      if (!samples) throw new Error(`Free-vantage report has no measurements for ${row.home} / ${row.style}`)
+      for (const { level, name, width, height, over, poses, worst } of samples) {
+        if (poses && over / poses <= 0.15) continue
+        row.issues.push({ category: 'FREE VANTAGE', severity: 'warning', level, item: name,
+          detail: poses ? `${width}×${height}, ${(100 * over / poses).toFixed(1)}% of ${poses} poses exceed 45% bare floor. Worst bare zone is ${worst[0].zone}.`
+            : `${width}×${height}, no eligible standing points.` })
+      }
+      for (const pose of free.references.filter(p => p.home === row.home && p.style === row.style && p.lowerBare > 0.30)) {
+        row.issues.push({ category: 'FREE VANTAGE', severity: 'warning', level: 'camera', item: pose.id,
+          detail: `${pose.width}×${pose.height}, ${(pose.lowerBare * 100).toFixed(1)}% bare lower frame against a 30% target.` })
+      }
+    }
+  }
   const groups = Map.groupBy(results, (row) => row.home)
   const issues = results.flatMap((row) => row.issues)
   const errors = issues.filter(({ severity }) => severity === 'error').length
@@ -72,7 +94,8 @@ async function main() {
     '# Interior validation',
     '',
     `${results.length} packages at ${values.tier} detail in ${seconds.toFixed(2)} s. ${errors} errors, ${warnings} warnings.`,
-    viewReport || viewDist ? 'Includes the browser camera audit.' : 'Use --view-report or --view-dist to include the browser camera audit.',
+    viewReport || viewDist ? 'Includes the authored-station browser audit.' : 'Use --view-report or --view-dist to include authored stations.',
+    freeAudit ? 'Includes the free-vantage sample.' : 'Use --free or --free-report to include the free-vantage sample.',
     '',
     `| Home | Packages | Errors | Warnings | ${categories.join(' | ')} |`,
     '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
