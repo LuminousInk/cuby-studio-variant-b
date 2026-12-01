@@ -12,6 +12,9 @@ removes the mirror + sconces (use under a window).
 
 | type | params | width (x) | depth (z) | height | local bounds |
 |---|---|---|---|---|---|
+| armchair | {"len":0.72,"depth":0.77,"model":"se_chair_olive_oak","modelWidth":0.7115189873417721,"modelDepth":0.77,"modelHeight":0.78} | 0.72 | 0.81 | 0.84 | x -0.36..0.36, z -0.42..0.39, y 0.00..0.84 |
+| armchair | {"len":0.74,"depth":0.79,"model":"se_chair_olive_oak","modelWidth":0.73,"modelDepth":0.79,"modelHeight":0.78} | 0.74 | 0.82 | 0.84 | x -0.37..0.37, z -0.42..0.40, y 0.00..0.84 |
+| armchair | {"len":0.76,"depth":0.78,"model":"se_chair_boucle_swivel","modelWidth":0.76,"modelDepth":0.76,"modelHeight":0.83} | 0.76 | 0.81 | 0.84 | x -0.38..0.38, z -0.42..0.39, y 0.00..0.84 |
 | armchair | {"len":0.77,"depth":0.78,"style":"sling","procedural":true} | 0.76 | 0.69 | 0.75 | x -0.38..0.38, z -0.37..0.32, y 0.00..0.75 |
 | armchair | {"model":"se_chair_boucle_swivel","modelWidth":0.79,"modelDepth":0.79,"modelHeight":0.83} | 0.85 | 0.95 | 0.84 | x -0.43..0.43, z -0.47..0.48, y 0.00..0.84 |
 | armchair | {"model":"se_chair_olive_oak","modelWidth":0.73,"modelDepth":0.79,"modelHeight":0.78} | 0.85 | 0.95 | 0.84 | x -0.43..0.43, z -0.47..0.48, y 0.00..0.84 |
@@ -19,7 +22,6 @@ removes the mirror + sconces (use under a window).
 | armchair | {"style":"track","fabricFinish":"olive","legs":true,"model":"se_chair_olive_oak","modelWidth":0.73,"modelDepth":0.79,"modelHeight":0.78} | 0.85 | 0.95 | 0.84 | x -0.43..0.43, z -0.47..0.48, y 0.00..0.84 |
 | armchair | {"style":"track","fabricFinish":"slate","arm":"slope","legs":true,"model":"se_chair_boucle_swivel","modelWidth":0.79,"modelDepth":0.79,"modelHeight":0.83} | 0.85 | 0.95 | 0.84 | x -0.43..0.43, z -0.47..0.48, y 0.00..0.84 |
 | armchair | {} | 0.85 | 0.95 | 0.84 | x -0.43..0.43, z -0.47..0.48, y 0.00..0.84 |
-| art | {"centerY":1.485,"w":0.42,"h":0.97,"frame":"oak","model":"dc_art_earth","modelWidth":0.42,"modelDepth":0.025436619718309857,"modelHeight":0.86} | 0.42 | 0.02 | 0.49 | x -0.21..0.21, z 0.00..0.02, y 0.00..0.49 |
 | art | {"centerY":1.485,"w":0.8,"h":1,"seed":11,"model":"dc_art_ridge","modelWidth":0.8,"modelDepth":0.030442477876106197,"modelHeight":0.75} | 0.80 | 0.02 | 0.96 | x -0.40..0.40, z 0.00..0.02, y 0.00..0.96 |
 | art | {"centerY":1.485,"w":0.8,"h":1,"seed":6,"model":"dc_art_ridge","modelWidth":0.8,"modelDepth":0.030442477876106197,"modelHeight":0.75} | 0.80 | 0.02 | 1.00 | x -0.40..0.40, z 0.00..0.02, y 0.00..1.00 |
 | art | {"centerY":1.485,"w":0.9,"h":1.1,"seed":3,"model":"dc_art_ridge","modelWidth":0.9,"modelDepth":0.03424778761061947,"modelHeight":0.75} | 0.90 | 0.02 | 1.05 | x -0.45..0.45, z 0.00..0.02, y 0.00..1.05 |
@@ -37,7 +39,9 @@ removes the mirror + sconces (use under a window).
 | art | {"print":64818,"frame":"oak","w":0.82,"h":0.6,"model":"dc_art_tide","modelWidth":0.8200000000000001,"modelDepth":0.02415068493150685,"modelHeight":0.6} | 0.82 | 0.02 | 0.53 | x -0.41..0.41, z 0.00..0.02, y 0.00..0.53 |
 | art | {"print":65925,"frame":"oak","w":1.25,"h":0.68,"model":"dc_art_tide","modelWidth":1.25,"modelDepth":0.03681506849315068,"modelHeight":0.68} | 0.82 | 0.02 | 0.68 | x -0.41..0.41, z 0.00..0.02, y 0.00..0.68 |
 | art | {"print":65937,"frame":"oak","w":1.2,"h":0.93,"model":"dc_art_tide","modelWidth":1.2,"modelDepth":0.03534246575342465,"modelHeight":0.88} | 1.15 | 0.02 | 0.93 | x -0.58..0.58, z 0.00..0.02, y 0.00..0.93 |
+| art | {"w":0.42,"h":0.97,"frame":"oak","model":"dc_art_earth","modelWidth":0.42,"modelDepth":0.025436619718309857,"modelHeight":0.86,"lean":9} | 0.42 | 0.10 | 0.48 | x -0.21..0.21, z 0.00..0.10, y 0.00..0.48 |
 | art | {"w":0.7,"h":0.92,"seed":6,"model":"dc_art_mesa","modelWidth":0.7,"modelDepth":0.03135416666666666,"modelHeight":0.68} | 0.70 | 0.02 | 0.88 | x -0.35..0.35, z 0.00..0.02, y 0.00..0.88 |
+| art | {"w":0.72,"h":0.7,"model":"dc_art_earth","modelWidth":0.71,"modelDepth":0.043,"modelHeight":0.7} | 0.72 | 0.02 | 0.60 | x -0.36..0.36, z 0.00..0.02, y 0.00..0.60 |
 | art | {"w":0.85,"h":0.98,"seed":17,"model":"dc_art_ridge","modelWidth":0.8139999999999978,"modelDepth":0.032345132743362835,"modelHeight":0.75} | 0.85 | 0.02 | 0.77 | x -0.43..0.43, z 0.00..0.02, y 0.00..0.77 |
 | art | {"w":0.9,"h":0.6,"seed":11,"model":"dc_art_mesa","modelWidth":0.9,"modelDepth":0.0403125,"modelHeight":0.6} | 0.72 | 0.02 | 0.60 | x -0.36..0.36, z 0.00..0.02, y 0.00..0.60 |
 | art | {"w":1,"h":0.8,"seed":11,"model":"dc_art_mesa","modelWidth":0.96,"modelDepth":0.043,"modelHeight":0.68} | 0.98 | 0.02 | 0.80 | x -0.49..0.49, z 0.00..0.02, y 0.00..0.80 |
@@ -50,6 +54,7 @@ removes the mirror + sconces (use under a window).
 | art | {"w":1.53,"h":0.85,"seed":11,"model":"dc_art_mesa","modelWidth":0.96,"modelDepth":0.043,"modelHeight":0.68} | 1.21 | 0.02 | 0.85 | x -0.61..0.61, z 0.00..0.02, y 0.00..0.85 |
 | art | {"w":1.62,"h":0.76,"seed":22,"model":"dc_art_field","modelWidth":0.85,"modelDepth":0.043,"modelHeight":0.65} | 1.03 | 0.02 | 0.76 | x -0.51..0.51, z 0.00..0.02, y 0.00..0.76 |
 | art | {} | 0.96 | 0.02 | 0.80 | x -0.48..0.48, z 0.00..0.02, y 0.00..0.80 |
+| barCart | {"model":"tb_bar_cart_brass","modelWidth":0.68,"modelDepth":0.48,"modelHeight":0.82} | (model) see footprints | | | |
 | barStool | {"model":"se_stool_counter_leather","modelWidth":0.44,"modelDepth":0.40173913043478254,"modelHeight":0.95} | 0.35 | 0.35 | 0.65 | x -0.17..0.17, z -0.17..0.17, y 0.00..0.65 |
 | barStool | {"model":"se_stool_ocher_counter","modelWidth":0.43953488372093025,"modelDepth":0.42,"modelHeight":0.98} | 0.35 | 0.35 | 0.65 | x -0.17..0.17, z -0.17..0.17, y 0.00..0.65 |
 | barStool | {"style":"cane","seat":"leather","dia":0.38,"model":"se_stool_woven_bar","modelWidth":0.3743478260869565,"modelDepth":0.42,"modelHeight":0.99} | 0.38 | 0.34 | 0.84 | x -0.19..0.19, z -0.17..0.17, y 0.00..0.84 |
@@ -66,12 +71,16 @@ removes the mirror + sconces (use under a window).
 | bed | {"size":"twin","style":"cane","headH":0.95,"dressing":"hotel","duvet":"#e6d9c1","throwColor":"#874a2e","lumbar":"#6f7650","compactBedding":true,"throwDepth":0.34,"model":"bb_painted_twin","modelWidth":1.16,"modelDepth":2.19,"modelHeight":0.95} | 1.18 | 2.11 | 0.96 | x -0.59..0.59, z -1.09..1.02, y 0.00..0.96 |
 | bed | {"style":"cane","headH":0.748,"dressing":"hotel","duvet":"#e6d9c1","throwColor":"#874a2e","lumbar":"#6f7650","size":"full","platform":0.224,"lowProfile":true,"model":"bb_coastal_linen_king","modelWidth":1.54,"modelDepth":2.03,"modelHeight":0.748} | 1.56 | 2.11 | 0.76 | x -0.78..0.78, z -1.09..1.02, y 0.00..0.76 |
 | bed | {} | 1.76 | 2.26 | 1.16 | x -0.88..0.88, z -1.18..1.08, y 0.00..1.16 |
+| bench | {"len":0.76,"d":0.39,"procedural":true} | 0.73 | 0.36 | 0.45 | x -0.37..0.37, z -0.18..0.18, y 0.00..0.45 |
 | bench | {"len":1.08,"d":0.36,"h":0.78,"utility":true} | 1.08 | 0.36 | 0.78 | x -0.54..0.54, z -0.18..0.18, y 0.00..0.78 |
+| bench | {"len":1.26,"d":0.41,"procedural":true} | 1.23 | 0.38 | 0.45 | x -0.62..0.62, z -0.19..0.19, y 0.00..0.45 |
+| bench | {"len":1.29,"d":0.41,"procedural":true} | 1.26 | 0.38 | 0.45 | x -0.63..0.63, z -0.19..0.19, y 0.00..0.45 |
 | bench | {"len":1.2} | 1.17 | 0.39 | 0.45 | x -0.58..0.58, z -0.19..0.19, y 0.00..0.45 |
 | bench | {"len":1.3} | 1.27 | 0.39 | 0.45 | x -0.63..0.63, z -0.19..0.19, y 0.00..0.45 |
 | bench | {"len":1} | 0.97 | 0.39 | 0.45 | x -0.49..0.49, z -0.19..0.19, y 0.00..0.45 |
 | bench | {} | 1.27 | 0.39 | 0.45 | x -0.63..0.63, z -0.19..0.19, y 0.00..0.45 |
 | books | {} | 0.31 | 0.25 | 0.11 | x -0.16..0.15, z -0.12..0.12, y 0.00..0.11 |
+| coffeeTable | {"len":0.8,"wid":0.55,"undressed":true,"model":"tb_coffee_travertine","modelWidth":0.6849940145723903,"modelDepth":0.3223501245046543,"modelHeight":0.39,"staging":0} | 0.80 | 0.55 | 0.36 | x -0.40..0.40, z -0.28..0.28, y 0.00..0.36 |
 | coffeeTable | {"model":"tb_coffee_walnut_inlay","modelWidth":0.61,"modelDepth":0.61,"modelHeight":0.36,"staging":2} | 1.25 | 0.70 | 0.36 | x -0.62..0.63, z -0.35..0.35, y 0.00..0.36 |
 | coffeeTable | {"model":"tb_coffee_walnut_inlay","modelWidth":0.65,"modelDepth":0.65,"modelHeight":0.36,"staging":2} | 1.25 | 0.70 | 0.36 | x -0.62..0.63, z -0.35..0.35, y 0.00..0.36 |
 | coffeeTable | {"shape":"organic","material":"stone","len":1.08,"wid":0.58,"staging":1,"model":"tb_coffee_rattan_oval","modelWidth":1.0507246376811594,"modelDepth":0.58,"modelHeight":0.4} | 1.07 | 0.54 | 0.36 | x -0.52..0.55, z -0.28..0.26, y 0.00..0.36 |
@@ -85,6 +94,8 @@ removes the mirror + sconces (use under a window).
 | coffeeTable | {"style":"plinth","shape":"rect","material":"walnut","model":"tb_coffee_oak_platform","modelWidth":0.9585714285714284,"modelDepth":0.61,"modelHeight":0.35,"staging":1} | 1.25 | 0.70 | 0.36 | x -0.62..0.63, z -0.35..0.35, y 0.00..0.36 |
 | coffeeTable | {"style":"plinth","shape":"round","len":0.95,"wid":0.95,"model":"tb_coffee_turned_wood","modelWidth":0.9500000000000001,"modelDepth":0.423046875,"modelHeight":0.42,"staging":3} | 0.95 | 0.95 | 0.36 | x -0.47..0.47, z -0.47..0.47, y 0.00..0.36 |
 | coffeeTable | {} | 1.25 | 0.70 | 0.36 | x -0.62..0.63, z -0.35..0.35, y 0.00..0.36 |
+| consoleTable | {"len":1.18,"d":0.26,"model":"tb_console_steel_oak","modelWidth":0.9558823529411764,"modelDepth":0.26,"modelHeight":0.81} | (model) see footprints | | | |
+| consoleTable | {"len":1.48,"model":"tb_console_walnut_rail","modelWidth":1.48,"modelDepth":0.3428248587570621,"modelHeight":0.81} | (model) see footprints | | | |
 | curtain | {"w":1.04,"h":2.3,"kind":"shade","shadeH":0.38,"maxCols":40,"sewn":true,"color":"#e6dccb"} | 1.04 | 0.06 | 0.39 | x -0.52..0.52, z 0.00..0.05, y 1.91..2.30 |
 | curtain | {"w":1.84,"h":2.44,"open":0.78,"model":"dc_curtain_flax","modelWidth":1.9400000000000002,"modelDepth":0.13,"modelHeight":2.44} | 2.04 | 0.14 | 2.46 | x -1.02..1.02, z -0.09..0.05, y 0.01..2.47 |
 | curtain | {"w":2,"h":2.25,"kind":"shade","shadeH":0.43,"maxCols":40,"sewn":true,"color":"#e6dccb"} | 2.00 | 0.06 | 0.44 | x -1.00..1.00, z 0.00..0.05, y 1.81..2.25 |
@@ -105,6 +116,7 @@ removes the mirror + sconces (use under a window).
 | diningSet | {"len":1.9,"wid":0.9,"chairs":6,"tableModel":"tb_dining_oak_round","chairModel":"se_dining_sculpted_oak"} | 2.65 | 1.65 | 0.78 | x -1.32..1.32, z -0.82..0.82, y 0.00..0.78 |
 | diningSet | {"len":2.2,"wid":1,"chairs":6,"tableModel":"tb_dining_oak_taper","chairModel":"se_dining_padded_oak"} | 2.95 | 1.75 | 0.78 | x -1.47..1.47, z -0.87..0.87, y 0.00..0.78 |
 | diningSet | {"len":2.6,"wid":1,"chairs":8,"ends":false,"tableModel":"tb_dining_stone_pedestal","chairModel":"se_dining_sculpted_oak"} | 2.60 | 1.75 | 0.78 | x -1.30..1.30, z -0.87..0.87, y 0.00..0.78 |
+| diningSet | {"outdoor":true,"model":"od_metal_dining_four","modelWidth":1.3448087431693987,"modelDepth":1.07,"modelHeight":0.94} | 2.95 | 1.70 | 0.78 | x -1.47..1.47, z -0.85..0.85, y 0.00..0.78 |
 | diningSet | {} | 2.95 | 1.70 | 0.78 | x -1.47..1.47, z -0.85..0.85, y 0.00..0.78 |
 | diningTable | {"len":0.9,"wid":0.8,"model":"tb_dining_stone_pedestal","modelWidth":0.9,"modelDepth":0.4344827586206897,"modelHeight":0.75} | 0.90 | 0.80 | 0.75 | x -0.45..0.45, z -0.40..0.40, y 0.00..0.75 |
 | diningTable | {"len":1.34,"wid":0.75,"legs":"trestle","model":"tb_dining_oak_taper","curated":true,"modelWidth":1.3400000000000003,"modelDepth":0.6253333333333334,"modelHeight":0.75} | 1.34 | 0.75 | 0.75 | x -0.67..0.67, z -0.37..0.38, y 0.00..0.75 |
@@ -127,6 +139,9 @@ removes the mirror + sconces (use under a window).
 | fireplace | {"len":2.4,"h":2.9} | 2.40 | 0.58 | 2.90 | x -1.20..1.20, z -0.18..0.40, y 0.00..2.90 |
 | fireplace | {} | 2.40 | 0.58 | 2.60 | x -1.20..1.20, z -0.18..0.40, y 0.00..2.60 |
 | floorLamp | {"boundShade":true,"model":"dc_floor_paper","modelWidth":0.45,"modelDepth":0.45,"modelHeight":1.53,"colorTemperature":2700} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
+| floorLamp | {"d":0.34,"model":"dc_floor_tripod","modelWidth":0.3194343517753923,"modelDepth":0.34,"modelHeight":1.606,"colorTemperature":2700} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
+| floorLamp | {"d":0.35,"model":"dc_floor_tubular","modelWidth":0.35,"modelDepth":0.22335673261008296,"modelHeight":1.45,"colorTemperature":2600} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
+| floorLamp | {"d":0.36,"model":"dc_floor_tripod","modelWidth":0.33822460776218,"modelDepth":0.36,"modelHeight":1.606,"colorTemperature":2650} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
 | floorLamp | {"h":1.48,"model":"dc_floor_paper","modelWidth":0.4,"modelDepth":0.4,"modelHeight":1.53,"colorTemperature":2750} | 0.38 | 0.38 | 1.48 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.48 |
 | floorLamp | {"model":"dc_floor_paper","modelWidth":0.45,"modelDepth":0.45,"modelHeight":1.53,"colorTemperature":2700} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
 | floorLamp | {"model":"dc_floor_tripod","modelWidth":0.422780759702725,"modelDepth":0.45,"modelHeight":1.606,"colorTemperature":2650} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
@@ -136,6 +151,7 @@ removes the mirror + sconces (use under a window).
 | floorLamp | {"model":"dc_floor_tubular","modelWidth":0.4701,"modelDepth":0.3,"modelHeight":1.45,"colorTemperature":2600} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
 | floorLamp | {} | 0.38 | 0.38 | 1.60 | x -0.19..0.19, z -0.19..0.19, y 0.00..1.60 |
 | fridge | {} | 0.92 | 0.66 | 2.30 | x -0.46..0.46, z -0.32..0.34, y 0.00..2.30 |
+| gardenBench | {"model":"od_modern_garden_bench","modelWidth":1.3,"modelDepth":0.56,"modelHeight":0.454} | (model) see footprints | | | |
 | hotTub | {"w":2.3,"d":2.15} | 2.30 | 2.15 | 0.82 | x -1.15..1.15, z -1.08..1.08, y 0.00..0.82 |
 | hotTub | {} | 2.20 | 2.10 | 0.82 | x -1.10..1.10, z -1.05..1.05, y 0.00..0.82 |
 | island | {"len":2.35,"depth":0.98,"seats":3,"waterfall":true} | 2.35 | 0.99 | 0.91 | x -1.17..1.17, z -0.50..0.49, y 0.00..0.91 |
@@ -182,6 +198,10 @@ removes the mirror + sconces (use under a window).
 | outdoorCoffeeTable | {"w":0.57,"d":0.56} | 0.54 | 0.52 | 0.72 | x -0.27..0.27, z -0.26..0.26, y 0.00..0.72 |
 | outdoorCoffeeTable | {"w":0.93,"d":0.52} | 0.89 | 0.48 | 0.72 | x -0.44..0.44, z -0.24..0.24, y 0.00..0.72 |
 | outdoorCoffeeTable | {} | 1.08 | 0.56 | 0.72 | x -0.54..0.54, z -0.28..0.28, y 0.00..0.72 |
+| outdoorLoungeSet | {"model":"od_rope_conversation_set","modelWidth":2.38,"modelDepth":1.33,"modelHeight":0.855} | (model) see footprints | | | |
+| outdoorRug | {"len":2.8,"wid":3.12,"model":"od_woven_terrace_rug","modelWidth":2.8,"modelDepth":3.12,"modelHeight":0.013} | (model) see footprints | | | |
+| outdoorRug | {"len":2.85,"wid":1.63,"model":"od_woven_terrace_rug","modelWidth":2.85,"modelDepth":1.63,"modelHeight":0.013} | (model) see footprints | | | |
+| outdoorRug | {"model":"od_woven_terrace_rug","modelWidth":2.4,"modelDepth":1.54,"modelHeight":0.013} | (model) see footprints | | | |
 | outdoorSofa | {"len":1.48,"depth":0.68,"model":"od_teak_sand_sofa","modelWidth":1.48,"modelDepth":0.6413333333333333,"modelHeight":0.81} | 1.48 | 0.68 | 0.88 | x -0.74..0.74, z -0.34..0.34, y 0.00..0.88 |
 | outdoorSofa | {"len":2,"model":"od_teak_sand_sofa","modelWidth":2,"modelDepth":0.8666666666666667,"modelHeight":0.81} | 2.00 | 0.86 | 0.88 | x -1.00..1.00, z -0.43..0.43, y 0.00..0.88 |
 | outdoorSofa | {"len":2.02,"depth":0.77,"model":"od_teak_sand_sofa","modelWidth":1.776923076923077,"modelDepth":0.77,"modelHeight":0.81} | 2.02 | 0.77 | 0.88 | x -1.01..1.01, z -0.38..0.38, y 0.00..0.88 |
@@ -206,6 +226,10 @@ removes the mirror + sconces (use under a window).
 | pendant | {"style":"globe","finish":"brass","dia":0.4,"colorTemperature":2750,"clearance":0.82} | 0.40 | 0.40 | 1.30 | x -0.20..0.20, z -0.20..0.20, y -1.30..0.00 |
 | pendant | {"style":"globe","finish":"brass","dia":0.4,"table":"dining-table","colorTemperature":2750,"clearance":0.82} | 0.40 | 0.40 | 1.30 | x -0.20..0.20, z -0.20..0.20, y -1.30..0.00 |
 | pendant | {} | 0.40 | 0.40 | 1.04 | x -0.20..0.20, z -0.20..0.20, y -1.04..0.00 |
+| plantPot | {"d":0.44,"h":1.46,"model":"dc_olive_plant","modelWidth":0.44,"modelDepth":0.4181615949632739,"modelHeight":0.6740818467995803} | 0.44 | 0.50 | 1.25 | x -0.25..0.19, z -0.28..0.22, y 0.00..1.25 |
+| plantPot | {"d":0.47,"h":1.45,"model":"dc_olive_plant","modelWidth":0.47,"modelDepth":0.4466726128016789,"modelHeight":0.7151101783840504} | 0.44 | 0.50 | 1.24 | x -0.25..0.19, z -0.28..0.22, y 0.00..1.24 |
+| plantPot | {"d":0.48,"h":2.2,"model":"dc_olive_plant","modelWidth":0.48000000000000004,"modelDepth":0.45617628541448063,"modelHeight":1.1080797481636937} | 0.59 | 0.63 | 1.85 | x -0.33..0.26, z -0.38..0.25, y 0.00..1.85 |
+| plantPot | {"d":0.5,"h":1.6,"model":"dc_pampas_plant","modelWidth":0.5,"modelDepth":0.46761750986724077,"modelHeight":1.189} | 0.47 | 0.52 | 1.36 | x -0.27..0.20, z -0.30..0.22, y 0.00..1.36 |
 | plantPot | {"h":0.64,"species":"fiddle","leaves":30,"potTone":"#ad7050","procedural":true} | 0.25 | 0.30 | 0.57 | x -0.15..0.10, z -0.16..0.14, y 0.00..0.57 |
 | plantPot | {"h":0.68,"species":"olive","leaves":46,"seed":4,"potTone":"#ad7861","model":"dc_fiddle_plant","modelWidth":0.48,"modelDepth":0.44850678733031674,"modelHeight":0.46153846153846156} | 0.33 | 0.31 | 0.58 | x -0.18..0.15, z -0.17..0.14, y 0.00..0.58 |
 | plantPot | {"h":0.9,"model":"dc_snake_parson","modelWidth":0.46746835443037965,"modelDepth":0.48,"modelHeight":0.8773354995938262} | 0.35 | 0.41 | 0.79 | x -0.20..0.15, z -0.21..0.19, y 0.00..0.79 |
@@ -240,30 +264,56 @@ removes the mirror + sconces (use under a window).
 | planterUrn | {} | 1.11 | 1.18 | 1.70 | x -0.53..0.58, z -0.63..0.56, y 0.00..1.70 |
 | rug | {"kind":"mat","len":0.6,"wid":0.4} | 0.60 | 0.40 | 0.01 | x -0.30..0.30, z -0.20..0.20, y 0.00..0.01 |
 | rug | {"len":1.2,"wid":1.8,"model":"dc_rug_flat_9x12","modelWidth":1.2,"modelDepth":1.8,"modelHeight":0.0091} | 1.20 | 1.80 | 0.01 | x -0.60..0.60, z -0.90..0.90, y 0.00..0.01 |
+| rug | {"len":1.65,"wid":3.55,"pattern":"jute","procedural":true,"field":"#c9bfae","woven":true} | 1.65 | 3.55 | 0.01 | x -0.82..0.82, z -1.77..1.77, y 0.00..0.01 |
 | rug | {"len":2.4,"wid":1.6,"model":"dc_rug_shag_8x10","modelWidth":2.4,"modelDepth":1.6,"modelHeight":0.0091} | 2.40 | 1.60 | 0.01 | x -1.20..1.20, z -0.80..0.80, y 0.00..0.01 |
-| rug | {"len":2.4,"wid":1.8,"model":"dc_rug_shag_8x10","modelWidth":2.4,"modelDepth":1.8,"modelHeight":0.0091} | 2.40 | 1.80 | 0.01 | x -1.20..1.20, z -0.90..0.90, y 0.00..0.01 |
-| rug | {"len":2.45,"wid":1.85,"model":"dc_rug_shag_8x10","modelWidth":2.45,"modelDepth":1.85,"modelHeight":0.0091} | 2.45 | 1.85 | 0.01 | x -1.23..1.23, z -0.93..0.93, y 0.00..0.01 |
-| rug | {"len":2.5,"wid":2.1,"model":"dc_rug_persian_8x10","modelWidth":2.5,"modelDepth":2.1,"modelHeight":0.0091} | 2.50 | 2.10 | 0.01 | x -1.25..1.25, z -1.05..1.05, y 0.00..0.01 |
-| rug | {"len":2.522,"wid":2.4,"model":"dc_rug_flat_9x12","modelWidth":2.522,"modelDepth":2.4,"modelHeight":0.0091} | 2.52 | 2.40 | 0.01 | x -1.26..1.26, z -1.20..1.20, y 0.00..0.01 |
-| rug | {"len":2.55,"wid":2.1,"model":"dc_rug_persian_8x10","modelWidth":2.55,"modelDepth":2.1,"modelHeight":0.0091} | 2.55 | 2.10 | 0.01 | x -1.27..1.27, z -1.05..1.05, y 0.00..0.01 |
+| rug | {"len":2.43,"wid":2.98,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 2.43 | 2.98 | 0.01 | x -1.22..1.22, z -1.49..1.49, y 0.00..0.01 |
+| rug | {"len":2.48,"wid":3.52,"pattern":"jute","procedural":true,"field":"#c9bfae","woven":true} | 2.48 | 3.52 | 0.01 | x -1.24..1.24, z -1.76..1.76, y 0.00..0.01 |
+| rug | {"len":2.56,"wid":2.85,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 2.56 | 2.85 | 0.01 | x -1.28..1.28, z -1.42..1.42, y 0.00..0.01 |
 | rug | {"len":2.6,"wid":0.8,"model":"dc_rug_shag_8x10","modelWidth":2.6,"modelDepth":0.8,"modelHeight":0.0091} | 2.60 | 0.80 | 0.01 | x -1.30..1.30, z -0.40..0.40, y 0.00..0.01 |
-| rug | {"len":2.6,"wid":2,"model":"dc_rug_shag_8x10","modelWidth":2.6,"modelDepth":2,"modelHeight":0.0091} | 2.60 | 2.00 | 0.01 | x -1.30..1.30, z -1.00..1.00, y 0.00..0.01 |
-| rug | {"len":2.65,"wid":1.8,"model":"dc_rug_flat_9x12","modelWidth":2.65,"modelDepth":1.8,"modelHeight":0.0091} | 2.65 | 1.80 | 0.01 | x -1.33..1.33, z -0.90..0.90, y 0.00..0.01 |
-| rug | {"len":2.65,"wid":2,"model":"dc_rug_flat_9x12","modelWidth":2.65,"modelDepth":2,"modelHeight":0.0091} | 2.65 | 2.00 | 0.01 | x -1.33..1.33, z -1.00..1.00, y 0.00..0.01 |
-| rug | {"len":2.65,"wid":2.1,"model":"dc_rug_persian_8x10","modelWidth":2.65,"modelDepth":2.1,"modelHeight":0.0091} | 2.65 | 2.10 | 0.01 | x -1.33..1.33, z -1.05..1.05, y 0.00..0.01 |
-| rug | {"len":2.8,"wid":2.619,"model":"dc_rug_persian_8x10","modelWidth":2.8,"modelDepth":2.619,"modelHeight":0.0091} | 2.80 | 2.62 | 0.01 | x -1.40..1.40, z -1.31..1.31, y 0.00..0.01 |
-| rug | {"len":2.91,"wid":2.328,"model":"dc_rug_flat_9x12","modelWidth":2.91,"modelDepth":2.328,"modelHeight":0.0091} | 2.91 | 2.33 | 0.01 | x -1.46..1.46, z -1.16..1.16, y 0.00..0.01 |
-| rug | {"len":2.95,"wid":2.65,"model":"dc_rug_persian_8x10","modelWidth":2.95,"modelDepth":2.65,"modelHeight":0.0091} | 2.95 | 2.65 | 0.01 | x -1.48..1.48, z -1.33..1.33, y 0.00..0.01 |
-| rug | {"len":3,"wid":2,"model":"dc_rug_flat_9x12","modelWidth":3,"modelDepth":2,"modelHeight":0.0091} | 3.00 | 2.00 | 0.01 | x -1.50..1.50, z -1.00..1.00, y 0.00..0.01 |
-| rug | {"len":3,"wid":2.3,"model":"dc_rug_flat_8x10","modelWidth":3,"modelDepth":2.3,"modelHeight":0.0091} | 3.00 | 2.30 | 0.01 | x -1.50..1.50, z -1.15..1.15, y 0.00..0.01 |
-| rug | {"len":3,"wid":2.4,"model":"dc_rug_shag_8x10","modelWidth":3,"modelDepth":2.4,"modelHeight":0.0091} | 3.00 | 2.40 | 0.01 | x -1.50..1.50, z -1.20..1.20, y 0.00..0.01 |
-| rug | {"len":3.007,"wid":2.7645,"model":"dc_rug_flat_8x10","modelWidth":3.007,"modelDepth":2.7645,"modelHeight":0.0091} | 3.01 | 2.76 | 0.01 | x -1.50..1.50, z -1.38..1.38, y 0.00..0.01 |
-| rug | {"len":3.1,"wid":2.5,"model":"dc_rug_persian_8x10","modelWidth":3.1,"modelDepth":2.5,"modelHeight":0.0091} | 3.10 | 2.50 | 0.01 | x -1.55..1.55, z -1.25..1.25, y 0.00..0.01 |
-| rug | {"len":3.492,"wid":2.8129999999999997,"model":"dc_rug_shag_8x10","modelWidth":3.492,"modelDepth":2.8129999999999997,"modelHeight":0.0091} | 3.49 | 2.81 | 0.01 | x -1.75..1.75, z -1.41..1.41, y 0.00..0.01 |
+| rug | {"len":2.7,"wid":3.48,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 2.70 | 3.48 | 0.01 | x -1.35..1.35, z -1.74..1.74, y 0.00..0.01 |
+| rug | {"len":2.86,"wid":3.7,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 2.86 | 3.70 | 0.01 | x -1.43..1.43, z -1.85..1.85, y 0.00..0.01 |
+| rug | {"len":2.91,"wid":2.4,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 2.91 | 2.40 | 0.01 | x -1.46..1.46, z -1.20..1.20, y 0.00..0.01 |
+| rug | {"len":2.93,"wid":0.95,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 2.93 | 0.95 | 0.01 | x -1.47..1.47, z -0.47..0.47, y 0.00..0.01 |
+| rug | {"len":2.95,"wid":1.06,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 2.95 | 1.06 | 0.01 | x -1.48..1.48, z -0.53..0.53, y 0.00..0.01 |
+| rug | {"len":2.96,"wid":4.21,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 2.96 | 4.21 | 0.01 | x -1.48..1.48, z -2.11..2.11, y 0.00..0.01 |
+| rug | {"len":2.97,"wid":4.23,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 2.97 | 4.23 | 0.01 | x -1.49..1.49, z -2.12..2.12, y 0.00..0.01 |
+| rug | {"len":2.99,"wid":3.38,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 2.99 | 3.38 | 0.01 | x -1.50..1.50, z -1.69..1.69, y 0.00..0.01 |
+| rug | {"len":3.1,"wid":2.89,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.10 | 2.89 | 0.01 | x -1.55..1.55, z -1.45..1.45, y 0.00..0.01 |
+| rug | {"len":3.14,"wid":2.72,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.14 | 2.72 | 0.01 | x -1.57..1.57, z -1.36..1.36, y 0.00..0.01 |
+| rug | {"len":3.18,"wid":2.53,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.18 | 2.53 | 0.01 | x -1.59..1.59, z -1.26..1.26, y 0.00..0.01 |
+| rug | {"len":3.18,"wid":2.78,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.18 | 2.78 | 0.01 | x -1.59..1.59, z -1.39..1.39, y 0.00..0.01 |
+| rug | {"len":3.23,"wid":4.23,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 3.23 | 4.23 | 0.01 | x -1.62..1.62, z -2.12..2.12, y 0.00..0.01 |
+| rug | {"len":3.24,"wid":3.21,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.24 | 3.21 | 0.01 | x -1.62..1.62, z -1.61..1.61, y 0.00..0.01 |
+| rug | {"len":3.31,"wid":3.45,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.31 | 3.45 | 0.01 | x -1.65..1.65, z -1.73..1.73, y 0.00..0.01 |
+| rug | {"len":3.32,"wid":4.15,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.32 | 4.15 | 0.01 | x -1.66..1.66, z -2.08..2.08, y 0.00..0.01 |
+| rug | {"len":3.4,"wid":0.88,"pattern":"jute","procedural":true,"field":"#c7a773","woven":true} | 3.40 | 0.88 | 0.01 | x -1.70..1.70, z -0.44..0.44, y 0.00..0.01 |
+| rug | {"len":3.43,"wid":2.98,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.43 | 2.98 | 0.01 | x -1.72..1.72, z -1.49..1.49, y 0.00..0.01 |
+| rug | {"len":3.49,"wid":4.65,"pattern":"jute","procedural":true,"field":"#c9bfae","woven":true} | 3.49 | 4.65 | 0.01 | x -1.75..1.75, z -2.33..2.33, y 0.00..0.01 |
+| rug | {"len":3.55,"wid":2.76,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.55 | 2.76 | 0.01 | x -1.77..1.77, z -1.38..1.38, y 0.00..0.01 |
+| rug | {"len":3.65,"wid":3.94,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 3.65 | 3.94 | 0.01 | x -1.83..1.83, z -1.97..1.97, y 0.00..0.01 |
+| rug | {"len":3.72,"wid":0.78,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.72 | 0.78 | 0.01 | x -1.86..1.86, z -0.39..0.39, y 0.00..0.01 |
+| rug | {"len":3.74,"wid":0.88,"pattern":"jute","procedural":true,"field":"#c7a773","woven":true} | 3.74 | 0.88 | 0.01 | x -1.87..1.87, z -0.44..0.44, y 0.00..0.01 |
+| rug | {"len":3.84,"wid":1.98,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.84 | 1.98 | 0.01 | x -1.92..1.92, z -0.99..0.99, y 0.00..0.01 |
+| rug | {"len":3.88,"wid":3.15,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 3.88 | 3.15 | 0.01 | x -1.94..1.94, z -1.58..1.58, y 0.00..0.01 |
+| rug | {"len":3.88,"wid":3.52,"pattern":"jute","procedural":true,"field":"#c7a773","woven":true} | 3.88 | 3.52 | 0.01 | x -1.94..1.94, z -1.76..1.76, y 0.00..0.01 |
+| rug | {"len":3.89,"wid":2.58,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.89 | 2.58 | 0.01 | x -1.95..1.95, z -1.29..1.29, y 0.00..0.01 |
+| rug | {"len":3.95,"wid":3.18,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 3.95 | 3.18 | 0.01 | x -1.98..1.98, z -1.59..1.59, y 0.00..0.01 |
+| rug | {"len":3.99,"wid":1.09,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 3.99 | 1.09 | 0.01 | x -2.00..2.00, z -0.55..0.55, y 0.00..0.01 |
+| rug | {"len":4.01,"wid":2.63,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 4.01 | 2.63 | 0.01 | x -2.01..2.01, z -1.32..1.32, y 0.00..0.01 |
+| rug | {"len":4.06,"wid":3.34,"pattern":"jute","procedural":true,"field":"#c7a773","woven":true} | 4.06 | 3.34 | 0.01 | x -2.03..2.03, z -1.67..1.67, y 0.00..0.01 |
+| rug | {"len":4.28,"wid":0.78,"pattern":"jute","procedural":true,"field":"#c9bfae","woven":true} | 4.28 | 0.78 | 0.01 | x -2.14..2.14, z -0.39..0.39, y 0.00..0.01 |
+| rug | {"len":4.29,"wid":2.7,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 4.29 | 2.70 | 0.01 | x -2.14..2.14, z -1.35..1.35, y 0.00..0.01 |
+| rug | {"len":4.63,"wid":3.97,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 4.63 | 3.97 | 0.01 | x -2.32..2.32, z -1.99..1.99, y 0.00..0.01 |
+| rug | {"len":4.64,"wid":1.14,"pattern":"jute","procedural":true,"field":"#c9bfae","woven":true} | 4.64 | 1.14 | 0.01 | x -2.32..2.32, z -0.57..0.57, y 0.00..0.01 |
+| rug | {"len":4.84,"wid":2.55,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 4.84 | 2.55 | 0.01 | x -2.42..2.42, z -1.27..1.27, y 0.00..0.01 |
+| rug | {"len":4.85,"wid":3.8,"pattern":"jute","procedural":true,"field":"#c7a773","woven":true} | 4.85 | 3.80 | 0.01 | x -2.42..2.42, z -1.90..1.90, y 0.00..0.01 |
+| rug | {"len":4.94,"wid":3.68,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 4.94 | 3.68 | 0.01 | x -2.47..2.47, z -1.84..1.84, y 0.00..0.01 |
+| rug | {"len":5.36,"wid":1.96,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 5.36 | 1.96 | 0.01 | x -2.68..2.68, z -0.98..0.98, y 0.00..0.01 |
+| rug | {"len":5.57,"wid":1.66,"pattern":"jute","procedural":true,"field":"#bda07c","woven":true} | 5.57 | 1.66 | 0.01 | x -2.79..2.79, z -0.83..0.83, y 0.00..0.01 |
+| rug | {"len":5.7,"wid":0.88,"pattern":"jute","procedural":true,"field":"#c8a078","woven":true} | 5.70 | 0.88 | 0.01 | x -2.85..2.85, z -0.44..0.44, y 0.00..0.01 |
+| rug | {"len":5.78,"wid":3.58,"pattern":"jute","procedural":true,"field":"#bb9575","woven":true} | 5.78 | 3.58 | 0.01 | x -2.89..2.89, z -1.79..1.79, y 0.00..0.01 |
+| rug | {"len":7.02,"wid":2.98,"pattern":"jute","procedural":true,"field":"#c7a773","woven":true} | 7.02 | 2.98 | 0.01 | x -3.51..3.51, z -1.49..1.49, y 0.00..0.01 |
 | rug | {"pattern":"vintage","field":"#c3a379","woven":true,"len":1.72,"wid":0.66,"model":"dc_rug_stripe_9x12","modelWidth":1.72,"modelDepth":0.66,"modelHeight":0.0091} | 1.72 | 0.66 | 0.01 | x -0.86..0.86, z -0.33..0.33, y 0.00..0.01 |
-| rug | {"pattern":"vintage","field":"#c3a379","woven":true,"len":1.95,"wid":1.55,"model":"dc_rug_stripe_9x12","modelWidth":1.95,"modelDepth":1.55,"modelHeight":0.0091} | 1.95 | 1.55 | 0.01 | x -0.98..0.98, z -0.77..0.77, y 0.00..0.01 |
-| rug | {"pattern":"vintage","field":"#c3a379","woven":true,"len":2.6,"wid":2,"model":"dc_rug_stripe_9x12","modelWidth":2.6,"modelDepth":2,"modelHeight":0.0091} | 2.60 | 2.00 | 0.01 | x -1.30..1.30, z -1.00..1.00, y 0.00..0.01 |
-| rug | {"pattern":"vintage","field":"#c3a379","woven":true,"len":2.9585,"wid":2.3668,"model":"dc_rug_stripe_9x12","modelWidth":2.9585,"modelDepth":2.3668,"modelHeight":0.0091} | 2.96 | 2.37 | 0.01 | x -1.48..1.48, z -1.18..1.18, y 0.00..0.01 |
 | rug | {} | 2.80 | 2.00 | 0.01 | x -1.40..1.40, z -1.00..1.00, y 0.00..0.01 |
 | sectional | {"style":"track","len":2.58,"seats":3,"fabricFinish":"linen","model":"se_sectional_chaise","modelWidth":2.58,"modelDepth":1.18,"modelHeight":0.9} | (model) see footprints | | | |
 | shelving | {"len":1.3} | 1.30 | 0.35 | 2.24 | x -0.65..0.65, z -0.17..0.17, y 0.00..2.24 |
@@ -282,6 +332,9 @@ removes the mirror + sconces (use under a window).
 | shower | {"w":1.3,"d":0.93} | 1.30 | 0.94 | 2.13 | x -0.65..0.65, z -0.47..0.47, y 0.00..2.13 |
 | shower | {"w":1.5,"d":0.9} | 1.50 | 0.91 | 2.13 | x -0.75..0.75, z -0.45..0.46, y 0.00..2.13 |
 | shower | {} | 1.20 | 0.91 | 2.13 | x -0.60..0.60, z -0.45..0.46, y 0.00..2.13 |
+| sideTable | {"model":"tb_side_marble_bronze","modelWidth":0.48,"modelDepth":0.48,"modelHeight":0.48} | (model) see footprints | | | |
+| sideTable | {"model":"tb_side_open_oak","modelWidth":0.52,"modelDepth":0.43,"modelHeight":0.53} | (model) see footprints | | | |
+| sideboard | {"len":1.37,"d":0.41,"model":"tb_sideboard_walnut_slats","modelWidth":1.37,"modelDepth":0.33168421052631586,"modelHeight":0.66} | (model) see footprints | | | |
 | sofa | {"len":2.2,"model":"se_sofa_saddle_leather","modelWidth":2.2,"modelDepth":0.86,"modelHeight":0.89} | 2.20 | 0.98 | 0.84 | x -1.10..1.10, z -0.49..0.49, y 0.00..0.84 |
 | sofa | {"len":2.4} | 2.40 | 0.98 | 0.84 | x -1.20..1.20, z -0.49..0.49, y 0.00..0.84 |
 | sofa | {"style":"track","len":2,"seats":2,"arm":"slope","fabricFinish":"linen","model":"se_sofa_compact","modelWidth":2,"modelDepth":0.86,"modelHeight":0.77} | 2.00 | 0.98 | 0.84 | x -1.00..1.00, z -0.49..0.49, y 0.00..0.84 |
@@ -302,6 +355,7 @@ removes the mirror + sconces (use under a window).
 | towelRail | {"tone":"#6f7650","finish":"brass"} | 0.44 | 0.09 | 0.34 | x -0.22..0.22, z 0.00..0.10, y -0.33..0.01 |
 | towelRail | {} | 0.44 | 0.09 | 0.34 | x -0.22..0.22, z 0.00..0.10, y -0.33..0.01 |
 | tub | {} | 1.80 | 0.80 | 1.08 | x -0.85..0.95, z -0.40..0.40, y 0.00..1.08 |
+| tv | {} | 1.45 | 0.04 | 0.83 | x -0.73..0.73, z 0.00..0.04, y 0.00..0.83 |
 | vanity | {"len":0.7,"sinks":1,"depth":0.45,"fixture":"black","mirrorShape":"arch"} | 0.84 | 0.46 | 1.63 | x -0.42..0.42, z -0.24..0.22, y 0.38..2.01 |
 | vanity | {"len":0.7,"sinks":1,"fixture":"black","mirrorShape":"arch"} | 0.84 | 0.53 | 1.63 | x -0.42..0.42, z -0.27..0.26, y 0.38..2.01 |
 | vanity | {"len":0.8,"sinks":1,"fixture":"black","mirrorShape":"arch"} | 0.84 | 0.53 | 1.63 | x -0.42..0.42, z -0.27..0.26, y 0.38..2.01 |
