@@ -14,7 +14,10 @@ const { openViewer, settleViewer } = require('./view-harness.cjs');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const DIST = path.resolve(opt('dist', path.join(__dirname, '../live/dist')));
-const home = opt('home', 'woodland-modern'), view = opt('view', '_');
+const customPath = opt('home-spec', null);
+const offline = !!opt('offline', false);
+const customHome = customPath ? { ...JSON.parse(fs.readFileSync(customPath, 'utf8')), id: 'my-home-preview' } : undefined;
+const home = customHome?.id ?? opt('home', 'woodland-modern'), view = opt('view', '_');
 const qs = opt('qs', ''); // extra query string, e.g. --qs 'tm=neutral&exp=1.2'
 const [width, height] = opt('size', '1280x760').split('x').map(Number);
 const phone = !!opt('phone', false), framed = !opt('noframe', false);
@@ -29,14 +32,36 @@ const shot = opt('shot', null), settle = +opt('settle', 3000), fpsMs = +opt('fps
 // {"pointer":[[x,y],[x2,y2]]} sends a mouse or phone touch gesture. A JS expression can compute points in the app frame.
 // Optional "during" runs a JS expression and "duringShot" captures the held drag before release.
 const actions = JSON.parse(opt('actions', '[]'));
+
+async function offlinePreview() {
+  const viewer = await openViewer({ dist: fs.realpathSync(DIST), home, view, q, qs, width, height, offline, customHome,
+    framed: false, renderGapMs: 850 });
+  try {
+    await viewer.navigate();
+    const frame = await viewer.app();
+    await frame.waitForFunction(() => document.body?.dataset.ready === '1' && window.engine?.spec?.id === 'my-home-preview',
+      undefined, { polling: 200, timeout: 45000 });
+    await frame.evaluate(() => {
+      window.engine.renderPaused = true;
+      window.unthrottleQa?.();
+    });
+    const lighting = await settleViewer(frame, { frames: 0, maxSettleFrames: 2 });
+    await viewer.takeScreenshot(frame, shot, 30000);
+    console.log(JSON.stringify({ ready: true, home, view, shot, lighting }));
+  } finally {
+    await viewer.close();
+  }
+}
+
 (async () => {
+  if (offline && customHome && shot) return offlinePreview();
   const { context, page, app, takeScreenshot: screenshot, navigate, close, log, missing, downloads } =
-    await openViewer({ dist: DIST, home, view, q, qs, width, height, phone, framed, network, deviceScaleFactor });
+    await openViewer({ dist: offline ? fs.realpathSync(DIST) : DIST, home, view, q, qs, width, height, phone, framed, network, deviceScaleFactor, offline, customHome });
   const t0 = Date.now();
   await navigate();
   const captures = [];
   async function takeScreenshot(frame, file) {
-    captures.push({ file, lighting: await settleViewer(frame) });
+    captures.push({ file, lighting: await settleViewer(frame, offline ? { frames: 1, maxSettleFrames: 4 } : undefined) });
     await screenshot(frame, file);
   }
   // record loading stages as they appear
@@ -60,6 +85,7 @@ const actions = JSON.parse(opt('actions', '[]'));
     try { await engine.whenSettled(); }
     finally { engine.renderPaused = paused; }
   });
+  if (customHome && ready) await f.waitForFunction(() => window.engine?.spec?.id === 'my-home-preview', undefined, { timeout: 20000 });
   await page.waitForTimeout(settle);
   const lighting = ready && !readyOnly ? await settleViewer(f, { frames: 2 }) : null;
   const stats = readyOnly ? null : await f.evaluate(async (ms) => {
@@ -172,7 +198,7 @@ const actions = JSON.parse(opt('actions', '[]'));
     if (a.wait) await page.waitForTimeout(a.wait);
     if (a.shot) await takeScreenshot(g, a.shot);
   }
-  if (shot) await takeScreenshot(f, shot);
+  if (shot && ready) await takeScreenshot(f, shot);
   const timing = await f.evaluate(() => {
     const mark = (name) => performance.getEntriesByName(name)[0]?.startTime ?? null;
     const firstFrameMs = mark('first-scene-frame'), readyMs = mark('scene-ready'), settledMs = mark('scene-settled');
@@ -213,4 +239,4 @@ const actions = JSON.parse(opt('actions', '[]'));
   if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
   await close();
   process.exit(ready ? 0 : 2);
-})();
+})().catch((error) => { console.error(error.message); process.exit(2); });

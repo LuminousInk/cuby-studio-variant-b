@@ -6,17 +6,18 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 async function openViewer({
   dist, home = 'woodland-modern', view, q, qs = '', width = 1280, height = 760, phone, framed = true, network,
-  renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
+  offline = false, customHome, renderGapMs = 0, collectFrames = false, graphics = 'swiftshader', freezeOpening = false, deviceScaleFactor = phone ? 2 : 1,
 }) {
   // SwiftShader runs the WebGL scene. Use software page compositing on Xvfb
   // to keep frame presentation and screenshot capture responsive under load.
   const browser = await chromium.launch({
-    headless: false,
+    headless: offline,
     args: ['--ignore-gpu-blocklist', ...(graphics === 'mesa' ? ['--use-gl=angle', '--use-angle=gl'] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']),
-      '--disable-gpu-watchdog', '--disable-gpu-compositing'],
+      '--disable-gpu-watchdog', '--disable-gpu-compositing',
+      ...(offline ? ['--disable-background-networking', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND'] : [])],
   });
   const ctxOpts = phone ? { ...devices['iPhone 13'], deviceScaleFactor } : { viewport: { width, height }, deviceScaleFactor };
-  const context = await browser.newContext(ctxOpts);
+  const context = await browser.newContext({ ...ctxOpts, ...(offline ? { serviceWorkers: 'block' } : {}) });
   const page = await context.newPage();
   const log = [], missing = [], downloads = [];
   const serve = async (handler) => {
@@ -24,27 +25,45 @@ async function openViewer({
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     return { server, origin: `http://127.0.0.1:${server.address().port}` };
   };
-  const artifact = await serve((req, res) => {
-    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  const asset = (pathname) => {
     const file = path.resolve(dist, '.' + pathname);
     if (!file.startsWith(dist + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       missing.push(pathname);
-      res.writeHead(404).end();
-      return;
+      return null;
     }
+    if (offline && !fs.realpathSync(file).startsWith(dist + path.sep)) return null;
     const body = fs.readFileSync(file);
     const headers = { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
-      'content-length': body.length, 'cache-control': 'public, max-age=3600' };
+      'content-length': String(body.length), 'cache-control': 'public, max-age=3600' };
     if (file.endsWith('.html')) headers['content-security-policy'] = CSP;
     downloads.push({ path: pathname, bytes: body.length });
-    res.writeHead(200, headers).end(body);
+    return { body, headers };
+  };
+  const artifact = offline ? { origin: 'http://cuby-preview.invalid' } : await serve((req, res) => {
+    const result = asset(decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+    if (!result) return res.writeHead(404).end();
+    res.writeHead(200, result.headers).end(result.body);
   });
-  const src = `${artifact.origin}/index.html?home=${home}${view === undefined ? '' : '&view=' + view}${q ? '&q=' + q : ''}${qs ? '&' + qs : ''}`;
-  const viewer = framed ? await serve((req, res) => {
+  if (offline) await context.route('**/*', async (route) => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.origin !== artifact.origin || req.method() !== 'GET') return route.abort('blockedbyclient');
+    const result = asset(decodeURIComponent(url.pathname));
+    return route.fulfill(result ?? { status: 404 });
+  });
+  if (customHome) await page.addInitScript(({ origin, spec }) => {
+    if (location.origin !== origin) return;
+    localStorage.setItem('cuby-live:spec:' + spec.id, JSON.stringify(spec));
+  }, { origin: artifact.origin, spec: customHome });
+  const query = new URLSearchParams(qs);
+  query.set('home', home);
+  if (view !== undefined) query.set('view', view);
+  if (q) query.set('q', q);
+  const src = `${artifact.origin}/index.html?${query}`;
+  const viewer = framed && !offline ? await serve((req, res) => {
     if (req.url !== '/') { res.writeHead(204).end(); return; }
     res.writeHead(200, { 'content-type': 'text/html' }).end(
       `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#111}iframe{border:0;width:100%;height:100%;display:block}</style>` +
-      `<iframe id=a sandbox="allow-scripts allow-same-origin allow-downloads allow-popups" allow="fullscreen; clipboard-write" src="${src}"></iframe>`);
+      `<iframe id=a sandbox="allow-scripts allow-same-origin allow-downloads allow-popups" allow="fullscreen; clipboard-write" src="${src.replaceAll('&', '&amp;')}"></iframe>`);
   }) : null;
   if (network === 'mobile') {
     const cdp = await context.newCDPSession(page);
@@ -102,7 +121,7 @@ async function openViewer({
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.push(`[${m.type()}] ${m.text().slice(0, m.type() === "error" ? 1500 : 220)}`); });
   page.on('pageerror', (e) => log.push('[pageerror] ' + String(e).slice(0, 220)));
 
-  const app = async () => framed ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
+  const app = async () => viewer ? (page.frames().find((f) => f.url().startsWith(artifact.origin)) ?? page.mainFrame()) : page.mainFrame();
   async function takeScreenshot(frame, file, timeout = 120000) {
     // Chromium reads the last composited frame. Pause drawing so software GL
     // can finish any queued work before taking a page screenshot.
@@ -121,7 +140,7 @@ async function openViewer({
   const navigate = () => page.goto(viewer?.origin ?? src, { waitUntil: 'domcontentloaded' });
   async function close() {
     await browser.close();
-    artifact.server.close();
+    artifact.server?.close();
     viewer?.server.close();
   }
   return { browser, context, page, app, takeScreenshot, navigate, close, origin: artifact.origin, log, missing, downloads };

@@ -11,6 +11,7 @@
 //  dining  — table free-standing with 0.9 m all round (chairs pulled out), pendant re-centred over it, chairs all
 //            round it (placed with the table by relayout.ts).
 // Fixed and plumbing items are not in the inventory: they are obstacles and focal targets.
+import { FRONT_ACCESS } from '../model/lint'
 import type { FurnitureItem, RoomKind } from '../model/spec'
 import type { Constraint, LocalBox, SolverObject } from './constraints'
 
@@ -98,7 +99,12 @@ export function roomTemplate(t: TemplateInput): SolverObject[] {
   for (const q of of('floorLamp')) if (!used.has(q.it.id)) push(obj(q, [corner, design('away-from-doors', 1)]))
   for (const q of [...of('plantPot'), ...of('lowPlanter'), ...of('planterUrn')]) if (!used.has(q.it.id)) push(obj(q, [corner, design('away-from-doors', 1.2), design('no-slivers', 0.4)]))
   // anything else movable keeps to the walls
-  for (const q of t.inv) if (!used.has(q.it.id) && q.it.type !== 'rug' && q.it.type !== 'diningChair') push(obj(q, [edge, design('away-from-doors', 1), design('no-slivers', 0.6)]))
+  for (const q of t.inv) if (!used.has(q.it.id) && q.it.type !== 'rug' && q.it.type !== 'diningChair') {
+    const type = q.it.type
+    const access = (t.kind === 'bath' || t.kind === 'kitchen') && FRONT_ACCESS.has(type)
+    push(obj(q, [type === 'island' ? middle : edge, design('away-from-doors', 1), design('no-slivers', 0.6)],
+      access ? { front: 0.5 } : {}))
+  }
   for (const q of of('diningChair')) push(obj(q, [corner, design('away-from-doors', 1)]))
   return out
 }

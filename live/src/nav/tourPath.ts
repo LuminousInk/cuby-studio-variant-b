@@ -328,7 +328,7 @@ function deckFrame(platforms: PlatformSpec[], near: Vector3, rooms: RoomInfo[], 
 type Fit = (view: ViewSpec) => ViewSpec
 
 export function buildTour(spec: HomeSpec, home: BuiltHome, fit: Fit, ground: GroundFn, obstacles: TourObstacle[] = []): TourPlan | null {
-  const laRebuild = hasLaInteriors(spec)
+  const laRebuild = import.meta.env.CUBY_PUBLIC !== '1' && hasLaInteriors(spec)
   const interior = laRebuild ? laInteriorStyle(spec.finishes.interior) : undefined
   const entryCaption = laRebuild ? 'A paver walk crosses the drought-tolerant front garden to the recessed entry.'
     : 'A sheltered threshold before stepping inside.'
