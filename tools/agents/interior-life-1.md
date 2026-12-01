@@ -15,6 +15,7 @@ animated fireplace flame, a TV with a dark reflective screen, leaning framed art
 5. BAKED GI COVERAGE. List which rooms of each public home are covered by baked lightmaps and which fall back to live light; for the main living room of each home produce a Cycles lightmap
    bake with sun patches through the glass (reuse tools/bake-lightmaps and the LA Rebuild pipeline; CPU, `nice -n 10`, at most 3 threads, under
    `flock /home/user/wt/night/cpu-heavy.lock`, one bake at a time) and show before and after crops. Keep the artifact within budget (511 files, 256 MB; each lightmap pair about 0.8-1.0 MB).
+   NOTE: the overnight panorama batch holds `/home/user/wt/night/cpu-heavy.lock` for HOURS. Never wait on it: take the lock with `flock -w 300`; if you cannot get it, SKIP the bake, say so plainly in your report, and finish everything else (fire, TV, art, materials, validator).
 6. Walk every main room at phone and desktop size and fix what looks fake (floating, blocky, flat, harsh specular). tools/qa/interior-validate.mjs must stay at zero errors.
 
 ## Constraints
