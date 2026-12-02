@@ -3,6 +3,7 @@ export type QualityMode = 'auto' | 'performance' | 'balanced' | 'quality'
 
 export const QUALITY_MODES: readonly QualityMode[] = ['auto', 'performance', 'balanced', 'quality']
 const QUALITY_STORAGE = 'cuby-graphics-quality'
+const ARC_RENDERER = /\barc\b|\bdg2\b|\ba[357]\d0\b|\bb5[78]0\b/i
 
 export function qualityModeFromQuery(): QualityMode | null {
   const query = new URLSearchParams(location.search)
@@ -29,8 +30,8 @@ export function saveQualityMode(mode: QualityMode): void {
 
 export function classifyGpu(renderer: string): GpuClass {
   if (/swiftshader|llvmpipe|softpipe|microsoft basic render|\bwarp\b|software rasterizer/i.test(renderer)) return 'software'
-  if (/\b(?:geforce|quadro|rtx|gtx)\b|radeon\s+(?:rx|pro)\b|apple\s+m\d+\s+(?:pro|max|ultra)\b|\barc(?:\s*\(tm\)|™)?\s+[ab]\d{3}\b/i.test(renderer)) return 'discrete'
-  if (/\bintel\b.*(?:uhd|iris|\bxe\b|\barc\b|hd graphics)|radeon(?:\s*\(tm\))?\s+graphics|radeon.*vega|adreno|apple\s+m\d+\b/i.test(renderer)) return 'integrated'
+  if (ARC_RENDERER.test(renderer) || /\b(?:geforce|quadro|rtx|gtx)\b|radeon\s+(?:rx|pro)\b|apple\s+m\d+\s+(?:pro|max|ultra)\b/i.test(renderer)) return 'discrete'
+  if (/\bintel\b.*(?:uhd|iris|\bxe\b|hd graphics)|radeon(?:\s*\(tm\))?\s+graphics|radeon.*vega|adreno|apple\s+m\d+\b/i.test(renderer)) return 'integrated'
   return 'unknown'
 }
 
@@ -38,8 +39,8 @@ export function detectGpu(gl: WebGL2RenderingContext, majorCaveat: boolean, over
   const debug = gl.getExtension('WEBGL_debug_renderer_info')
   const renderer = debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : ''
   const actual = majorCaveat ? 'software' : classifyGpu(renderer)
-  const kind = override === 'integrated' || override === 'discrete' || override === 'software' ? override : actual
-  return { kind, renderer, software: kind === 'software' }
+  const kind = actual !== 'software' && (override === 'integrated' || override === 'discrete' || override === 'software') ? override : actual
+  return { kind, renderer, software: kind === 'software', isArcD3D11: /\barc\b.*(?:d3d11|direct3d11)/i.test(renderer) }
 }
 
 export function desktopDpr(q: Quality, width: number, height: number, deviceDpr: number, scale: number,
@@ -48,7 +49,12 @@ export function desktopDpr(q: Quality, width: number, height: number, deviceDpr:
   return Math.min(deviceDpr, q.maxDpr, Math.sqrt(pixels / (width * height))) * scale
 }
 
-/** One transition at a time, based on sustained movement. Asynchronous query results never block rendering. */
+function median(samples: number[]): number {
+  samples.sort((a, b) => a - b)
+  return (samples[samples.length >> 1] + samples[(samples.length - 1) >> 1]) / 2
+}
+
+/** Adapt to active frames. Asynchronous query results never block rendering. */
 export class QualityGovernor {
   step = 0
   fps = 0
@@ -58,8 +64,9 @@ export class QualityGovernor {
   private readonly queries: WebGLQuery[] = []
   private readonly gpuSamples: number[] = []
   private readonly frameSamples: number[] = []
+  private readonly recentIntervals: number[] = []
   private lastFrame = 0
-  private lastMotion = 0
+  private lastActiveFrame = 0
   private changedAt = 0
   private slow = 0
   private fast = 0
@@ -97,15 +104,28 @@ export class QualityGovernor {
   }
 
   sample(now: number, allowAdjustment: boolean, maxStep: number, minStep = 0, measuredGpu?: number): boolean {
-    if (now - this.lastMotion > 2500) {
+    if (now - this.lastActiveFrame > 2500 && !this.lastFrame) {
       this.slow = this.fast = 0
       this.frameSamples.length = 0
+      this.recentIntervals.length = 0
     }
-    if (this.lastFrame) this.frameSamples.push(now - this.lastFrame)
+    if (this.lastFrame) {
+      const dt = now - this.lastFrame
+      this.frameSamples.push(dt)
+      this.recentIntervals.push(dt)
+      if (this.recentIntervals.length > 20) this.recentIntervals.shift()
+    }
     if (measuredGpu !== undefined) this.gpuSamples.push(measuredGpu)
-    this.lastFrame = this.lastMotion = now
+    this.lastFrame = this.lastActiveFrame = now
+    if (allowAdjustment && this.step < maxStep && this.recentIntervals.length >= 6) {
+      const severe = median(this.recentIntervals.slice(-6))
+      if (severe > 80) return this.drop(now, severe, 3, maxStep)
+      if (now - this.changedAt >= 3000 && this.recentIntervals.length === 20) {
+        const slow = median(this.recentIntervals.slice())
+        if (slow > 33) return this.drop(now, slow, slow > 50 ? 2 : 1, maxStep)
+      }
+    }
     if (this.frameSamples.length < 12) return false
-    const median = (samples: number[]) => samples.sort((a, b) => a - b)[samples.length >> 1]
     const frameMs = median(this.frameSamples)
     const timed = this.gpuSamples.length >= 6
     this.measurement = timed ? 'GPU timer' : 'Frame interval'
@@ -125,7 +145,16 @@ export class QualityGovernor {
     return true
   }
 
-  /** End a motion burst without letting the idle interval skew the next sample. */
+  private drop(now: number, frameMs: number, stages: number, maxStep: number): true {
+    this.step = Math.min(this.step + stages, maxStep)
+    this.changedAt = now
+    this.fps = Math.round(1000 / frameMs)
+    this.measurement = 'Frame interval'
+    this.reset()
+    return true
+  }
+
+  /** Exclude idle time while retaining recent active frame intervals. */
   pause(): void {
     this.lastFrame = 0
     this.gpuSamples.length = 0
@@ -134,8 +163,8 @@ export class QualityGovernor {
 
   reset(): void {
     this.pause()
-    this.lastMotion = this.slow = this.fast = 0
-    this.frameSamples.length = 0
+    this.lastActiveFrame = this.slow = this.fast = 0
+    this.frameSamples.length = this.recentIntervals.length = 0
   }
 }
 
@@ -169,12 +198,13 @@ export function isTouchDevice(): boolean {
 
 export function pickQuality(forced?: string | null, gpu: GpuClass = 'unknown', mode: QualityMode = 'auto', useQuery = true): Quality {
   const desktop = !isTouchDevice() && Math.min(window.innerWidth, window.innerHeight) >= 600
+  if (gpu === 'software') return { ...tierConfig('low'), desktop, maxDpr: 0.75, grass: 0 }
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8
   const query = new URLSearchParams(location.search)
   const override = useQuery ? query.get('quality') ?? forced ?? query.get('q') : forced
   const requested = ({ performance: 'low', balanced: 'medium', quality: 'high', low: 'low', medium: 'medium', high: 'high' } as const)
   const preset = Object.entries(requested).find(([name]) => name === (override ?? mode))?.[1]
-  const automatic = desktop ? gpu === 'discrete' ? 'high' : gpu === 'software' ? 'low' : 'medium'
+  const automatic = desktop ? gpu === 'discrete' ? 'high' : 'medium'
     : mem <= 3 ? 'low' : 'medium'
   const q = tierConfig(preset ?? automatic)
   return {

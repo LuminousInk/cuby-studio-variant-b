@@ -192,6 +192,7 @@ export class InteriorReflections extends Pass {
   override getDepthTexture(): THREE.Texture { return this.shared.sceneDepth.value! }
 
   override setSize(width: number, height: number): void {
+    if (!this.enabled) return
     const w = Math.max(1, Math.ceil(width / 2)), h = Math.max(1, Math.ceil(height / 2))
     this.mask.setSize(w, h)
     this.rays.setSize(w, h)
@@ -200,6 +201,7 @@ export class InteriorReflections extends Pass {
 
   override render(renderer: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget | null, output: THREE.WebGLRenderTarget | null): void {
     if (!input || !this.shared.sceneDepth.value) return
+    this.setSize(input.width, input.height)
     const camera = this.cameraView
     for (const { source, proxy } of this.surfaces) {
       proxy.matrix.copy(source.matrixWorld)
