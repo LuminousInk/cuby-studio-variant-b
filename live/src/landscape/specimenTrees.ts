@@ -289,7 +289,7 @@ function styleLeaves(geo: THREE.BufferGeometry, height: number, seed: number, bi
 interface Placement { x: number; y: number; z: number; rot: number; scale: number }
 
 export function instanceSpecimenTrees(species: Species, placements: Placement[], detail: Detail, alphaToCoverage: boolean,
-  tintRng?: () => number, clears?: ClearsPlanting): THREE.Group {
+  tintRng?: () => number, clears?: ClearsPlanting, singleVariant = false): THREE.Group {
   const { variants, bark, foliage } = treeBatch(species, detail, alphaToCoverage)
   const group = new THREE.Group()
   group.name = `trees:${species}:${detail}`
@@ -299,7 +299,7 @@ export function instanceSpecimenTrees(species: Species, placements: Placement[],
   const color = new THREE.Color()
   const transform = new THREE.Object3D()
   variants.forEach((geometry, variant) => {
-    const list = placements.filter((_, i) => (i + offset) % variants.length === variant)
+    const list = placements.filter((_, i) => (singleVariant ? offset : (i + offset) % variants.length) === variant)
     if (!list.length) return
     const branches = new THREE.InstancedMesh(geometry.branches, bark, list.length)
     const leaves = new THREE.InstancedMesh(geometry.leaves, foliage, list.length)

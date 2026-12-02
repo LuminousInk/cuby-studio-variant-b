@@ -41,7 +41,8 @@ export function makeGroundMask(site: SiteSpec, footprint: V2[][], walls: GroundC
   return finishSlices(groundMaskSlices(site, footprint, walls, views))
 }
 
-export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: GroundContact[], views: readonly ViewSpec[]) {
+export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: GroundContact[], views: readonly ViewSpec[],
+  designedTurf = false) {
   const res = 512
   const bounds = new THREE.Box2()
   const point = new THREE.Vector2()
@@ -89,16 +90,19 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
           for (let k = 0; k < poly.length; k++) edge = Math.min(edge, segmentDistance(x, z, poly[k], poly[(k + 1) % poly.length]))
           distance = Math.min(distance, pointInPoly(x, z, poly) ? -edge : edge)
         }
-        data[(j * res + i) * 4] = Math.round((1 - smooth(distance + roughEdge(x, z), -1.8, 6.4)) * 255)
+        const edge = designedTurf
+          ? smooth(distance + roughEdge(x, z) * 0.16, -0.36, 0.65)
+          : smooth(distance + roughEdge(x, z), -1.8, 6.4)
+        data[(j * res + i) * 4] = Math.round((1 - edge) * 255)
       }
     }
-    for (const [a, b] of foregrounds) yield* paint(0, a, b, 4.7, 9.5, 0.94)
+    if (!designedTurf) for (const [a, b] of foregrounds) yield* paint(0, a, b, 4.7, 9.5, 0.94)
   } else {
     for (const poly of footprint) for (const [i, p] of poly.entries()) yield* paint(0, p, poly[(i + 1) % poly.length], 10.4, 17.1)
     if (!footprint.length) yield* paint(0, [0, 0], [0, 0], 20, 27)
     for (const [a, b] of foregrounds) yield* paint(0, a, b, 4.8, 11)
   }
-  if (site.boundary) {
+  if (site.boundary && !designedTurf) {
     const boundary = site.boundary
     for (let j = 0; j < res; j++) {
       if (j % 4 === 0) yield
@@ -279,7 +283,7 @@ export class GroundBake {
 
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
 export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.DataTexture, compact: boolean, coast: Coast | null, sea: number,
-  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate, bake?: GroundBake): THREE.MeshStandardMaterial {
+  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate, bake?: GroundBake, surveyed = false): THREE.MeshStandardMaterial {
   const kind = site.ground
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
@@ -321,7 +325,7 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
       uTurfRoot: { value: turfRoot },
       uSiteDaylight: daylight,
       uSage: { value: sage },
-      uSeaLevel: { value: coast ? sea : -10000 },
+      uSeaLevel: { value: coast || surveyed ? sea : -10000 },
       uShoreBase: { value: coast?.shoreBase ?? 0 },
       uCoastFrame: { value: new THREE.Vector3(Math.sin(coast?.angle ?? 0), Math.cos(coast?.angle ?? 0), coast?.phase ?? 0) },
     })
@@ -362,9 +366,10 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', '')
       .replace('#include <lights_fragment_begin>', withoutWindowLighting(THREE.ShaderChunk.lights_fragment_begin))
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance *= uGroundSkyDiffuse;')
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        iblIrradiance *= ${surveyed ? 'max(uGroundSkyDiffuse, 0.52)' : 'uGroundSkyDiffuse'};`)
       .replace('#include <opaque_fragment>', `
-        ${coast ? `if (eyeDistance > 120.0) {
+        ${coast || surveyed ? `if (eyeDistance > 120.0) {
           // Integrate the first ridges into a shallow coastal inversion.
           // Higher crests stay clearer than the valleys at the same depth.
           float hazeDistance = eyeDistance * uMarineHaze;
@@ -510,6 +515,8 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
         }
         float transition = 4.0 * turf * (1.0 - turf);
         float yardCover = clamp(turf + (mottle - 0.53) * transition * 0.32, 0.0, 1.0);
+        ${surveyed ? `wild = mix(wild, wild * vec3(0.94, 1.15, 1.23) + vec3(0.022, 0.028, 0.018),
+          (1.0 - smoothstep(100.0, 280.0, length(p))) * (1.0 - exposed * 0.40));` : ''}
         vec3 groundColor = mix(wild * (0.86 + 0.27 * broad), yard, yardCover);
         float border = smoothstep(0.11, 0.91, max(mask.g, mask.b * 0.77));
         ${terrainRoad ? 'groundColor = mix(groundColor, vec3(0.144, 0.134, 0.128) * (0.91 + 0.18 * wash), road);' : ''}
@@ -641,7 +648,7 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
       normal = normalize(max(abs(det), 0.00000001) * normal - grad * (1.0 - groundBorder));
     `)
   }
-  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}-${!!bake}`
+  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}-${!!bake}${surveyed ? '-surveyed' : ''}`
   return mat
 }
 

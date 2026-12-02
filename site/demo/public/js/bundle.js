@@ -1056,8 +1056,6 @@
       return;
     }
     statusEl.textContent = '';
-    /* LIVE BUILD: post the fields and files to the approved intake endpoint here, disable the button while it
-       is in flight, keep every value on failure, and show the confirmation only after a successful response. */
     var rows = [['Name', nameIn.value.trim()], ['Email', emailIn.value.trim()]];
     if (form.elements.phone.value.trim()) rows.push(['Phone', form.elements.phone.value.trim()]);
     if (form.elements.address.value.trim()) rows.push(['Property', form.elements.address.value.trim()]);
@@ -1065,26 +1063,42 @@
     if (archBox.checked) rows.push(['Architect', form.elements.firm.value.trim() || 'Yes']);
     if (form.elements.note.value.trim()) rows.push(['Note', form.elements.note.value.trim()]);
     var count = Object.keys(store).reduce(function (n, k) { return n + store[k].length; }, 0);
+    var kinds = Object.keys(store).filter(function (k) { return store[k].length; }).map(function (k) { return k + ' (' + store[k].map(function (f) { return f.name; }).join(', ') + ')'; });
     rows.push(['Documents', count ? count + (count === 1 ? ' file' : ' files') : 'None added']);
-    var dl = $('#done-list'); dl.textContent = '';
-    rows.forEach(function (r) {
-      var dt = doc.createElement('dt'); dt.textContent = r[0];
-      var dd = doc.createElement('dd'); dd.textContent = r[1];
-      dl.appendChild(dt); dl.appendChild(dd);
-    });
-    /* the request is written out as an email the visitor sends from their own account */
-    var who = nameIn.value.trim();
-    var body = 'Hello Diego,\n\nI would like to request an estimate for a Cuby home.\n\n'
-      + rows.filter(function (r) { return r[0] !== 'Documents'; }).map(function (r) { return r[0] + ': ' + r[1]; }).join('\n')
-      + (count ? '\n\nI am attaching ' + count + (count === 1 ? ' document.' : ' documents.') : '')
-      + (sourceRef ? '\n\nReference: ' + sourceRef : '')
-      + '\n\nThank you,\n' + who;
-    $('#done-mail').href = 'mailto:dd@cubytechnologies.com?subject=' + encodeURIComponent('Estimate request: ' + who) + '&body=' + encodeURIComponent(body);
-    $('#done-files').hidden = !count;
-    form.hidden = true; done.hidden = false; done.focus({ preventScroll: true });
-    if (lenis) lenis.resize();
-    scrollToY(done.getBoundingClientRect().top + window.scrollY - nav.offsetHeight - 40, 0.8);
-    track('form_submit_prototype');
+    $('#f-ref').value = [sourceRef, area ? 'area:' + area : ''].filter(Boolean).join(' ');
+    $('#f-docs').value = kinds.join('; ');
+    if (form.elements['bot-field'] && form.elements['bot-field'].value) { return; }
+    var btn = $('button[type="submit"]', form), btnLbl = btn ? $('span', btn) : null, btnTxt = btnLbl ? btnLbl.textContent : '';
+    if (btn) { btn.disabled = true; if (btnLbl) btnLbl.textContent = 'Sending...'; }
+    statusEl.textContent = 'Sending your request...';
+    var fd = new FormData(form), params = new URLSearchParams();
+    fd.forEach(function (v, k) { if (typeof v === 'string') params.append(k, v); });
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString(), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) {
+        clearTimeout(timer);
+        if (!r.ok) throw new Error('status ' + r.status);
+        var dl = $('#done-list'); dl.textContent = '';
+        rows.forEach(function (r2) {
+          var dt = doc.createElement('dt'); dt.textContent = r2[0];
+          var dd = doc.createElement('dd'); dd.textContent = r2[1];
+          dl.appendChild(dt); dl.appendChild(dd);
+        });
+        $('#done-files').hidden = !count;
+        statusEl.textContent = '';
+        try { sessionStorage.removeItem(KEY); } catch (err) { /* ignore */ }
+        form.hidden = true; done.hidden = false; done.focus({ preventScroll: true });
+        if (lenis) lenis.resize();
+        scrollToY(done.getBoundingClientRect().top + window.scrollY - nav.offsetHeight - 40, 0.8);
+        track('form_submit');
+      })
+      .catch(function () {
+        clearTimeout(timer);
+        statusEl.textContent = 'We could not send that just now. Your details are still here: please try again, or call (423) 438-3169.';
+        track('form_submit_error');
+      })
+      .then(function () { if (btn) { btn.disabled = false; if (btnLbl) btnLbl.textContent = btnTxt; } });
   });
   $('#done-edit').addEventListener('click', function () { done.hidden = true; form.hidden = false; if (lenis) lenis.resize(); nameIn.focus(); });
 

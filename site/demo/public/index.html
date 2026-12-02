@@ -555,8 +555,11 @@ if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))
 
     <div class="formcard">
       <i class="mk mk--tl" aria-hidden="true"></i><i class="mk mk--tr" aria-hidden="true"></i><i class="mk mk--bl" aria-hidden="true"></i><i class="mk mk--br" aria-hidden="true"></i>
-      <form class="form" id="estimate-form" novalidate>
-        <p class="form__proto" role="note">Prototype: this page cannot send your request by itself yet. The last step opens your own email, written for you.</p>
+      <form class="form" id="estimate-form" name="estimate" method="POST" action="/#begin" data-netlify="true" netlify-honeypot="bot-field" novalidate>
+        <input type="hidden" name="form-name" value="estimate">
+        <p class="form__hp" hidden aria-hidden="true"><label>Do not fill this in: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <input type="hidden" name="reference" id="f-ref" value="">
+        <input type="hidden" name="documents" id="f-docs" value="">
         <div class="field">
           <label for="f-name">Full name</label>
           <input id="f-name" name="name" type="text" autocomplete="name" required aria-describedby="e-name">
@@ -605,12 +608,11 @@ if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))
       </form>
 
       <div class="done" id="done" hidden tabindex="-1">
-        <p class="lbl">One step left</p>
-        <h3 class="h3">Your request is written. Send it from your email.</h3>
+        <p class="lbl">Request received</p>
+        <h3 class="h3">Thank you. Your request is with Diego.</h3>
         <dl class="done__list" id="done-list"></dl>
-        <a class="btn btn--wide" id="done-mail" href="mailto:dd@cubytechnologies.com" data-track="form_mailto"><span>Send it to Diego by email</span><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
-        <p class="done__files" id="done-files" hidden>Your documents stayed on this device. Attach them to the email before you send it.</p>
-        <p class="fine">Nothing has left this device yet: this prototype does not send requests on its own. If no email opens, write to <a href="mailto:dd@cubytechnologies.com">dd@cubytechnologies.com</a> or call <a href="tel:+14234383169">(423) 438-3169</a>, Monday to Friday, 9am to 8pm PST.</p>
+        <p class="done__files" id="done-files" hidden>We saw that you have plans or documents. Diego will reply with an easy way to send them.</p>
+        <p class="fine">Expect a reply within one business day. If it is urgent, call <a href="tel:+14234383169">(423) 438-3169</a>, Monday to Friday, 9am to 8pm PST.</p>
         <button class="btn btn--ghost" type="button" id="done-edit"><span>Edit request</span></button>
       </div>
     </div>
