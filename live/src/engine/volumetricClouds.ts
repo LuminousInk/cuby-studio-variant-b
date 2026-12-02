@@ -38,12 +38,12 @@ export class VolumetricClouds extends CloudsEffect {
   active = false
   private loading: Promise<void> | null = null
 
-  constructor(camera: THREE.PerspectiveCamera, private readonly aerial: AerialPerspectiveEffect, deferred = false) {
+  constructor(camera: THREE.PerspectiveCamera, private readonly aerial: AerialPerspectiveEffect, desktop = false) {
     super(camera)
     // A thin high-altitude layer adds depth to the shared sheet on desktop.
     this.blendMode.blendFunction = BlendFunction.DST
     this.qualityPreset = 'medium'
-    this.resolutionScale = 0.65
+    this.resolutionScale = desktop ? 0.5 : 0.65
     this.temporalUpscale = true
     this.haze = false
     this.coverage = 0.18
@@ -63,7 +63,7 @@ export class VolumetricClouds extends CloudsEffect {
       },
       { channel: 'a', altitude: 6160 },
     ])
-    this.clouds.maxIterationCount = 125
+    this.clouds.maxIterationCount = desktop ? 96 : 125
     this.clouds.maxRayDistance = 42000
     this.clouds.minStepSize = 45
     this.shadow.cascadeCount = 1
@@ -72,7 +72,7 @@ export class VolumetricClouds extends CloudsEffect {
     this.shadow.temporalPass = false
     this.shadow.temporalJitter = false
     this.shadow.maxIterationCount = 8
-    if (!deferred) void this.prepare()
+    if (!desktop) void this.prepare()
   }
 
   prepare(): Promise<void> { return this.loading ??= this.load() }

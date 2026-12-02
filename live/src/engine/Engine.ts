@@ -306,9 +306,8 @@ export class Engine {
     if (!context) throw new Error('WebGL 2 is unavailable')
     this.gpu = detectGpu(context, !touch && !accelerated, query.get('gpu'))
     this.quality = pickQuality(opts.quality, this.gpu.kind, opts.qualityMode, !opts.embed)
-    this.autoQuality = ((opts.embed ? null : query.get('quality')) ?? opts.quality ?? opts.qualityMode ?? 'auto') === 'auto'
+    this.autoQuality = !this.gpu.software && ((opts.embed ? null : query.get('quality')) ?? opts.quality ?? opts.qualityMode ?? 'auto') === 'auto'
     this.governor = new QualityGovernor(context)
-    this.performanceStages = this.createPerformanceStages()
     this.staticBatchCuller = this.quality.tier !== 'high' ? new StaticBatchCuller() : null
     this.renderer = new THREE.WebGLRenderer({ canvas, context, ...attributes })
     this.performanceReport = new PerformanceReport(this.renderer)
@@ -359,12 +358,13 @@ export class Engine {
       camera.updateProjectionMatrix()
       this.scene.add(far, far.target)
     }
-    this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun)
+    this.post = new Post(this.renderer, this.scene, this.camera, this.quality, this.sun, this.gpu.software)
+    this.performanceStages = this.createPerformanceStages()
     this.post.performanceReport = this.performanceReport
     this.atmosphere = new Atmosphere(this.renderer, this.scene, this.post.aerial, this.quality.skyProbe, this.post.weather, this.post.clouds, opts.resume, this.laBackplate)
     this.distanceFog = this.quality.aerialPerspective ? null : new THREE.FogExp2(0xb0bec9, 0.00036)
     this.scene.fog = this.distanceFog
-    this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.tier === 'low') : null
+    this.probes = this.quality.probe ? new RoomProbes(this.renderer, this.quality.probe, this.quality.desktop || this.quality.tier === 'low') : null
     if (this.quality.tier !== 'low') this.probes?.projectRoomReflections(this.lib.m.floorWood)
     this.probes?.projectRoomReflections(this.lib.m.mirror)
     this.probes?.projectRoomReflections(tvScreenMaterial(this.lib.m.mirror))
@@ -534,11 +534,9 @@ export class Engine {
     this.drawOpeningFrame()
     // The shadow map must exist before capturing the occupied room.
     if (this.probes?.currentPending && this.nav.mode === 'walk') {
-      for (let step = 1; step <= 7 && this.probes.currentPending; step++) {
-        if (!await this.idle(active)) return
-        this.captureRoomProbe(this.probes)
-        report('shaders', 93 + Math.floor(step / 2))
-      }
+      if (!await this.idle(active)) return
+      this.captureRoomProbe(this.probes, true)
+      report('shaders', 96)
       this.settleExposure()
       this.renderFrame(0)
     }
@@ -565,17 +563,16 @@ export class Engine {
     this.raf = 0
     if (this.disposed || this.preparingScene || this.contextLost || (this.paused && !this.capturing)) {
       this.rafTime = 0
-      this.governor.reset()
+      this.governor.pause()
       return
     }
     this.timer.update(now)
     const previousFrame = this.rafTime
     const dt = this.rafTime ? Math.min(0.1, this.timer.getDelta()) : 1 / 60
     this.rafTime = now
-    const moving = !this.photo && !this.capturing &&
-      (this.frameMoving || this.nav.moving || !!this.tour?.moving || !!this.queuedHour && !this.queuedHour.commit)
-    if (this.quality.desktop && !moving) this.governor.pause()
-    const query = this.quality.desktop && moving && !this.performanceReport.enabled ? this.governor.begin() : null
+    const sample = this.quality.desktop && !this.photo && !this.capturing
+    if (this.quality.desktop && !sample) this.governor.pause()
+    const query = sample && !this.performanceReport.enabled ? this.governor.begin() : null
     this.performanceReport.startFrame(now, previousFrame)
     try { this.renderFrame(dt) }
     finally {
@@ -585,8 +582,10 @@ export class Engine {
     this.overlays?.forEach((draw) => draw())
     const minStep = this.conservativeMediumBudget ? -1 : 0
     const measuredGpu = this.performanceReport.takeGpuSample()
-    if (this.quality.desktop && moving &&
-      this.governor.sample(now, this.autoQuality && now - this.loadedAt > 1800, this.performanceStages.length, minStep, measuredGpu)) {
+    const previousStep = this.governor.step
+    if (sample &&
+      this.governor.sample(now, this.autoQuality && now - this.loadedAt > 1500, this.performanceStages.length, minStep, measuredGpu)) {
+      if (previousStep <= 0 && this.governor.step > 0) this.events.onQualityReduced?.()
       this.applyPerformanceStep()
     }
     const lightingPending = this.queuedHour || !this.scrubbing && this.hourChangedAt || this.atmosphere.fading || this.probes?.fading
@@ -596,7 +595,7 @@ export class Engine {
       || this.shadowsDirty || this.renderer.shadowMap.needsUpdate || probesPending
       || this.lightmapBlend !== Number(this.lightmapLayoutMatches) || !this.exposureSettled || this.exteriorWalls?.animating
     const accumulating = this.post.accum?.enabled
-    const refining = accumulating ? this.post.accum!.n < 18 : ++this.quietFrames < 5
+    const refining = accumulating ? this.post.accum!.n < (this.quality.desktop ? 16 : 18) : ++this.quietFrames < 5
     const photoActive = this.photo?.active
     const photoPending = this.photo?.active && !this.photo.error && this.photo.samples < this.photo.targetSamples
     if (this.capturing || photoPending || (!photoActive && (animating || refining))) this.requestFrame()
@@ -624,28 +623,34 @@ export class Engine {
   private createPerformanceStages() {
     const q = this.quality
     return [
-      ...[0.86, 0.73, 0.60].map((scale) => ({ scale })),
-      ...(q.msaa ? [{ msaa: 0 }] : []),
+      ...(this.post.composer.multisampling ? [{ msaa: 0 }] : []),
       ...(q.ao && !q.aoHalfRes ? [{ aoHalfRes: true }] : []),
+      ...(this.post.clouds ? [{ clouds: false }] : []),
+      ...(this.post.hasShafts ? [{ shafts: false }] : []),
+      ...(this.post.reflections ? [{ ssr: false }] : []),
+      { scale: 0.85 },
+      ...(q.shadowSize > 2048 ? [{ shadowSize: 2048 }] : []),
       ...(q.ao ? [{ ao: false }] : []),
-      ...[2048, 1024].filter((size) => size < q.shadowSize).map((shadowSize) => ({ shadowSize })),
-      { probeScale: 0.5 }, { density: 0.55 },
-      ...(q.aerialPerspective ? [{ aerial: false }] : []),
+      { scale: 0.72, probeScale: 0.5, density: 0.6 },
+      { shadowSize: 1024, aerial: false, scale: 0.60 },
     ]
   }
 
   private applyPerformanceStep(): void {
     const q = this.quality
     const step = this.governor.step
-    if (step === 1) this.events.onQualityReduced?.()
     const state = Object.assign({
       scale: 1, msaa: q.msaa, ao: q.ao, aoHalfRes: q.aoHalfRes, shadowSize: q.shadowSize,
-      probeScale: 1, density: 1, aerial: q.aerialPerspective,
+      probeScale: 1, density: 1, aerial: q.aerialPerspective, clouds: true, shafts: true, ssr: true,
     }, ...this.performanceStages.slice(0, Math.max(0, step)))
     this.dprScale = state.scale
     const previousSamples = this.post.composer.multisampling
-    this.post.applyPerformance(state.msaa, state.ao, state.aoHalfRes, state.aerial)
-    if (previousSamples !== this.post.composer.multisampling) this.setFoliageMultisampling(this.vegObj)
+    this.post.applyPerformance(state.msaa, state.ao, state.aoHalfRes, state.aerial, state)
+    if (previousSamples !== this.post.composer.multisampling) {
+      this.setFoliageMultisampling(this.vegObj)
+      this.setFoliageMultisampling(this.lawnObj)
+      this.setFoliageMultisampling(this.terrain?.group)
+    }
     const farSize = Math.min(q.tier === 'high' ? 2048 : 1536, state.shadowSize)
     for (const [light, size] of [[this.sun, state.shadowSize], [this.farSun, farSize]] as const) {
       const shadow = light?.shadow
@@ -673,17 +678,17 @@ export class Engine {
     this.resize()
   }
 
-  private setFoliageMultisampling(root: THREE.Object3D | null): void {
+  private setFoliageMultisampling(root: THREE.Object3D | null | undefined): void {
     const enabled = this.post.composer.multisampling > 0
     root?.traverse((object) => {
       const mesh = object as THREE.Mesh
       if (!mesh.isMesh) return
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        if (material.userData.foliageCoverage === undefined && material.alphaToCoverage) material.userData.foliageCoverage = true
-        if (material.userData.foliageCoverage && material.alphaToCoverage !== enabled) {
-          material.alphaToCoverage = enabled
-          material.needsUpdate = true
-        }
+        if (material.transparent || material.alphaTest <= 0) continue
+        if (material.alphaToCoverage === enabled && material.alphaHash === !enabled) continue
+        material.alphaToCoverage = enabled
+        material.alphaHash = !enabled
+        material.needsUpdate = true
       }
     })
   }
@@ -740,7 +745,7 @@ export class Engine {
     const lowListing = laInterior && this.quality.tier === 'low'
     if (this.quality.tier === 'low') this.post.prepareLowRefinement(lowListing)
     else if (!this.quality.desktop) this.post.setAccumulationEnabled(!touring && !this.comparing)
-    if (!lowListing && this.quality.tier === 'low' && this.stillFrames) {
+    if (!lowListing && this.quality.tier === 'low' && (!this.quality.desktop || this.gpu.software) && this.stillFrames) {
       this.stillFrames = 0
       this.setStillResolution(false)
     }
@@ -770,7 +775,7 @@ export class Engine {
       this.shadowsDirty = false
     }
     if (!this.comparing && !touring && !this.hourChangedAt && pending === 0 && !this.frameMoving) this.refreshWindowEnvironment()
-    if ((!this.comparing || this.comparingRoom) && probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes)
+    if (probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes, this.capturing)
     const plan = this.nav.mode === 'plan'
     const windowView = laInterior && this.exposureRoom?.kind !== 'bath'
     // The distant listing plate is composed for brochure stills. Walking up
@@ -822,10 +827,9 @@ export class Engine {
     const movingFire = this.firelight.active && animateFire
     if (!touring && !this.comparing) this.jitter(lowListing, movingFire)
     else this.frameMoving = touring
-    if (this.quality.desktop && this.quality.tier !== 'low') {
+    if (this.quality.desktop && !this.gpu.software) {
       this.post.setAccumulationEnabled(!movingFire && !touring && !this.comparing && this.stillFrames >= 3)
-    }
-    if (this.quality.tier === 'low') {
+    } else if (this.quality.tier === 'low') {
       const refining = !movingFire && lowListing && this.stillFrames >= 3 && !touring && !this.comparing
       this.post.setAccumulationEnabled(refining)
     }
@@ -884,7 +888,7 @@ export class Engine {
     if (!this.quality.desktop) this.adaptResolution(dt)
   }
 
-  private captureRoomProbe(probes: RoomProbes): void {
+  private captureRoomProbe(probes: RoomProbes, immediate = false): void {
     const currentPending = probes.currentPending
     const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights, this.firelight.group].filter((o): o is THREE.Object3D => !!o)
     if (this.spec && hasLaInteriors(this.spec)) {
@@ -893,7 +897,7 @@ export class Engine {
         if (sky) hidden.push(sky)
       }
     }
-    if (probes.step(this.scene, hidden, 1, this.currentRoomOnly) && currentPending) this.post.accum?.reset()
+    if (probes.step(this.scene, hidden, 1, this.currentRoomOnly, immediate) && currentPending) this.post.accum?.reset()
   }
 
   private bathFacesAwayFromDoor(): boolean {
@@ -917,6 +921,7 @@ export class Engine {
   private stillLens = ''
 
   private setStillResolution(active: boolean): void {
+    if (active && (this.quality.desktop || this.gpu.software)) return
     if (this.stillResolution === active) return
     this.stillResolution = active
     this.resize()
@@ -948,9 +953,10 @@ export class Engine {
     if (!lowListing && !acc) return
     this.stillFrames++
     if (this.stillFrames < 3) { acc?.reset(); return } // let damping settle before averaging
-    if (!this.capturing && !this.scrubbing && (this.quality.desktop ? (this.dprScale < 1 || this.quality.tier === 'medium') : this.quality.tier !== 'high' && window.devicePixelRatio > this.quality.maxDpr) &&
+    if (!this.quality.desktop && !this.capturing && !this.scrubbing && this.quality.tier !== 'high' && window.devicePixelRatio > this.quality.maxDpr &&
       this.nav.mode !== 'plan' && performance.now() - this.stillSince >= 350) this.setStillResolution(true)
-    if (!acc || movingFire || !this.quality.desktop && !acc.enabled && !lowListing) return
+    if (!acc || movingFire || this.nav.mode !== 'plan' && this.post.usesTemporalClouds ||
+      !this.quality.desktop && !acc.enabled && !lowListing) return
     // shear the projection by a sub-pixel step (the TAA way) rather than setViewOffset, which other passes read
     const i = (this.stillFrames % 16) + 1
     const size = this.renderer.getDrawingBufferSize(JITTER_SIZE)
@@ -1107,7 +1113,10 @@ export class Engine {
     this.terrain = terrain
     // Building, planting and opaque furniture can reject covered ground fragments
     // before the desktop terrain shader samples its cache or material layers.
-    if (this.quality.desktop) for (const surface of terrain.surfaces) surface.renderOrder = 8
+    if (this.quality.desktop) {
+      for (const surface of terrain.surfaces) surface.renderOrder = 8
+      this.setFoliageMultisampling(terrain.group)
+    }
     this.world.add(terrain.group)
     report?.('scene', 22)
     const world = { home, terrain: terrain.mesh, spec }
@@ -1220,6 +1229,7 @@ export class Engine {
   }
 
   private async prepareLawn(spec: HomeSpec, view: ViewSpec, exteriorViews: ViewSpec[], active: () => boolean, resume?: SceneYield): Promise<void> {
+    if (!this.quality.grass) return
     const centre: [number, number] = [(this.home!.bounds.min.x + this.home!.bounds.max.x) / 2, (this.home!.bounds.min.z + this.home!.bounds.max.z) / 2 + 2]
     if (spec.site.ground === 'lawn' || spec.site.ground === 'meadow') {
       const foregrounds = spec.site.climate === 'palisades' ? exteriorForegrounds(exteriorViews) : []
@@ -1235,6 +1245,7 @@ export class Engine {
       const lawn = resume ? await runSlices(buildLawnSlices(lawnOptions), resume) : buildLawn(lawnOptions)
       if (!lawn) return
       if (!active()) { this.disposeBatches(lawn); return }
+      if (this.quality.desktop) this.setFoliageMultisampling(lawn)
       this.world.add(lawn)
       this.lawnObj = lawn
       this.applyLandscapeDensity(lawn)
@@ -1488,7 +1499,7 @@ export class Engine {
         mounted = true
         opening?.ready()
       }
-      if (this.quality.desktop) this.setFoliageMultisampling(root)
+      if (this.quality.desktop) this.setFoliageMultisampling(part ?? root)
       if (this.landscapeDensity < 1) this.applyLandscapeDensity(root)
       this.shadowsDirty = true
       return true
@@ -3104,7 +3115,6 @@ export class Engine {
 
   private capturing = false
   private comparing = false
-  private comparingRoom = false
   private comparisonOrigin: Finishes | null = null
 
   /** Freeze the current camera, light level and animation while rendering both finish sets. */
@@ -3140,14 +3150,14 @@ export class Engine {
         await new Promise((resolve) => setTimeout(resolve, 50))
         checkScene()
       }
-      if (this.comparingRoom) {
+      if (this.probes?.currentPending) {
         const probeDeadline = performance.now() + 3000
         while (this.probes?.currentPending && performance.now() < probeDeadline) {
           await new Promise((resolve) => requestAnimationFrame(resolve))
           checkScene()
         }
-        this.settleExposure()
       }
+      if (room) this.settleExposure()
       await new Promise((resolve) => requestAnimationFrame(resolve))
       checkScene()
       return this.screenshot()
@@ -3155,7 +3165,6 @@ export class Engine {
 
     this.capturing = this.comparing = true
     this.nav.setViewportOffset(0, 0)
-    this.comparingRoom = !!room
     this.applyModeVisibility(this.nav.mode)
     this.comparisonOrigin = finishes
     this.nav.marker.visible = false
@@ -3190,7 +3199,7 @@ export class Engine {
           } else this.applyConfiguration(finishes, upgrades)
         }
       } finally {
-        this.capturing = this.comparing = this.comparingRoom = false
+        this.capturing = this.comparing = false
         if (pose && token === this.loadToken) this.nav.restore(pose)
         this.applyModeVisibility(this.nav.mode)
         this.comparisonOrigin = null
