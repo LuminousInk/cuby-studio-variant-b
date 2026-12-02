@@ -191,11 +191,12 @@ export class RoomProbes {
   get active(): boolean { return this.applied !== null && this.environmentFor(this.applied) === this.appliedEnv }
 
   /** Advance capture using the scene environment. Returns true when a room's map is ready. */
-  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false): boolean {
+  step(scene: THREE.Scene, hide: THREE.Object3D[], budget = 1, currentOnly = false, immediate = false): boolean {
     if (!this.pending || budget < 1) return false
+    const sliced = this.sliceCapture && !immediate
     const keys: string[] = []
     if (this.current !== null && this.stale.has(this.current)) keys.push(this.current)
-    if (!currentOnly && !this.sliceCapture) {
+    if (!currentOnly && !sliced) {
       for (const key of this.stale) {
         if (keys.length >= budget) break
         if (key !== this.current) keys.push(key)
@@ -231,7 +232,7 @@ export class RoomProbes {
         const rt = bath?.rt ?? this.rt
         const cam = bath?.cam ?? this.cam
         cam.position.set(room.center[0], room.floorY + 1.3, room.center[1])
-        if (!this.sliceCapture) cam.update(r, scene)
+        if (!sliced) cam.update(r, scene)
         else if (this.nextFace < cam.children.length) {
           // Leave the previous environment (or the sky fallback) active until every face is complete.
           cam.updateMatrixWorld()

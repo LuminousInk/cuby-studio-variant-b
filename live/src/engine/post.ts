@@ -15,6 +15,30 @@ import { SkyWeather, weatherGLSL } from './weather'
 import { VolumetricClouds } from './volumetricClouds'
 
 const NEUTRAL_SHAFT_COLOR = new THREE.Color(1, 1, 1)
+const SHAFT_OPTIONS = {
+  distanceAttenuation: 2, gammaCorrection: false, resolutionScale: 0.33,
+  upsampleQuality: GodraysUpsampleQuality.LOW,
+  adaptiveSteps: { stepSize: 0.85, minSteps: 12, maxSteps: 32 },
+}
+const AO_HALF_RES_PIXELS = 2_100_000
+
+/** Keep the same effect shader when still accumulation takes over antialiasing. */
+class DesktopSMAA extends SMAAEffect {
+  readonly active = new THREE.Uniform(true)
+
+  constructor(preset: SMAAPreset) {
+    super({ preset })
+    this.uniforms.set('smaaActive', this.active)
+    this.setFragmentShader('uniform bool smaaActive;\n' + this.getFragmentShader().replace(
+      /void mainImage[^{]+\{/,
+      '$& if (!smaaActive) { outputColor = inputColor; return; }',
+    ))
+  }
+
+  override update(renderer: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, dt?: number): void {
+    if (this.active.value) super.update(renderer, input, dt)
+  }
+}
 
 class NightVisionEffect extends Effect {
   readonly strength: THREE.Uniform<number>
@@ -276,6 +300,7 @@ class AccumulatePass extends Pass {
   }
   reset(): void { this.n = 0 }
   override setSize(w: number, h: number): void {
+    if (!this.enabled || (this.a.width === w && this.a.height === h)) return
     this.a.setSize(w, h)
     this.b.setSize(w, h)
     this.copy.uniforms.pixel.value.set(1 / w, 1 / h)
@@ -283,6 +308,7 @@ class AccumulatePass extends Pass {
   }
   override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget | null, outputBuffer: THREE.WebGLRenderTarget | null): void {
     if (!inputBuffer) return
+    this.setSize(inputBuffer.width, inputBuffer.height)
     this.blend.uniforms.tNew.value = inputBuffer.texture
     this.blend.uniforms.tOld.value = this.a.texture
     this.blend.uniforms.w.value = this.n === 0 ? 1 : Math.max(1 / (this.n + 1), 1 / 20)
@@ -369,6 +395,7 @@ export class Post {
   private readonly listingNightLiving = new THREE.Uniform(0)
   private readonly exteriorRolloff: boolean
   private shafts: GodraysPass | null = null
+  get hasShafts(): boolean { return this.shafts !== null }
   private elevation = -90
   private shaftStrength = -1
   private readonly shaftColor = new THREE.Color()
@@ -380,28 +407,39 @@ export class Post {
   private effectPass: SceneEffectPass
   private readonly effects: Effect[]
   private readonly smaa: SMAAEffect | null
+  private readonly maxMsaa: number
+  private performanceAoHalfRes: boolean
   private aerialEnabled = true
+  private cloudsEnabled = true
+  private shaftsEnabled = true
+  private reflectionsEnabled = true
   private fxaa: EffectPass | null = null
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene,
     private camera: THREE.PerspectiveCamera, private readonly quality: Quality,
-    private readonly sun: THREE.DirectionalLight,
+    private readonly sun: THREE.DirectionalLight, software: boolean,
   ) {
     const q = quality
-    // hardware MSAA where the GPU allows it (cheap on tiled mobile GPUs, crisper than post-process AA)
-    const gl = renderer.getContext() as WebGL2RenderingContext
-    const hdrSamples = q.desktop && q.msaa ? (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array)[0] ?? 0
-      : renderer.capabilities.maxSamples
-    const samples = Math.min(q.msaa, hdrSamples)
+    const query = new URLSearchParams(location.search)
+    const useReflections = q.tier === 'high' && query.get('ssr') !== '0'
+    const useShafts = q.tier === 'high' && query.get('shafts') !== '0'
+    const desktopDepth = q.desktop && (q.ao || q.aerialPerspective || useReflections || useShafts)
+    this.maxMsaa = desktopDepth || software ? 0 : renderer.capabilities.maxSamples
+    if (q.desktop && q.msaa > 0 && this.maxMsaa > 0) {
+      const gl = renderer.getContext() as WebGL2RenderingContext
+      const hdrSamples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array
+      this.maxMsaa = Math.min(this.maxMsaa, hdrSamples[0] ?? 0)
+    }
+    const samples = Math.min(q.msaa, this.maxMsaa)
+    this.performanceAoHalfRes = q.aoHalfRes
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: samples })
     this.renderPass = new RenderPass(scene, camera)
     this.composer.addPass(this.renderPass)
     if (q.ao) this.addAo()
-    const query = new URLSearchParams(location.search)
-    this.reflections = q.tier === 'high' && query.get('ssr') !== '0' ? new InteriorReflections(camera) : null
+    this.reflections = useReflections ? new InteriorReflections(camera) : null
     if (this.reflections) this.composer.addPass(this.reflections)
-    if (q.tier === 'high' && query.get('shafts') !== '0') {
+    if (useShafts) {
       this.shafts = this.createShafts()
       this.composer.addPass(this.shafts)
     }
@@ -436,7 +474,8 @@ export class Post {
     this.vignette = q.tier === 'low' ? null : new VignetteEffect({ darkness: 0.19, offset: 0.32 })
     this.weather = q.aerialPerspective ? new SkyWeather() : null
     this.aerial = this.weather ? new TerrainAerialPerspective(camera, this.weather) : null
-    this.clouds = q.tier === 'high' && this.aerial ? new VolumetricClouds(camera, this.aerial, q.desktop) : null
+    const useClouds = q.desktop ? query.get('clouds') === '1' : query.get('clouds') !== '0'
+    this.clouds = q.tier === 'high' && this.aerial && useClouds ? new VolumetricClouds(camera, this.aerial, q.desktop) : null
     const effects: Effect[] = []
     if (this.bloom) effects.push(this.bloom)
     const roomGrade = new Effect('RoomGrade', `
@@ -489,7 +528,9 @@ export class Post {
     effects.push(this.exposure, toneMapping, roomGrade, this.nightVision, this.grade)
     if (this.vignette) effects.push(this.vignette)
     this.effects = effects
-    this.smaa = q.smaa && (samples === 0 || q.desktop) ? new SMAAEffect({ preset: SMAAPreset.HIGH }) : null
+    this.smaa = q.smaa && (samples === 0 || q.desktop)
+      ? q.desktop ? new DesktopSMAA(q.tier === 'medium' ? SMAAPreset.MEDIUM : SMAAPreset.HIGH) : new SMAAEffect({ preset: SMAAPreset.HIGH })
+      : null
     if (this.aerial) effects.unshift(this.aerial)
     if (this.clouds) effects.unshift(this.clouds)
     this.effectPass = new SceneEffectPass(camera, ...this.activeEffects())
@@ -498,7 +539,7 @@ export class Post {
       this.fxaa = new EffectPass(camera, new FXAAEffect())
       this.composer.addPass(this.fxaa)
     }
-    if ((samples > 0 || q.desktop && q.tier !== 'low') && query.get('acc') !== '0') {
+    if ((samples > 0 || q.desktop && !software) && query.get('acc') !== '0') {
       this.accum = new AccumulatePass()
       this.composer.addPass(this.accum)
       if (q.desktop) this.setAccumulationEnabled(false)
@@ -513,9 +554,10 @@ export class Post {
     return this.smaa && this.composer.multisampling === 0 ? [...this.effects, this.smaa] : [...this.effects]
   }
 
-  applyPerformance(msaa: number, ao: boolean, aoHalfRes: boolean, aerial: boolean): void {
+  applyPerformance(msaa: number, ao: boolean, aoHalfRes: boolean, aerial: boolean,
+    { clouds = true, shafts = true, ssr = true } = {}): void {
     const samples = this.composer.multisampling
-    this.composer.multisampling = msaa
+    this.composer.multisampling = Math.min(msaa, this.maxMsaa)
     if (samples !== this.composer.multisampling) {
       this.effectPass.updateEffects(this.activeEffects())
       if (this.smaa && this.composer.multisampling === 0) {
@@ -525,13 +567,26 @@ export class Post {
       if (this.fxaa) this.fxaa.enabled = this.composer.multisampling > 0
       this.updateOutputPass()
     }
-    if (this.ao && this.quality.ao) {
-      this.ao.configuration.halfRes = aoHalfRes
+    if (this.ao) {
+      this.performanceAoHalfRes = aoHalfRes
+      this.updateAoResolution()
       this.ao.enabled = ao
     }
     this.aerialEnabled = aerial
     if (this.aerial) this.aerial.atmosphereEnabled.value = Number(aerial)
+    this.cloudsEnabled = clouds
+    this.shaftsEnabled = shafts
+    this.reflectionsEnabled = ssr
+    if (this.clouds && !clouds) this.clouds.active = false
+    if (this.shafts && !shafts) this.shafts.enabled = false
+    if (this.reflections) this.reflections.enabled = ssr && this.indoors
     this.accum?.reset()
+  }
+
+  private updateAoResolution(): void {
+    if (!this.ao) return
+    const { width, height } = this.composer.inputBuffer
+    this.ao.configuration.halfRes = this.performanceAoHalfRes || (this.quality.desktop && width * height > AO_HALF_RES_PIXELS)
   }
 
   private addAo(): void {
@@ -543,11 +598,13 @@ export class Post {
     ao.configuration.gammaCorrection = false
     ao.configuration.color = new THREE.Color(0, 0, 0)
     ao.setQualityMode(this.quality.aoQuality)
-    if (this.quality.desktop && this.quality.tier !== 'high') {
+    if (this.quality.desktop) {
       ao.configuration.transparencyAware = false
       Object.assign(ao, { autoDetectTransparency: false })
+      ao.configuration.denoiseRadius = Math.min(ao.configuration.denoiseRadius, 8)
     }
     this.ao = ao
+    this.updateAoResolution()
     this.updateAoRadius()
     this.composer.addPass(ao, 1)
   }
@@ -614,7 +671,6 @@ export class Post {
   setLight(elevation: number, practicals: number): void {
     this.elevation = elevation
     this.practicals = practicals
-    this.shaftStrength = -1
     this.updateBloom()
     // Preserve the night adaptation set by the sky instead of exposing moonless scenes as daylight.
     this.updateMeter()
@@ -649,13 +705,13 @@ export class Post {
   }
 
   private createShafts(): GodraysPass {
-    const pass = new GodraysPass(this.sun, this.camera)
+    const pass = new GodraysPass(this.sun, this.camera, SHAFT_OPTIONS)
     pass.enabled = false
     return pass
   }
 
   private updateShafts(plan: boolean): void {
-    if (!this.shafts) return
+    if (!this.shafts || !this.shaftsEnabled) return
     const height = this.elevation
     const sunlight = THREE.MathUtils.smoothstep(height, 0, 7)
     const lowSun = 1 - THREE.MathUtils.smoothstep(height, 9, 42)
@@ -671,13 +727,12 @@ export class Post {
       ? THREE.MathUtils.lerp(0.002, 0.014, lowSun)
       : THREE.MathUtils.lerp(0.00020, 0.00115, lowSun) * forwardScatter)
     this.shafts.enabled = !plan && this.sun.intensity > 0 && this.sun.shadow.map !== null && density > 0.0001
-    if (!this.shafts.enabled || density === this.shaftStrength) return
+    if (!this.shafts.enabled || Math.abs(density - this.shaftStrength) <= 5e-5) return
     this.shaftStrength = density
     this.shaftColor.copy(this.sun.color).lerp(NEUTRAL_SHAFT_COLOR, 0.28).multiplyScalar(0.66)
     this.shafts.setParams({
-      density, color: this.shaftColor, maxDensity: this.indoors ? 0.11 : 0.007, distanceAttenuation: 2,
-      gammaCorrection: false, resolutionScale: 0.33, upsampleQuality: GodraysUpsampleQuality.LOW,
-      adaptiveSteps: { stepSize: 0.85, minSteps: 12, maxSteps: 64 },
+      ...SHAFT_OPTIONS, // setParams restores library defaults for any omitted options.
+      density, color: this.shaftColor, maxDensity: this.indoors ? 0.11 : 0.007,
     })
   }
 
@@ -695,12 +750,11 @@ export class Post {
     this.exteriorAo.value = Number(!active)
     this.updateMeter()
     this.updateAoIntensity()
-    this.shaftStrength = -1
-    if (this.reflections) this.reflections.enabled = active
+    if (this.reflections) this.reflections.enabled = this.reflectionsEnabled && active
     if (this.ao) {
       this.updateAoRadius()
       this.ao.configuration.distanceFalloff = active ? (laInterior ? 0.5 : 0.8) : 0.9
-      this.ao.configuration.denoiseRadius = active ? 5 : 12
+      this.ao.configuration.denoiseRadius = active ? 5 : this.quality.desktop ? 8 : 12
     }
     if (this.vignette) this.vignette.darkness = active ? 0.12 : 0.19
     this.accum?.reset()
@@ -708,6 +762,7 @@ export class Post {
 
   setSize(w: number, h: number): void {
     this.composer.setSize(w, h, false)
+    this.updateAoResolution()
     this.movingBloom?.setSize(this.composer.inputBuffer.width, this.composer.inputBuffer.height)
   }
 
@@ -715,8 +770,6 @@ export class Post {
     if (!this.movingBloom || !this.bloom || this.moving === moving) return
     this.moving = moving
     this.bloom.uniforms.get('map')!.value = (moving ? this.movingBloom : this.bloom).texture
-    this.smaa?.applyPreset(moving ? SMAAPreset.MEDIUM : SMAAPreset.HIGH)
-    this.ao?.setQualityMode(moving ? 'Performance' : 'Low')
   }
 
   private updateExteriorAo(): void {
@@ -754,6 +807,11 @@ export class Post {
     this.lightmapAoMask.value = Number(active)
   }
 
+  get usesTemporalClouds(): boolean {
+    return !!this.clouds?.temporalUpscale && this.cloudsEnabled && this.aerialEnabled &&
+      (this.weather?.uniforms.weatherFair.value ?? 0) > 0
+  }
+
   render(dt: number, plan = false): void {
     this.updateShafts(plan)
     const exterior = this.exteriorRolloff && !this.indoors && !plan
@@ -763,9 +821,10 @@ export class Post {
     if (this.weather && this.aerial) {
       this.aerial.weatherVisible.value = Number(!plan)
       if (this.clouds) {
-        this.clouds.active = this.aerialEnabled && !plan && this.weather.uniforms.weatherFair.value > 0
+        this.clouds.active = this.cloudsEnabled && this.aerialEnabled && !plan && this.weather.uniforms.weatherFair.value > 0
       }
     }
+    if (this.smaa instanceof DesktopSMAA) this.smaa.active.value = !this.accum?.enabled || (!plan && this.usesTemporalClouds)
     this.updateExteriorAo()
     if (this.performanceReport?.enabled) {
       for (const pass of this.composer.passes) {
