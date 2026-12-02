@@ -9,6 +9,7 @@ import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import { OceanMaterial } from './ocean'
 import { coastalHeight, coastalShoulder, makeCoast, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { buildNeighbours } from './siteContext'
+import type { PrivateParcel } from './privateParcel'
 import { landformTextureSlices } from './landform'
 import { appendPalisadesGrid, makePalisadesBackdrop, PALISADES_BLEND_START, shadePalisadesBackdrop } from './palisadesDem'
 import type { PalisadesBackdrop, PalisadesDem } from './palisadesDem'
@@ -170,28 +171,30 @@ export interface TerrainResult {
 
 export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
   contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround: boolean | 'high' = false,
-  dem?: PalisadesDem, homeKey = ''): TerrainResult {
-  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround, dem, homeKey))
+  dem?: PalisadesDem, homeKey = '', parcel?: PrivateParcel): TerrainResult {
+  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround, dem, homeKey, parcel))
 }
 
 export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
   contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround: boolean | 'high' = false,
-  dem?: PalisadesDem, homeKey = ''): Generator<void, TerrainResult> {
+  dem?: PalisadesDem, homeKey = '', parcel?: PrivateParcel): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
-  const coast = makeCoast(site)
-  const backdrop = coast && dem ? makePalisadesBackdrop(dem, coast, oceanLevel(site), ground, homeKey, site.ground) : undefined
+  const actual = import.meta.env.CUBY_PUBLIC !== '1' ? parcel : undefined
+  const coast = actual ? null : makeCoast(site)
+  const seaHeight = actual?.sea ?? oceanLevel(site)
+  const backdrop = actual?.backdrop ?? (coast && dem ? makePalisadesBackdrop(dem, coast, seaHeight, ground, homeKey, site.ground) : undefined)
   const paths = sitePaths(site.paths ?? [], coast)
-  const g = yield* adaptiveGrid(size / 2, compact && coast ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
+  const g = yield* adaptiveGrid(size / 2, compact && (coast || actual) ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
   const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
   const daylight = new THREE.Uniform(1)
   const windowDetail = backplate ? new THREE.Uniform(0) : undefined
   const bakeEye = views.find((view) => view.id === 'hero' && view.mode === 'orbit') ?? views.find((view) => view.mode === 'orbit')
   const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25])), cacheGround === 'high') : undefined
-  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, oceanLevel(site), daylight, windowDetail, backplate, bake)
+  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, seaHeight, daylight, windowDetail, backplate, bake)
     : lawnMaterial(site.ground)
-  if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour)
+  if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour, !!actual)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
     yield* setTerrainCurvature(g, ground)
@@ -199,7 +202,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const mesh = new THREE.Mesh(g, lawn)
   mesh.receiveShadow = true
   mesh.name = 'terrain'
-  const far = coast ? yield* joinOuterTerrain(g, backdrop?.ground ?? ground, compact, backdrop ? coast : undefined)
+  const far = coast || actual ? yield* joinOuterTerrain(g, backdrop?.ground ?? ground, compact, backdrop ? coast ?? undefined : undefined, actual?.offshore)
     : farTerrain(size * 0.48, ground, !!site.slope)
   if (mask) {
     yield* colorPhotoGround(far, site.ground, mask)
@@ -207,7 +210,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   }
   const farMesh = new THREE.Mesh(far, lawn)
   farMesh.name = 'coastal slopes and ridges'
-  const mergedTerrain = compact && coast ? mergeGeometries([g, far]) : null
+  const mergedTerrain = compact && (coast || actual) ? mergeGeometries([g, far]) : null
   let bakeSurfaces: THREE.Mesh[] = [farMesh, mesh]
   if (mergedTerrain) {
     const surface = new THREE.Mesh(mergedTerrain, lawn)
@@ -220,13 +223,14 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   yield
   const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail, backdrop?.ground) : null
   if (neighbours) group.add(neighbours.group)
+  if (actual) group.add(...(yield* actual.buildContext(compact, terrainHeight(g, ground))))
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
   let ocean: OceanMaterial | null = null
   let sea: THREE.Mesh | undefined
   if (site.ocean && site.slope) {
-    const a = THREE.MathUtils.degToRad(site.slope.toward)
-    let shore = coast ? coast.shoreBase - 38 : 25
-    if (!coast) {
+    const a = actual?.seaBearing ?? THREE.MathUtils.degToRad(site.slope.toward)
+    let shore = actual ? -1100 : (coast ? coast.shoreBase - 38 : 25)
+    if (!coast && !actual) {
       while (shore < 1985 && ground(Math.sin(a) * (shore + 15), Math.cos(a) * (shore + 15)) > oceanLevel(site) + 0.3) shore += 5
     }
     const offshore = 38000
@@ -241,7 +245,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     geometry.computeVertexNormals()
     ocean = new OceanMaterial(coast, shore)
     sea = new THREE.Mesh(geometry, ocean)
-    sea.position.set(Math.sin(a) * shore, oceanLevel(site), Math.cos(a) * shore)
+    sea.position.set(Math.sin(a) * shore, seaHeight, Math.cos(a) * shore)
     sea.rotation.y = a
     sea.name = 'ocean'
     sea.receiveShadow = false
@@ -626,7 +630,7 @@ function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn, 
 }
 
 /** Start at the exact square boundary, then decimate the perimeter away from the house. */
-function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, compact: boolean, demCoast?: Coast): Generator<void, THREE.BufferGeometry> {
+function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, compact: boolean, demCoast?: Coast, demOffshore?: (x: number, z: number) => boolean): Generator<void, THREE.BufferGeometry> {
   const near = inner.getAttribute('position'), n = Math.round(Math.sqrt(near.count))
   const positions: number[] = [], uv: number[] = [], indices: number[] = []
   const at = (i: number, j: number) => [near.getX(j * n + i), near.getZ(j * n + i)] as V2
@@ -647,7 +651,7 @@ function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, compac
   const keep = perimeter.flatMap((_, i) => ((i % (n - 1)) % stride === 0 ? [i] : []))
   let previous: number[] = []
   const radii = [81, 89, 99, 110, 124, 143, 170, 206]
-  if (!demCoast) radii.push(258, 335, 450, 620, 880, 1220, 1720, 2400, 3300)
+  if (!demCoast && !demOffshore) radii.push(258, 335, 450, 620, 880, 1220, 1720, 2400, 3300)
   for (const radius of radii) {
     yield
     const ring = keep.map((i) => add(perimeter[i][0] * radius / innerRadius, perimeter[i][1] * radius / innerRadius))
@@ -661,9 +665,9 @@ function* joinOuterTerrain(inner: THREE.BufferGeometry, ground: GroundFn, compac
     }
     previous = ring
   }
-  if (demCoast) {
-    // The existing opaque ocean covers this part of the far grid.
-    const offshore = (x: number, z: number) => demCoast.along(x, z) - demCoast.shore(demCoast.across(x, z)) > 64
+  if (demCoast || demOffshore) {
+    // The opaque ocean covers this part of the far grid.
+    const offshore = demOffshore ?? ((x: number, z: number) => demCoast!.along(x, z) - demCoast!.shore(demCoast!.across(x, z)) > 64)
     const edge = yield* appendPalisadesGrid(compact, add, indices, offshore)
     // Zip the two perimeters in order around the square, using the actual
     // perimeter positions because the near terrain has variable spacing.
@@ -729,6 +733,32 @@ function farTerrain(r0: number, ground: GroundFn, sloped: boolean): THREE.Buffer
  * Tensor-product terrain grid: the original 0.5 m lattice within ±inner of the centre (where the house, beds and
  * paths are), then steps growing ~12% per row out to ±half. Same detail where it is seen, ~1/5 of the triangles.
  */
+/** Sample the same two triangles used by the visible grid when laying site detail on top. */
+function terrainHeight(grid: THREE.BufferGeometry, fallback: GroundFn): GroundFn {
+  const p = grid.getAttribute('position')
+  const n = Math.round(Math.sqrt(p.count))
+  const half = p.getX(n - 1)
+  function segment(value: number) {
+    let lo = 0, hi = n - 1
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1
+      if (p.getX(mid) <= value) lo = mid
+      else hi = mid
+    }
+    return lo
+  }
+  return (x, z) => {
+    if (Math.max(Math.abs(x), Math.abs(z)) > half) return fallback(x, z)
+    const i = segment(x), j = segment(z)
+    const u = (x - p.getX(i)) / (p.getX(i+1) - p.getX(i))
+    const v = (z - p.getX(j)) / (p.getX(j+1) - p.getX(j))
+    const a = j*n+i
+    const h00 = p.getY(a), h10 = p.getY(a+1), h01 = p.getY(a+n), h11 = p.getY(a+n+1)
+    return u+v <= 1 ? h00 + (h10-h00)*u + (h01-h00)*v
+      : h11 + (h01-h11)*(1-u) + (h10-h11)*(1-v)
+  }
+}
+
 function* adaptiveGrid(half: number, inner: number, step: number, ground: GroundFn, maxStep: number): Generator<void, THREE.BufferGeometry> {
   const side: number[] = []
   let d = step, x = inner

@@ -12,11 +12,14 @@ import { Ellipsoid, Geodetic } from '@takram/three-geospatial'
 import { assetUrl } from './materials'
 import { laBackplateGLSL } from './laBackplate'
 import type { LaBackplate } from './laBackplate'
+import type { SolarSite } from '../sun/solar'
 import type { HomeSpec, SiteSpec } from '../model/spec'
 import { weatherGLSL } from './weather'
 import type { SkyWeather } from './weather'
 import type { VolumetricClouds } from './volumetricClouds'
 import { EnvironmentFade } from './environmentFade'
+
+export interface SiteGeography extends SolarSite { yaw: number; altitude: number }
 
 export type TimeKey = 'golden' | 'evening' | 'day' | 'dusk' | 'night'
 
@@ -26,9 +29,8 @@ const SITE_DATE = Date.parse('2026-09-20T00:00:00-07:00')
 const WGS84 = Ellipsoid.WGS84
 const { degToRad, radToDeg, smoothstep } = THREE.MathUtils
 const siteOrigin = new Geodetic(degToRad(-118.53), degToRad(34.045), 60).toECEF()
-const eastUpSouth = WGS84.getEastNorthUpFrame(siteOrigin).multiply(
-  new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0)),
-)
+const axisOrder = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0))
+const eastUpSouth = WGS84.getEastNorthUpFrame(siteOrigin).multiply(axisOrder)
 const ecefToLocal = eastUpSouth.clone().invert()
 const dateAt = (hour: number) => SITE_DATE + hour * 3600000
 
@@ -314,8 +316,17 @@ export class Atmosphere {
     }).catch((error) => { console.warn('Star catalog unavailable', error) })
   }
 
-  setSite(goldenAzimuth: number, goldenElevation: number, site?: SiteSpec): void {
-    this.frame.copy(siteFrame(goldenAzimuth, goldenElevation))
+  private solarOrigin = siteOrigin
+
+  setSite(goldenAzimuth: number, goldenElevation: number, site?: SiteSpec, geography?: SiteGeography): void {
+    if (import.meta.env.CUBY_PUBLIC !== '1' && geography) {
+      this.solarOrigin = new Geodetic(degToRad(geography.longitude), degToRad(geography.latitude), geography.altitude).toECEF()
+      this.frame.copy(WGS84.getEastNorthUpFrame(this.solarOrigin)).multiply(axisOrder)
+        .multiply(new THREE.Matrix4().makeRotationY(geography.yaw))
+    } else {
+      this.solarOrigin = siteOrigin
+      this.frame.copy(siteFrame(goldenAzimuth, goldenElevation))
+    }
     this.inverseFrame.copy(this.frame).invert().setPosition(0, 0, 0)
     if (site) this.weather?.setSite(site)
     this.weather?.uniforms.weatherToWorld.value.setFromMatrix4(this.inverseFrame)
@@ -327,7 +338,7 @@ export class Atmosphere {
   setHour(hour: number): number {
     this.hour = hour
     const date = dateAt(hour)
-    solarDirection(hour, this.skyDirection)
+    getSunDirectionECEF(date, this.skyDirection, this.solarOrigin)
     this.sunDirection.copy(this.skyDirection).transformDirection(this.inverseFrame)
     const elevation = radToDeg(Math.asin(this.sunDirection.y))
     for (const material of [this.sky, this.ambientSky, this.starMaterial, this.aerial, this.clouds]) {
@@ -345,7 +356,7 @@ export class Atmosphere {
     }
     this.sky.uniforms.clearSky.value = smoothstep(elevation, -0.4, 5)
     if (this.textures) {
-      getSunLightColor(this.textures.transmittanceTexture, siteOrigin, this.skyDirection, this.sunIrradiance)
+      getSunLightColor(this.textures.transmittanceTexture, this.solarOrigin, this.skyDirection, this.sunIrradiance)
       // Scene-linear conversion used for both the directional light and the ocean BRDF.
       this.sunIrradiance.multiplyScalar(3.1 * smoothstep(elevation, -0.5, 0.2))
       const lowSun = 1 - smoothstep(elevation, 9, 35)

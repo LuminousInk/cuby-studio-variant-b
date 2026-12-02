@@ -45,7 +45,7 @@ import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
-import { DEFAULT_STUDY } from '../sun/study'
+import { studySettings } from '../sun/study'
 import type { StudySettings } from '../sun/study'
 import { Landing, hasLandingRenders } from './Landing'
 import { LandingWork } from './landingWork'
@@ -1008,10 +1008,12 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     })
   }, [changeScene, selectedMode])
 
+  const siteViews = engineRef.current?.spec?.id === home.id ? engineRef.current?.siteViews : undefined
+  const sceneViews = siteViews ? [...home.views, ...siteViews] : home.views
   const stepView = (delta: number) => {
-    const current = home.views.findIndex(({ id }) => id === state.viewId)
-    const index = current < 0 ? (delta > 0 ? 0 : home.views.length - 1) : (current + delta + home.views.length) % home.views.length
-    const view = home.views[index]
+    const current = sceneViews.findIndex(({ id }) => id === state.viewId)
+    const index = current < 0 ? (delta > 0 ? 0 : sceneViews.length - 1) : (current + delta + sceneViews.length) % sceneViews.length
+    const view = sceneViews[index]
     if (view) flyToView(view)
   }
 
@@ -1025,7 +1027,11 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
         const perspective = modes.find(([, , , , letter]) => `Key${letter}` === event.code)
-        if (perspective) { event.preventDefault(); goMode(perspective[0]) }
+        // Shift+W enters Walk from the other modes and sprints once in Walk.
+        if (perspective && (perspective[0] !== 'walk' || selectedMode !== 'walk')) {
+          event.preventDefault()
+          goMode(perspective[0])
+        }
         return
       }
       if (!dockShortcuts || event.repeat) return
@@ -1042,7 +1048,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode, selectedMode])
 
   function saveConfiguration(): boolean {
     try {
@@ -1076,7 +1082,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       engineRef.current?.setWallPaint(saved.wallPaint)
       engineRef.current?.setExterior(saved.exterior ?? EMPTY_EXTERIOR)
       void engineRef.current?.setHour(saved.hour)
-      const view = home.views.find(({ id }) => id === saved.viewId)
+      const view = sceneViews.find(({ id }) => id === saved.viewId)
       if (view) flyToView(view)
       setState((current) => ({ ...saved, viewId: view?.id ?? current.viewId }))
       return true
@@ -1167,7 +1173,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     setBrochureStage('Preparing the brochure…')
     try {
       const { exportBrochure } = await import('./brochure')
-      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades, studyByHome[home.id] ?? DEFAULT_STUDY, state.colors)
+      const msg = await exportBrochure(engine, home, state.finishes, state.exterior ?? EMPTY_EXTERIOR, setBrochureStage, state.upgrades, studyByHome[home.id] ?? studySettings(engine), state.colors)
       flash(msg)
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return
@@ -1409,7 +1415,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
                       <section key={viewMode} className="view-list">
                         <h3>{viewMode === 'orbit' ? 'Exterior' : 'Interior'}</h3>
                         <ul>
-                          {home.views.filter((view) => view.mode === viewMode).map((view) => (
+                          {sceneViews.filter((view) => view.mode === viewMode).map((view) => (
                             <li key={view.id}><button type="button" data-view-mode={viewMode} aria-current={state.viewId === view.id ? 'true' : undefined}
                               onClick={() => { flyToView(view); closePanel() }}>{view.name}</button></li>
                           ))}
@@ -1476,7 +1482,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
             {timeOpen && !sunOpen && <div className="scrim" aria-hidden onPointerDown={closePanel} />}
             {timeOpen && sunOpen && ready && !hideUi && !viewerCovered && !touring && engineRef.current && <SunPanel
               key={home.id} engine={engineRef.current} mode={mode} level={plan.levelId}
-              settings={studyByHome[home.id] ?? DEFAULT_STUDY}
+              settings={studyByHome[home.id] ?? studySettings(engineRef.current)}
               onSettings={(settings) => setStudyByHome((previous) => ({ ...previous, [home.id]: settings }))}
               onMode={goMode} onBack={() => setSunOpen(false)} onClose={closePanel} />}
             {modalToolsOpen && <div className="tools-scrim" aria-hidden onPointerDown={closePanel} />}
