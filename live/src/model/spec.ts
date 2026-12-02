@@ -126,6 +126,8 @@ export interface LevelSpec {
   corners: Record<string, V2>
   walls: WallSpec[]
   rooms: RoomSpec[]
+  /** Steel columns within the wall assembly, from floor to the roof underside. */
+  columns?: { at: V2; size: number }[]
   /** Detect enclosed rooms when editing the wall graph of this drawing. */
   autoRooms?: boolean
   /** stairs from this level up to the next level */
@@ -375,6 +377,8 @@ export interface HomeOption {
 
 export interface HomeSpec {
   id: string
+  /** Revision of a shipped plan. Local edits inherit the revision they were based on. */
+  planRevision?: number
   name: string
   collection: string
   tagline: string

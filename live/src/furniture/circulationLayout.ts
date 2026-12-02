@@ -61,10 +61,10 @@ const FLOOR_TEXTILES: Record<string, RugPlacement[]> = {
 
 const PRIVATE_TEXTILES: RugPlacement[] = import.meta.env.CUBY_PUBLIC === '1' ? [] : [
   ['living-rug', 9.38, 0.34, 3.49, 4.65],
-  ['listing-island-runner', 6.71, 0.22, 4.64, 1.14, 90],
-  ['listing-work-runner', 4.85, 0.44, 4.28, 0.78, 90],
-  ['guest-rug', 13.48, 1.97, 1.65, 3.55, -90],
-  ['primary-rug', 14.07, -3.90, 2.48, 3.52],
+  ['listing-island-runner', 6.71, 0.32, 4.64, 1.14, 90],
+  ['listing-work-runner', 4.89, 0.54, 4.28, 0.82, 90],
+  ['guest-rug', 13.48, 1.98, 1.77, 3.55, -90],
+  ['primary-rug', 14.07, -3.97, 2.48, 3.65],
 ]
 
 export function stageCirculation(home: string, inventory: FurnitureItem[]): FurnitureItem[] {

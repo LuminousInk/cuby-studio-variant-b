@@ -6,6 +6,7 @@ import { relayoutRoom } from '../layout/relayout'
 import { packageGroups } from '../model/configuration'
 import { laRebuild } from '../model/homes/laRebuild'
 import { hasLaInteriors, LA_REBUILD_STYLES, laInteriorInventory, laOutdoorFurniture, laSpecWithInterior, laStyledFurniture } from '../model/homes/laRebuildStyles'
+import { overlap, rect } from '../model/lint'
 import type { FurnitureItem } from '../model/spec'
 import { fmt, lintContext } from './lintHarness'
 
@@ -16,6 +17,15 @@ it.each(LA_REBUILD_STYLES)('$id has its full inventory and passes layout lint', 
   const L = lintContext({ ...laRebuild, furniture })
   expect(furniture).toHaveLength(Object.values(laInteriorInventory(id)).flat().length + laOutdoorFurniture.length)
   expect(L.lint().map(fmt)).toEqual([])
+  const roof = laRebuild.roofs.find(({ id }) => id === 'roof-deck')!
+  const radius = roof.postSize! / 2
+  for (const item of furniture.filter(({ id, type }) => id.startsWith('deck-') && type !== 'rug')) {
+    const footprint = rect(item, L.bounds(item)!)
+    for (const [x, z] of roof.posts!) {
+      expect(overlap(footprint, [[x - radius, z - radius], [x + radius, z - radius],
+        [x + radius, z + radius], [x - radius, z + radius]]), item.id).toBe(false)
+    }
+  }
 })
 
 it('keeps the five authored finish and furniture recipes distinct', () => {
@@ -31,7 +41,31 @@ it('keeps the five authored finish and furniture recipes distinct', () => {
 })
 
 it('traces the stepped rear bedroom, offset garage and six-post deck from the source plan', () => {
-  const { walls, corners, rooms } = laRebuild.levels[0]
+  const { walls, corners, rooms, columns } = laRebuild.levels[0]
+  const thickness = (id: string) => walls.find((wall) => wall.id === id)!.thickness!
+  const nearInches = (metres: number, inches: number) => expect(Math.abs(metres - inches * 0.0254)).toBeLessThan(0.015)
+  const west = corners.garageFrontLeft[0] - thickness('w-west-garage') / 2
+  const east = corners.frontRight[0] + thickness('w-east-bed') / 2
+  const south = corners.frontRight[1] + thickness('w-front-bed') / 2
+  const north = corners.rearRight[1] - thickness('w-master-back') / 2
+  const westHouse = corners.frontLeft[0] + thickness('i-garage') / 2
+  const westBedroom = corners.frontHall[0] + thickness('i-bed-west') / 2
+  const eastInside = east - thickness('w-east-bed')
+  nearInches(east - west, 51 * 12 + 7)
+  nearInches(south - north, 30 * 12 + 8)
+  nearInches(corners.garageFrontRight[0] + thickness('w-gar-return') / 2 - west, 11 * 12 + 2)
+  nearInches(corners.garageFrontLeft[1] - corners.garageBackLeft[1]
+    + (thickness('w-gar-front') + thickness('w-back-garage')) / 2, 21 * 12 + 8)
+  nearInches(westBedroom - thickness('i-bed-west') - westHouse, 24 * 12 + 11)
+  nearInches(south - thickness('w-front-a') - corners.greatBack[1] - thickness('w-back-living') / 2, 19 * 12)
+  nearInches(eastInside - westBedroom, 13 * 12 + 1)
+  nearInches(south - thickness('w-front-bed') - corners.eastBedroom[1] - thickness('i-bed-bath') / 2, 6 * 12 + 7)
+  nearInches(eastInside - corners.bathSouth[0] - thickness('i-bath-west') / 2, 4 * 12 + 7)
+  nearInches(corners.bathSouth[1] - corners.bathNorth[1] - thickness('i-bath-north'), 8 * 12 + 6)
+  nearInches(eastInside - corners.rearPrimary[0] - thickness('w-master-west') / 2, 9 * 12 + 2)
+  nearInches(corners.eastBath[1] - thickness('i-bath-north') / 2 - north - thickness('w-master-back'), 12 * 12 + 6)
+  nearInches(corners.hallSouth[1] - corners.hallNorth[1] - thickness('i-closet-hall'), 5 * 12 + 11)
+  expect(columns).toHaveLength(16)
   expect(corners.garageFrontLeft[1]).toBeGreaterThan(corners.frontLeft[1])
   expect(corners.eastBedroom[1]).toBe(corners.bathSouth[1])
   expect(rooms.find(({ id }) => id === 'bath')?.poly).toContain('eastBath')

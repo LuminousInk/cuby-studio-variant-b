@@ -191,7 +191,10 @@ function lintLevel(spec: HomeSpec, level: LevelSpec, ctx: LintContext, out: Viol
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
     const a = level.corners[ids[i]], b = level.corners[ids[j]]
     const d = Math.hypot(a[0] - b[0], a[1] - b[1])
-    if (d > 1e-6 && d < 0.25) out.push({ rule: 'wall-join', level: L, msg: `corners '${ids[i]}' and '${ids[j]}' are only ${f2(d)} m apart; merge them into one corner so the walls meet` })
+    if (d <= 1e-6 || d >= 0.25) continue
+    const shortReturn = level.preserveWallThickness && W.some(({ w }) =>
+      (w.a === ids[i] && w.b === ids[j]) || (w.b === ids[i] && w.a === ids[j]))
+    if (!shortReturn) out.push({ rule: 'wall-join', level: L, msg: `corners '${ids[i]}' and '${ids[j]}' are only ${f2(d)} m apart; merge them into one corner so the walls meet` })
   }
   for (const V of W) for (const cid of [V.w.a, V.w.b]) {
     const c = level.corners[cid] as P
@@ -202,7 +205,7 @@ function lintLevel(spec: HomeSpec, level: LevelSpec, ctx: LintContext, out: Viol
       if (s > 0.05 && s < X.len - 0.05 && off < X.t / 2 + 0.02) out.push({ rule: 'wall-join', level: L, wall: X.w.id, msg: `wall '${V.w.id}' ends at corner '${cid}' in the middle of wall '${X.w.id}' (${f2(s)} m from its corner '${X.w.a}'); split '${X.w.id}' at '${cid}' into two walls (move its openings to the right half with adjusted 'at')` })
     }
   }
-  for (const cid of ids) {
+  for (const cid of level.preserveWallThickness ? [] : ids) {
     const at = W.filter((X) => X.w.a === cid || X.w.b === cid)
     for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
       const A = at[i], B = at[j]

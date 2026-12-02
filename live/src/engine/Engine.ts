@@ -1922,8 +1922,9 @@ export class Engine {
     const { spec, home } = this
     if (!spec || !home) throw new Error('Load a home before exporting its panorama stations')
     const poses = Object.fromEntries(stations.map((station) => [station.id, {
-      view: panoramaStation(station, spec, home, this.tourObstacles,
+      view: { ...panoramaStation(station, spec, home, this.tourObstacles,
         (x, z, maxY) => this.nav.floorAt(x, z, maxY)),
+        ...(spec.planRevision !== undefined && { planRevision: spec.planRevision }) },
       exterior: !!station.platform,
     }]))
     this.camera.position.fromArray(Object.values(poses)[0].view.pos)

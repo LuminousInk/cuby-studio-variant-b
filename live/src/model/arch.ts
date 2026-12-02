@@ -645,11 +645,18 @@ class Reader {
       if (r.kind === 'bed' && !openTo(r, true))
         this.warn(r.line, 'W_ROOM_NO_DAYLIGHT', `${r.label} has no exterior glazing. Add a window or glazed slider for daylight.`)
     }
+    const columns = Array.isArray(L.meta.columns) ? L.meta.columns.flatMap((entry): NonNullable<LevelSpec['columns']> => {
+      const { at, size } = record(entry)
+      if (!Array.isArray(at) || at.length !== 2) return []
+      const x = bounded(at[0]), z = bounded(at[1]), width = bounded(size)
+      return x === undefined || z === undefined || width === undefined || width <= 0 ? [] : [{ at: [x, z], size: width }]
+    }) : undefined
     const level: LevelSpec = {
       id: metaId(L.meta.id, L.number === 1 ? 'ground' : `level-${L.number}`), name: L.name, elevation, ceiling, corners, walls, rooms,
       ...(L.slab === undefined ? {} : { floorThickness: L.slab }),
       ...(L.meta.autoRooms === true ? { autoRooms: true } : {}),
       ...(typeof L.meta.preserveWallThickness === 'boolean' ? { preserveWallThickness: L.meta.preserveWallThickness } : {}),
+      ...(columns?.length ? { columns } : {}),
       ...(L.stairs.length ? { stairs: L.stairs } : {}), ...(L.dimensions.length ? { dimensions: L.dimensions } : {}),
     }
     return level
@@ -729,7 +736,7 @@ export function homeToArch(spec: HomeSpec) {
     }
     for (const d of L.dimensions ?? []) lines.push(`    dim ${pt(d.a)}->${pt(d.b)} offset ${mm(d.offset)}${d.text ? ` text ${JSON.stringify(d.text)}` : ''}`)
     lines.push('  }' + comment({ id: L.id, elevation: L.elevation, order: reordered ? spec.levels.indexOf(L) : undefined,
-      preserveWallThickness: L.preserveWallThickness, autoRooms: L.autoRooms }))
+      preserveWallThickness: L.preserveWallThickness, autoRooms: L.autoRooms, columns: L.columns }))
   }
   const hotspotViews = spec.views.filter(({ id }) => spec.hotspots?.some(({ view }) => view === id))
   lines.push('}' + comment({ interior: spec.finishes.interior, roofs: spec.roofs,

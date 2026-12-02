@@ -170,7 +170,7 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
   const storage: Params = id === 'mid-century-modern' ? { woodFinish: 'walnut', procedural: true }
     : id === 'coastal' ? { procedural: true } : { procedural: false }
   const { fabric, linen, fabricAccent } = style.palette
-  const wardrobe = { open: true, len: 1.55, d: 0.33, h: 2.30,
+  const wardrobe = { open: true, len: 1.48, d: 0.32, h: 2.30,
     garmentMain: fabric, garmentLinen: linen ?? '#f4eee4', garmentAccent: fabricAccent }
   const chairOffset = (key: 'len' | 'wid') => Number(f.dining[key]) / 2 + 0.105
   const treatment = (id: string, x: number, z: number, w: number, h: number, rot: number, shade?: number) =>
@@ -183,16 +183,16 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
     piece(id, 'pendant', x, z, { ...f.ceiling, drop: 0.22 }, 0, 'ceiling')
   return {
     garage: [
-      piece('shelves', 'shelving', 0.28, -1.52, { len: 1.48, d: 0.34, h: 1.72, contents: 'bins' }, 90),
-      piece('garage-bench', 'bench', 1.01, -2.62, { len: 1.08, d: 0.36, h: 0.78, utility: true }, 0),
+      piece('shelves', 'shelving', 0.305, -1.68, { len: 1.48, d: 0.34, h: 1.72, contents: 'bins' }, 90),
+      piece('garage-bench', 'bench', 0.75, -2.73, { len: 1.08, d: 0.36, h: 0.78, utility: true }, 0),
     ],
     great: [
-      piece('kitchen-run', 'kitchenRun', 3.91, 0.67, { len: 3.74, sinkAt: -1.29, rangeAt: 0.09, uppers: f.upper, hood, ...(backsplash && { backsplash }), veneer: true, ...(coastal && { doors: 'shaker', backsplashH: 0.99 }) }, 90),
-      piece('peninsula', 'island', 5.79, 0.86, { len: 4.05, depth: 0.66, seats: 3, fascia, dressed: true, ...(woodBase && { woodBase }), ...(bowl && { bowl }), ...(fruit && { fruit }), ...(kettle && { kettle }) }, 90),
+      piece('kitchen-run', 'kitchenRun', 3.995, 0.67, { len: 3.76, sinkAt: -1.29, rangeAt: 0.09, uppers: f.upper, hood, ...(backsplash && { backsplash }), veneer: true, ...(coastal && { doors: 'shaker', backsplashH: 0.99 }) }, 90),
+      piece('peninsula', 'island', 5.81, 0.89, { len: 3.97, depth: 0.66, seats: 3, fascia, dressed: true, ...(woodBase && { woodBase }), ...(bowl && { bowl }), ...(fruit && { fruit }), ...(kettle && { kettle }) }, 90),
       ...[-0.33, 0.38, 1.09].map((z, i) => piece('stool-' + i, 'barStool', 6.34, z, f.stool, -90)),
-      ...[-0.30, 0.86, 2.02].map((z, i) => pendant(`peninsula-pendant-${i + 1}`, 5.79, z, Number(f.pendant.dia))),
-      piece('fireplace', 'fireplace', 9.36, -2.63, { len: 1.66, h: 1.23, enclosedBurner: true }, 0),
-      piece('sofa', 'sofa', 9.23, 1.60, f.sofa, 180),
+      ...[-0.30, 0.86, 2.02].map((z, i) => pendant(`peninsula-pendant-${i + 1}`, 5.81, z, Number(f.pendant.dia))),
+      piece('fireplace', 'fireplace', 9.36, -2.626, { len: 1.66, h: 1.16, enclosedBurner: true }, 0),
+      piece('sofa', 'sofa', 9.23, 1.43, f.sofa, 180),
       piece('coffee', 'coffeeTable', 9.23, 0.34, f.table, 180),
       piece('lounge', f.loungeType ?? 'armchair', 8.44, -0.95, f.lounge, 53),
       piece('living-lamp', 'floorLamp', california ? 9.42 : id === 'mid-century-modern' ? 9.16 : 7.54,
@@ -205,8 +205,8 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
         ...(roman && { p: { ...f.pendant, dia: 0.46, style: 'paper', table: 'dining-table' } }),
       },
       rug('living-rug', 9.27, 0.15, 3.05, 2.44),
-      { ...art('living-art', 9.36, -2.865, f.art[0], california ? 1.20 : 1.30, california ? 0.93 : 0.73), y: 1.85 },
-      { ...art('dining-art', 6.17, -2.865, f.art[4], roman ? 0.85 : 1.00, 0.73), y: 1.81 },
+      { ...art('living-art', 9.36, -2.865, f.art[0], california ? 1.20 : 1.30, california ? 0.74 : 0.73), y: 1.73 },
+      { ...art('dining-art', 6.17, -2.865, f.art[4], roman ? 0.85 : 1.00, 0.73), y: 1.76 },
       warm ? piece('living-plant', 'plantPot', 10.00, 0.55,
         { h: 0.65, branches: 7, tall: true, dried: true, branchRadius: 0.008, tone: '#aa8266', procedural: true })
         : roman ? piece('living-plant', 'plantPot', 7.60, 1.52, { species: 'bonsai', procedural: true }, 0, 0.94)
@@ -218,21 +218,21 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
           }),
       piece('living-side-table', 'coffeeTable', roman ? 7.60 : 7.75, roman ? 1.52 : 1.55,
         { shape: 'round', material: roman ? 'walnut' : warm ? 'stone' : 'wood', len: 0.36, wid: 0.36, h: 0.49, procedural: true, undressed: true }),
-      treatment('living-drape', 8.02, 2.86, roman ? 2.06 : 2.90, roman ? 2.87 : 3.15, 180, roman ? 0.71 : undefined),
-      treatment('kitchen-shade', 4.56, 2.86, 1.04, 2.30, 180, 0.38),
+      treatment('living-drape', 8.06, 2.87, roman ? 2.06 : 2.90, roman ? 2.87 : 3.15, 180, roman ? 0.71 : undefined),
+      treatment('kitchen-shade', 4.58, 2.87, 1.04, 2.30, 180, 0.38),
       piece('dining-vessel', 'vase', 7.16, -1.93, f.vase, 0, 1.20),
     ],
     hall: [
-      art('hall-art', 11.91, -1.06, f.art[1], 0.52, 0.64),
-      rug('hall-runner', 12.59, -0.25, 1.72, 0.66),
+      art('hall-art', 11.96, -1.077, f.art[1], 0.52, 0.64),
+      rug('hall-runner', 12.60, -0.24, 2.32, 1.25),
     ],
     bath: [
-      piece('shower', 'shower', 14.73, -1.57, { w: 1.19, d: 0.60, wallFlange: 0.027, riser: 0.19, stool: roman || warm, fixture: f.vanity.fixture }, 0),
-      piece('toilet', 'toilet', 14.44, -0.63, {}, 90),
-      piece('vanity', 'vanity', 15.22, 0.29, { ...f.vanity, len: 0.62, depth: 0.37, sinks: 1, upstand: 'stone', listing: true }, -90),
-      piece('bath-towel-rail', 'towelRail', 15.42, -0.64, { tone: fabricAccent, finish: f.vanity.fixture }, -90, 1.55),
+      piece('shower', 'shower', 15.05, -1.40, { w: 0.90, d: 0.80, wallFlange: 0.027, riser: 0.19, fixture: f.vanity.fixture }, -90),
+      piece('toilet', 'toilet', 15.10, -0.56, {}, -90),
+      piece('vanity', 'vanity', 15.25, 0.27, { ...f.vanity, len: 0.62, depth: 0.37, sinks: 1, upstand: 'stone', listing: true }, -90),
+      piece('bath-towel-rail', 'towelRail', 15.42, -0.64, { tone: fabricAccent, finish: f.vanity.fixture }, -90, 1.64),
       { ...art('bath-art', 15.42, -0.67, f.art[1], 0.35, 0.42), y: 1.72, rot: -90 },
-      piece('bath-mat', 'rug', 14.53, -0.81, { kind: 'mat', len: 0.60, wid: 0.40 }),
+      piece('bath-mat', 'rug', 14.55, -0.27, { kind: 'mat', len: 0.90, wid: 0.61 }, 90),
     ],
     bedroom: [
       piece('guest-bed', 'bed', 14.22, 1.92, { size: 'twin', ...f.guest, ...bedTextiles, compactBedding: true, throwDepth: 0.34 }, -90),
@@ -240,41 +240,43 @@ export function laInteriorInventory(id: string): Record<string, FurnitureItem[]>
       lamp('guest-lamp', 15.22, 1.15),
       piece('guest-dresser', 'dresser', 11.76, 2.37, { ...storage, len: 0.78, d: 0.32 }, 90),
       rug('guest-rug', 13.45, 1.91, 1.78, 1.53),
-      treatment('guest-drape', 14.05, 2.86, roman ? 2.06 : 2.40, 2.45, 180, roman ? 0.45 : undefined),
+      treatment('guest-drape', 14.06, 2.87, roman ? 2.06 : 2.40, 2.45, 180, roman ? 0.45 : undefined),
       bedroomPendant('guest-ceiling', 13.65, 2.02),
       { ...art('guest-art', 15.41, 1.92, f.art[2], 0.82, 0.60), y: 1.86, rot: -90 },
     ],
     master: [
-      piece('primary-bed', 'bed', 14.34, -4.69, { ...f.bed, ...bedTextiles, size: 'full', headH: Math.min(0.748, Number(f.bed.headH)), platform: f.bed.platform ?? 0.224, lowProfile: true }, 0),
-      piece('primary-nightstand', 'nightstand', 13.04, -5.65, { ...storage, ...f.nightstand, procedural: true, w: 0.35, d: 0.34, h: 0.52 }, 0),
-      piece('primary-nightstand-2', 'nightstand', 15.27, -5.65, { ...storage, ...f.nightstand, procedural: true, w: 0.3, d: 0.34, h: 0.52 }, 0),
-      lamp('primary-lamp', 13.04, -5.65),
-      lamp('primary-lamp-2', 15.27, -5.65),
-      piece('primary-dresser', 'dresser', 14.79, -2.28, { ...storage, len: 1.06, d: 0.36 }, 180),
+      piece('primary-bed', 'bed', 14.35, -4.80, { ...f.bed, ...bedTextiles, size: 'full', headH: Math.min(0.748, Number(f.bed.headH)), platform: f.bed.platform ?? 0.224, lowProfile: true }, 0),
+      piece('primary-nightstand', 'nightstand', 13.04, -5.74, { ...storage, ...f.nightstand, procedural: true, w: 0.35, d: 0.34, h: 0.52 }, 0),
+      piece('primary-nightstand-2', 'nightstand', 15.27, -5.74, { ...storage, ...f.nightstand, procedural: true, w: 0.3, d: 0.34, h: 0.52 }, 0),
+      lamp('primary-lamp', 13.04, -5.74),
+      lamp('primary-lamp-2', 15.27, -5.74),
+      piece('primary-dresser', 'dresser', 14.88, -2.26, { ...storage, len: 1.06, d: 0.36 }, 180),
       rug('primary-rug', 14.03, -4.18, 2.41, 1.90),
       california
-        ? piece('primary-dresser-vase', 'plantPot', 15.00, -2.28, { h: 0.64, species: 'fiddle', leaves: 30, potTone: '#ad7050', procedural: true }, 0, 1.23)
-        : piece('primary-dresser-vase', 'vase', 15.00, -2.28, f.vase, 0, 1.23),
+        ? piece('primary-dresser-vase', 'plantPot', 15.09, -2.26, { h: 0.64, species: 'fiddle', leaves: 30, potTone: '#ad7050', procedural: true }, 0, 1.23)
+        : piece('primary-dresser-vase', 'vase', 15.09, -2.26, f.vase, 0, 1.23),
       { ...art('primary-art', 15.435, -4.30, f.art[3], 1.25, 0.68), y: 1.62, rot: -90 },
-      treatment('primary-shade', 14.10, -5.76, 2.0, 2.25, 0, 0.43),
-      treatment('primary-drape', 12.75, -4.42, 2.35, 2.33, 90, roman ? 0.38 : undefined),
+      treatment('primary-shade', 14.09, -5.85, 2.0, 2.25, 0, 0.43),
+      treatment('primary-drape', 12.71, -4.48, 2.35, 2.33, 90, roman ? 0.38 : undefined),
       bedroomPendant('primary-ceiling', 14.02, -4.30),
     ],
     closet: [
-      piece('closet-storage', 'wardrobe', 11.63, -2.07, wardrobe, 90),
+      piece('closet-storage', 'wardrobe', 11.97, -2.697, { ...wardrobe, len: 0.94 }),
+      piece('closet-runner', 'rug', 11.94, -1.98, { len: 1.28, wid: 0.68, pattern: 'jute' }, 90),
     ],
   }
 }
 
 export const laOutdoorFurniture: FurnitureItem[] = [
-  piece('deck-sofa', 'outdoorSofa', 8.27, -6.03, { len: 2.02, depth: 0.77 }),
-  piece('deck-chair', 'outdoorChair', 7.03, -4.72, {}, 110),
-  piece('deck-coffee', 'outdoorCoffeeTable', 8.26, -4.92, { w: 0.93, d: 0.52 }),
-  piece('deck-chair-east', 'outdoorChair', 9.82, -5.36, { len: 0.71, depth: 0.73 }, -90),
+  piece('deck-rug', 'rug', 8.26, -5.27, { len: 2.88, wid: 2.18, pattern: 'jute', procedural: true }),
+  piece('deck-sofa', 'outdoorSofa', 7.99, -6.08, { len: 2.02, depth: 0.77 }),
+  piece('deck-chair', 'outdoorChair', 6.87, -4.82, {}, 110),
+  piece('deck-coffee', 'outdoorCoffeeTable', 8.10, -4.98, { w: 0.93, d: 0.52 }),
+  piece('deck-chair-east', 'outdoorChair', 9.92, -5.40, { len: 0.71, depth: 0.73 }, -90),
   piece('garden-table', 'outdoorCoffeeTable', 3.96, -6.11, { w: 0.57, d: 0.56 }),
-  piece('deck-lantern', 'planterUrn', 6.36, -6.06, { h: 0.54, seed: 4 }),
-  piece('deck-planter', 'lowPlanter', 10.69, -3.47),
-  piece('entry-urn', 'planterUrn', 11.87, 4.19, { h: 0.67, seed: 12 }),
+  piece('deck-lantern', 'planterUrn', 10.87, -6.05, { h: 0.49, seed: 4 }),
+  piece('deck-planter', 'lowPlanter', 10.93, -3.58),
+  piece('entry-urn', 'planterUrn', 11.98, 4.20, { h: 0.67, seed: 12 }),
   piece('garden-bench', 'outdoorSofa', 4.83, -6.08, { len: 1.48, depth: 0.68 }, 90),
   piece('heat-pump', 'model:aircon', -0.98, -1.84, {}, 90),
 ]
