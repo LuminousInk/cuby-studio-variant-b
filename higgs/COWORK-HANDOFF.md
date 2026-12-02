@@ -37,5 +37,16 @@ laptop push-in (opener 1 → 2), wipe (plan → E5, or do the wipe in CSS), E5�
 Laptop → push-in → wipe → cleared lot → piles → frame and rough-ins (scrubbed frames) → 360 with ocean → stop at the entrance, crossfade the three styles every 6 s → scroll: balcony door → kitchen (pick style, palette, then per-item colours) → living room with the same pickers.
 Build: static site with a canvas frame-scrub hero (extract frames with ffmpeg: ~160 desktop, ~96 mobile WebP) and chip pickers; overlays stacked as transparent images. A working version of this site, plus all scripts, is in the private GitHub repo `LuminousInk/cuby-studio-variant-b` under `higgs/` (`higgs/README.md`), if you have repo access; otherwise build it fresh from this page.
 
+## Tips from the Lynam build guide (use these)
+- **Prompt skeleton that works:** "Edit this exact image. Same camera, lens, height, framing, lot, trees, neighbours, sky and light. Do not move the camera. Ultra-realistic photograph, real-world materials and proportions, nothing stylized. No people, no text, no logos. Change ONLY <x>." Keep the rest of the image 100% unchanged.
+- **Builder-accuracy checks** (they will notice): wrap **every** wall before siding (no half-wrapped walls), foundation low and realistic, believable build order, bare frame has framed openings. For our steel version: frame is galvanized light-gauge steel, piles come before the frame.
+- **Must-have list first:** before editing from the anchor, list what the plan needs (windows, balcony slider, entrance, garage if any) and check E0 against it. Keep it *the plan's* house: do not let the AI "upgrade" the design on the way back.
+- **If a stage jumps or drifts**, redo that edit from the stage before; never patch forward.
+- **Clips:** one prompt for every stage clip, swap only start/end frames. For build-stage clips use a **locked-off static camera** ("the camera does not move at all"), "pieces self-assemble in real build order, bottom to top, and lock into place; nothing melts, morphs or flickers; same lot, trees and sky throughout; no people, no text, no cuts". Use the moving-camera prompt only for the orbit, balcony flythrough and push-ins. End the exterior with a slow push-in to the front entrance.
+- **Phone versions:** do not crop the desktop frames. Make real 9:16 sets (outpaint the 16:9 stills to 9:16, then clips from those), compress frames (WebP/AVIF, under ~150 frames on mobile), preload the first frames, and tie scroll 1:1 to the finger with no easing. Add a "Watch the build" autoplay button and a stage label with one line of copy per step.
+- **Opener idea:** show the plan first (blueprint on blue paper on a workbench), then lift into the lot. Ours is the laptop-on-the-island version of the same idea.
+- **Before sending it to anyone:** scrub it on a phone; no invented reviews, awards or stats; quote form fields: name, phone, lot address, timeline, budget.
+- **Models they used** (ours differ): Nano Banana Pro for stills (edit chain), MiniMax H3 for start-to-end clips; we use Seedance 2.5 because it is covered by the trial.
+
 ## Rules
 No Netlify deploy or public publishing without the owner's say-so. Do not renew or upgrade the Higgsfield plan (cancel auto-renewal early). Report anything that drifted (extra windows, moved openings).
