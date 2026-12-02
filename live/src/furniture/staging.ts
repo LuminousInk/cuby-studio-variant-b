@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { acceleratedRaycast, computeBoundsTree } from 'three-mesh-bvh'
 import type { FurnitureItem } from '../model/spec'
 import type { LevelSpec } from '../model/spec'
 import { doorSwing, faceRect, openingZones, overlap, rect, walls } from '../model/lint'
@@ -23,10 +24,45 @@ type Point = [x: number, z: number]
 interface Footprint { x: number; z: number; w: number; d: number }
 
 const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+const supportRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+supportRay.firstHitOnly = true
 function topAt(object: THREE.Object3D, x: number, z: number, from: number, material?: THREE.Material): number | undefined {
   ray.ray.origin.set(x, from, z)
   const hit = ray.intersectObject(object)[0]
   if (hit && (!material || (hit.object instanceof THREE.Mesh && hit.object.material === material))) return hit.point.y
+}
+
+/** Sample the original first hit, including fixtures that would obstruct a prop. */
+function topSampler(object: THREE.Object3D) {
+  const parts: { mesh: THREE.Mesh; box: THREE.Box3; accelerate: boolean }[] = []
+  object.updateMatrixWorld(true)
+  object.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const { geometry } = child
+    const position = geometry.getAttribute('position')
+    if (!position?.count) return
+    const accelerate = !(child instanceof THREE.SkinnedMesh || child instanceof THREE.InstancedMesh || child.morphTargetInfluences?.length)
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    if (accelerate && !geometry.boundsTree && (geometry.index?.count ?? position.count) >= 512 * 3) {
+      computeBoundsTree.call(geometry, { indirect: true })
+    }
+    const box = accelerate ? geometry.boundingBox!.clone().applyMatrix4(child.matrixWorld) : new THREE.Box3().setFromObject(child)
+    parts.push({ mesh: child, box, accelerate })
+  })
+  const hits: THREE.Intersection[] = []
+  return (x: number, z: number, from: number, material?: THREE.Material): number | undefined => {
+    supportRay.ray.origin.set(x, from, z)
+    hits.length = 0
+    for (const { mesh, box, accelerate } of parts) {
+      if (x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z || from < box.min.y) continue
+      if (!mesh.layers.test(supportRay.layers)) continue
+      if (accelerate) acceleratedRaycast.call(mesh, supportRay, hits)
+      else mesh.raycast(supportRay, hits)
+    }
+    let nearest: THREE.Intersection | undefined
+    for (const hit of hits) if (!nearest || hit.distance < nearest.distance) nearest = hit
+    if (nearest && (!material || (nearest.object as THREE.Mesh).material === material)) return nearest.point.y
+  }
 }
 
 const overlaps = (a: Footprint, b: Footprint) =>
@@ -46,6 +82,7 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
       : item.type === 'desk' || item.type === 'diningSet' ? num(p, 'h', 0.75) : bounds.max.y
   const surfaceY = (typeof item.y === 'number' ? item.y : floor) + h
   const counter = item.type === 'island' || item.type === 'kitchenRun' || item.type === 'vanity' ? m.counter : undefined
+  let sample: ReturnType<typeof topSampler> | undefined
 
   for (const other of entries) {
     const { item: q, bounds: b } = other
@@ -66,8 +103,9 @@ async function dressSurface(entry: StageEntry, entries: StageEntry[], m: FurnMat
       const area = { x, z, w: width, d: depth }
       if (occupied.some((a) => overlaps(a, area))) continue
       // The full base stays on the surface. A ray from above each sample also rejects intervening fixtures.
+      const top = sample ??= topSampler(object)
       const heights = [-0.48, 0, 0.48].flatMap((dx) => [-0.48, 0, 0.48].map((dz) =>
-        topAt(object, x + dx * width, z + dz * depth, h + ht + 0.015, counter)))
+        top(x + dx * width, z + dz * depth, h + ht + 0.015, counter)))
       if (heights.some((y) => y === undefined || Math.abs(y - h) > 0.0035)) continue
       const y = Math.max(...heights as number[])
       const model = await stagingProp(prop, dims, m, load, tone)
@@ -220,14 +258,19 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
   const cloth = new THREE.PlaneGeometry(1, 1, 12, 20)
   const pos = cloth.getAttribute('position')
   const overhang = 0.15
+  const sample = topSampler(object)
+  const from = max.y + 0.02
   for (let ix = 0; ix <= 12; ix++) {
     const x = centre + (ix / 12 - 0.5) * width
+    const flatY = sample(x, start, from)
     let edge = start
-    for (let z = start; z <= max.z; z += d / 90) {
-      if (topAt(object, x, z, max.y + 0.02) === undefined) break
+    let edgeY = flatY
+    for (let z = start + d / 90; flatY !== undefined && z <= max.z; z += d / 90) {
+      const y = sample(x, z, from)
+      if (y === undefined) break
       edge = z
+      edgeY = y
     }
-    const flatY = topAt(object, x, start, max.y + 0.02)
     if (flatY === undefined || edge < start + 0.09) {
       cloth.dispose()
       return
@@ -235,9 +278,8 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
     for (let iz = 0; iz <= 20; iz++) {
       const u = iz / 20, fold = 0.009 * (1 + Math.cos(ix * 0.85 + u * 2))
       const z = THREE.MathUtils.lerp(start, edge + 0.014, Math.min(1, u / 0.65))
-      const y = u <= 0.65
-        ? (topAt(object, x, Math.min(z, edge), max.y + 0.02) ?? flatY) + 0.005 + fold
-        : (topAt(object, x, edge, max.y + 0.02) ?? flatY) + 0.005 + fold - (u - 0.65) / 0.35 * overhang
+      const surface = u === 0 ? flatY : z >= edge || u > 0.65 ? edgeY ?? flatY : sample(x, z, from) ?? flatY
+      const y = surface + 0.005 + fold - (u > 0.65 ? (u - 0.65) / 0.35 * overhang : 0)
       pos.setXYZ(iz * 13 + ix, x, y, z + (u > 0.65 ? fold * 0.6 : 0))
     }
   }
@@ -265,12 +307,13 @@ function dressSofa({ item, object, bounds }: StageEntry, m: FurnMats): void {
   mesh.name = 'staging:throw'
   object.add(mesh)
   if (object.userData.asset && item.p?.stageThrow) {
+    const samplePillows = topSampler(object)
     const size = Math.min(0.37, w * 0.17)
     const z = min.z + 0.59 * d
     const seatHeight = THREE.MathUtils.lerp(min.y, max.y, 0.47)
     const pillows = [-1, 1].map((sign) => {
       const x = sign * w * 0.285
-      const seat = Math.min(seatHeight, topAt(object, x, start, max.y + 0.02) ?? seatHeight)
+      const seat = Math.min(seatHeight, samplePillows(x, start, from) ?? seatHeight)
       if (!item.p?.tailored) return cushion(size, size, 0.14, x, seat + size * 0.42, z, m.fabricAccent, 0.3, -sign * 0.22)
       const accent = pillow(size * 1.06, size, 0.14, m.fabricAccent, sign, 0.026)
       accent.geo.rotateZ(sign * 0.12).rotateX(-0.25).translate(x, seat + size * 0.42, z)

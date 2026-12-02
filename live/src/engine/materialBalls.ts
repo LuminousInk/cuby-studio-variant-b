@@ -63,7 +63,8 @@ export class MaterialBalls {
     const bitmap = (texture: THREE.Texture | null): THREE.Texture | null => {
       if (!texture) return null
       const source = texture.image
-      if (!(source instanceof HTMLImageElement || source instanceof HTMLCanvasElement)) return null
+      if (!(source instanceof HTMLImageElement || source instanceof HTMLCanvasElement ||
+        typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap)) return null
       const cached = previews.get(texture)
       if (cached) return cached
       const canvas = document.createElement('canvas')

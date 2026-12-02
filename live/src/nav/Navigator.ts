@@ -343,21 +343,17 @@ export class Navigator {
   }
 
   *setWorldSlices(w: { home: BuiltHome; terrain: THREE.Mesh; spec: HomeSpec }): Generator<void> {
-    if (!w.terrain.geometry.boundsTree) w.terrain.geometry.computeBoundsTree()
-    const meshes: THREE.Mesh[] = []
-    w.home.root.traverse((o) => {
-      const mesh = o as THREE.Mesh
-      // Lightmap remaps refer to the builder's original triangle order.
-      if (mesh.isMesh && !mesh.userData.wallRanges && mesh.geometry.getAttribute('position')?.count && !mesh.geometry.boundsTree) meshes.push(mesh)
-    })
-    for (const mesh of meshes) {
+    const walkables = [...w.home.walkables, w.terrain]
+    for (const { geometry } of walkables) {
+      if (geometry.boundsTree || !geometry.getAttribute('position')?.count) continue
       yield
-      mesh.geometry.computeBoundsTree({ indirect: !!mesh.userData.lightmapLevel })
+      if (!geometry.boundsTree) geometry.computeBoundsTree({ indirect: true })
     }
     this.home = w.home
     this.spec = w.spec
     this.spawnFurniture = []
-    this.walkables = [...w.home.walkables, w.terrain]
+    this.walkables = walkables
+    this.floorSample.setScalar(NaN)
     this.pickables = [w.home.root, w.terrain]
     w.home.root.add(this.marker)
     exteriorBounds(w.home, this.exteriorBounds)
@@ -738,7 +734,7 @@ export class Navigator {
     } else if (this.mode === 'walk') {
       this.updateWalk(dt)
       this.syncWalkCamera()
-      this.updateRoom()
+      if (!this.feet.equals(this.roomSample)) this.updateRoom()
     } else if (this.home) {
       this.updateOrbitKeys(dt)
       const fov = this.camera.fov
@@ -784,6 +780,9 @@ export class Navigator {
     if (left !== right) void c.rotate((left - right) * dt * 0.9, 0, true)
     if (up !== down) void c.dollyTo(c.distance * (1 - (up - down) * dt * 0.8), true)
   }
+
+  private readonly floorSample = new THREE.Vector3(NaN, NaN, NaN)
+  private readonly roomSample = new THREE.Vector3(NaN, NaN, NaN)
 
   private updateWalk(dt: number): void {
     if (this.touchLook || !this.ptrs.size) {
@@ -838,8 +837,15 @@ export class Navigator {
       if (this.walkTarget && this.feet.x === x && this.feet.z === z) this.walkTarget = null
     }
     // settle on the floor
-    const fy = this.floorAt(this.feet.x, this.feet.z, this.feet.y + STEP)
-    if (fy !== null) this.feet.y += (fy - this.feet.y) * Math.min(1, dt * 12)
+    if (!this.feet.equals(this.floorSample)) {
+      this.floorSample.copy(this.feet)
+      const fy = this.floorAt(this.feet.x, this.feet.z, this.feet.y + STEP)
+      if (fy !== null) {
+        const dy = fy - this.feet.y
+        if (Math.abs(dy) > 1e-5) this.feet.y += dy * Math.min(1, dt * 12)
+        else this.floorSample.y = this.feet.y = fy
+      }
+    }
     if (this.desktopWalkLens) {
       const fov = this.camera.fov, target = this.freeWalkFov
       this.setFov(Math.abs(fov - target) <= 0.1 ? target : THREE.MathUtils.lerp(fov, target, Math.min(1, dt * 4)))
@@ -905,6 +911,7 @@ export class Navigator {
   }
 
   private updateRoom(selectView = true): void {
+    this.roomSample.copy(this.feet)
     let room: RoomInfo | null = null
     for (const candidate of this.home?.rooms ?? []) {
       if (Math.abs(candidate.floorY - this.feet.y) < 0.6 && pointInPoly(this.feet.x, this.feet.z, candidate.poly)) {

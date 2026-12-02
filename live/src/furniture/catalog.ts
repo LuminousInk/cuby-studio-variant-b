@@ -23,7 +23,7 @@ import { placedHearth, type Hearth } from './hearths'
 import { mapPackedScreen, tvScreenMaterial } from './screens'
 import { stagingKit } from './interiorPackages'
 import { ASSET_MODELS, packedAsset, packedBounds, type AssetModel } from './assetCatalog'
-import modelCredits from './modelCredits.json'
+import modelTitles from 'virtual:cuby-model-titles'
 import { clearPlantCorners, dressRooms, tuckStools } from './staging'
 import type { StageEntry } from './staging'
 import type { LoadProp } from './stagingProps'
@@ -72,11 +72,14 @@ const groupsByRoom: Record<string, CatalogEntry['group']> = {
 for (const [type, entries] of Object.entries(ASSET_MODELS)) {
   for (const asset of entries) {
     if (!asset.lod50) continue
-    const credit = modelCredits[asset.key as keyof typeof modelCredits]
     const group = type.startsWith('outdoor') || asset.key.startsWith('od_') ? 'Outdoor' :
       CATALOG.find((entry) => entry.type === type)?.group ?? groupsByRoom[asset.rooms?.[0] ?? ''] ?? 'Decor'
-    CATALOG.push({ type, label: credit.title, group, p: { model: asset.key } })
+    CATALOG.push({ type, label: modelTitles[asset.key], group, p: { model: asset.key } })
   }
+}
+
+export async function loadModelCredits() {
+  return (await import('./modelCredits.json')).default
 }
 
 export function catalogItem(entry: CatalogEntry, at: V2, level: string, id: string): FurnitureItem {

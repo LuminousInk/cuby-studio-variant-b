@@ -1,7 +1,7 @@
 import type { SurfaceColor, SurfaceColorEditor, SurfaceColors } from '../model/surfaceColor'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { AnimatePresence, LayoutGroup, MotionConfig } from 'motion/react'
+import { AnimatePresence, MotionConfig } from 'motion/react'
 import type { Engine } from '../engine/Engine'
 import { readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
 import type { RoomInfo } from '../builder/buildHome'
@@ -43,7 +43,6 @@ import { useSceneTransition } from './sceneTransition'
 import { artifactConfiguration, artifactLink, ShareLinks, websiteLink } from './ShareLinks'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
-import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { studySettings } from '../sun/study'
 import type { StudySettings } from '../sun/study'
@@ -57,10 +56,22 @@ import { hasPhotoTour, viewFromPose } from './presentationData'
 import type { PhotoPose } from './presentationData'
 import { artifact, draftId, entry, hideUi, makeDraftHome, readRoute, startingState } from '../studioRoute'
 import type { prepareStudioOpening } from '../studioRoute'
-import modelCredits from '../furniture/modelCredits.json'
+import { loadModelCredits } from '../furniture/catalog'
 import './styles.css'
 import './explore.css'
 import './luxury.css'
+
+const ExportMenu = lazy(() => import('./ExportMenu').then(({ ExportMenu }) => ({ default: ExportMenu })))
+const CreditsList = lazy(() => loadModelCredits().then((credits) => ({
+  default: () => <ul>
+    {Object.entries(credits).map(([key, { title, author, source, license }]) => (
+      <li key={key}>
+        <a href={source} target="_blank" rel="noreferrer">{title}</a> by {author}
+        {' · '}<a href={license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/4.0/'} target="_blank" rel="noreferrer">{license}</a>
+      </li>
+    ))}
+  </ul>,
+})))
 
 const isTouch = matchMedia('(pointer: coarse)').matches
 const desktopDockMedia = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)')
@@ -251,10 +262,15 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   const canvasCovered = useRef(false)
   const golden = hourForHome(home, 'golden')
   const storageKey = `cuby.configuration.${home.id}`
-  const shareCode = encodeState(state)
-  const shareLink = artifact ? artifactLink(state, artifact) : queryEntry ? websiteLink(state, location.href) : new URL(location.href)
-  shareLink.searchParams.delete('projection')
-  if (!artifact && !queryEntry) shareLink.hash = shareCode
+  const shareCode = useMemo(() => encodeState(state), [state])
+  const address = location.href
+  const shareLink = useMemo(() => {
+    const link = artifact ? artifactLink(state, artifact, shareCode) : queryEntry ? websiteLink(state, address) : new URL(address)
+    link.searchParams.delete('projection')
+    if (!artifact && !queryEntry) link.hash = shareCode
+    return link
+  }, [address, queryEntry, shareCode, state])
+  const pendingPersistence = useRef<{ cancel: () => void; flush: () => void } | null>(null)
 
   useEffect(() => {
     try { setHasSaved(!!localStorage.getItem(storageKey)) }
@@ -308,7 +324,9 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       engine.events.onModeChange = (m) => { setMode(m); setRequestedMode(null) }
       engine.events.onRoomChange = (r) => setRoom(r)
       engine.events.onViewChange = (viewId) => setState((s) => s.viewId === viewId ? s : { ...s, viewId })
-      engine.events.onHour = (hour) => setState((s) => Math.abs(s.hour - hour) < 0.01 ? s : { ...s, hour })
+      engine.events.onHour = (hour, committed) => {
+        if (committed) setState((s) => s.hour === hour ? s : { ...s, hour })
+      }
       engine.events.onTourChange = (status, view) => {
         setTour(status)
         if (view) setState((s) => ({ ...s, viewId: view.id }))
@@ -451,23 +469,41 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
 
   useEffect(() => {
     if (landingOpen || newBuild || !ready) return
-    if (artifact) {
-      let hash = '#' + (state.viewOnly ? 'view-' : '') + shareCode
-      if (!state.viewOnly) {
-        try {
-          localStorage.setItem(artifactConfiguration(state.homeId), shareCode)
-          localStorage.setItem('cuby.artifact.last-home', state.homeId)
-          hash = '#' + state.homeId
-        } catch { /* Continue with this session. */ }
-      }
-      if (!entry.embed && location.hash !== hash) history.replaceState(null, '', hash)
-    } else if (queryEntry) {
-      const url = websiteLink(state, location.href, entry.embed)
-      if (url.href !== location.href) history.replaceState(null, '', url)
-    } else if (location.hash !== '#' + shareCode) {
-      history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
+    const scheduledAddress = location.href
+    const cancel = () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pagehide', flush)
+      if (pendingPersistence.current?.cancel === cancel) pendingPersistence.current = null
     }
-  }, [landingOpen, newBuild, ready, shareCode, state])
+    const flush = () => {
+      cancel()
+      // Back/Forward or a link may change the route before React handles it.
+      if (location.href !== scheduledAddress) return
+      if (artifact) {
+        let hash = '#' + (state.viewOnly ? 'view-' : '') + shareCode
+        if (!state.viewOnly) {
+          try {
+            const key = artifactConfiguration(state.homeId)
+            if (localStorage.getItem(key) !== shareCode) localStorage.setItem(key, shareCode)
+            if (localStorage.getItem('cuby.artifact.last-home') !== state.homeId) {
+              localStorage.setItem('cuby.artifact.last-home', state.homeId)
+            }
+            hash = '#' + state.homeId
+          } catch { /* Continue with this session. */ }
+        }
+        if (!entry.embed && location.hash !== hash) history.replaceState(null, '', hash)
+      } else if (queryEntry) {
+        const url = websiteLink(state, scheduledAddress, entry.embed)
+        if (url.href !== scheduledAddress) history.replaceState(null, '', url)
+      } else if (location.hash !== '#' + shareCode) {
+        history.replaceState(null, '', location.pathname + location.search + '#' + shareCode)
+      }
+    }
+    const timer = window.setTimeout(flush, 250)
+    pendingPersistence.current = { cancel, flush }
+    window.addEventListener('pagehide', flush)
+    return cancel
+  }, [landingOpen, newBuild, queryEntry, ready, shareCode, state])
 
   const flash = useCallback((msg: string, duration = 2200) => {
     setToast(msg)
@@ -487,6 +523,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
 
   function changeGraphics(next: QualityMode) {
     if (next === graphics || !ready) return
+    pendingPersistence.current?.flush()
     const engine = engineRef.current
     if (engine?.spec) restoreGraphicsPose.current = {
       pose: engine.nav.snapshot(), homeId: engine.spec.id, level: engine.activePlanLevel, wall: engine.wallView,
@@ -643,6 +680,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   }, [handoffHome])
 
   const loadRoute = useCallback((next: AppState, base: HomeSpec) => {
+    pendingPersistence.current?.cancel()
     pendingRoute.current++
     if (activeHome.current !== base.id) releaseInteriorPackages(activeHome.current)
     activeHome.current = base.id
@@ -689,6 +727,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       hour: hourForHome(h), viewId, look: state.look, sky: state.sky, viewOnly: state.viewOnly,
     }
     if (!landingOpen && !entry.embed) {
+      pendingPersistence.current?.flush()
       let search = location.search
       if (home.id === draftId) {
         const params = new URLSearchParams(search)
@@ -757,6 +796,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
 
   useEffect(() => {
     const onHashChange = async () => {
+      pendingPersistence.current?.cancel()
       const ticket = ++pendingRoute.current
       cancelSceneChange()
       try {
@@ -1225,7 +1265,6 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   </div>
   return (
     <MotionConfig reducedMotion="user">
-      <LayoutGroup>
         <div className={`app mode-${mode} ${panel === 'edit' && ready ? `mode-edit ${editorModel ? 'edit-model' : 'edit-plan'}` : ''} ${isTouch ? 'touch' : 'mouse'}${touring ? ' touring' : ''}`}
           inert={embedHidden} data-embed={entry.embed ? '' : undefined} data-new-build={newBuild ? '' : undefined}
           data-present={presenting ? '' : undefined} data-configuring={panel === 'design' ? '' : undefined} data-buying={buildAvailable && buy ? '' : undefined}
@@ -1437,8 +1476,10 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
                       <button className="act" data-panel-focus onClick={closePanel} aria-label="Close share and export"><IconClose /></button>
                     </div>
                     <ShareLinks state={state} home={home} artifact={artifact} onToast={flash} />
-                    <ExportMenu home={designSpec?.id === home.id ? designSpec : home} finishes={state.finishes}
-                      options={{ exterior: state.exterior, paint: state.wallPaint }} engine={ready ? engineRef.current : null} onToast={flash} />
+                    <Suspense fallback={null}>
+                      <ExportMenu home={designSpec?.id === home.id ? designSpec : home} finishes={state.finishes}
+                        options={{ exterior: state.exterior, paint: state.wallPaint }} engine={ready ? engineRef.current : null} onToast={flash} />
+                    </Suspense>
                   </PanelSurface>
                 )}
                 {panel === 'credits' && (
@@ -1449,14 +1490,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
                     </div>
                     <div className="credits-content">
                       <p>Furniture from Sketchfab via Objaverse. Adapted for the studio with mesh and texture optimization, material edits and placement.</p>
-                      <ul>
-                        {Object.entries(modelCredits).map(([key, { title, author, source, license }]) => (
-                          <li key={key}>
-                            <a href={source} target="_blank" rel="noreferrer">{title}</a> by {author}
-                            {' · '}<a href={license === 'CC0' ? 'https://creativecommons.org/publicdomain/zero/1.0/' : 'https://creativecommons.org/licenses/by/4.0/'} target="_blank" rel="noreferrer">{license}</a>
-                          </li>
-                        ))}
-                      </ul>
+                      <Suspense fallback={null}><CreditsList /></Suspense>
                     </div>
                   </PanelSurface>
                 )}
@@ -1537,7 +1571,6 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
           {performanceOpen && ready && !viewerCovered && engineRef.current &&
             <PerformancePanel engine={engineRef.current} onClose={() => setPerformanceOpen(false)} />}
         </div>
-      </LayoutGroup>
     </MotionConfig>
   )
 }
@@ -1551,40 +1584,57 @@ function PlanLabels({ engine, levelId, onRoom, idle }: {
   const layer = useRef<HTMLDivElement>(null)
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const home = engine?.home
-  const rooms = useMemo(() => home?.rooms.filter((r) => r.level === levelId && r.area > 2.5) ?? [], [home, levelId])
+  const rooms = useMemo(() => (home?.rooms.filter((r) => r.level === levelId && r.area > 2.5) ?? [])
+    .sort((a, b) => b.area - a.area), [home, levelId])
   useEffect(() => {
-    if (!engine) return
-    const draw = () => {
-      const overlay = layer.current
-      if (!overlay) return
-      const { width, height, top } = overlay.getBoundingClientRect()
-      const controls = overlay.parentElement
-      const topBar = controls?.querySelector('.top')?.getBoundingClientRect()
-      const dock = controls?.querySelector('.bottom')?.getBoundingClientRect()
-      const topLimit = (topBar?.bottom ?? top) - top + 4
-      const bottomLimit = (dock?.top ?? top + height) - top - 4
-      const candidates = []
-      for (const [i, r] of rooms.entries()) {
-        const el = refs.current[i]
-        if (!el) continue
-        const y = r.floorY + 0.1
-        const v = engine.project({ x: r.center[0], y, z: r.center[1] })
-        if (!v) { el.style.visibility = 'hidden'; continue }
-        candidates.push({ el, area: r.area, x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height })
-      }
-      const placed: { left: number; right: number; top: number; bottom: number }[] = []
-      for (const { el, x, y } of candidates.sort((a, b) => b.area - a.area)) {
-        const halfWidth = el.offsetWidth / 2 + 3, halfHeight = el.offsetHeight / 2 + 2
-        const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight }
-        const fits = box.left >= 0 && box.right <= width && box.top >= topLimit && box.bottom <= bottomLimit
-        const overlaps = placed.some((p) => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top)
-        el.style.visibility = fits && !overlaps ? 'visible' : 'hidden'
-        if (!fits || overlaps) continue
-        placed.push(box)
-        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
+    const overlay = layer.current
+    if (!engine || !overlay) return
+    const controls = overlay.parentElement
+    const topBar = controls?.querySelector('.top')
+    const dock = controls?.querySelector('.bottom')
+    const labels = rooms.flatMap((room, i) => {
+      const el = refs.current[i]
+      return el ? [{ el, width: 0, height: 0, point: { x: room.center[0], y: room.floorY + 0.1, z: room.center[1] } }] : []
+    })
+    function measure() {
+      for (const label of labels) {
+        label.width = label.el.offsetWidth
+        label.height = label.el.offsetHeight
       }
     }
-    return engine.observeSceneOverlay(draw)
+    const draw = () => {
+      const { width, height, top } = overlay.getBoundingClientRect()
+      const topLimit = (topBar?.getBoundingClientRect().bottom ?? top) - top + 4
+      const bottomLimit = (dock?.getBoundingClientRect().top ?? top + height) - top - 4
+      const placed: { left: number; right: number; top: number; bottom: number }[] = []
+      for (const label of labels) {
+        const { el, point } = label
+        const v = engine.project(point)
+        let visibility = 'hidden'
+        if (v) {
+          const x = (v.x * 0.5 + 0.5) * width, y = (-v.y * 0.5 + 0.5) * height
+          const halfWidth = label.width / 2 + 3, halfHeight = label.height / 2 + 2
+          const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight }
+          const fits = box.left >= 0 && box.right <= width && box.top >= topLimit && box.bottom <= bottomLimit
+          const overlaps = placed.some((p) => box.left < p.right && box.right > p.left && box.top < p.bottom && box.bottom > p.top)
+          if (fits && !overlaps) {
+            visibility = 'visible'
+            placed.push(box)
+            const transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
+            if (el.style.transform !== transform) el.style.transform = transform
+          }
+        }
+        if (el.style.visibility !== visibility) el.style.visibility = visibility
+      }
+    }
+    measure()
+    const resize = new ResizeObserver(() => { measure(); draw() })
+    resize.observe(overlay)
+    if (topBar) resize.observe(topBar)
+    if (dock) resize.observe(dock)
+    for (const { el } of labels) resize.observe(el)
+    const stop = engine.observeSceneOverlay(draw)
+    return () => { resize.disconnect(); stop() }
   }, [engine, rooms])
   return (
     <div className="plan-labels" ref={layer} inert={idle}>

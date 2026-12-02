@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder as JsMeshopt } from './vendor/meshoptReference.js'
+import { decodeMeshoptOnWorker } from './assetDecodeClient'
 import { assetUrl } from './materials'
 import modelLods from './modelLods.json'
 import phoneFurnitureLods from './phoneFurnitureLods.json'
@@ -50,7 +50,7 @@ loader.register((parser) => {
   }
   return { name: 'CUBY_shared_webp_sources' }
 })
-loader.setMeshoptDecoder(JsMeshopt as unknown as Parameters<GLTFLoader['setMeshoptDecoder']>[0])
+loader.setMeshoptDecoder({ supported: true, decodeGltfBufferAsync: decodeMeshoptOnWorker } as Parameters<GLTFLoader['setMeshoptDecoder']>[0])
 loader.register((parser: GLTFParser) => {
   const p = parser as GLTFParser & { loadBuffer(index: number): Promise<ArrayBuffer>; json: { buffers?: { uri?: string }[] } }
   const original = p.loadBuffer.bind(p)

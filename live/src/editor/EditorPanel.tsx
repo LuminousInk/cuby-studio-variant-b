@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useIsPresent } from 'motion/react'
 import type { Engine } from '../engine/Engine'
@@ -16,7 +16,6 @@ import { PlanCanvas, type DrawingAction, type Selection, type Tool } from './Pla
 import { furnitureBounds } from './furnitureBounds'
 import { catalogEntryKey, FurnitureCatalog } from './FurnitureCatalog'
 import { ArchPlanInput } from './ArchPlanInput'
-import { furnishRooms } from '../layout/furnish'
 import { ModelFurnitureControls } from './ModelFurnitureControls'
 import { catalogName, floorHit, focusModel, furnishRoom, pickFurniture, placementContext, stageRay } from './furnitureEditing'
 import type { FurniturePreview, FurnitureTarget, PlanTarget } from './furnitureEditing'
@@ -32,8 +31,9 @@ import {
 import { clearOverride, isCustomHome } from '../model/homes/overrides'
 import { saveFile } from '../ui/save'
 import { PanelSurface } from '../ui/motion'
-import { ExportMenu } from '../ui/ExportMenu'
 import type { ExportOptions } from '../export/geometry'
+
+const ExportMenu = lazy(() => import('../ui/ExportMenu').then(({ ExportMenu }) => ({ default: ExportMenu })))
 
 type Tab = 'layout' | 'levels' | 'site' | 'roof' | 'furniture' | 'file'
 
@@ -122,13 +122,16 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   const [proposal, setProposal] = useState<{ spec: HomeSpec; added: FurnitureItem[]; requested: number } | null>(null)
   const [furnishMessage, setFurnishMessage] = useState('')
   const [furnishingRooms, setFurnishingRooms] = useState(false)
+  const furnishingJob = useRef<AbortController | null>(null)
   const [wholeFurnishMessage, setWholeFurnishMessage] = useState('')
   const rebuildTimer = useRef(0)
   const enginePreview = useRef<HomeSpec | null>(null)
   const bounds = useMemo(() => furnitureBounds(engine.lib.furn()), [engine])
   const [roomName, setRoomName] = useState<string | null>(null)
 
-  // Preview the scene within a drag. Store one history entry when the pointer is released.
+  useEffect(() => () => furnishingJob.current?.abort(), [present])
+
+  // Only explicit furniture proposals preview in 3D. Plan drags commit once on release.
   const rebuild = useCallback((s: HomeSpec, immediate = false) => {
     window.clearTimeout(rebuildTimer.current)
     if (originalHistory.current) return
@@ -339,12 +342,15 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   }
 
   const furnishAll = async () => {
-    if (furnishingRooms) return
+    if (furnishingJob.current) return
     cancelProposal()
+    const job = furnishingJob.current = new AbortController()
     setFurnishingRooms(true)
     setWholeFurnishMessage('')
     try {
-      const result = await furnishRooms(spec, bounds, () => new Promise<void>((resolve) => window.setTimeout(resolve, 0)))
+      const { furnishOnWorker } = await import('../layout/furnishOnWorker')
+      job.signal.throwIfAborted()
+      const result = await furnishOnWorker(spec, bounds, job.signal)
       if (history.current.current !== spec || !editorTop.current) return
       if (result.added) apply(result.home)
       const furnished = result.rooms.filter((room) => room.placed.length).length
@@ -353,8 +359,9 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
       setWholeFurnishMessage(result.added ? `Furnished ${furnished} ${furnished === 1 ? 'room' : 'rooms'}.${note}` :
         skipped ? 'No suggested furniture fits with the available clearance.' : 'All rooms with usable floor space already have furniture.')
     } catch {
-      setWholeFurnishMessage('The furniture layout could not be finished.')
+      if (!job.signal.aborted) setWholeFurnishMessage('The furniture layout could not be finished.')
     } finally {
+      furnishingJob.current = null
       setFurnishingRooms(false)
     }
   }
@@ -843,7 +850,7 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
         target={planTarget} focusRoom={planFocus} catalogPreview={showModel ? null : ghost} roomPreview={proposal?.added ?? NO_FURNITURE}
         inspectFurniture={ctx.inspect} onPlaceFurniture={(p) => { if (activeEntry) place(activeEntry, { point: p }, true) }}
         onAimFurniture={(p) => { if (activeEntry) place(activeEntry, p ? { point: p } : null, false) }}
-        onChange={apply} onPreview={preview} onTool={changeTool} onDelete={del} onRotate={rotate} bounds={bounds}
+        onChange={apply} onTool={changeTool} onDelete={del} onRotate={rotate} bounds={bounds}
         showTools={tab === 'layout'} roof={tab === 'roof'} site={siteMode} highlightGrid={newBuild}
         onRoof={(a, b) => {
           const next = drawRoof(spec, levelId, a, b, roofToRedraw)
@@ -1002,8 +1009,10 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
             }} /></label>
             {!newBuild && <ArchPlanInput spec={spec} onLoad={loadArchPlan} />}
             <button onClick={exportJson}>Save plan file (.json)</button>
-            <ExportMenu home={traceDraft && homeName.trim() ? { ...spec, name: homeName.trim() } : spec}
-              finishes={exportFinishes} options={{ ...exportOptions, measure: bounds }} engine={engine} onToast={onToast} />
+            <Suspense fallback={null}>
+              <ExportMenu home={traceDraft && homeName.trim() ? { ...spec, name: homeName.trim() } : spec}
+                finishes={exportFinishes} options={{ ...exportOptions, measure: bounds }} engine={engine} onToast={onToast} />
+            </Suspense>
             <label className="ed-import">Open a plan file…<input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f) }} /></label>
             <button onClick={saveSweetHome}>Export Sweet Home 3D (.sh3d)</button>
             <label className="ed-import">

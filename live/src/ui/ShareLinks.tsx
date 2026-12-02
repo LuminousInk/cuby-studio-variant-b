@@ -18,10 +18,10 @@ export function artifactPage(addresses = [location.href, document.referrer]): UR
 
 export const artifactConfiguration = (homeId: string) => 'cuby.artifact.configuration.' + homeId
 
-export function artifactLink(state: AppState, base: URL): URL {
+export function artifactLink(state: AppState, base: URL, code = encodeState(state)): URL {
   const url = new URL(base)
   url.search = ''
-  url.hash = (state.viewOnly ? 'view-' : '') + encodeState(state)
+  url.hash = (state.viewOnly ? 'view-' : '') + code
   return url
 }
 

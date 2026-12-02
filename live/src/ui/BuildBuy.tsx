@@ -198,32 +198,44 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
     if (!picked || !toolbarVisible) return
     const element = toolbar.current
     if (!element) return
-    let frame = 0
+    let width = 0, height = 0, panelW = 0, panelH = 0, sheetTop = 0
     const follow = () => {
       const { item, box } = picked
       engine.camera.updateMatrixWorld()
       const p = engine.project({ x: item.x, y: selectedY + box.max[1] * 0.85, z: item.z })
       if (p && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1) {
-        const w = engine.canvas.clientWidth, h = engine.canvas.clientHeight
-        const panelW = element.offsetWidth, panelH = element.offsetHeight
-        const x = Math.max(8, Math.min(w - panelW - 8, (p.x + 1) * w / 2 - panelW / 2))
-        const sheetTop = sheet.current?.offsetTop ?? h
-        const anchorY = (1 - p.y) * h / 2
+        const x = Math.max(8, Math.min(width - panelW - 8, (p.x + 1) * width / 2 - panelW / 2))
+        const anchorY = (1 - p.y) * height / 2
         const above = anchorY - panelH - 17
         const y = Math.max(115, Math.min(sheetTop - panelH - 10, above >= 115 ? above : anchorY + 25))
-        element.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`
-        element.style.visibility = 'visible'
-      } else element.style.visibility = 'hidden'
-      frame = requestAnimationFrame(follow)
+        const transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
+        if (element.style.transform !== transform) element.style.transform = transform
+      }
+      const visibility = p && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 ? 'visible' : 'hidden'
+      if (element.style.visibility !== visibility) element.style.visibility = visibility
     }
-    follow()
-    return () => cancelAnimationFrame(frame)
+    const measure = () => {
+      width = engine.canvas.clientWidth
+      height = engine.canvas.clientHeight
+      panelW = element.offsetWidth
+      panelH = element.offsetHeight
+      sheetTop = sheet.current?.offsetTop ?? height
+    }
+    measure()
+    const resize = new ResizeObserver(() => { measure(); follow() })
+    resize.observe(engine.canvas)
+    resize.observe(element)
+    if (sheet.current) resize.observe(sheet.current)
+    const stop = engine.observeSceneOverlay(follow)
+    return () => { resize.disconnect(); stop() }
   }, [engine, picked, selectedY, toolbarVisible])
 
   useEffect(() => {
     const canvas = engine.canvas
     let drag: Drag | null = null
     let pair: Pair | null = null
+    let frame = 0
+    let pending: { at: Point; free: boolean } | null = null
     const fingers = new Map<number, Point>()
     const owned = new Set<number>()
     const point = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY })
@@ -234,9 +246,29 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
       return { angle: Math.atan2(b.y - a.y, b.x - a.x), distance: Math.hypot(b.x - a.x, b.y - a.y),
         center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
     }
+    function cancelPreviewFrame() {
+      cancelAnimationFrame(frame)
+      frame = 0
+      pending = null
+    }
+    function queuePreview(at: Point, free: boolean) {
+      pending = { at, free }
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const input = pending
+        pending = null
+        const state = handlers.current
+        const aim = drag?.moving ? drag.aim : state.armed
+        if (!input || !aim || pair) return
+        if (!drag) visualRevision.current++
+        state.preview(aim, input.at, input.free || alt.current)
+      })
+    }
 
     function down(e: PointerEvent) {
       if (e.button !== 0) return
+      cancelPreviewFrame()
       const state = handlers.current
       const at = point(e)
       if (e.pointerType === 'touch') {
@@ -295,15 +327,15 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
           drag.moving = true
           state.sound('pick')
         }
-        if (drag.moving) state.preview(drag.aim, at, e.altKey || alt.current)
+        if (drag.moving) queuePreview(at, e.altKey)
       } else if (!drag && state.armed && e.pointerType === 'mouse') {
-        visualRevision.current++
-        state.preview(state.armed, at, e.altKey || alt.current)
+        queuePreview(at, e.altKey)
       }
     }
 
     function up(e: PointerEvent) {
       const deliberate = e.type === 'pointerup'
+      if (drag?.id === e.pointerId || pair) cancelPreviewFrame()
       if (owned.delete(e.pointerId)) hold(e)
       fingers.delete(e.pointerId)
       const state = handlers.current
@@ -349,6 +381,7 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
         state.clearPreview()
         state.onStep(e.shiftKey || key === 'y' ? 'redo' : 'undo')
       } else if (key === 'escape') {
+        cancelPreviewFrame()
         if (state.armed || drag) { setArmed(null); drag = null; state.clearPreview() }
         else if (state.selected) setSelection(null)
         else state.onClose()
@@ -372,6 +405,7 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
     }
 
     function blur() {
+      cancelPreviewFrame()
       alt.current = false
       drag = null
       pair = null
@@ -389,6 +423,7 @@ export function BuildBuy({ engine, spec, level, canUndo, canRedo, onStep, onComm
     window.addEventListener('keyup', keys)
     window.addEventListener('blur', blur)
     return () => {
+      cancelPreviewFrame()
       canvas.removeEventListener('pointerdown', down, true)
       canvas.removeEventListener('pointermove', move, true)
       canvas.removeEventListener('pointerup', up, true)

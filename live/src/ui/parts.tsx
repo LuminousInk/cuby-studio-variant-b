@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { LayoutGroup, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import type { HomeCard } from '../model/homes'
 import { isCustomHome } from '../model/homes/overrides'
 import { formatHour, HOUR_MAX, HOUR_MIN } from '../engine/sky'
@@ -19,26 +19,34 @@ const STEP = 1 / 12 // 5-minute steps
 export function TimeControl({ hour, golden, onHour }: { hour: number; golden: number; onHour: HourFn }) {
   const selectionId = useId()
   const [live, setLive] = useState<number | null>(null)
+  const pending = useRef<number | null>(null)
   const shown = live ?? hour
-  const commit = () => { if (live !== null) { setLive(null); onHour(live, true) } }
+  useLayoutEffect(() => { if (pending.current === null) setLive(null) }, [hour])
+  const commit = () => {
+    const value = pending.current
+    if (value === null) return
+    pending.current = null
+    if (value === hour) setLive(null)
+    onHour(value, true)
+  }
   const chips: [string, number][] = [['Morning', 8.5], ['Midday', 12.5], ['Golden hour', golden], ['Night', 21.75]]
   return (
     <div className="tod">
       <div className="tod-time">{formatHour(shown)}</div>
       <input
         className="tod-slider" type="range" min={HOUR_MIN} max={HOUR_MAX} step={STEP} value={shown} aria-label="Time of day"
-        onChange={(e) => { const h = Number(e.target.value); setLive(h); onHour(h, false) }}
+        onChange={(e) => { const h = Number(e.target.value); pending.current = h; setLive(h); onHour(h, false) }}
         aria-valuetext={formatHour(shown)} data-panel-focus
         onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}
       />
-      <div className="tod-chips">
+      <LayoutGroup><div className="tod-chips">
         {chips.map(([label, h]) => {
           const selected = Math.abs(shown - h) < STEP / 2
-          return <button key={label} aria-pressed={selected} onClick={() => { setLive(null); onHour(h, true) }}>
+          return <button key={label} aria-pressed={selected} onClick={() => { pending.current = null; setLive(h === hour ? null : h); onHour(h, true) }}>
             {selected && <Selection id={selectionId} />}<span>{label}</span>
           </button>
         })}
-      </div>
+      </div></LayoutGroup>
     </div>
   )
 }
@@ -49,13 +57,13 @@ export function SkyControl({ sky, onSky }: { sky: SkyMode; onSky: (sky: SkyMode)
   return (
     <div className="sky-control">
       <h3 className="group-title" id={labelId}>Sky</h3>
-      <div className="tod-chips look-chips" role="group" aria-labelledby={labelId}>
+      <LayoutGroup><div className="tod-chips look-chips" role="group" aria-labelledby={labelId}>
         {SKY_MODES.map((mode) => (
           <button key={mode} aria-pressed={mode === sky} onClick={() => onSky(mode)}>
             {mode === sky && <Selection id={selectionId} />}<span>{mode}</span>
           </button>
         ))}
-      </div>
+      </div></LayoutGroup>
     </div>
   )
 }
@@ -108,13 +116,13 @@ export function Collection({ homes, current, onPick, onClose, onGallery }: {
         </div>
         <button className="col-close glass" onClick={onClose} aria-label="Close collection"><IconClose /></button>
       </div>
-      {showFilters && <div className="filters" role="group" aria-label="Filter homes">
+      {showFilters && <LayoutGroup><div className="filters" role="group" aria-label="Filter homes">
         {['All', ...collections].map((g) => (
           <button key={g} aria-pressed={filter === g} onClick={() => setFilter(g)}>
             {filter === g && <Selection id="collection-filter" />}<span>{g}</span>
           </button>
         ))}
-      </div>}
+      </div></LayoutGroup>}
       <div className="grid">
         {list.map((h, i) => (
           <motion.button key={h.id} className="home-card" aria-current={h.id === current ? 'true' : undefined} onClick={() => onPick(h.id)}

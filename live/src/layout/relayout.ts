@@ -11,7 +11,8 @@ import { inPoly, inWallHits, overlap, NON_BLOCKING, SURFACE_ITEMS, type ItemBoun
 import { snapAll, WALL_HUNG } from '../furniture/snap'
 import type { LocalBox, SolverObject } from './constraints'
 import { faceBehind, faceDist, faceParam, facePoint, roomGeom, roomOfPoint, solidRuns, type Face, type RoomGeom } from './room'
-import { boundsOf, FloorSolver, footprint, normRot, placementOf, zonePlacement, type Placement, type Solution } from './solver'
+import { boundsOf, FloorSolver, footprint, normRot, placementOf, solveFloorLocally, zonePlacement, type Placement, type Solution } from './solver'
+import type { FloorSolveRequest, FloorSolveResult } from './solver'
 import { roomTemplate, type InvItem } from './templates'
 
 export interface LayoutContext {
@@ -37,9 +38,16 @@ const levelOf = (spec: HomeSpec, it: FurnitureItem) => it.level ?? spec.levels[0
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 const facingRot = (n: P) => normRot((Math.atan2(n[0], n[1]) * 180) / Math.PI)
 
-export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: {
+interface RelayoutOptions {
   seeds?: number[]; maxMs?: number; additions?: ReadonlySet<string>; locked?: ReadonlySet<string>; allowFreestanding?: boolean; reserved?: (FurnitureItem & { w: number; d: number })[]
-} = {}): Candidate[] {
+}
+
+export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt?: RelayoutOptions): Candidate[] {
+  return solveFloorLocally(relayoutRoomSteps(ctx, furniture, levelId, roomId, opt))
+}
+
+export function* relayoutRoomSteps(ctx: LayoutContext, furniture: FurnitureItem[], levelId: string, roomId: string, opt: RelayoutOptions = {}):
+Generator<FloorSolveRequest, Candidate[], FloorSolveResult> {
   const spec = ctx.spec
   const level = spec.levels.find((l) => l.id === levelId)
   const room = level?.rooms.find((r) => r.id === roomId)
@@ -134,10 +142,9 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     originalPlacements.set(it.id, placementOf(authored, box, height, { face }))
   }
   const anchor = objects[0]?.name
-  const sols = (opt.seeds ?? [1, 2, 3]).flatMap((seed) => {
-    const solver = new FloorSolver(G, { seed, maxMs: opt.maxMs ?? 3000 })
-    return solver.solve(objects, initial).map((sol) => ({ sol, solver }))
-  }).filter(({ sol }) => !anchor || sol.placed.has(anchor))
+  const solved = yield { G, initial, objects, seeds: opt.seeds ?? [1, 2, 3], maxMs: opt.maxMs ?? 3000 }
+  const sols = solved.flatMap(({ solutions, doorKeep }) => solutions.map((sol) => ({ sol, doorKeep })))
+    .filter(({ sol }) => !anchor || sol.placed.has(anchor))
   const originalScore = new FloorSolver(G).layoutScore(objects, originalPlacements)
   const seen = new Set<string>()
   const ranked = sols.sort((a, b) => a.sol.missing.length - b.sol.missing.length || b.sol.score - a.sol.score).filter(({ sol }) => {
@@ -149,7 +156,7 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
 
   // ---- build each candidate -------------------------------------------------------------------------------------
   const out: Candidate[] = []
-  for (const { sol, solver } of ranked) {
+  for (const { sol, doorKeep } of ranked) {
     const cn: string[] = []
     const placedItems = new Map<string, FurnitureItem>()
     const pose = (it: FurnitureItem, p: Placement): FurnitureItem => ({ ...it, x: r3(p.x), z: r3(p.z), rot: p.rot })
@@ -166,6 +173,8 @@ export function relayoutRoom(ctx: LayoutContext, furniture: FurnitureItem[], lev
     if (table && tableChairs.length) {
       if (!tbl) cn.push(`dropped ${tableChairs.map((c) => c.id).join(', ')}: no table`)
       else {
+        const solver = new FloorSolver(G)
+        solver.doorKeep = doorKeep
         const seats = chairsAround(solver, tbl, tableChairs, boxOf, obstacles)
         for (const c of tableChairs) { const s = seats.get(c.id); if (s) placedItems.set(c.id, s); else cn.push(`dropped ${c.id} (diningChair): no room at the table`) }
       }

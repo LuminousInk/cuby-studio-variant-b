@@ -27,39 +27,76 @@ const CELL_SIZE = 0.035
 const CLEARANCE = 0.025
 const BIAS = 0.0014
 
+const patchCache = new WeakMap<THREE.BufferGeometry, Map<string, Patch[]>>()
+
+interface SupportMesh { geometry: THREE.BufferGeometry; local: THREE.Matrix4 }
+
+function supportPatches(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number): Patch[] {
+  const parts: SupportMesh[] = []
+  const box = new THREE.Box3()
+  holder.traverseVisible((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    const { geometry } = object
+    const local = new THREE.Matrix4().multiplyMatrices(inverse, object.matrixWorld)
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    if (!geometry.getAttribute('position') || !geometry.boundingBox || box.copy(geometry.boundingBox).applyMatrix4(local).min.y > bottom) return
+    parts.push({ geometry, local })
+  })
+  const first = parts[0]?.geometry
+  if (!first) return []
+  // The sampling grid is in holder space. Keep the scale, full relative transforms,
+  // cutoff and companion meshes in the key so split supports still share the same cells.
+  const key = JSON.stringify([bottom, parts.map(({ geometry, local }) => {
+    const position = geometry.getAttribute('position')
+    return [geometry.id, position instanceof THREE.InterleavedBufferAttribute ? position.data.version : position.version,
+      geometry.index?.version, local.elements]
+  })])
+  let variants = patchCache.get(first)
+  if (!variants) patchCache.set(first, variants = new Map())
+  const cached = variants.get(key)
+  if (cached) return cached
+  const patches = contactClusters(parts, bottom).map(supportPatch)
+  if (variants.size === 12) variants.delete(variants.keys().next().value!)
+  variants.set(key, patches)
+  return patches
+}
+
 /** Group the lowest mesh edges so split meshes and scans still find the same feet. */
-function contactClusters(holder: THREE.Group, inverse: THREE.Matrix4, bottom: number): THREE.Vector2[][] {
+function contactClusters(parts: SupportMesh[], bottom: number): THREE.Vector2[][] {
   const cells = new Map<string, THREE.Vector2>()
-  const local = new THREE.Matrix4()
   const a = new THREE.Vector3(), b = new THREE.Vector3()
   const mark = (x: number, z: number) => {
     const u = Math.floor(x / CELL_SIZE), v = Math.floor(z / CELL_SIZE)
     const key = `${u},${v}`
     if (!cells.has(key)) cells.set(key, new THREE.Vector2(u, v))
   }
-  holder.traverseVisible((object) => {
-    if (!(object instanceof THREE.Mesh)) return
-    const geometry = object.geometry
-    local.multiplyMatrices(inverse, object.matrixWorld)
-    if (!geometry.boundingBox) geometry.computeBoundingBox()
-    if (!geometry.boundingBox || geometry.boundingBox.clone().applyMatrix4(local).min.y > bottom) return
+  for (const { geometry, local } of parts) {
     const vertices = geometry.getAttribute('position')
     const index = geometry.index
     const at = (i: number) => index ? index.getX(i) : i
+    const e = local.elements
+    // Upright furniture needs only its local Y component. Tilted parts use the
+    // full affine Y row to preserve the same cutoff.
+    const upright = e[1] === 0 && e[9] === 0
+    const inverseW = 1 / e[15]
+    const above = (i: number) => (upright ? e[5] * vertices.getY(i) + e[13]
+      : e[1] * vertices.getX(i) + e[5] * vertices.getY(i) + e[9] * vertices.getZ(i) + e[13]) * inverseW > bottom
     for (let i = 0, count = index?.count ?? vertices.count; i < count; i += 3) {
       for (let corner = 0; corner < 3; corner++) {
-        a.fromBufferAttribute(vertices, at(i + corner)).applyMatrix4(local)
-        if (a.y > bottom) continue
+        const from = at(i + corner)
+        if (above(from)) continue
+        a.fromBufferAttribute(vertices, from).applyMatrix4(local)
         mark(a.x, a.z)
-        b.fromBufferAttribute(vertices, at(i + (corner + 1) % 3)).applyMatrix4(local)
-        if (b.y > bottom) continue
+        const to = at(i + (corner + 1) % 3)
+        if (above(to)) continue
+        b.fromBufferAttribute(vertices, to).applyMatrix4(local)
         const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL_SIZE * 0.5))
         for (let step = 1; step < steps; step++) {
           mark(THREE.MathUtils.lerp(a.x, b.x, step / steps), THREE.MathUtils.lerp(a.z, b.z, step / steps))
         }
       }
     }
-  })
+  }
   const clusters: THREE.Vector2[][] = []
   for (const [key, cell] of cells) {
     cells.delete(key)
@@ -275,7 +312,7 @@ export function furnitureContacts(items: FloorFurniture[], ground: GroundFn): Co
       patch({ x: 0, z: 0, width, depth, angle: 0, radius: Math.min(width, depth) * 0.46, reach: 0.028, opacity: 0.46 })
       continue
     }
-    const supports = contactClusters(holder, inverse, min.y + 0.018).map(supportPatch)
+    const supports = supportPatches(holder, inverse, min.y + 0.018)
     const substantial = supports.some((support) => support.width * support.depth > 0.18)
     const pool = !substantial && !skirt && supports.length > 0
       ? new THREE.Box2().setFromPoints(supports.flatMap((s) => {
