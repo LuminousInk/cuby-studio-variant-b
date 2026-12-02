@@ -1,52 +1,33 @@
-# Handoff to Claude Cowork: Palisades build film + kitchen/living configurator
+# Cowork handoff: Aspen model-home scroll site (2026-12-03)
 
-You have the Higgsfield connector. Use the **free 72-hour trial** (`use_unlim: true`; it works in Cowork, not in Claude Code). Run jobs **one at a time, by hand** (trial fair-use bans scripted batching). Check the first job is billed to the trial, not credits.
-Models: stills **nano_banana_pro** 2K 16:9. Clips **seedance_2_5**, mode `omni_reference`, `start_image` + `end_image`, 720p, 8 s, `generate_audio:false`.
-Method: peel back from the finished image one stage at a time, **always editing the previous result** so camera, lot and ocean stay locked.
-Privacy: generic example lot, no real address or client. Never upload private files.
+**Goal:** a static, scroll-driven model-home page for the **Aspen** home, with deep finish and **furniture-style** customization. Visitors give us under 60 s: the first 10 s must wow.
+**Hard targets:** build scroll <= 17 screens, <= 150 frames per device, <= 6 MB first paint, real 9:16 phone frames, scroll tied 1:1 to the finger.
 
-## Done
-**E0 final exterior** exists: Higgsfield job `c842d59d-09a8-4a0e-9fe3-39edfbb8b60c` (use it as the media reference, role `image_references`). Farmhouse Modern, two-level, second-story balcony with slider, Pacific visible left, drone ~25 ft up, golden hour. Balance was 46.5 credits (not needed on the trial).
+## Rules (owner, hard)
+- Free **72 h trial** only works in Claude chat/Cowork/ChatGPT, not Claude Code. First call `models_explore {unlim:true}`: generate only if `unlim.available:true`, pass `use_unlim:true`, and confirm the first job is billed to the trial. If it is not available, **stop and ask before spending credits** (balance 41-46; still 1.75 credits on GPT Image 2.6 2K, 3.5 on Nano Banana Pro, 6-8 s 720p clip 42-56). Trial ends **2026-12-05 22:51 UTC** and auto-bills Ultra: run `cancel_trial_auto_renewal` early (access stays).
+- One job at a time, by hand (trial bans scripted batching). No Netlify deploy or public publishing until the owner says "deploy". No prices unless supplied. No LA Rebuild client data, real addresses or `private-assets` in any prompt, file or service; only the generic Aspen model and Higgsfield outputs. No secrets in files; the owner does all sign-ins. Be honest about what is unverified.
 
-## Shared tail for every still edit
-"Same camera, same lens, same height, same framing. Same lot, same neighbours, same ocean, same sky and light. Do not move the camera. Ultra-realistic photograph, real-world materials and proportions. No people, no text, no logos, no watermarks."
+## Sequence
+Laptop on a kitchen island → push-in to the floor plan on screen → laptop closes (wipe) → cleared Palisades-style bluff lot, **drone ~25 ft up** → helical piles → galvanized steel frame + rough-ins → **360 orbit with the Pacific visible** → resolves to the finished home at the front entrance (balcony/deck side if the spec file says so), **exterior style cycles every 6 s** (Farmhouse Modern default, Coastal Modern, Mid-Century Modern) → scroll = flythrough from the **second-story balcony door** into the **kitchen**: pick style, then Dark/Warm/Light palette, then per-item colours, then furniture sets → **living room**: room fills the left 2/3, wide sliding door with ocean on the right.
+If `docs/model-home/aspen/STORYBOARD-V4-CORRECTIONS.md` exists in the repo, it **wins** on conflicts (e.g. whether the ocean shows in finished views).
 
-## 1. Build stages (each edits the one before)
-- **E1** from E0: change ONLY landscaping: bare graded dirt, straw wattles, gravel drive; house stays finished.
-- **E2** from E1: dry-in and rough-in: remove cladding; galvanized steel frame wrapped, windows in, MEP rough-ins visible, steel pallets on the lot.
-- **E3** from E2: bare galvanized light-gauge steel frame, open openings, floor decking, duct and plumbing runs.
-- **E4** from E3: only helical piles with caps, a few grade beams, orange stakes, a small pile rig.
-- **E5** from E4: bare graded lot, string lines and survey stakes.
-- **Opener** (new): closed laptop on a quartz kitchen island, then the open laptop with a floor plan on screen, ocean-view windows behind, warm morning light. Second image: same, camera very close, plan filling the frame.
+## State
+- Best asset so far: **E0 final exterior**, Higgsfield job `c842d59d-09a8-4a0e-9fe3-39edfbb8b60c` (use as media reference). Prompt that produced it (reuse its structure): "Ultra-realistic 16:9 architectural photograph from a drone about 25 feet above the ground, 24mm lens, looking down-slope at a finished two-level hillside house in Farmhouse Modern style: warm white board-and-batten, black-framed windows, standing-seam metal roof, a second-story balcony with a wide sliding glass door, on a graded coastal ridge lot in Pacific Palisades. Golden hour. The Pacific and coastline clearly visible left and beyond the house. Native coastal sage, olive trees, boulders, curved path to the entrance. No people, no text, no logos."
+- Lessons from the local session: a plain farmhouse hero looked "boring"; two style variants were rejected as ugly. **Make the three styles bold and different (architecture detail, palette and light per style), not tint changes**, and edit variants from E0 with a locked camera.
+- Repo `LuminousInk/cuby-studio-variant-b`, folder `higgs/` (toolkit, manifest, working scroll site with placeholders, layer compositor). The local Windows checkout has newer, untracked spec files, `site/modelhome/`, an orchestrator and clay captures of the real Aspen model: use them if you can read that folder; otherwise this page is enough.
 
-## 2. Front-entrance style variants (edit from E0, entrance view)
-Farmhouse Modern (E0), **Coastal Modern** (soft white-grey lap siding, cedar soffits, large glass, light-blue accents), **Mid-Century Modern** (horizontal cedar with stacked stone, low roof, orange door, clerestory windows). Change ONLY the exterior style.
+## Method (Lynam guide, adapted)
+**Reverse chain:** finished image first, then peel back one stage at a time, **always editing the image you just made**. If a stage jumps when scrubbed, redo it from the previous good frame; never patch forward.
+Fixed suffix on every edit: "Edit this exact image. Same camera, lens, height, framing, lot, trees, neighbours, ocean, sky and light. Do not move the camera. Ultra-realistic photograph, real materials and proportions, nothing stylized. No people, no text, no logos. Change ONLY <x>."
+Peel order: E0 finished → landscaping off → cladding off (fully wrapped, **every** wall) → bare steel frame with rough-ins and framed openings → helical piles and pile caps only (no tall slab) → cleared staked lot. Write a must-have list from the plan (windows, balcony slider, entrance) and check E0 against it; do not let the AI "upgrade" the design.
+**Clips** (Seedance 2.5, `omni_reference`, `start_image`+`end_image`, 720p, 7-8 s, silent), one per adjacent pair, build stages with a **locked-off camera**: "Use the reference images as start and end frames. Locked-off static camera on a tripod. Construction timelapse: pieces self-assemble in build order, bottom to top, and lock into place. Nothing melts, morphs or flickers. Same lot, trees, sky. No people, no text, no cuts." Camera moves only for the 360 orbit (four quarter-orbits if one cannot loop), the entrance push-in and the balcony-door→kitchen flythrough. About 9 clips total.
+**Phone:** outpaint the stills to 9:16 (not a crop), make separate phone and desktop frame sets (WebP/AVIF, preload first frames), scrub on a real phone.
 
-## 3. Clips (seedance_2_5, 8 s, start + end image, silent)
-Tail: "One continuous smooth camera move, no cuts, no shaking. Nothing floats or morphs; footprint, window count and positions unchanged. No people."
-laptop push-in (opener 1 → 2), wipe (plan → E5, or do the wipe in CSS), E5→E4, E4→E3, a 360 orbit of E3 at constant altitude (if it cannot loop, orbit in two 180 degree halves), E3→E0 finishing at the front entrance.
+## Interior and configurator
+- Kitchen anchor in 3 styles, each in 3 palettes (Dark/Warm/Light) by "Change ONLY the palette" edits (9 stills). Living room likewise (left 2/3 room, right slider with ocean).
+- **Per-item colours and furniture options as transparent overlays** (the reference site does this for countertops): one "Change ONLY X" edit per option from the style anchor, then `higgs/scripts/layers.py <base> <variant> <out> [mask]` diffs it into an RGBA overlay. Options: cabinets, countertops, island base, hardware, backsplash; sofa style, rug, coffee table, art, bed. Overlays apply on one base style; whole-room packs cover the other styles. Check every overlay visually over its base.
+- Page UI: chips for style, palette, then item rows; stage labels with one line each; "Watch the build" autoplay; arrow keys/swipe to cycle.
 
-## 4. Interior (kitchen, then living room)
-- Start frame: from the second-story balcony door looking into the house toward the kitchen.
-- **Kitchen** in 3 styles (Farmhouse Modern default, Coastal Modern, Mid-Century Modern), then for each style 3 palettes (dark, warm, light) as "Change ONLY the palette" edits.
-- **Individual colours** as one "Change ONLY X" edit per option on the default kitchen (they become transparent overlays): cabinets, countertops, island base, hardware, backsplash.
-- **Living room**: living space fills the left two thirds, a wide sliding balcony door on the right third with the Pacific beyond; same 3 styles and palettes; options for sofa, rug, coffee table, art.
-- Clips: balcony door → kitchen (pan, then settle), kitchen → living room.
-
-## 5. Page flow (to build afterwards)
-Laptop → push-in → wipe → cleared lot → piles → frame and rough-ins (scrubbed frames) → 360 with ocean → stop at the entrance, crossfade the three styles every 6 s → scroll: balcony door → kitchen (pick style, palette, then per-item colours) → living room with the same pickers.
-Build: static site with a canvas frame-scrub hero (extract frames with ffmpeg: ~160 desktop, ~96 mobile WebP) and chip pickers; overlays stacked as transparent images. A working version of this site, plus all scripts, is in the private GitHub repo `LuminousInk/cuby-studio-variant-b` under `higgs/` (`higgs/README.md`), if you have repo access; otherwise build it fresh from this page.
-
-## Tips from the Lynam build guide (use these)
-- **Prompt skeleton that works:** "Edit this exact image. Same camera, lens, height, framing, lot, trees, neighbours, sky and light. Do not move the camera. Ultra-realistic photograph, real-world materials and proportions, nothing stylized. No people, no text, no logos. Change ONLY <x>." Keep the rest of the image 100% unchanged.
-- **Builder-accuracy checks** (they will notice): wrap **every** wall before siding (no half-wrapped walls), foundation low and realistic, believable build order, bare frame has framed openings. For our steel version: frame is galvanized light-gauge steel, piles come before the frame.
-- **Must-have list first:** before editing from the anchor, list what the plan needs (windows, balcony slider, entrance, garage if any) and check E0 against it. Keep it *the plan's* house: do not let the AI "upgrade" the design on the way back.
-- **If a stage jumps or drifts**, redo that edit from the stage before; never patch forward.
-- **Clips:** one prompt for every stage clip, swap only start/end frames. For build-stage clips use a **locked-off static camera** ("the camera does not move at all"), "pieces self-assemble in real build order, bottom to top, and lock into place; nothing melts, morphs or flickers; same lot, trees and sky throughout; no people, no text, no cuts". Use the moving-camera prompt only for the orbit, balcony flythrough and push-ins. End the exterior with a slow push-in to the front entrance.
-- **Phone versions:** do not crop the desktop frames. Make real 9:16 sets (outpaint the 16:9 stills to 9:16, then clips from those), compress frames (WebP/AVIF, under ~150 frames on mobile), preload the first frames, and tie scroll 1:1 to the finger with no easing. Add a "Watch the build" autoplay button and a stage label with one line of copy per step.
-- **Opener idea:** show the plan first (blueprint on blue paper on a workbench), then lift into the lot. Ours is the laptop-on-the-island version of the same idea.
-- **Before sending it to anyone:** scrub it on a phone; no invented reviews, awards or stats; quote form fields: name, phone, lot address, timeline, budget.
-- **Models they used** (ours differ): Nano Banana Pro for stills (edit chain), MiniMax H3 for start-to-end clips; we use Seedance 2.5 because it is covered by the trial.
-
-## Rules
-No Netlify deploy or public publishing without the owner's say-so. Do not renew or upgrade the Higgsfield plan (cancel auto-renewal early). Report anything that drifted (extra windows, moved openings).
+## Order of work
+1. Check trial availability (above). 2. Hero + peel chain + clips. 3. Style variants (bold). 4. Kitchen, living room, overlays. 5. Extract frames (ffmpeg), wire into the site (`higgs/site` or `site/modelhome`), test at 390×844 and 1440×900, scrub on a phone. 6. Private artifact preview; commit and push; ask before any deploy.
+Report: credits spent vs balance, what drifted, what is unverified, links.
