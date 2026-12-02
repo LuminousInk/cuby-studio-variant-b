@@ -1,0 +1,102 @@
+{
+  "placeholder": true,
+  "stages": [
+    {
+      "id": "s1",
+      "title": "Staked on your lot.",
+      "body": "Survey stakes, string lines, and your plan laid over the land."
+    },
+    {
+      "id": "s2",
+      "title": "The frame goes up.",
+      "body": "Galvanized steel framing, straight and true, in days."
+    },
+    {
+      "id": "s3",
+      "title": "Closed in.",
+      "body": "Sheathed, wrapped and weathertight."
+    },
+    {
+      "id": "s4",
+      "title": "Clad and glazed.",
+      "body": "Charcoal cedar, standing-seam roof, tall glass."
+    },
+    {
+      "id": "s5",
+      "title": "The final touches.",
+      "body": "Landscaping, lighting, and your garden path. Home."
+    }
+  ],
+  "desktop": {
+    "dir": "frames/desktop",
+    "count": 160,
+    "ext": "webp",
+    "pad": 4,
+    "beats": [
+      {
+        "start": 0,
+        "end": 39,
+        "clip": "vid-ext-1",
+        "title": "The frame goes up.",
+        "body": "Galvanized steel framing, straight and true, in days."
+      },
+      {
+        "start": 40,
+        "end": 79,
+        "clip": "vid-ext-2",
+        "title": "Closed in.",
+        "body": "Sheathed, wrapped and weathertight."
+      },
+      {
+        "start": 80,
+        "end": 119,
+        "clip": "vid-ext-3",
+        "title": "Clad and glazed.",
+        "body": "Charcoal cedar, standing-seam roof, tall glass."
+      },
+      {
+        "start": 120,
+        "end": 159,
+        "clip": "vid-ext-4",
+        "title": "The final touches.",
+        "body": "Landscaping, lighting, and your garden path. Home."
+      }
+    ]
+  },
+  "mobile": {
+    "dir": "frames/mobile",
+    "count": 96,
+    "ext": "webp",
+    "pad": 4,
+    "beats": [
+      {
+        "start": 0,
+        "end": 23,
+        "clip": "vid-ext-1",
+        "title": "The frame goes up.",
+        "body": "Galvanized steel framing, straight and true, in days."
+      },
+      {
+        "start": 24,
+        "end": 47,
+        "clip": "vid-ext-2",
+        "title": "Closed in.",
+        "body": "Sheathed, wrapped and weathertight."
+      },
+      {
+        "start": 48,
+        "end": 71,
+        "clip": "vid-ext-3",
+        "title": "Clad and glazed.",
+        "body": "Charcoal cedar, standing-seam roof, tall glass."
+      },
+      {
+        "start": 72,
+        "end": 95,
+        "clip": "vid-ext-4",
+        "title": "The final touches.",
+        "body": "Landscaping, lighting, and your garden path. Home."
+      }
+    ]
+  }
+}

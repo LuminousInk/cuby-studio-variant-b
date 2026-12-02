@@ -1,0 +1,72 @@
+{
+  "home": "aspen",
+  "architecture": "A two-level hillside house with charcoal-stained cedar cladding, a standing-seam roof, tall glazing, a deck and walk-out lower level on a sloped garden lot.",
+  "styles": [
+    {
+      "id": "mountain-modern",
+      "name": "Mountain Modern",
+      "tagline": "Knotty pine, copper and deep green.",
+      "recipeDoc": "docs/interiors/mountain-modern.md",
+      "palette": ["knotty pine", "reclaimed oak", "hammered copper", "deep green", "aged brass", "wool cream"],
+      "materials": "knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware",
+      "light": "warm layered light, amber glow from brass and paper pendants",
+      "rooms": {
+        "great": "a deep wool-upholstered sofa and two bouclé lounge chairs around a ceruse-oak coffee table on a shaggy cream wool rug, hammered-copper fireplace, a paper-shade floor lamp, a framed landscape painting",
+        "kitchen": "dark walnut and oak cabinetry, a honed-stone island with three bouclé counter stools, deep-green tile backsplash, two oversized aged-brass pendants, a pro range with a brass hood",
+        "primary": "a low walnut platform bed with a chunky wool throw, oak nightstands with ceramic lamps, a leather bench, a wool rug, heavy linen drapes, knotty-pine ceiling",
+        "bath": "a freestanding stone-resin tub, a walnut double vanity with honed stone top, round aged-brass mirrors with sconces, deep-green zellige wall tile, oak floor mat",
+        "office": "a reclaimed-oak desk, a leather task chair, built-in pine shelving with books and ceramics, a brass swing-arm lamp, a wool rug",
+        "deck": "a weathered-teak outdoor sofa with wool-texture cushions and a plaid throw, a stone fire table, two cedar lounge chairs, black iron planters with grasses"
+      }
+    },
+    {
+      "id": "california-modern",
+      "name": "California Modern",
+      "tagline": "Honeyed oak, limestone and linen.",
+      "recipeDoc": "docs/interiors/california-modern.md",
+      "palette": ["honey white oak", "honed limestone", "natural linen", "olive", "terracotta", "brushed brass"],
+      "materials": "plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames",
+      "light": "soft warm daylight, gentle shadows, a calm airy mood",
+      "rooms": {
+        "great": "a long natural-linen sectional with a leather ottoman, a travertine coffee table on a muted hand-knotted wool rug, a vintage wooden lounge chair, a ceramic floor lamp, large olive-tree plant, a minimalist limestone fireplace",
+        "kitchen": "flat-front white-oak cabinets, a limestone island with three woven counter stools, a plaster hood, ceramic globe pendants, brushed brass faucet",
+        "primary": "a low upholstered linen bed with an oak frame, travertine nightstands with ceramic lamps, a woven bench, a jute-wool rug, sheer linen curtains, an olive-green throw",
+        "bath": "a freestanding white tub, a floating white-oak double vanity with a limestone top, arched mirrors, brass sconces, warm tadelakt walls",
+        "office": "a slim oak desk, a cane-back chair, plaster-white built-ins with ceramics, a terracotta table lamp, a linen-and-wool rug",
+        "deck": "a low teak lounge set with natural linen-look cushions, a round travertine side table, terracotta planters with olive and agave, a woven outdoor rug"
+      }
+    },
+    {
+      "id": "modern-farmhouse",
+      "name": "Modern Farmhouse",
+      "tagline": "Shiplap, soapstone and sage.",
+      "recipeDoc": "docs/interiors/modern-farmhouse.md",
+      "palette": ["warm white shiplap", "white oak", "soapstone", "sage", "clay", "blackened iron"],
+      "materials": "warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents",
+      "light": "bright soft daylight with warm lamp accents",
+      "rooms": {
+        "great": "a slipcovered linen sofa and two rattan-and-linen armchairs around a round oak coffee table on a striped flatweave rug, a whitewashed brick-and-oak fireplace, an iron floor lamp, a vintage framed print",
+        "kitchen": "sage-green shaker cabinets with brass cup pulls, a soapstone-topped island with three oak stools, a farmhouse apron sink, three iron lantern pendants, a white zellige backsplash",
+        "primary": "a white-oak spindle bed with a quilted linen coverlet, painted nightstands with ceramic lamps, a skirted bench, a flatweave rug, cafe-style linen curtains",
+        "bath": "a black claw-foot tub, a shaker double vanity in warm clay with a marble top, iron-framed mirrors, brass sconces, painted beadboard walls",
+        "office": "a trestle oak desk, a spindle chair, a painted hutch with books, a brass picture light, a flatweave runner",
+        "deck": "a white-oak outdoor dining table for six with rattan chairs, a black iron fire bowl, galvanized planters with herbs and lavender, striped cushions"
+      }
+    }
+  ],
+  "stations": [
+    { "id": "great", "name": "Great room", "camera": "wide 24mm view across the great room toward the tall glazing, eye level 1.2 m, camera centered", "view": "the hillside beyond the glass" },
+    { "id": "kitchen", "name": "Kitchen", "camera": "24mm view from the dining end toward the kitchen island, eye level 1.3 m", "view": "a window over the sink" },
+    { "id": "primary", "name": "Primary suite", "camera": "24mm view from the room entry toward the bed and the tall windows, eye level 1.3 m", "view": "the hillside through the windows" },
+    { "id": "bath", "name": "Primary bath", "camera": "24mm view from the door toward the tub and vanity, eye level 1.3 m", "view": "a frosted window above the tub" },
+    { "id": "office", "name": "Office", "camera": "24mm view from the door toward the desk and window, eye level 1.3 m", "view": "a window onto the garden" },
+    { "id": "deck", "name": "Deck", "camera": "24mm view along the deck from the great-room doors toward the railing and the hillside, eye level 1.5 m", "view": "the hillside and distant trees" }
+  ],
+  "exteriorStages": [
+    { "id": "s1", "title": "Staked on your lot.", "body": "Survey stakes, string lines, and your plan laid over the land.", "prompt": "The empty cleared hillside lot at first light with orange survey stakes, string lines and flagged corner posts marking the footprint; a faint glowing cyan architectural blueprint wireframe of the house is overlaid at full scale on the lot. Bare graded dirt, no building yet." },
+    { "id": "s2", "title": "The frame goes up.", "body": "Galvanized steel framing, straight and true, in days.", "prompt": "The house under construction showing only its galvanized light-gauge steel frame: studs, floor joists, beams and roof rafters on a concrete foundation, open windows and doors, no cladding, with a few workers in the distance and a construction crane-free site." },
+    { "id": "s3", "title": "Closed in.", "body": "Sheathed, wrapped and weathertight.", "prompt": "The house sheathed and wrapped in white weather barrier with window and door openings fitted, roof deck covered in dark underlayment, deck framing in place, raw dirt around the site." },
+    { "id": "s4", "title": "Clad and glazed.", "body": "Charcoal cedar, standing-seam roof, tall glass.", "prompt": "The house with charcoal-stained cedar cladding, standing-seam metal roof and tall glazing installed, deck complete, site still raw with dirt and gravel and no landscaping yet." },
+    { "id": "s5", "title": "The final touches.", "body": "Landscaping, lighting, and your garden path. Home.", "prompt": "The finished house at golden hour with landscaping, a curved garden path and boulders, native shrubs, warm interior lights glowing through the glazing, and the deck furnished." }
+  ]
+}

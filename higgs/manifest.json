@@ -1,0 +1,966 @@
+{
+  "version": 1,
+  "home": "aspen",
+  "note": "Generic public Aspen demo home only. Never add LA Rebuild or any client/parcel data. Prices are filled in at run time from the Higgsfield estimate tools.",
+  "aspect": "16:9",
+  "assets": [
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "ext-s5",
+      "kind": "image",
+      "tier": 1,
+      "prio": 9,
+      "group": "exterior",
+      "title": "The final touches.",
+      "aspect": "16:9",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/ext-final.jpg"
+        }
+      ],
+      "prompt": "Photoreal 16:9 photograph, 28mm lens, camera at eye level (1.6 m) on the garden path looking up at the house from the lower slope, three-quarter view. The finished house at golden hour with landscaping, a curved garden path and boulders, native shrubs, warm interior lights glowing through the glazing, and the deck furnished. Match the attached reference image exactly for the architecture: building massing, roof lines, window and door positions, slope of the lot and camera framing. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/ext-s5.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "ext-s1",
+      "kind": "image",
+      "tier": 1,
+      "prio": 10,
+      "group": "exterior",
+      "title": "Staked on your lot.",
+      "aspect": "16:9",
+      "deps": [
+        "ext-s5"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/ext-final.jpg"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Now it's the STAKE-OUT stage of construction: The empty cleared hillside lot at first light with orange survey stakes, string lines and flagged corner posts marking the footprint; a faint glowing cyan architectural blueprint wireframe of the house is overlaid at full scale on the lot. Bare graded dirt, no building yet. Nothing else changes: same slope, same trees, same sky position, same camera. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/ext-s1.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "ext-s2",
+      "kind": "image",
+      "tier": 1,
+      "prio": 11,
+      "group": "exterior",
+      "title": "The frame goes up.",
+      "aspect": "16:9",
+      "deps": [
+        "ext-s5"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/ext-final.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s5"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Now it's the S2 stage of construction: The house under construction showing only its galvanized light-gauge steel frame: studs, floor joists, beams and roof rafters on a concrete foundation, open windows and doors, no cladding, with a few workers in the distance and a construction crane-free site. Nothing else changes: same slope, same trees, same sky position, same camera. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/ext-s2.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "ext-s3",
+      "kind": "image",
+      "tier": 1,
+      "prio": 12,
+      "group": "exterior",
+      "title": "Closed in.",
+      "aspect": "16:9",
+      "deps": [
+        "ext-s5"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/ext-final.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s5"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Now it's the S3 stage of construction: The house sheathed and wrapped in white weather barrier with window and door openings fitted, roof deck covered in dark underlayment, deck framing in place, raw dirt around the site. Nothing else changes: same slope, same trees, same sky position, same camera. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/ext-s3.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "ext-s4",
+      "kind": "image",
+      "tier": 1,
+      "prio": 13,
+      "group": "exterior",
+      "title": "Clad and glazed.",
+      "aspect": "16:9",
+      "deps": [
+        "ext-s5"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/ext-final.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s5"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Now it's the S4 stage of construction: The house with charcoal-stained cedar cladding, standing-seam metal roof and tall glazing installed, deck complete, site still raw with dirt and gravel and no landscaping yet. Nothing else changes: same slope, same trees, same sky position, same camera. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/ext-s4.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "vid-ext-1",
+      "kind": "video",
+      "tier": 1,
+      "prio": 30,
+      "group": "exterior",
+      "aspect": "16:9",
+      "duration_s": 5,
+      "title": "Staked on your lot. to The frame goes up.",
+      "deps": [
+        "ext-s1",
+        "ext-s2"
+      ],
+      "start": "ext-s1",
+      "end": "ext-s2",
+      "refs": [
+        {
+          "type": "asset",
+          "id": "ext-s1"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s2"
+        }
+      ],
+      "prompt": "Use the reference images as the start frame and the end frame. Slow steady dolly-in toward the lot. The construction progresses from the first stage to the second, building up in clean, logical order from the ground up. The camera keeps moving in one direction the whole time. No cuts, no shaking, no zooming in and out. Real-world physics: nothing floats or morphs; the house keeps the same footprint, window count and positions. No people's faces close up. No text.",
+      "out": "higgs/assets/videos/vid-ext-1.mp4"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "vid-ext-2",
+      "kind": "video",
+      "tier": 1,
+      "prio": 31,
+      "group": "exterior",
+      "aspect": "16:9",
+      "duration_s": 5,
+      "title": "The frame goes up. to Closed in.",
+      "deps": [
+        "ext-s2",
+        "ext-s3"
+      ],
+      "start": "ext-s2",
+      "end": "ext-s3",
+      "refs": [
+        {
+          "type": "asset",
+          "id": "ext-s2"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s3"
+        }
+      ],
+      "prompt": "Use the reference images as the start frame and the end frame. Slow steady dolly-in and slight crane up. The construction progresses from the first stage to the second, building up in clean, logical order from the ground up. The camera keeps moving in one direction the whole time. No cuts, no shaking, no zooming in and out. Real-world physics: nothing floats or morphs; the house keeps the same footprint, window count and positions. No people's faces close up. No text.",
+      "out": "higgs/assets/videos/vid-ext-2.mp4"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "vid-ext-3",
+      "kind": "video",
+      "tier": 1,
+      "prio": 32,
+      "group": "exterior",
+      "aspect": "16:9",
+      "duration_s": 5,
+      "title": "Closed in. to Clad and glazed.",
+      "deps": [
+        "ext-s3",
+        "ext-s4"
+      ],
+      "start": "ext-s3",
+      "end": "ext-s4",
+      "refs": [
+        {
+          "type": "asset",
+          "id": "ext-s3"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s4"
+        }
+      ],
+      "prompt": "Use the reference images as the start frame and the end frame. Slow steady dolly-in, rising gently. The construction progresses from the first stage to the second, building up in clean, logical order from the ground up. The camera keeps moving in one direction the whole time. No cuts, no shaking, no zooming in and out. Real-world physics: nothing floats or morphs; the house keeps the same footprint, window count and positions. No people's faces close up. No text.",
+      "out": "higgs/assets/videos/vid-ext-3.mp4"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "vid-ext-4",
+      "kind": "video",
+      "tier": 1,
+      "prio": 33,
+      "group": "exterior",
+      "aspect": "16:9",
+      "duration_s": 5,
+      "title": "Clad and glazed. to The final touches.",
+      "deps": [
+        "ext-s4",
+        "ext-s5"
+      ],
+      "start": "ext-s4",
+      "end": "ext-s5",
+      "refs": [
+        {
+          "type": "asset",
+          "id": "ext-s4"
+        },
+        {
+          "type": "asset",
+          "id": "ext-s5"
+        }
+      ],
+      "prompt": "Use the reference images as the start frame and the end frame. Slow steady dolly-in, rising gently. The construction progresses from the first stage to the second, building up in clean, logical order from the ground up. The camera keeps moving in one direction the whole time. No cuts, no shaking, no zooming in and out. Real-world physics: nothing floats or morphs; the house keeps the same footprint, window count and positions. No people's faces close up. No text.",
+      "out": "higgs/assets/videos/vid-ext-4.mp4"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-great-mountain-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 100,
+      "group": "room:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "aspect": "16:9",
+      "title": "Great room — Mountain Modern",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/great-mountain-modern.jpg"
+        }
+      ],
+      "prompt": "Photoreal interior photograph, 16:9, wide 24mm view across the great room toward the tall glazing, eye level 1.2 m, camera centered. Match the attached reference image exactly for the architecture: room shape, window and door positions, ceiling height, openings, and camera framing. Style: Mountain Modern. knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware. Furnished with a deep wool-upholstered sofa and two bouclé lounge chairs around a ceruse-oak coffee table on a shaggy cream wool rug, hammered-copper fireplace, a paper-shade floor lamp, a framed landscape painting. View: the hillside beyond the glass. Lighting: warm layered light, amber glow from brass and paper pendants. Architectural-magazine quality, sharp, balanced exposure. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-great-mountain-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-great-california-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 101,
+      "group": "room:great",
+      "style": "california-modern",
+      "station": "great",
+      "aspect": "16:9",
+      "title": "Great room — California Modern",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/great-california-modern.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the California Modern look: plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames. Furnished with a long natural-linen sectional with a leather ottoman, a travertine coffee table on a muted hand-knotted wool rug, a vintage wooden lounge chair, a ceramic floor lamp, large olive-tree plant, a minimalist limestone fireplace. Lighting: soft warm daylight, gentle shadows, a calm airy mood. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-great-california-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-great-modern-farmhouse",
+      "kind": "image",
+      "tier": 1,
+      "prio": 102,
+      "group": "room:great",
+      "style": "modern-farmhouse",
+      "station": "great",
+      "aspect": "16:9",
+      "title": "Great room — Modern Farmhouse",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/great-modern-farmhouse.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the Modern Farmhouse look: warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents. Furnished with a slipcovered linen sofa and two rattan-and-linen armchairs around a round oak coffee table on a striped flatweave rug, a whitewashed brick-and-oak fireplace, an iron floor lamp, a vintage framed print. Lighting: bright soft daylight with warm lamp accents. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-great-modern-farmhouse.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-kitchen-mountain-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 110,
+      "group": "room:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "aspect": "16:9",
+      "title": "Kitchen — Mountain Modern",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/kitchen-mountain-modern.jpg"
+        }
+      ],
+      "prompt": "Photoreal interior photograph, 16:9, 24mm view from the dining end toward the kitchen island, eye level 1.3 m. Match the attached reference image exactly for the architecture: room shape, window and door positions, ceiling height, openings, and camera framing. Style: Mountain Modern. knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware. Furnished with dark walnut and oak cabinetry, a honed-stone island with three bouclé counter stools, deep-green tile backsplash, two oversized aged-brass pendants, a pro range with a brass hood. View: a window over the sink. Lighting: warm layered light, amber glow from brass and paper pendants. Architectural-magazine quality, sharp, balanced exposure. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-kitchen-mountain-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-kitchen-california-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 111,
+      "group": "room:kitchen",
+      "style": "california-modern",
+      "station": "kitchen",
+      "aspect": "16:9",
+      "title": "Kitchen — California Modern",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/kitchen-california-modern.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the California Modern look: plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames. Furnished with flat-front white-oak cabinets, a limestone island with three woven counter stools, a plaster hood, ceramic globe pendants, brushed brass faucet. Lighting: soft warm daylight, gentle shadows, a calm airy mood. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-kitchen-california-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-kitchen-modern-farmhouse",
+      "kind": "image",
+      "tier": 1,
+      "prio": 112,
+      "group": "room:kitchen",
+      "style": "modern-farmhouse",
+      "station": "kitchen",
+      "aspect": "16:9",
+      "title": "Kitchen — Modern Farmhouse",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/kitchen-modern-farmhouse.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the Modern Farmhouse look: warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents. Furnished with sage-green shaker cabinets with brass cup pulls, a soapstone-topped island with three oak stools, a farmhouse apron sink, three iron lantern pendants, a white zellige backsplash. Lighting: bright soft daylight with warm lamp accents. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-kitchen-modern-farmhouse.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-primary-mountain-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 120,
+      "group": "room:primary",
+      "style": "mountain-modern",
+      "station": "primary",
+      "aspect": "16:9",
+      "title": "Primary suite — Mountain Modern",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/primary-mountain-modern.jpg"
+        }
+      ],
+      "prompt": "Photoreal interior photograph, 16:9, 24mm view from the room entry toward the bed and the tall windows, eye level 1.3 m. Match the attached reference image exactly for the architecture: room shape, window and door positions, ceiling height, openings, and camera framing. Style: Mountain Modern. knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware. Furnished with a low walnut platform bed with a chunky wool throw, oak nightstands with ceramic lamps, a leather bench, a wool rug, heavy linen drapes, knotty-pine ceiling. View: the hillside through the windows. Lighting: warm layered light, amber glow from brass and paper pendants. Architectural-magazine quality, sharp, balanced exposure. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-primary-mountain-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-primary-california-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 121,
+      "group": "room:primary",
+      "style": "california-modern",
+      "station": "primary",
+      "aspect": "16:9",
+      "title": "Primary suite — California Modern",
+      "deps": [
+        "int-primary-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/primary-california-modern.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-primary-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the California Modern look: plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames. Furnished with a low upholstered linen bed with an oak frame, travertine nightstands with ceramic lamps, a woven bench, a jute-wool rug, sheer linen curtains, an olive-green throw. Lighting: soft warm daylight, gentle shadows, a calm airy mood. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-primary-california-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-primary-modern-farmhouse",
+      "kind": "image",
+      "tier": 1,
+      "prio": 122,
+      "group": "room:primary",
+      "style": "modern-farmhouse",
+      "station": "primary",
+      "aspect": "16:9",
+      "title": "Primary suite — Modern Farmhouse",
+      "deps": [
+        "int-primary-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/primary-modern-farmhouse.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-primary-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the Modern Farmhouse look: warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents. Furnished with a white-oak spindle bed with a quilted linen coverlet, painted nightstands with ceramic lamps, a skirted bench, a flatweave rug, cafe-style linen curtains. Lighting: bright soft daylight with warm lamp accents. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-primary-modern-farmhouse.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-bath-mountain-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 130,
+      "group": "room:bath",
+      "style": "mountain-modern",
+      "station": "bath",
+      "aspect": "16:9",
+      "title": "Primary bath — Mountain Modern",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/bath-mountain-modern.jpg"
+        }
+      ],
+      "prompt": "Photoreal interior photograph, 16:9, 24mm view from the door toward the tub and vanity, eye level 1.3 m. Match the attached reference image exactly for the architecture: room shape, window and door positions, ceiling height, openings, and camera framing. Style: Mountain Modern. knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware. Furnished with a freestanding stone-resin tub, a walnut double vanity with honed stone top, round aged-brass mirrors with sconces, deep-green zellige wall tile, oak floor mat. View: a frosted window above the tub. Lighting: warm layered light, amber glow from brass and paper pendants. Architectural-magazine quality, sharp, balanced exposure. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-bath-mountain-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-bath-california-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 131,
+      "group": "room:bath",
+      "style": "california-modern",
+      "station": "bath",
+      "aspect": "16:9",
+      "title": "Primary bath — California Modern",
+      "deps": [
+        "int-bath-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/bath-california-modern.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-bath-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the California Modern look: plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames. Furnished with a freestanding white tub, a floating white-oak double vanity with a limestone top, arched mirrors, brass sconces, warm tadelakt walls. Lighting: soft warm daylight, gentle shadows, a calm airy mood. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-bath-california-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-bath-modern-farmhouse",
+      "kind": "image",
+      "tier": 1,
+      "prio": 132,
+      "group": "room:bath",
+      "style": "modern-farmhouse",
+      "station": "bath",
+      "aspect": "16:9",
+      "title": "Primary bath — Modern Farmhouse",
+      "deps": [
+        "int-bath-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/bath-modern-farmhouse.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-bath-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the Modern Farmhouse look: warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents. Furnished with a black claw-foot tub, a shaker double vanity in warm clay with a marble top, iron-framed mirrors, brass sconces, painted beadboard walls. Lighting: bright soft daylight with warm lamp accents. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-bath-modern-farmhouse.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-office-mountain-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 140,
+      "group": "room:office",
+      "style": "mountain-modern",
+      "station": "office",
+      "aspect": "16:9",
+      "title": "Office — Mountain Modern",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/office-mountain-modern.jpg"
+        }
+      ],
+      "prompt": "Photoreal interior photograph, 16:9, 24mm view from the door toward the desk and window, eye level 1.3 m. Match the attached reference image exactly for the architecture: room shape, window and door positions, ceiling height, openings, and camera framing. Style: Mountain Modern. knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware. Furnished with a reclaimed-oak desk, a leather task chair, built-in pine shelving with books and ceramics, a brass swing-arm lamp, a wool rug. View: a window onto the garden. Lighting: warm layered light, amber glow from brass and paper pendants. Architectural-magazine quality, sharp, balanced exposure. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-office-mountain-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-office-california-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 141,
+      "group": "room:office",
+      "style": "california-modern",
+      "station": "office",
+      "aspect": "16:9",
+      "title": "Office — California Modern",
+      "deps": [
+        "int-office-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/office-california-modern.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-office-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the California Modern look: plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames. Furnished with a slim oak desk, a cane-back chair, plaster-white built-ins with ceramics, a terracotta table lamp, a linen-and-wool rug. Lighting: soft warm daylight, gentle shadows, a calm airy mood. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-office-california-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-office-modern-farmhouse",
+      "kind": "image",
+      "tier": 1,
+      "prio": 142,
+      "group": "room:office",
+      "style": "modern-farmhouse",
+      "station": "office",
+      "aspect": "16:9",
+      "title": "Office — Modern Farmhouse",
+      "deps": [
+        "int-office-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/office-modern-farmhouse.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-office-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the Modern Farmhouse look: warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents. Furnished with a trestle oak desk, a spindle chair, a painted hutch with books, a brass picture light, a flatweave runner. Lighting: bright soft daylight with warm lamp accents. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-office-modern-farmhouse.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-deck-mountain-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 150,
+      "group": "room:deck",
+      "style": "mountain-modern",
+      "station": "deck",
+      "aspect": "16:9",
+      "title": "Deck — Mountain Modern",
+      "deps": [],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/deck-mountain-modern.jpg"
+        }
+      ],
+      "prompt": "Photoreal interior photograph, 16:9, 24mm view along the deck from the great-room doors toward the railing and the hillside, eye level 1.5 m. Match the attached reference image exactly for the architecture: room shape, window and door positions, ceiling height, openings, and camera framing. Style: Mountain Modern. knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware. Furnished with a weathered-teak outdoor sofa with wool-texture cushions and a plaid throw, a stone fire table, two cedar lounge chairs, black iron planters with grasses. View: the hillside and distant trees. Lighting: warm layered light, amber glow from brass and paper pendants. Architectural-magazine quality, sharp, balanced exposure. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-deck-mountain-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-deck-california-modern",
+      "kind": "image",
+      "tier": 1,
+      "prio": 151,
+      "group": "room:deck",
+      "style": "california-modern",
+      "station": "deck",
+      "aspect": "16:9",
+      "title": "Deck — California Modern",
+      "deps": [
+        "int-deck-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/deck-california-modern.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-deck-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the California Modern look: plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames. Furnished with a low teak lounge set with natural linen-look cushions, a round travertine side table, terracotta planters with olive and agave, a woven outdoor rug. Lighting: soft warm daylight, gentle shadows, a calm airy mood. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-deck-california-modern.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "int-deck-modern-farmhouse",
+      "kind": "image",
+      "tier": 1,
+      "prio": 152,
+      "group": "room:deck",
+      "style": "modern-farmhouse",
+      "station": "deck",
+      "aspect": "16:9",
+      "title": "Deck — Modern Farmhouse",
+      "deps": [
+        "int-deck-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "guide",
+          "path": "higgs/guides/aspen/deck-modern-farmhouse.jpg"
+        },
+        {
+          "type": "asset",
+          "id": "int-deck-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the furniture, finishes and styling to the Modern Farmhouse look: warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents. Furnished with a white-oak outdoor dining table for six with rattan chairs, a black iron fire bowl, galvanized planters with herbs and lavender, striped cushions. Lighting: bright soft daylight with warm lamp accents. Everything else stays identical: walls' positions, windows, openings, ceiling, floor plan and the view outside. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/int-deck-modern-farmhouse.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "fin-kitchen-navy",
+      "kind": "image",
+      "tier": 2,
+      "prio": 200,
+      "group": "finish:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "aspect": "16:9",
+      "title": "Kitchen cabinets — navy",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the kitchen cabinet finish to deep navy-blue painted cabinets with brass hardware. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/fin-kitchen-navy.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "fin-kitchen-ivory",
+      "kind": "image",
+      "tier": 2,
+      "prio": 200,
+      "group": "finish:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "aspect": "16:9",
+      "title": "Kitchen cabinets — ivory",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the kitchen cabinet finish to warm ivory painted shaker cabinets with matte black hardware. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/fin-kitchen-ivory.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "fin-kitchen-oak",
+      "kind": "image",
+      "tier": 2,
+      "prio": 200,
+      "group": "finish:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "aspect": "16:9",
+      "title": "Kitchen cabinets — oak",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the kitchen cabinet finish to natural rift-cut white-oak slab cabinets with integrated pulls. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/fin-kitchen-oak.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "vid-int-1",
+      "kind": "video",
+      "tier": 3,
+      "prio": 300,
+      "group": "interior-flythrough",
+      "aspect": "16:9",
+      "duration_s": 5,
+      "title": "Great room push-in toward the deck",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "start": "int-great-mountain-modern",
+      "end": null,
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Use the reference image as the start frame. A slow, steady dolly forward through the great room toward the tall glazing and the deck beyond. Smooth gimbal motion at eye level, one direction, no cuts, no shaking. Real-world physics: furniture stays still, nothing morphs. No people. No text.",
+      "out": "higgs/assets/videos/vid-int-1.mp4"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "vid-int-2",
+      "kind": "video",
+      "tier": 3,
+      "prio": 301,
+      "group": "interior-flythrough",
+      "aspect": "16:9",
+      "duration_s": 5,
+      "title": "Kitchen slow orbit",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "start": "int-kitchen-mountain-modern",
+      "end": null,
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Use the reference image as the start frame. A slow, steady lateral glide along the kitchen island revealing the cabinetry and pendants. Smooth gimbal motion, one direction, no cuts, no shaking. Real-world physics: nothing morphs or floats. No people. No text.",
+      "out": "higgs/assets/videos/vid-int-2.mp4"
+    }
+  ]
+}
