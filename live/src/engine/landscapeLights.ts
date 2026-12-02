@@ -46,6 +46,7 @@ function bollardPools(fixtures: Fixture[], ground: GroundFn): THREE.Mesh<THREE.B
   })
   const pools = new THREE.Mesh(geometry, material)
   pools.name = 'Bollard light pools'
+  pools.userData.rasterOnly = true
   pools.visible = false
   return pools
 }
@@ -61,7 +62,7 @@ interface Fixture {
 
 /** A few shielded fixtures per site, with a fixed draw budget and no extra shadow maps. */
 export class LandscapeLights extends THREE.Group {
-  private readonly lights = new THREE.Group()
+  readonly lights = new THREE.Group()
   private readonly spots: { light: THREE.SpotLight; intensity: number }[] = []
   private readonly body = new THREE.MeshStandardMaterial({ color: '#36342e', roughness: 0.72, metalness: 0.3 })
   private readonly lens = new THREE.MeshStandardMaterial({ color: '#ab9c80', emissive: '#ffd0a0', emissiveIntensity: 0 })
@@ -186,18 +187,16 @@ export class LandscapeLights extends THREE.Group {
       this.lights.add(light, light.target)
       this.spots.push({ light, intensity: fixture.intensity })
     }
-    this.lights.visible = false
     this.add(this.lights)
   }
 
   setLevel(level: number, active: boolean): void {
     this.lens.emissiveIntensity = 1.65 * level
-    this.lights.visible = active
     if (this.pools) {
       this.pools.material.uniforms.level.value = level
       this.pools.visible = active
     }
-    for (const { light, intensity } of this.spots) light.intensity = level * intensity
+    for (const { light, intensity } of this.spots) light.intensity = active ? level * intensity : 0
   }
 
   dispose(): void {

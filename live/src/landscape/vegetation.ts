@@ -58,8 +58,8 @@ interface ModelOptions {
   clearFootprint?: boolean
 }
 
-async function instanceModel(key: string, place: Placement[], opts: ModelOptions, multisample: boolean,
-  mobile?: MobileScatter, clears?: ClearsPlanting): Promise<THREE.Group> {
+async function instanceModel(key: string, placements: Placement[][], opts: ModelOptions, multisample: boolean,
+  renderer?: THREE.WebGLRenderer, mobile?: MobileScatter, clears?: ClearsPlanting): Promise<THREE.Group> {
   const quiverLOD = (mobile?.low || mobile?.phone) && key === 'quiver_tree'
   const treeLOD = mobile && opts.tree && opts.castShadow && modelLodKey(key, 50) !== modelLodKey(key, 15)
   const level = mobile ? (mobile.low && !treeLOD ? 15 : 50) : undefined
@@ -86,8 +86,10 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       names.splice(0, names.length, names[Math.floor(names.length * 0.6)])
     }
   }
-  const buckets: { prefix?: string; list: Placement[] }[] = names.length ? names.map((n) => ({ prefix: n, list: [] as Placement[] })) : [{ list: place }]
-  if (names.length) place.forEach((p, i) => {
+  const buckets: { prefix?: string; list: Placement[] }[] = names.length
+    ? names.map((prefix) => ({ prefix, list: [] }))
+    : [{ list: placements.flat() }]
+  if (names.length) for (const list of placements) list.forEach((p, i) => {
     const offset = rockSet ? Math.floor((p.rot / (2 * Math.PI)) * names.length) : 0
     buckets[(i + offset) % names.length].list.push(p)
   })
@@ -132,8 +134,8 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
         }
         continue
       }
-      const im = mobile
-        ? createInstanceBatch(geo, mat, transforms.length, mobile.renderer)
+      const im = renderer
+        ? createInstanceBatch(geo, mat, transforms.length, renderer)
         : new THREE.InstancedMesh(geo, mat, transforms.length)
       im.name = `${key}:${p.name}`
       im.castShadow = opts.castShadow ?? true
@@ -154,7 +156,7 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
           // Use a fixed LOD in sun space so orbiting never invalidates the cached shadow map.
           if (im.castShadow) im.addShadowLOD(im.geometry)
         }
-        if (transforms.length >= 12) im.computeBVH()
+        if (transforms.length >= 12 || (!mobile && transforms.length > 1)) im.computeBVH()
       } else im.instanceMatrix.needsUpdate = true
       im.computeBoundingSphere()
       group.add(im)
@@ -263,6 +265,7 @@ export interface VegetationOpts {
   /** Alpha-to-coverage requires a multisampled scene buffer. */
   foliageMSAA: boolean
   grassCount: number
+  renderer?: THREE.WebGLRenderer
   mobile?: MobileScatter
   movingView?: (camera: THREE.Camera) => boolean
   rng?: number
@@ -284,6 +287,7 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   const boundary = site.boundary
   const onLot = (x: number, z: number) => !boundary || pointInPoly(x, z, boundary)
   const compact = !!o.mobile?.low
+  const renderer = o.renderer ?? o.mobile?.renderer
   const treeClear = plantingClearance(o.clear, o.roofHeight)
   const paths = (site.paths ?? []).map((path) => {
     const [left, right] = pathSides(path.pts, path.width / 2)
@@ -291,13 +295,15 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   })
   const bedClear = plantingClearance([...o.clear, ...paths, ...(o.circulation ?? [])])
   let scrubParents: Placement[] = []
-  const models = new Map<string, { key: string; placements: Placement[]; options: ModelOptions }>()
+  const models = new Map<string, { key: string; placements: Placement[][]; options: ModelOptions }>()
   const queueModel = (key: string, placements: Placement[], options: ModelOptions) => {
     if (!placements.length) return
-    const id = o.mobile ? key + JSON.stringify(options) : String(models.size)
+    const id = key + JSON.stringify(options)
     const entry = models.get(id)
-    if (entry) entry.placements.push(...placements)
-    else models.set(id, { key, placements, options })
+    if (!entry) models.set(id, { key, placements: [placements], options })
+    else if (o.mobile) entry.placements[0].push(...placements)
+    // Full-detail beds used to restart the authored variant order in each group.
+    else entry.placements.push(placements)
   }
 
   // --- specimen trees + forest ring
@@ -463,14 +469,14 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     group.add(landscapeContacts(o.ground, rubble, [...groundedShrubs, ...bedContacts]))
   }
   // One plant that fails to load must not stop the rest of the planting.
-  if (o.mobile) batchProceduralPlants(group, o.mobile.renderer, o.movingView)
+  if (renderer) batchProceduralPlants(group, renderer, !o.mobile, o.movingView)
   if (stream && !await stream.register(group)) return group
   const entries = [...models.values()]
   const width = stream ? 2 : Math.max(1, entries.length)
   for (let i = 0; i < entries.length; i += width) {
     if (stream && !await stream.pause()) break
     const settled = await Promise.allSettled(entries.slice(i, i + width).map(({ key, placements, options }) =>
-      instanceModel(key, placements, options, o.foliageMSAA, o.mobile,
+      instanceModel(key, placements, options, o.foliageMSAA, renderer, o.mobile,
         options.clearFootprint ? options.tree ? treeClear : bedClear : undefined)))
     for (const result of settled) {
       if (result.status === 'rejected') console.warn('planting: skipped a plant group', result.reason)
@@ -482,13 +488,15 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
 }
 
 /** Coalesce identical seeded variants across beds before building per-instance culling trees. */
-function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer, movingView?: VegetationOpts['movingView']): void {
+function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer, fullDetail: boolean,
+  movingView?: VegetationOpts['movingView']): void {
   const variants = new Map<string, THREE.InstancedMesh[]>()
   group.traverse((o) => {
     const mesh = o as THREE.InstancedMesh
     if (!mesh.isInstancedMesh || mesh.userData.ownsBatchGeometry) return
     const mat = mesh.material as THREE.Material
-    const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}`
+    const horizon = mesh.userData.horizonFoliage || mesh.parent?.userData.horizonFoliage || mesh.userData.forestInstances
+    const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}:${mesh.receiveShadow}:${Boolean(horizon)}:${Boolean(mesh.userData.forestInstances)}`
     const list = variants.get(key) ?? []
     list.push(mesh)
     variants.set(key, list)
@@ -501,6 +509,7 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
     batch.name = first.name || first.parent?.name || 'plants'
     batch.castShadow = first.castShadow
     batch.receiveShadow = first.receiveShadow
+    batch.userData.forestInstances = !!first.userData.forestInstances
     batch.userData.horizonFoliage = list.every((mesh) =>
       mesh.userData.horizonFoliage || mesh.parent?.userData.horizonFoliage || mesh.userData.forestInstances)
     if (movingView && batch.userData.horizonFoliage) {
@@ -530,9 +539,10 @@ function batchProceduralPlants(group: THREE.Group, renderer: THREE.WebGLRenderer
         }
       }
       mesh.removeFromParent()
+      mesh.dispose()
     }
     batch.computeBoundingSphere()
-    if (count >= 12) batch.computeBVH()
+    if (count >= 12 || (fullDetail && count > 1)) batch.computeBVH({ margin: 0.15 })
     group.add(batch)
   }
 }
@@ -797,13 +807,29 @@ function scatterInPoly(poly: V2[], density: number, rnd: () => number, limit = I
   let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity
   for (const [x, z] of poly) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z) }
   const spacing = 0.55 / Math.sqrt(Math.max(0.05, density))
+  const spacingSq = spacing * spacing
+  const cells = new Map<number, V2[]>()
+  // Leave a border so the neighbouring rows never alias their first/last cells.
+  const stride = Math.ceil((maxx - minx) / spacing) + 3
   const out: V2[] = []
   const tries = Math.min(limit * 12, Math.ceil(((maxx - minx) * (maxz - minz)) / (spacing * spacing)) * 6)
   for (let i = 0; i < tries && out.length < limit; i++) {
     const x = minx + rnd() * (maxx - minx), z = minz + rnd() * (maxz - minz)
     if (!pointInPoly(x, z, poly)) continue
-    if (out.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < spacing * spacing)) continue
-    out.push([x, z])
+    const cell = 1 + Math.floor((x - minx) / spacing) + Math.floor((z - minz) / spacing) * stride
+    let close = false
+    for (let row = -1; row <= 1 && !close; row++) {
+      for (let column = -1; column <= 1 && !close; column++) {
+        const points = cells.get(cell + row * stride + column)
+        close = points?.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < spacingSq) ?? false
+      }
+    }
+    if (close) continue
+    const point: V2 = [x, z]
+    const points = cells.get(cell)
+    if (points) points.push(point)
+    else cells.set(cell, [point])
+    out.push(point)
   }
   return out
 }
