@@ -479,7 +479,9 @@ export async function placeFurniture(
       for (const mesh of hardware) movable.get(level)!.attach(mesh)
     }
   }
-  const batchOptions = { decodeAssets: !!opts.renderer, renderer: opts.renderer, phoneLod: opts.phoneLod }
+  const highDetail = opts.tier === 'high'
+  const batchOptions = { decodeAssets: !highDetail && !!opts.renderer, renderer: opts.renderer,
+    instanceBVH: highDetail, phoneLod: opts.phoneLod }
   const outdoorCell = (p: THREE.Vector3) => `out:${Math.floor(p.x / 24)},${Math.floor(p.z / 24)}`
   if (compact) {
     // Share opaque indoor draws across storeys. The batch records each storey's
@@ -518,7 +520,7 @@ export async function placeFurniture(
       const inKitchen = opts.configurableKitchen &&
         (material === kitchen.cabinet || material === kitchen.counter || material === kitchen.tile)
       return inKitchen ? `${level}/fixtures/kitchen` : `${level}/fixtures`
-    }, { keepPartBounds: bakedRugs && !!opts.renderer })
+    }, { keepPartBounds: bakedRugs && !highDetail && !!opts.renderer })
     for (const object of [...fixtures.children]) {
       const mesh = object as THREE.Mesh
       const mat = mesh.material as THREE.Material

@@ -162,6 +162,7 @@ export class Engine {
   private windowProbePending = false
   private readonly distanceFog: THREE.FogExp2 | null
   private readonly staticBatchCuller: StaticBatchCuller | null
+  private readonly shadowPass = new THREE.Scene()
   private readonly furnitureOcclusion = new WallOcclusion()
   private readonly thinTransmission = new ThinTransmission()
   readonly nav: Navigator
@@ -190,6 +191,11 @@ export class Engine {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   private world = new THREE.Group()
   private readonly interiorLights = new THREE.Group()
+  private readonly practicalLights = new THREE.Group()
+  private readonly spotSlots = Array.from({ length: 6 }, () => new THREE.SpotLight(0xffffff, 0))
+  private readonly pointSlots = Array.from({ length: 2 }, () => new THREE.PointLight(0xffffff, 0))
+  private readonly practicalEye = new THREE.Vector3(Infinity, Infinity, Infinity)
+  private practicalRoom: RoomInfo | undefined
   private readonly firelight = new Firelight()
   private readonly interiorTaskLight = new THREE.SpotLight('#fff2dd', 0, 5.5, 1.05, 0.55, 2)
   private taskLightPower = 0
@@ -199,7 +205,7 @@ export class Engine {
   private readonly moonDirection = new THREE.Vector3(0.4, 0.6, 0.7).normalize()
   private moonActive = false
   private readonly floorBounce = new THREE.HemisphereLight('#ada8a1', '#fff1e2', 0)
-  private readonly windowLights = new THREE.Group()
+  private readonly windowLights: THREE.RectAreaLight[]
   private readonly windowLightTarget = new THREE.Vector3()
   private readonly frustumCorner = new THREE.Vector3()
   private windowLightCount = 0
@@ -308,7 +314,7 @@ export class Engine {
     this.quality = pickQuality(opts.quality, this.gpu.kind, opts.qualityMode, !opts.embed)
     this.autoQuality = !this.gpu.software && ((opts.embed ? null : query.get('quality')) ?? opts.quality ?? opts.qualityMode ?? 'auto') === 'auto'
     this.governor = new QualityGovernor(context)
-    this.staticBatchCuller = this.quality.tier !== 'high' ? new StaticBatchCuller() : null
+    this.staticBatchCuller = this.quality.desktop || this.quality.tier !== 'high' ? new StaticBatchCuller() : null
     this.renderer = new THREE.WebGLRenderer({ canvas, context, ...attributes })
     this.performanceReport = new PerformanceReport(this.renderer)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -319,19 +325,29 @@ export class Engine {
     this.renderer.shadowMap.autoUpdate = false
     const shadowMap = this.renderer.shadowMap
     const drawShadows = shadowMap.render.bind(shadowMap)
-    shadowMap.render = (...args) => shadowMap.needsUpdate || shadowMap.autoUpdate
-      ? this.performanceReport.time('Shadow refresh', () => drawShadows(...args)) : drawShadows(...args)
+    shadowMap.render = (lights, scene, camera) => {
+      if (!shadowMap.needsUpdate && !shadowMap.autoUpdate) return
+      if (scene === this.shadowPass) {
+        lights = this.farSun ? [this.sun, this.farSun] : [this.sun]
+        lights = lights.filter((light) => light.visible && light.castShadow && light.layers.test(camera.layers))
+        scene = this.scene
+      }
+      if (lights.length) this.lastShadowRefresh = performance.now()
+      this.performanceReport.time('Shadow refresh', () => drawShadows(lights, scene, camera))
+    }
     const deviceAniso = this.renderer.capabilities.getMaxAnisotropy()
     setMaxAnisotropy(Math.min(this.quality.aniso, deviceAniso), Math.min(Math.max(4, this.quality.aniso), deviceAniso))
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 45000)
     this.lib = new MaterialLibrary(true)
     this.windowEnvironment = new WindowEnvironment(this.lib.m.glass, this.lib.windowRoomSide)
-    this.scene.add(this.world, this.interiorLights, this.nightFill, this.exteriorBounce, this.floorBounce)
+    for (const spot of this.spotSlots) this.practicalLights.add(spot, spot.target)
+    this.practicalLights.add(...this.pointSlots, this.interiorTaskLight, this.interiorTaskLight.target)
+    this.scene.add(this.world, this.interiorLights, this.practicalLights, this.firelight.group, this.firelight.light,
+      this.nightFill, this.exteriorBounce, this.floorBounce)
     RectAreaLightUniformsLib.init()
     const maxWindowLights = this.quality.tier === 'low' ? 1 : 3
-    for (let i = 0; i < maxWindowLights; i++) this.windowLights.add(new THREE.RectAreaLight('#fff9f1', 0))
-    this.windowLights.visible = false
-    this.scene.add(this.windowLights)
+    this.windowLights = Array.from({ length: maxWindowLights }, () => new THREE.RectAreaLight('#fff9f1', 0))
+    this.scene.add(...this.windowLights)
     // sun
     this.sun = new THREE.DirectionalLight(0xffffff, 0)
     this.sun.castShadow = true
@@ -764,24 +780,13 @@ export class Engine {
       this.updateSkyEnvironment(true, this.releasedHour && this.quality.desktop)
       this.post.accum?.reset()
     }
-    // Baked diffuse light is already available in empty rooms. Capture probes on demand for the occupied room.
-    const probes = this.probes
-    const capturePending = !this.hourChangedAt && pending === 0 && this.pendingRoomProbe()
-    if (this.shadowsDirty || pending > 0) this.post.accum?.reset()
-    if (this.shadowsDirty) {
-      this.shadowFitPending = false
-      this.renderer.shadowMap.needsUpdate = true
-      if (this.farSun?.shadow.intensity) this.farSun.shadow.needsUpdate = true
-      this.shadowsDirty = false
-    }
-    if (!this.comparing && !touring && !this.hourChangedAt && pending === 0 && !this.frameMoving) this.refreshWindowEnvironment()
-    if (probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes, this.capturing)
     const plan = this.nav.mode === 'plan'
     const windowView = laInterior && this.exposureRoom?.kind !== 'bath'
     // The distant listing plate is composed for brochure stills. Walking up
     // to a live window should keep the same coastline and sky as the orbit.
     this.setListingExterior(windowView && this.capturing && !this.comparing)
     // Light the editor cutaway and return diffuse floor bounce from sunlit surfaces and practicals.
+    const probes = this.probes
     const bakedWeight = this.lightmaps?.strength ?? 0
     // The windowless bath's practical is live. Restore some of its room fill while its daylight atlas is active.
     const isBath = this.exposureRoom?.kind === 'bath'
@@ -794,7 +799,8 @@ export class Engine {
       ? (0.16 * (1 - bakedWeight) + bathBounce + (this.quality.tier === 'medium' ? 0.22 : 0.09) * bakedWeight) *
         this.skyBrightness + practicalBounce * this.practicals + 0.085 * nightLiving
       : 0.22 * this.skyBrightness + 0.31 * this.practicals
-    if (laInterior) this.interiorTaskLight.intensity = this.taskLightPower * (1 - 0.50 * bakedWeight)
+    this.updatePracticalSlots(interiorWalk ? this.exposureRoom : undefined)
+    this.interiorTaskLight.intensity = laInterior ? this.taskLightPower * (1 - 0.50 * bakedWeight) : 0
     this.floorBounce.intensity = this.cutaway?.group.visible ? 0.48
       : this.nav.editingPlan && plan ? 0.65 : interiorWalk ? floorBounce : 0
     this.exteriorBounce.intensity = interiorWalk ? 0 : this.bounceAtHour
@@ -805,12 +811,23 @@ export class Engine {
       reflectionGain * (laInterior ? this.practicals : THREE.MathUtils.lerp(0.14, 1, this.practicals)))
     this.lightmaps?.setListingBounce(laInterior && !isBath ? this.skyBrightness : 0, goldenBounce)
     const windowDaylight = THREE.MathUtils.smoothstep(this.skyBrightness, 0.06, 1)
-    this.windowLights.visible = interiorWalk && this.windowLightCount > 0 && windowDaylight > 0
-    if (this.windowLights.visible) {
-      for (let i = 0; i < this.windowLightCount; i++) {
-        (this.windowLights.children[i] as THREE.RectAreaLight).intensity = (laInterior ? THREE.MathUtils.lerp(1.22, 0.50, bakedWeight) : 1.65) * windowDaylight
-      }
+    const windowPower = interiorWalk ? (laInterior ? THREE.MathUtils.lerp(1.22, 0.50, bakedWeight) : 1.65) * windowDaylight : 0
+    for (const [i, light] of this.windowLights.entries()) light.intensity = i < this.windowLightCount ? windowPower : 0
+    // Baked diffuse light is already available in empty rooms. Capture probes on demand for the occupied room.
+    const capturePending = !this.hourChangedAt && pending === 0 && this.pendingRoomProbe()
+    const refreshShadows = this.shadowsDirty &&
+      (!this.streamingShadows || performance.now() - this.lastShadowRefresh >= 500)
+    if (refreshShadows || pending > 0) this.post.accum?.reset()
+    if (refreshShadows) {
+      this.shadowFitPending = false
+      this.renderer.shadowMap.needsUpdate = true
+      if (this.farSun?.shadow.intensity) this.farSun.shadow.needsUpdate = true
+      this.shadowsDirty = false
     }
+    if (!plan && this.staticBatchCuller && this.renderer.shadowMap.needsUpdate) this.renderShadows()
+    if (!this.comparing && !touring && !this.hourChangedAt && pending === 0 && !this.frameMoving &&
+      !this.renderer.shadowMap.needsUpdate) this.refreshWindowEnvironment()
+    if (probes && capturePending && !this.renderer.shadowMap.needsUpdate) this.captureRoomProbe(probes, this.capturing)
     this.post.setInterior(interiorWalk, laInterior)
     this.post.setListingRoomLook(goldenPrimary, nightLiving)
     // A room lit by practicals needs less gain than the dark landscape outside its windows.
@@ -834,8 +851,8 @@ export class Engine {
       this.post.setAccumulationEnabled(refining)
     }
     if (movingFire && !this.quality.desktop) this.post.setAccumulationEnabled(false)
-    // Keep the full caster geometry for shadow refreshes. Probe captures run above with their own cameras.
-    const culler = !plan && !this.renderer.shadowMap.needsUpdate ? this.staticBatchCuller : null
+    // Shadow and probe captures above use the full caster geometry and their own frustums.
+    const culler = !plan ? this.staticBatchCuller : null
     const hiddenExterior = culler && laInterior && this.bathFacesAwayFromDoor()
       ? [this.terrain?.group, this.vegObj, this.lawnObj, this.gardenUpgrade].filter((root): root is THREE.Object3D => !!root?.visible)
       : []
@@ -863,13 +880,14 @@ export class Engine {
         const pixelScale = interiorWalk || this.quality.desktop ? 0 : 0.9 * this.canvas.clientHeight * this.camera.projectionMatrix.elements[5]
         culler.cullThroughWalls(this.camera, this.furnitureOcclusion, pixelScale, this.home.root, this.furnitureRoot,
           interiorWalk ? this.vegObj : null)
-        if (!interiorWalk && this.quality.tier === 'medium') culler.cull(this.camera, this.vegObj)
+        if (!interiorWalk && this.quality.tier !== 'low') culler.cull(this.camera, this.vegObj)
       } else if (culler && interiorWalk && this.spec && hasLaInteriors(this.spec)) {
         this.furnitureOcclusion.update(this.spec.levels, this.camera.position)
         culler.cull(this.camera, this.home?.root)
         culler.cullFurniture(this.camera, this.furnitureRoot, this.furnitureOcclusion)
       } else if (this.quality.tier === 'low') culler?.cull(this.camera, this.home?.root, this.furnitureRoot)
-      if (!this.quality.desktop && this.quality.tier !== 'high' && !this.capturing && !this.comparing) {
+      const thinGlass = this.quality.desktop ? this.frameMoving || this.nav.moving : this.quality.tier !== 'high'
+      if (thinGlass && !this.capturing && !this.comparing) {
         this.thinTransmission.apply(this.furnitureRoot, this.renderer)
       }
       this.post.render(this.comparing ? 0 : dt, plan)
@@ -888,16 +906,28 @@ export class Engine {
     if (!this.quality.desktop) this.adaptResolution(dt)
   }
 
+  private renderShadows(): void {
+    // renderBufferDirect needs the renderer's active render state. An empty
+    // scene supplies it without projecting or drawing the main camera's meshes.
+    const autoClear = this.renderer.autoClear
+    this.renderer.autoClear = false
+    this.scene.updateMatrixWorld()
+    try { this.renderer.render(this.shadowPass, this.camera) }
+    finally { this.renderer.autoClear = autoClear }
+  }
+
   private captureRoomProbe(probes: RoomProbes, immediate = false): void {
     const currentPending = probes.currentPending
-    const hidden = [this.lawnObj, this.vegObj, this.contacts, this.floorBounce, this.windowLights, this.firelight.group].filter((o): o is THREE.Object3D => !!o)
+    const hidden = [this.lawnObj, this.vegObj, this.contacts, this.firelight.group].filter((o): o is THREE.Object3D => !!o)
     if (this.spec && hasLaInteriors(this.spec)) {
       for (const name of ['atmosphere', 'stars']) {
         const sky = this.scene.getObjectByName(name)
         if (sky) hidden.push(sky)
       }
     }
-    if (probes.step(this.scene, hidden, 1, this.currentRoomOnly, immediate) && currentPending) this.post.accum?.reset()
+    const captured = this.withMutedLights([...this.windowLights, this.floorBounce, this.firelight.light],
+      () => probes.step(this.scene, hidden, 1, this.currentRoomOnly, immediate))
+    if (captured && currentPending) this.post.accum?.reset()
   }
 
   private bathFacesAwayFromDoor(): boolean {
@@ -990,16 +1020,18 @@ export class Engine {
   private fastWindows = 0
   private loadedAt = 0
   private dirtyShadows = true
+  private streamingShadows = false
+  private lastShadowRefresh = -Infinity
   private get shadowsDirty(): boolean { return this.dirtyShadows }
   private set shadowsDirty(dirty: boolean) {
     this.dirtyShadows = dirty
     if (dirty) this.requestFrame()
   }
   private practicals = 0
-  private lightsOn = false
-  private roomLights: { light: THREE.PointLight | THREE.SpotLight; intensity: number }[] = []
+  private roomLights: { light: THREE.PointLight | THREE.SpotLight; intensity: number; room: RoomInfo }[] = []
   private sconceLights: THREE.SpotLight[] = []
-  private windowSpills: { light: THREE.SpotLight; intensity: number }[] = []
+  private spotFixtures: { light: THREE.SpotLight; intensity: number; room?: RoomInfo }[] = []
+  private pointFixtures: { light: THREE.PointLight; intensity: number; room: RoomInfo }[] = []
   private landscapeLights: LandscapeLights | null = null
   private spaWater: THREE.MeshStandardMaterial | null = null
 
@@ -1021,6 +1053,8 @@ export class Engine {
     this.preparingScene = true
     this.governor.reset()
     this.groundBakePending = false
+    this.streamingShadows = false
+    this.lastShadowRefresh = -Infinity
     this.queuedHour = null
     this.scrubbing = this.releasedHour = false
     this.scrubSteps = 0
@@ -1099,7 +1133,7 @@ export class Engine {
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
     progress(0.32, 'Preparing the landscape')
     const backplate = hasLaInteriors(spec) ? this.laBackplate : undefined
-    const cacheGround = this.quality.desktop && this.quality.tier !== 'high'
+    const cacheGround = this.quality.desktop && (this.quality.tier === 'high' ? 'high' : true)
     const dem = await demRequest
     if (!active()) return
     const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id] as const
@@ -1236,9 +1270,9 @@ export class Engine {
       const radius = Math.max(30, ...foregrounds.map(([, b]) => Math.hypot(b[0] - centre[0], b[1] - centre[1]) + 9))
       const lawnOptions = {
         ground: this.ground, lawnAt: this.terrain!.lawnAt, count: this.quality.grass, centre, radius, foregrounds,
-        renderer: this.mobileRenderer, movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
+        renderer: this.quality.desktop ? this.renderer : this.mobileRenderer, movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
         compact: this.quality.tier === 'low', detailView: this.nav.fitView(view),
-        batchedDetail: !this.quality.desktop && this.quality.tier === 'medium',
+        batchedDetail: this.quality.desktop ? this.quality.tier === 'high' : this.quality.tier === 'medium',
         alphaToCoverage: this.post.composer.multisampling > 0,
         meadow: spec.site.ground === 'meadow',
       }
@@ -1317,36 +1351,41 @@ export class Engine {
     let vegetationReady!: () => void
     this.vegetationReady = new Promise<void>((resolve) => { vegetationReady = resolve })
     if (!await afterOpening || !active()) { vegetationReady(); return }
-    this.probesDeferred = false
-    this.invalidate()
-    const refine = textures.refine(() => this.idle(active), this.quality.desktop || this.embedded ? this.world : undefined)
-    const terrain = this.terrain
-    const bakeGround = async () => {
-      if (!terrain?.bakeGround) return
-      const material = terrain.mesh.material
-      await textures.prepareMaterials(Array.isArray(material) ? material : [material])
-      if (!await this.idle(active)) return
-      if (this.embedded && this.paused) this.groundBakePending = true
-      else terrain.bakeGround(this.renderer)
+    this.streamingShadows = true
+    try {
+      this.probesDeferred = false
       this.invalidate()
+      const refine = textures.refine(() => this.idle(active), this.quality.desktop || this.embedded ? this.world : undefined)
+      const terrain = this.terrain
+      const bakeGround = async () => {
+        if (!terrain?.bakeGround) return
+        const material = terrain.mesh.material
+        await textures.prepareMaterials(Array.isArray(material) ? material : [material])
+        if (!await this.idle(active)) return
+        if (this.embedded && this.paused) this.groundBakePending = true
+        else terrain.bakeGround(this.renderer)
+        this.invalidate()
+      }
+      const work = [
+        this.quality.desktop && !this.lawnObj ? this.prepareLawn(spec, view, exteriorViews, active, async () => await this.idle(active) ? 5 : 0) : undefined,
+        this.post.clouds?.prepare(),
+        (openingPlanting ?? this.prepareVegetation(spec, textures, signal)).finally(vegetationReady),
+        furnishing,
+        this.atmosphere.loadStars(),
+        hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
+        bakeGround(),
+        refine,
+      ]
+      await Promise.all(work)
+      if (!await this.idle(active) || !this.home) return
+      this.windowProbePending = true
+      if (!this.embedded && (!this.quality.desktop || this.paused)) this.refreshWindowEnvironment()
+      this.shadowsDirty = true
+      this.refreshRoomLight()
+      performance.mark('scene-settled')
+    } finally {
+      if (active()) this.streamingShadows = false
     }
-    const work = [
-      this.quality.desktop && !this.lawnObj ? this.prepareLawn(spec, view, exteriorViews, active, async () => await this.idle(active) ? 5 : 0) : undefined,
-      this.post.clouds?.prepare(),
-      (openingPlanting ?? this.prepareVegetation(spec, textures, signal)).finally(vegetationReady),
-      furnishing,
-      this.atmosphere.loadStars(),
-      hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
-      bakeGround(),
-      refine,
-    ]
-    await Promise.all(work)
-    if (!await this.idle(active) || !this.home) return
-    this.windowProbePending = true
-    if (!this.embedded && (!this.quality.desktop || this.paused)) this.refreshWindowEnvironment()
-    this.shadowsDirty = true
-    this.refreshRoomLight()
-    performance.mark('scene-settled')
   }
 
   private setListingExterior(interior: boolean): void {
@@ -1364,7 +1403,9 @@ export class Engine {
     if (!this.windowProbePending || !this.home || !this.spec || !this.scene.environment ||
       this.daylight < 0.45 || this.nav.mode === 'plan') return
     // The site reflection needs the streamed trees and the visible garden upgrade.
-    const hidden: THREE.Object3D[] = [this.home.walls, this.home.roofs, this.home.ceilings, this.interiorLights, this.floorBounce, this.windowLights]
+    const hidden: THREE.Object3D[] = [this.home.walls, this.home.roofs, this.home.ceilings, this.firelight.group]
+    const landscape = this.landscapeLights
+    if (landscape) hidden.push(...landscape.children.filter((child) => child !== landscape.lights))
     if (this.cutaway) hidden.push(this.cutaway.group)
     if (this.furnitureRoot) hidden.push(this.furnitureRoot)
     if (this.contacts) hidden.push(this.contacts)
@@ -1375,8 +1416,11 @@ export class Engine {
     this.exteriorBounce.intensity = this.bounceAtHour
     this.windowProbePending = false
     try {
-      this.windowEnvironment.capture(this.renderer, this.scene, this.home.bounds, this.spec.views[0].pos,
-        Math.max(32, (this.quality.tier === 'high' ? 128 : 64) * this.probeScale), hidden)
+      const home = this.home, spec = this.spec
+      const muted = [...this.windowLights, this.practicalLights, this.floorBounce, this.firelight.light]
+      if (landscape) muted.push(landscape.lights)
+      this.withMutedLights(muted, () => this.windowEnvironment.capture(this.renderer, this.scene, home.bounds, spec.views[0].pos,
+        Math.max(32, (this.quality.tier === 'high' ? 128 : 64) * this.probeScale), hidden))
       this.windowEnvironment.setLight(this.daylight, this.scene.environmentIntensity)
       this.post.accum?.reset()
     } catch (error) {
@@ -1516,6 +1560,7 @@ export class Engine {
         ground: this.ground, lawnAt: terrain.lawnAt, clear: [...home.rooms.map((r) => r.poly), ...platforms.map((p) => p.poly)],
         circulation, roofHeight: home.bounds.max.y, forestScale: this.quality.forest,
         foliageMSAA: this.post.composer.multisampling > 0, grassCount: 0, mobile,
+        renderer: this.quality.desktop ? this.renderer : this.mobileRenderer,
         movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
         exteriorViews: this.nav.exteriorCameraViews(home, spec.views),
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
@@ -1570,7 +1615,7 @@ export class Engine {
   private furnitureOptions(result: FurniturePlacement, ground = this.ground): Parameters<typeof placeFurniture>[4] {
     const poses = result.poses = new Map<string, FurniturePose>()
     return {
-      renderer: this.mobileRenderer,
+      renderer: this.quality.desktop ? this.renderer : this.mobileRenderer,
       tier: this.quality.tier,
       phoneLod: !this.quality.desktop && this.quality.tier !== 'high',
       configurableKitchen: true,
@@ -2004,13 +2049,6 @@ export class Engine {
   /** room light only while walking inside; outside and in plan view the sky lights everything */
   private applyRoomLight(): void {
     const key = this.nav.mode === 'walk' ? this.roomKey : null
-    const taskLight = this.interiorTaskLight
-    if (key && this.taskLightPower > 0) {
-      if (!taskLight.parent) this.scene.add(taskLight, taskLight.target)
-    } else {
-      taskLight.removeFromParent()
-      taskLight.target.removeFromParent()
-    }
     if (!this.probes) return
     this.probes.current = key
     this.probes.setWindowFill(key !== null && this.windowLightCount > 0)
@@ -2026,7 +2064,7 @@ export class Engine {
       bounds.max.y += room.kind === 'living' ? 4.3 : 2.6
       this.windowEnvironment.setRoom(bounds, new THREE.Vector3(room.center[0], room.floorY + 1.3, room.center[1]))
     }
-    this.taskLightPower = 0
+    taskLight.intensity = this.taskLightPower = 0
     if (spec && hasLaInteriors(spec) && room && ['bath', 'closet', 'garage', 'hall'].includes(room.kind)) {
       const fixture = spec.lights?.find((light) => light.interior && pointInPoly(light.pos[0], light.pos[2], room.poly))
       if (fixture) {
@@ -2041,9 +2079,8 @@ export class Engine {
     const openings = room && windowsEnabled ? this.home?.daylightOpenings
       .filter(({ level, pos }) => level === room.level && pointInPoly(pos.x, pos.z, room.poly))
       .sort((a, b) => b.width * b.height - a.width * a.height) : undefined
-    this.windowLightCount = Math.min(openings?.length ?? 0, this.windowLights.children.length)
-    this.windowLights.children.forEach((child, i) => {
-      const light = child as THREE.RectAreaLight
+    this.windowLightCount = Math.min(openings?.length ?? 0, this.windowLights.length)
+    this.windowLights.forEach((light, i) => {
       const opening = openings?.[i]
       light.intensity = 0
       if (!opening) return
@@ -2167,7 +2204,6 @@ export class Engine {
     this.roomKey = null
     this.exposureRoom = undefined
     this.setRoomWindows(undefined)
-    this.interiorTaskLight.removeFromParent()
   }
 
   private shadowFitPending = false
@@ -2439,14 +2475,16 @@ export class Engine {
     }
     this.interiorLights.clear()
     this.firelight.setHearths([], [])
-    this.lightsOn = false
     this.roomLights = []
     this.sconceLights = []
-    this.windowSpills = []
+    this.spotFixtures = []
+    this.pointFixtures = []
+    this.practicalEye.setScalar(Infinity)
+    for (const light of [...this.spotSlots, ...this.pointSlots]) light.intensity = 0
     this.spaWater = null
   }
 
-  /** A fixed light pool keeps shader variants stable while scrubbing through dusk. */
+  /** Gather authored fixture parameters for the permanent render slots. */
   private buildLightPool(keepLandscape = false): void {
     this.clearLightPool(keepLandscape)
     const { home, spec } = this
@@ -2467,7 +2505,6 @@ export class Engine {
         if (object instanceof THREE.Mesh && !Array.isArray(object.material) && !object.material.transparent) occluders.push(object)
       })
       this.firelight.setHearths(hearths, occluders)
-      this.interiorLights.add(this.firelight.group)
     }
     if (spec.furniture?.some((item) => item.type === 'hotTub')) {
       this.spaWater = hotTubWater(this.lib.m.porcelain)
@@ -2517,7 +2554,10 @@ export class Engine {
           }
         }
         const power = tableLamp ? Math.min(10.0, intensity * 2.45) : floorLamp ? intensity * 1.72 : intensity
-        this.roomLights.push({ light, intensity: power })
+        const source = { intensity: power, room: r }
+        this.roomLights.push({ ...source, light })
+        if (light instanceof THREE.SpotLight) this.spotFixtures.push({ ...source, light })
+        else this.pointFixtures.push({ ...source, light })
       }
     }
     for (const sc of home.sconces.slice(0, tier === 'high' ? 6 : 3)) {
@@ -2525,6 +2565,7 @@ export class Engine {
       l.position.copy(sc.pos).addScaledVector(sc.dir, 0.05)
       l.target.position.copy(sc.pos).add(new THREE.Vector3(0, -2, 0)).addScaledVector(sc.dir, 0.4)
       this.sconceLights.push(l)
+      this.spotFixtures.push({ light: l, intensity: 7.5 })
     }
     const openings = home.glazedOpenings.filter(({ width }) => width >= 2)
       .map((opening) => ({ ...opening, score: opening.width + 2 * opening.dir.dot(towardHero) }))
@@ -2534,7 +2575,7 @@ export class Engine {
       spill.position.copy(pos)
       spill.target.position.copy(pos).addScaledVector(dir, 1.8)
       spill.target.position.y -= 1.65
-      this.windowSpills.push({ light: spill, intensity: THREE.MathUtils.clamp(width * 4, 9, 19) })
+      this.spotFixtures.push({ light: spill, intensity: THREE.MathUtils.clamp(width * 4, 9, 19) })
     }
   }
 
@@ -2553,25 +2594,63 @@ export class Engine {
     this.lib.setPaperLight(level, listing)
     this.prepareVanityLighting(listing)
     if (this.spaWater) this.spaWater.emissiveIntensity = level * 0.43
-    const on = level > 0.02
     // Exterior guidance lights become visible before the room fixtures reach full brightness.
     const landscapeLevel = THREE.MathUtils.smoothstep(k, 0.035, 0.82)
     this.landscapeLights?.setLevel(landscapeLevel, landscapeLevel > 0.02)
-    if (on !== this.lightsOn) {
-      // adding / removing the whole pool happens once when crossing dusk (one recompile), never per slider step
-      for (const { light } of this.roomLights) {
-        on ? this.interiorLights.add(light) : this.interiorLights.remove(light)
-        if (light instanceof THREE.SpotLight) {
-          on ? this.interiorLights.add(light.target) : this.interiorLights.remove(light.target)
-        }
-      }
-      for (const l of this.sconceLights) on ? this.interiorLights.add(l, l.target) : this.interiorLights.remove(l, l.target)
-      for (const { light } of this.windowSpills) on ? this.interiorLights.add(light, light.target) : this.interiorLights.remove(light, light.target)
-      this.lightsOn = on
+    this.updatePracticalSlots(this.indoors && this.nav.mode === 'walk' ? this.exposureRoom : undefined)
+  }
+
+  private updatePracticalSlots(room: RoomInfo | undefined): void {
+    const eye = this.camera.position
+    const moved = room !== this.practicalRoom || !eye.equals(this.practicalEye)
+    const level = this.practicals > 0.02 ? this.practicals : 0
+    if (level > 0 && moved) {
+      this.practicalEye.copy(eye)
+      this.practicalRoom = room
+      const compare = (a: { light: THREE.Light; room?: RoomInfo }, b: { light: THREE.Light; room?: RoomInfo }) =>
+        (room ? Number(b.room === room) - Number(a.room === room) : 0)
+        || a.light.position.distanceToSquared(eye) - b.light.position.distanceToSquared(eye)
+      this.spotFixtures.sort(compare)
+      this.pointFixtures.sort(compare)
     }
-    for (const { light, intensity } of this.roomLights) light.intensity = intensity * level
-    for (const l of this.sconceLights) l.intensity = 7.5 * level
-    for (const { light, intensity } of this.windowSpills) light.intensity = intensity * level
+    for (const [i, slot] of this.spotSlots.entries()) {
+      const fixture = this.spotFixtures[i]
+      slot.intensity = fixture ? fixture.intensity * level : 0
+      if (!fixture || level === 0 || !moved) continue
+      const { light } = fixture
+      slot.position.copy(light.position)
+      slot.target.position.copy(light.target.position)
+      slot.color.copy(light.color)
+      slot.distance = light.distance
+      slot.decay = light.decay
+      slot.angle = light.angle
+      slot.penumbra = light.penumbra
+    }
+    for (const [i, slot] of this.pointSlots.entries()) {
+      const fixture = this.pointFixtures[i]
+      slot.intensity = fixture ? fixture.intensity * level : 0
+      if (!fixture || level === 0 || !moved) continue
+      const { light } = fixture
+      slot.position.copy(light.position)
+      slot.color.copy(light.color)
+      slot.distance = light.distance
+      slot.decay = light.decay
+    }
+  }
+
+  /** Captures can omit light contributions while retaining the live shader layout. */
+  private withMutedLights<T>(roots: readonly THREE.Object3D[], capture: () => T): T {
+    const muted: { light: THREE.Light; intensity: number }[] = []
+    for (const root of roots) root.traverse((light) => {
+      if (light instanceof THREE.Light && light.intensity !== 0) {
+        muted.push({ light, intensity: light.intensity })
+        light.intensity = 0
+      }
+    })
+    try { return capture() }
+    finally {
+      for (const { light, intensity } of muted) light.intensity = intensity
+    }
   }
 
   setLook(look: Look): void { this.post.setLook(look); this.invalidate() }
@@ -3356,10 +3435,8 @@ export class Engine {
     this.photo = photo
     this.applyModeVisibility(this.nav.mode)
     try {
-      const windowLightsVisible = this.windowLights.visible
-      this.windowLights.visible = false
       this.firelight.halt()
-      try { photo.build() } finally { this.windowLights.visible = windowLightsVisible }
+      photo.build()
       this.renderer.setPixelRatio(1)
       this.renderer.setSize(width, height, false)
       this.canvas.dataset.photoPreview = 'true'

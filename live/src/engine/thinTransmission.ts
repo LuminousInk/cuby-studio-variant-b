@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
-/** On phones, thin furniture surfaces sample a copy of the already-lit opaque
- * framebuffer. Use the same transmission shader and mip filtering as Three. */
+/** Thin furniture surfaces sample a copy of the already-lit opaque framebuffer.
+ * Use the same transmission shader and mip filtering as Three. */
 export class ThinTransmission {
   private readonly variants = new Map<THREE.MeshPhysicalMaterial, THREE.MeshPhysicalMaterial>()
   private readonly original = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()

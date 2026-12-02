@@ -624,13 +624,18 @@ const SHELL_MATS: ArchMat[] = ['siding', 'board', 'metal', 'stucco', 'stone', 'p
   'roof', 'roofMembrane', 'roofGravel', 'roofCorrugated', 'fascia', 'soffit', 'soffitWhite', 'trim', 'frame', 'glass',
   'door', 'garage', 'post', 'gutter', 'solar', 'solarFrame', 'railing', 'deck', 'pavers']
 
+/** Remove the window LTC loop from shaders that only shade outdoor surfaces. */
+export function withoutWindowLighting(lights: string): string {
+  return lights.replace(/^#if \( NUM_RECT_AREA_LIGHTS > 0 \) && defined\( RE_Direct_RectArea \)[\s\S]*?^#endif/m, '')
+}
+
 function excludeRoomLights(material: THREE.MeshStandardMaterial, moonlight?: THREE.Uniform<number>): void {
   const compile = material.onBeforeCompile.bind(material)
   const key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
     compile(shader, renderer)
     // All point lights are room practicals. Exterior fixtures use spots.
-    let lights = THREE.ShaderChunk.lights_fragment_begin.replace(
+    let lights = withoutWindowLighting(THREE.ShaderChunk.lights_fragment_begin).replace(
       '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )',
       '#if 0 // room practicals do not illuminate the exterior shell',
     )

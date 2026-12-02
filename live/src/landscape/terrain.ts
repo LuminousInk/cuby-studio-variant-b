@@ -169,13 +169,13 @@ export interface TerrainResult {
 }
 
 export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false,
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround: boolean | 'high' = false,
   dem?: PalisadesDem, homeKey = ''): TerrainResult {
   return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround, dem, homeKey))
 }
 
 export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
-  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround = false,
+  contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround: boolean | 'high' = false,
   dem?: PalisadesDem, homeKey = ''): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
@@ -188,7 +188,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const daylight = new THREE.Uniform(1)
   const windowDetail = backplate ? new THREE.Uniform(0) : undefined
   const bakeEye = views.find((view) => view.id === 'hero' && view.mode === 'orbit') ?? views.find((view) => view.mode === 'orbit')
-  const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25]))) : undefined
+  const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25])), cacheGround === 'high') : undefined
   const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, oceanLevel(site), daylight, windowDetail, backplate, bake)
     : lawnMaterial(site.ground)
   if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour)

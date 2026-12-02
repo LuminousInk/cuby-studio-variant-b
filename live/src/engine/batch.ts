@@ -27,7 +27,7 @@ type AnyAttr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute
 
 function canMerge(mesh: THREE.Mesh, decode: boolean): boolean {
   if ((mesh as THREE.InstancedMesh).isInstancedMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return false
-  if (!mesh.material || Array.isArray(mesh.material)) return false
+  if (mesh.userData.lightmapLevel !== undefined || !mesh.material || Array.isArray(mesh.material)) return false
   const g = mesh.geometry
   if (!g || !g.getAttribute('position')) return false
   if (g.morphAttributes && Object.keys(g.morphAttributes).length > 0) return false
@@ -96,6 +96,7 @@ interface BatchOptions {
   decodeAssets?: boolean
   renderer?: THREE.WebGLRenderer
   keepPartBounds?: boolean
+  instanceBVH?: boolean
   phoneLod?: boolean
   /** Merge palette-mapped pieces by material unless they can use a phone LOD as instances. */
   mergeSharedFinishes?: boolean
@@ -405,19 +406,22 @@ export function batchByCluster(
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
     const entry = { mesh, world: mesh.matrixWorld.clone() }
-    const merge = canMerge(mesh, options.decodeAssets ?? false) && entry.world.determinant() > 0
-    if (merge) {
-      mergeables.push(entry)
-      const mat = mesh.material as THREE.Material
-      const mergeSharedFinish = options.mergeSharedFinishes && mesh.userData.sharedFinish
-      const hasPhoneLod = options.phoneLod && furnitureLod.has(mesh.geometry)
-      if (options.renderer && !mat.transparent && (!mergeSharedFinish || hasPhoneLod)) {
-        const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}:${mesh.receiveShadow}`
-        const entries = repeated.get(key) ?? []
-        entries.push(entry)
-        repeated.set(key, entries)
-      }
-    } else kept.push(entry)
+    const positiveTransform = entry.world.determinant() > 0
+    const merge = positiveTransform && canMerge(mesh, options.decodeAssets ?? false)
+    if (merge) mergeables.push(entry)
+    else kept.push(entry)
+
+    // Instance attributes can retain their original compressed layout. Decoding
+    // and merging unrelated scans can make more off-camera furniture draw.
+    if (!options.renderer || !positiveTransform || (!merge && !canMerge(mesh, true))) return
+    const mat = mesh.material as THREE.Material
+    const mergeSharedFinish = options.mergeSharedFinishes && mesh.userData.sharedFinish
+    const hasPhoneLod = options.phoneLod && furnitureLod.has(mesh.geometry)
+    if (mat.transparent || (mergeSharedFinish && !hasPhoneLod)) return
+    const key = `${mesh.geometry.id}:${mat.id}:${mesh.castShadow}:${mesh.receiveShadow}`
+    const entries = repeated.get(key) ?? []
+    entries.push(entry)
+    repeated.set(key, entries)
   })
 
   const out = new THREE.Group()
@@ -466,7 +470,7 @@ export function batchByCluster(
         instanceLevels.set(batch, entries.map((entry) => planLevel(entry.mesh)))
       }
       batch.computeBoundingSphere()
-      if (entries.length >= 12) batch.computeBVH()
+      if (options.instanceBVH || entries.length >= 12) batch.computeBVH()
       out.add(batch)
     }
   }
@@ -552,7 +556,9 @@ export function batchByCluster(
   }
 
   // non-mergeable meshes keep their own look, flattened under the result with their world transform
-  for (const { mesh, world } of kept) {
+  for (const entry of kept) {
+    if (instanced.has(entry)) continue
+    const { mesh, world } = entry
     mesh.removeFromParent()
     rel.copy(rootInv).multiply(world)
     rel.decompose(mesh.position, mesh.quaternion, mesh.scale)
