@@ -63,9 +63,15 @@ import './explore.css'
 import './luxury.css'
 
 const isTouch = matchMedia('(pointer: coarse)').matches
+const desktopDockMedia = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)')
+const phoneChromeMedia = matchMedia('(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 760px)')
 const featuredHomes = HOME_ORDER.filter(({ id }) => hasLandingRenders(id))
-const modes = [['orbit', 'Exterior', IconExterior], ['walk', 'Walk in', IconWalk], ['plan', 'Plan', IconPlan]] as const
-const perspectiveKeys = { KeyO: 'orbit', KeyW: 'walk', KeyP: 'plan' } as const
+const modes = [
+  ['orbit', 'Exterior', IconExterior, '1', 'O', 'View the exterior'],
+  ['walk', 'Walk in', IconWalk, '2', 'W', 'Walk through the home'],
+  ['plan', 'Plan', IconPlan, '3', 'P', 'View the floor plan'],
+] as const
+const designShortcut = '4'
 const wallViews = [['up', 'Walls up'], ['cutaway', 'Cutaway'], ['down', 'Walls down']] as const
 interface HomeTool {
   label: string
@@ -92,11 +98,23 @@ function showPhotoPose(engine: Engine, view: ViewSpec, pose: PhotoPose) {
   engine.nav.jumpTo(viewFromPose(authored, pose, [x, y, z]), { immediate: true, fit: false })
 }
 
+function useMediaMatch(query: MediaQueryList) {
+  const [matches, setMatches] = useState(query.matches)
+  useLayoutEffect(() => {
+    const update = () => setMatches(query.matches)
+    query.addEventListener('change', update)
+    update()
+    return () => query.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
 export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStudioOpening>> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
+  const designButton = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const presentationReturn = useRef<Panel>(null)
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
@@ -196,7 +214,10 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   const wallControls = ready && !state.viewOnly && mode === 'orbit' && !touring && !paintActive && !brochureBusy
   const overlayAvailable = ready && !hideUi && !chromeHidden && !viewerCovered && !touring && !presenting && !panel && !timeOpen && !paintActive && !buy
 
-  const chromeIdle = useIdleChrome(!embedHidden && !hideUi && (overlayAvailable || touring || presenting))
+  const desktopDock = useMediaMatch(desktopDockMedia)
+  const phoneChrome = useMediaMatch(phoneChromeMedia)
+  const chromeIdle = useIdleChrome(phoneChrome && !embedHidden && !hideUi && (overlayAvailable || touring || presenting))
+  const dockShortcuts = desktopDock && overlayAvailable && !embedHidden && !newBuild
 
   useEffect(() => {
     setPlanLabels(false)
@@ -1000,20 +1021,31 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   useEffect(() => {
     if (!ready || viewerCovered || panel || timeOpen || embedHidden || hideUi || touring || paintActive) return
     const shortcut = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-          (event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]'))) return
+      const target = event.target instanceof Element ? event.target : null
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+          target?.closest('input, select, textarea, [contenteditable]')) return
       if (event.key === 'Escape' && presenting) { event.preventDefault(); setPresenting(false); return }
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
-        const perspective = perspectiveKeys[event.code as keyof typeof perspectiveKeys]
-        if (perspective) goMode(perspective)
-        if (perspective) event.preventDefault()
+        const perspective = modes.find(([, , , , letter]) => `Key${letter}` === event.code)
+        if (perspective) { event.preventDefault(); goMode(perspective[0]) }
         return
       }
+      if (!dockShortcuts || event.repeat) return
+      if (event.key === designShortcut && designButton.current && !designButton.current.disabled) {
+        event.preventDefault()
+        designButton.current.click()
+        return
+      }
+      const index = modes.findIndex(([, , , key]) => key === event.key)
+      if (index === -1) return
+      event.preventDefault()
+      goMode(modes[index][0])
+      target?.closest('.modes')?.querySelectorAll('button')[index]?.focus()
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, goMode])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode])
 
   function saveConfiguration(): boolean {
     try {
@@ -1259,17 +1291,21 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
                   <p>{eyedropper ? 'Tap a wall to pick up its finish.' : 'Tap a wall to paint. Press and hold to paint the room.'}</p>
                 </section>
               )}
-              <div className="dock glass">
+              <div className="dock glass" data-ready={ready && !viewerCovered && !embedHidden ? '' : undefined}>
                 <div className="modes" role="radiogroup" aria-label="Navigation mode" onKeyDown={onModeKey}>
-                  {modes.map(([m, label, Ico]) => (
+                  {modes.map(([m, label, Ico, key, letter, tip]) => (
                     <button key={m} role="radio" aria-label={label} aria-checked={mode === m} tabIndex={selectedMode === m ? 0 : -1}
-                      aria-keyshortcuts={m === 'orbit' ? 'Shift+O' : m === 'walk' ? 'Shift+W' : 'Shift+P'} onClick={() => goMode(m)}>
+                      aria-keyshortcuts={desktopDock ? `${key} Shift+${letter}` : `Shift+${letter}`} onClick={() => goMode(m)}>
                       <Ico size={18} /><span>{label}</span>
+                      <kbd aria-hidden="true">{key}</kbd><small className="dock-tip" aria-hidden="true">{tip}</small>
                     </button>
                   ))}
                 </div>
-                <button className="design-btn" aria-label="Design" disabled={!!state.viewOnly || !ready || brochureBusy} aria-expanded={panel === 'design'} aria-haspopup="dialog" onClick={(e) => togglePanel('design', e.currentTarget)}>
+                <button ref={designButton} className="design-btn" aria-label="Design" disabled={!!state.viewOnly || !ready || brochureBusy}
+                  aria-expanded={panel === 'design'} aria-haspopup="dialog" aria-keyshortcuts={desktopDock ? designShortcut : undefined}
+                  onClick={(e) => togglePanel('design', e.currentTarget)}>
                   <IconDesign size={18} /><span>Design</span>
+                  <kbd aria-hidden="true">{designShortcut}</kbd><small className="dock-tip" aria-hidden="true">Open design options</small>
                 </button>
               </div>
             </nav>}

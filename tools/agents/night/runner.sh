@@ -78,7 +78,7 @@ EOF
   [ -z "$(git -C "$wt" diff --name-only --diff-filter=U)" ] && ! git -C "$wt" rev-parse -q --verify MERGE_HEAD >/dev/null
 }
 
-gate() {  # typecheck, full tests (no new failures vs main), build, headed smoke test with zero console errors
+gate() (  # typecheck, full tests (no new failures vs main), build, headed smoke test with zero console errors
   local t=$1 wt=/home/user/wt/$1 g=$N/$1.gate.log
   : > "$g"
   ( cd "$wt/live" && npx tsc -b ) >> "$g" 2>&1 || { echo "GATE: typecheck failed" >> "$g"; return 1; }
@@ -86,7 +86,13 @@ gate() {  # typecheck, full tests (no new failures vs main), build, headed smoke
   sed 's/\x1b\[[0-9;]*m//g' "$N/$t.vitest.log" | grep -E '^ FAIL ' | sed 's/ [0-9]*ms$//' | sort -u > "$N/$t.fails"
   local newf; newf=$(comm -13 <(sort -u "$N/main-fails.txt" 2>/dev/null) "$N/$t.fails")
   if [ -n "$newf" ]; then { echo "GATE: new test failures:"; echo "$newf"; sed 's/\x1b\[[0-9;]*m//g' "$N/$t.vitest.log" | grep -A25 -E '^ FAIL ' | head -150; } >> "$g"; return 1; fi
-  ( cd "$wt/live" && npx vite build --outDir "/tmp/cuby-dist/gate-$t" --emptyOutDir ) >> "$g" 2>&1 || { echo "GATE: build failed" >> "$g"; return 1; }
+  # The low-disk health check sweeps /tmp/cuby-dist even while the viewer is running.
+  local dist
+  dist=$(mktemp -d "/tmp/cuby-gate-$t.XXXXXXXX") 2>> "$g" || { echo "GATE: could not create build directory" >> "$g"; return 1; }
+  trap 'rm -rf -- "$dist"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  ( cd "$wt/live" && npx vite build --outDir "$dist" --emptyOutDir ) >> "$g" 2>&1 || { echo "GATE: build failed" >> "$g"; return 1; }
   local ok=0
   for run in "aspen hero --phone --q low" "woodland-modern great --phone --q medium" "la-rebuild aerial --phone --q medium"; do
     set -- $run; local home=$1 view=$2; shift 2
@@ -96,14 +102,14 @@ gate() {  # typecheck, full tests (no new failures vs main), build, headed smoke
       ok=1
       continue
     fi
-    if ! xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "/tmp/cuby-dist/gate-$t" --home "$home" --view "$view" "$@" \
+    if ! xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "$dist" --home "$home" --view "$view" "$@" \
       --settle 6000 --fps 300 --shot "/tmp/cuby-shots/gate-$t-$home-$view.png" --json "$smoke" > /dev/null 2>> "$g"; then
       echo "GATE: viewer command failed for $home $view" >> "$g"
       ok=1
     fi
     if [ ! -f "$smoke" ]; then  # one retry: software-GL viewer runs occasionally die under memory pressure
       sleep 20
-      xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "/tmp/cuby-dist/gate-$t" --home "$home" --view "$view" "$@" \
+      xvfb-run -a -s "-screen 0 1600x1000x24" node "$wt/tools/view.cjs" --dist "$dist" --home "$home" --view "$view" "$@" \
         --settle 6000 --fps 300 --shot "/tmp/cuby-shots/gate-$t-$home-$view.png" --json "$smoke" > /dev/null 2>> "$g" && ok=0
     fi
     if [ ! -f "$smoke" ]; then
@@ -122,7 +128,7 @@ PY
   done
   [ $ok -eq 0 ] || { echo "GATE: smoke test failed" >> "$g"; return 1; }
   echo "GATE: passed" >> "$g"; return 0
-}
+)
 
 fix_attempt() {  # one Codex repair pass with the gate output
   local t=$1 wt=/home/user/wt/$1
@@ -178,8 +184,8 @@ integrate() {
       log "$t: gate failed, repair attempt"; fix_attempt "$t"
     done
   ) 8> "$N/gate.lock"
-  # free disk: gate/agent build outputs pile up (~1 GB per task) and once filled the session's disk allowance
-  rm -rf "/tmp/cuby-dist/gate-$t" "/tmp/cuby-dist/$t" /tmp/cuby-dist/"$t"-* 2>/dev/null
+  # Free the agent's build outputs. Each gate run removes its own build on exit.
+  rm -rf "/tmp/cuby-dist/$t" /tmp/cuby-dist/"$t"-* 2>/dev/null
   [ "$(state "$t")" = merged ] && git -C "$MAIN" worktree remove --force "/home/user/wt/$t" >>"$N/runner.log" 2>&1
 }
 
