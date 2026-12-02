@@ -45,7 +45,13 @@ function preparePickBounds(mesh: THREE.Mesh, ray: THREE.Ray): void {
 export type NavMode = 'orbit' | 'walk' | 'plan'
 export type NavGesture = 'orbit' | 'zoom' | 'walk'
 
-interface Ptr { x: number; y: number; sx: number; sy: number; t: number; moved: boolean }
+interface Ptr { x: number; y: number; sx: number; sy: number; t: number; moved: boolean; touch: boolean; skipTap: boolean }
+
+interface WalkTarget {
+  point: THREE.Vector3
+  waypoints: readonly THREE.Vector3[]
+  desktop: boolean
+}
 
 interface WalkFlight {
   elapsed: number
@@ -88,7 +94,9 @@ export interface NavSnapshot {
   pitch: number
   vYaw: number
   vPitch: number
-  walkTarget: THREE.Vector3 | null
+  touchLook: boolean
+  desktopWalkLens: boolean
+  walkTarget: WalkTarget | null
   walkFlight: WalkFlight | null
 }
 
@@ -173,6 +181,8 @@ export function fitViewToAspect(view: ViewSpec, aspect: number, bounds: THREE.Bo
 }
 
 const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD']
+const WALK_LOOK_KEYS = ['KeyQ', 'KeyE']
+const SHIFT_KEYS = ['ShiftLeft', 'ShiftRight']
 
 export class Navigator {
   mode: NavMode = 'orbit'
@@ -194,9 +204,12 @@ export class Navigator {
 
   get moving(): boolean {
     if (this.tourActive) return false
-    const key = MOVE_KEYS.some((code) => this.keys.has(code))
+    const walk = this.mode === 'walk'
+    const key = MOVE_KEYS.some((code) => this.keys.has(code)) || (walk && WALK_LOOK_KEYS.some((code) => this.keys.has(code)))
+    const walkSettling = walk && (Math.abs(this.vYaw) + Math.abs(this.vPitch) > 0.002 ||
+      (this.desktopWalkLens && this.camera.fov !== this.freeWalkFov))
     return !!(key || this.walkFlight || this.walkTarget || this.joy.x || this.joy.y ||
-      this.markerMat.opacity > 0 || (this.mode !== 'walk' && this.controls.active))
+      this.markerMat.opacity > 0 || walkSettling || (!walk && (this.controls.active || this.camera.fov !== this.orbitFov)))
   }
 
   /** marker ring shown where a tap will take you */
@@ -214,7 +227,9 @@ export class Navigator {
   private pitch = 0
   private vYaw = 0
   private vPitch = 0
-  private walkTarget: THREE.Vector3 | null = null
+  private touchLook = false
+  private desktopWalkLens = false
+  private walkTarget: WalkTarget | null = null
   private readonly keys = new Set<string>()
   // transitions
   private walkFlight: WalkFlight | null = null
@@ -232,6 +247,7 @@ export class Navigator {
   private lastPinch = 0
   private lastCX = 0
   private orbitDragged = false
+  private lastOrbitWheel = -Infinity
   private furnitureGestures = false
   private lastTap: { x: number; y: number; time: number } | null = null
   private room: RoomInfo | null = null
@@ -240,6 +256,7 @@ export class Navigator {
   private readonly el: HTMLElement
   private readonly ground: () => GroundFn
   private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  private orbitTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false
 
   // ---- scratch: every hot path reuses these instead of allocating ----
   private readonly vA = new THREE.Vector3()
@@ -287,7 +304,7 @@ export class Navigator {
     el.addEventListener('pointerup', this.onUp)
     el.addEventListener('pointercancel', this.onUp)
     el.addEventListener('lostpointercapture', this.onUp)
-    el.addEventListener('wheel', this.onWheel, { passive: false })
+    el.addEventListener('wheel', this.onWheel, { passive: false, capture: true })
     el.addEventListener('contextmenu', this.onContextMenu)
     window.addEventListener('keydown', this.onKey)
     window.addEventListener('keyup', this.onKey)
@@ -295,14 +312,10 @@ export class Navigator {
     this.controls = new CameraControls(camera, el)
     this.controls.addEventListener('transitionstart', this.invalidate)
     this.controls.addEventListener('control', this.invalidate)
-    this.controls.smoothTime = 0.3
-    this.controls.draggingSmoothTime = 0.12
     this.controls.dollyToCursor = true
     this.controls.minZoom = 0.75
     this.controls.maxZoom = 2
-    // CameraControls measures drag against screen height. Keep portrait swipes easy to aim.
-    this.controls.azimuthRotateSpeed = 0.9
-    this.controls.polarRotateSpeed = 0.7
+    this.configureOrbitResponse('orbit')
     this.orbitFov = camera.fov
     const ring = new THREE.RingGeometry(0.16, 0.22, 40)
     ring.rotateX(-Math.PI / 2)
@@ -404,6 +417,7 @@ export class Navigator {
       orbitEndTarget: this.controls.getTarget(this.vA).clone(),
       feet: this.feet.clone(), walkEyeHeight: this.walkEyeHeight, lensShift: this.lensShift,
       yaw: this.yaw, pitch: this.pitch, vYaw: this.vYaw, vPitch: this.vPitch,
+      touchLook: this.touchLook, desktopWalkLens: this.desktopWalkLens,
       walkTarget: this.walkTarget, walkFlight: this.walkFlight,
     }
   }
@@ -417,6 +431,8 @@ export class Navigator {
     this.walkEyeHeight = s.walkEyeHeight
     this.yaw = s.yaw; this.pitch = s.pitch
     this.vYaw = s.vYaw; this.vPitch = s.vPitch
+    this.touchLook = s.touchLook
+    this.desktopWalkLens = s.desktopWalkLens
     this.orbitFov = s.orbitFov
     this.configureControls(s.mode)
     const p = s.orbitPosition, t = s.orbitTarget
@@ -455,6 +471,7 @@ export class Navigator {
     this.joy = { x: 0, y: 0 }
     this.markerMat.opacity = 0
     this.walkEyeHeight = EYE
+    this.desktopWalkLens = false
     this.setLensShift(0)
     this.camera.zoom = 1
     this.camera.updateProjectionMatrix()
@@ -483,6 +500,7 @@ export class Navigator {
     const fromWalk = this.mode === 'walk' || this.walkFlight !== null
     this.walkFlight = null
     this.walkTarget = null
+    this.desktopWalkLens = false
     this.ptrs.clear()
     this.lastTap = null
     this.controls.cancel()
@@ -581,12 +599,18 @@ export class Navigator {
     this.setViewportOffset(this.viewportX, this.viewportY)
   }
 
-  private leaveWalkStation(): void {
-    if (!this.lensShift && this.walkEyeHeight === EYE) return
-    this.setLensShift(0)
-    this.walkEyeHeight = EYE
-    this.setFov(walkViewFov(62, this.camera.aspect))
-    this.onViewChange?.(null)
+  private get freeWalkFov(): number {
+    return this.camera.aspect < 0.8 ? 72 : 64
+  }
+
+  private leaveWalkStation(desktop: boolean): void {
+    this.desktopWalkLens = desktop
+    if (this.lensShift || this.walkEyeHeight !== EYE) {
+      this.setLensShift(0)
+      this.walkEyeHeight = EYE
+      if (!desktop) this.setFov(walkViewFov(62, this.camera.aspect))
+      this.onViewChange?.(null)
+    }
   }
 
   private enterWalk(eye: THREE.Vector3, yaw: number, pitch: number, fov: number, height: number, shift: number, authored: boolean): void {
@@ -595,6 +619,7 @@ export class Navigator {
     this.yaw = yaw
     this.pitch = pitch
     this.vYaw = this.vPitch = 0
+    this.desktopWalkLens = false
     this.setFov(fov)
     this.setLensShift(shift)
     this.syncWalkCamera()
@@ -620,6 +645,29 @@ export class Navigator {
       : this.furnitureGestures ? ACTION.TOUCH_DOLLY_ROTATE : ACTION.TOUCH_DOLLY_TRUCK
     c.touches.three = ACTION.NONE
     c.enabled = mode !== 'walk' && !this.walkFlight
+    this.configureOrbitResponse(mode)
+  }
+
+  private configureOrbitResponse(mode: NavMode): void {
+    const desktop = mode === 'orbit' && !this.orbitTouch
+    const c = this.controls
+    c.smoothTime = desktop ? 0.24 : 0.3
+    c.draggingSmoothTime = desktop ? 0.11 : 0.12
+    c.restThreshold = desktop ? 0.001 : 0.01
+    c.dollySpeed = desktop ? 0.85 : 1
+    c.azimuthRotateSpeed = desktop ? 0.76 : 0.9
+    c.polarRotateSpeed = desktop ? 0.76 : 0.7
+  }
+
+  private interruptOrbit(): void {
+    const c = this.controls
+    if (!c.active && this.camera.fov === this.orbitFov) return
+    const p = this.camera.position
+    const t = c.getTarget(this.vA, false)
+    void c.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z)
+    void c.zoomTo(this.camera.zoom)
+    c.stop()
+    this.orbitFov = this.camera.fov
   }
 
   setMode(m: NavMode, immediate = false): void {
@@ -694,9 +742,10 @@ export class Navigator {
     } else if (this.home) {
       this.updateOrbitKeys(dt)
       const fov = this.camera.fov
-      this.setFov(Math.abs(fov - this.orbitFov) < 0.001
+      const desktop = this.mode === 'orbit' && !this.orbitTouch
+      this.setFov(Math.abs(fov - this.orbitFov) < (desktop ? 0.015 : 0.001)
         ? this.orbitFov
-        : THREE.MathUtils.damp(fov, this.orbitFov, 12, dt))
+        : THREE.MathUtils.damp(fov, this.orbitFov, desktop ? 10 : 12, dt))
       this.updateOrbitCamera(dt)
     }
     this.markerMat.opacity = Math.max(0, this.markerMat.opacity - dt * 1.2)
@@ -727,19 +776,22 @@ export class Navigator {
     const up = Number(k.has('ArrowUp') || k.has('KeyW'))
     const down = Number(k.has('ArrowDown') || k.has('KeyS'))
     const c = this.controls
-    if (left !== right) {
-      if (this.mode === 'plan') void c.truck((right - left) * c.distance * dt * 0.5, 0)
-      else void c.rotateTo(c.azimuthAngle + (right - left) * dt * 0.9, c.polarAngle)
+    if (this.mode === 'plan') {
+      if (left !== right) void c.truck((right - left) * c.distance * dt * 0.5, 0)
+      if (up !== down) void c.dollyTo(c.distance * Math.exp((down - up) * dt * 0.9))
+      return
     }
-    if (up !== down) void c.dollyTo(c.distance * Math.exp((down - up) * dt * 0.9))
+    if (left !== right) void c.rotate((left - right) * dt * 0.9, 0, true)
+    if (up !== down) void c.dollyTo(c.distance * (1 - (up - down) * dt * 0.8), true)
   }
 
   private updateWalk(dt: number): void {
-    const damp = Math.pow(0.0005, dt)
-    this.yaw += this.vYaw * dt
-    this.pitch = THREE.MathUtils.clamp(this.pitch + this.vPitch * dt, -1.35, 1.35)
-    this.vYaw *= damp; this.vPitch *= damp
-    // input -> desired velocity in the horizontal plane
+    if (this.touchLook || !this.ptrs.size) {
+      const damp = this.touchLook ? Math.pow(0.0005, dt) : Math.exp(-dt * 8)
+      this.yaw += this.vYaw * dt
+      this.pitch += this.vPitch * dt
+      this.vYaw *= damp; this.vPitch *= damp
+    }
     let fx = 0, fz = 0
     const k = this.keys
     if (k.has('KeyW') || k.has('ArrowUp')) fz += 1
@@ -748,49 +800,71 @@ export class Navigator {
     if (k.has('KeyD')) fx += 1
     if (k.has('ArrowLeft')) this.yaw += dt * 1.6
     if (k.has('ArrowRight')) this.yaw -= dt * 1.6
+    if (k.has('KeyQ')) this.pitch += dt
+    if (k.has('KeyE')) this.pitch -= dt
+    const desktopKeys = MOVE_KEYS.some((code) => k.has(code)) || WALK_LOOK_KEYS.some((code) => k.has(code))
+    const pitchLimit = this.touchLook && !desktopKeys ? 1.35 : 1.45
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -pitchLimit, pitchLimit)
+    if (desktopKeys) this.leaveWalkStation(true)
     fx += this.joy.x; fz += this.joy.y
-    if (fx || fz || k.has('ArrowLeft') || k.has('ArrowRight')) this.leaveWalkStation()
-    const run = k.has('ShiftLeft') || k.has('ShiftRight') ? 2.2 : 1
-    const speed = 1.7 * run
+    if (!desktopKeys && (fx || fz)) this.leaveWalkStation(false)
+    const speed = desktopKeys ? (SHIFT_KEYS.some((code) => k.has(code)) ? 3.2 : 1.5) : 1.7
     const fwd = this.vFwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
     const right = this.vRight.set(-fwd.z, 0, fwd.x)
     const move = this.vMove.set(0, 0, 0)
     if (fx || fz) {
       this.walkTarget = null
       move.addScaledVector(fwd, fz).addScaledVector(right, fx)
-      if (move.lengthSq() > 1) move.normalize()
+      if (!desktopKeys && move.lengthSq() > 1) move.normalize()
       move.multiplyScalar(speed * dt)
     } else if (this.walkTarget) {
-      move.copy(this.walkTarget).sub(this.feet)
+      const { point, waypoints, desktop } = this.walkTarget
+      move.copy(point).sub(this.feet)
       move.y = 0
       const dist = move.length()
       if (dist < 0.05) {
-        this.walkTarget = null
+        const [next, ...remaining] = waypoints
+        this.walkTarget = next ? { point: next, waypoints: remaining, desktop } : null
         move.set(0, 0, 0)
       } else {
-        const v = Math.min(dist, 2.6 * dt * Math.min(1, dist * 2 + 0.3))
+        const speed = desktop ? Math.max(0.9, dist * 2.2) : 2.6 * Math.min(1, dist * 2 + 0.3)
+        const v = Math.min(dist, (desktop && this.spec ? Math.min(3.2, speed) : speed) * dt)
         move.multiplyScalar(v / dist)
       }
     }
     if (move.lengthSq() > 0) {
       const x = this.feet.x, z = this.feet.z
-      this.tryMove(move)
+      this.tryMove(move, this.walkTarget?.desktop)
       if (this.walkTarget && this.feet.x === x && this.feet.z === z) this.walkTarget = null
     }
     // settle on the floor
     const fy = this.floorAt(this.feet.x, this.feet.z, this.feet.y + STEP)
     if (fy !== null) this.feet.y += (fy - this.feet.y) * Math.min(1, dt * 12)
+    if (this.desktopWalkLens) {
+      const fov = this.camera.fov, target = this.freeWalkFov
+      this.setFov(Math.abs(fov - target) <= 0.1 ? target : THREE.MathUtils.lerp(fov, target, Math.min(1, dt * 4)))
+    }
   }
 
-  private tryMove(move: THREE.Vector3): void {
+  private tryMove(move: THREE.Vector3, desktop = false): void {
+    const steps = desktop ? Math.max(1, Math.ceil(move.length() / 0.15)) : 1
+    move.divideScalar(steps)
+    for (let step = 0; step < steps; step++) {
+      if (!this.walkStep(move)) break
+    }
+  }
+
+  private walkStep(move: THREE.Vector3): boolean {
     const next = this.vNext.copy(this.feet).add(move)
     // floor check: no climbing walls or falling off decks too abruptly
     const fy = this.floorAt(next.x, next.z, this.feet.y + STEP)
-    if (fy === null || fy > this.feet.y + STEP) { this.walkTarget = null; return }
+    if (fy === null || fy > this.feet.y + STEP) { this.walkTarget = null; return false }
     this.collide(next)
     const dx = next.x - this.feet.x, dz = next.z - this.feet.z
     this.feet.x = next.x; this.feet.z = next.z
-    if (this.walkTarget && Math.hypot(dx, dz) < move.length() * 0.2) this.walkTarget = null // stuck
+    const moved = Math.hypot(dx, dz) >= move.length() * 0.2
+    if (!moved) this.walkTarget = null
+    return moved
   }
 
   /** push a circle out of wall segments */
@@ -883,9 +957,19 @@ export class Navigator {
     if (this.walkFlight || this.tourActive) return
     if (this.ptrs.size === 0) this.orbitDragged = false
     this.el.setPointerCapture?.(e.pointerId)
-    this.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false })
-    if (this.mode === 'orbit' && e.pointerType === 'mouse') {
+    const touch = e.pointerType === 'touch'
+    this.ptrs.set(e.pointerId, {
+      x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false,
+      touch, skipTap: !touch && e.shiftKey && this.mode !== 'plan',
+    })
+    if (this.mode === 'orbit') {
+      this.orbitTouch = touch
+      this.configureOrbitResponse('orbit')
+      if (!touch) this.interruptOrbit()
       this.controls.mouseButtons.left = e.shiftKey ? ACTION.TRUCK : ACTION.ROTATE
+    } else if (this.mode === 'walk' && !touch) {
+      this.touchLook = false
+      this.vYaw = this.vPitch = 0
     }
     if (this.ptrs.size > 1) {
       for (const p of this.ptrs.values()) p.moved = true
@@ -904,7 +988,8 @@ export class Navigator {
     this.onInvalidate?.()
     const dx = e.clientX - p.x, dy = e.clientY - p.y
     p.x = e.clientX; p.y = e.clientY
-    const dragged = Math.hypot(p.x - p.sx, p.y - p.sy) > 7
+    const displacement = Math.hypot(p.x - p.sx, p.y - p.sy)
+    const dragged = p.touch || this.mode === 'plan' ? displacement > 7 : displacement >= 8
     if (dragged) p.moved = true
     if (this.mode === 'orbit') {
       if (dragged && !this.orbitDragged) {
@@ -920,14 +1005,18 @@ export class Navigator {
     }
     // The floating stick claims movement while keeping this pointer's tap tracking.
     if (this.mode !== 'walk' || e.defaultPrevented) return
-    if (dragged || this.ptrs.size === 2) this.leaveWalkStation()
+    if (dragged || this.ptrs.size === 2) this.leaveWalkStation(!p.touch)
     if (this.ptrs.size === 1) {
       // drag to look: grab-the-world feel; vertical drag looks up/down
-      const k = (this.camera.fov * Math.PI / 180) / (this.el.clientHeight || 800)
-      this.yaw += dx * k * 1.15
-      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * 1.15, -1.35, 1.35)
-      this.vYaw = dx * k * 1.15 / 0.016 * 0.25
-      this.vPitch = dy * k * 1.15 / 0.016 * 0.25
+      if (!dx && !dy && !p.touch) return
+      this.touchLook = p.touch
+      const k = THREE.MathUtils.degToRad(this.camera.fov) * 1.15 / (this.el.clientHeight || 800)
+      const limit = p.touch ? 1.35 : 1.45
+      const releaseSpeed = p.touch ? 0.25 / 0.016 : 21
+      this.yaw += dx * k
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k, -limit, limit)
+      this.vYaw = dx * k * releaseSpeed
+      this.vPitch = dy * k * releaseSpeed
     } else if (this.ptrs.size === 2 && this.readPair()) {
       const a = this.p0!, b = this.p1!
       const dist = Math.hypot(a.x - b.x, a.y - b.y)
@@ -949,31 +1038,72 @@ export class Navigator {
     if (e.type === 'pointerup' && e.button === 0 && !p.moved && this.ptrs.size === 0) {
       const duration = e.timeStamp - p.t
       const painted = this.mode !== 'plan' && this.onWallPress?.(e.clientX, e.clientY, duration >= 500)
-      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && duration < 350 && !this.onUnclaimedTap?.()) {
-        this.onTap(e.clientX, e.clientY)
+      const desktop = !p.touch && this.mode !== 'plan'
+      const atStart = !desktop || Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8
+      if (!painted && !this.interceptTap?.(e.clientX, e.clientY) && !p.skipTap &&
+          atStart && duration < (desktop ? 320 : 350) && !this.onUnclaimedTap?.()) {
+        this.onTap(e.clientX, e.clientY, desktop)
         return
       }
     }
+    if (!p.touch && e.type === 'pointercancel') this.vYaw = this.vPitch = 0
     this.lastTap = null
+    this.invalidate()
   }
 
   private onWheel = (e: WheelEvent): void => {
     if (this.tourActive) return
-    this.onInvalidate?.()
-    if (this.mode === 'orbit' && e.deltaY !== 0) this.onGesture?.('zoom')
-    if (this.mode !== 'walk' || this.walkFlight) return
-    e.preventDefault()
-    const d = Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100)
-    this.vFwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
-    this.tryMove(this.vFwd.multiplyScalar(-d * 0.6))
+    this.invalidate()
+    if (this.walkFlight || !e.deltaY) return
+    if (this.mode === 'walk') {
+      e.preventDefault()
+      this.leaveWalkStation(true)
+      const d = THREE.MathUtils.clamp(e.deltaY / 100, -1, 1)
+      this.vFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw))
+      this.tryMove(this.vFwd.multiplyScalar(d * 0.6), true)
+    } else if (this.mode === 'orbit') {
+      this.orbitTouch = false
+      this.configureOrbitResponse('orbit')
+      const now = performance.now()
+      if (now - this.lastOrbitWheel > 140) this.interruptOrbit()
+      this.lastOrbitWheel = now
+      this.lastTap = null
+      this.onGesture?.('zoom')
+      if (!e.ctrlKey) return
+      // CameraControls interprets control-wheel as a lens zoom. A trackpad
+      // pinch moves the camera and trucks toward the cursor instead.
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      const rect = this.el.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      const c = this.controls
+      const from = c.distance
+      const distance = THREE.MathUtils.clamp(from * Math.exp(e.deltaY * 0.012), c.minDistance, c.maxDistance)
+      const height = 2 * (from - distance) * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)
+      const x = (e.clientX - rect.left) / rect.width - 0.5
+      const y = (e.clientY - rect.top) / rect.height - 0.5
+      void c.truck(x * height * this.camera.aspect, y * height, true)
+      void c.dollyTo(distance, true)
+    }
   }
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.type === 'keyup') { this.keys.delete(e.code); return }
-    if (this.tourActive || e.defaultPrevented || this.el.closest('[inert]')) return
+    if (this.tourActive || e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || this.el.closest('[inert]')) return
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return
+    if (SHIFT_KEYS.includes(e.code)) {
+      this.keys.add(e.code)
+      return
+    }
+    if (!MOVE_KEYS.includes(e.code) && !(this.mode === 'walk' && WALK_LOOK_KEYS.includes(e.code))) return
+    e.preventDefault()
     this.keys.add(e.code)
-    if (this.moving) this.onInvalidate?.()
+    if (this.mode === 'orbit' && !this.walkFlight) {
+      this.orbitTouch = false
+      this.configureOrbitResponse('orbit')
+      if (!e.repeat) this.interruptOrbit()
+    }
+    this.invalidate()
   }
 
   private onContextMenu = (e: Event): void => { e.preventDefault() }
@@ -1011,9 +1141,10 @@ export class Navigator {
     return null
   }
 
-  private onTap(cx: number, cy: number): void {
+  private onTap(cx: number, cy: number, desktop: boolean): void {
     if (this.mode === 'plan' && this.editingPlan) return
     if (this.mode === 'orbit') {
+      if (desktop) return
       const now = performance.now()
       const last = this.lastTap
       if (!last || now - last.time >= 320 || Math.hypot(cx - last.x, cy - last.y) > 24) {
@@ -1035,8 +1166,18 @@ export class Navigator {
       : this.vA.set(0, 1, 0)
     const floorLike = n.y > 0.7
     if (this.mode === 'walk') {
-      if (!floorLike) return
-      this.walkTarget = hit.point.clone()
+      if (!desktop && !floorLike) return
+      const point = hit.point.clone()
+      if (desktop) {
+        this.leaveWalkStation(true)
+        if (n.y < 0.6) {
+          const offset = this.vA.subVectors(this.feet, point)
+          offset.y = 0
+          point.addScaledVector(offset.normalize(), 0.55)
+        }
+      }
+      const route = desktop ? this.walkRoute(point) : []
+      this.walkTarget = { point: route[0] ?? point, waypoints: route.slice(1), desktop }
       this.showMarker(hit.point)
       this.onGesture?.('walk')
       return
@@ -1060,6 +1201,34 @@ export class Navigator {
     }
   }
 
+  private walkRoute(to: THREE.Vector3): THREE.Vector3[] {
+    if (!this.spec || this.spec.levels.length < 2) return []
+    const levels = [...this.spec.levels].sort((a, b) => a.elevation - b.elevation)
+    const start = levels.findIndex((level) => Math.abs(level.elevation - this.feet.y) < 0.6)
+    const end = levels.findIndex((level) => Math.abs(level.elevation - to.y) < 0.6)
+    if (start < 0 || end < 0 || Math.abs(start - end) !== 1) return []
+    const lower = levels[Math.min(start, end)], upper = levels[Math.max(start, end)]
+    let best: THREE.Vector3[] = []
+    let bestDistance = Infinity
+    for (const stair of lower.stairs ?? []) {
+      const dx = stair.to[0] - stair.from[0], dz = stair.to[1] - stair.from[1]
+      const length = Math.hypot(dx, dz)
+      if (!length) continue
+      const x = this.feet.x - stair.from[0], z = this.feet.z - stair.from[1]
+      const along = (x * dx + z * dz) / length
+      if (along > 0 && along < length && Math.abs(x * dz - z * dx) / length < stair.width / 2) return []
+      const bottom = new THREE.Vector3(stair.from[0] - dx / length * 0.35, lower.elevation, stair.from[1] - dz / length * 0.35)
+      const top = new THREE.Vector3(stair.to[0] + dx / length * 0.35, upper.elevation, stair.to[1] + dz / length * 0.35)
+      const [entry, exit] = start < end ? [bottom, top] : [top, bottom]
+      const distance = this.feet.distanceTo(entry) + to.distanceTo(exit)
+      if (distance < bestDistance) {
+        best = [entry, exit, to]
+        bestDistance = distance
+      }
+    }
+    return best
+  }
+
   private showMarker(p: THREE.Vector3): void {
     this.marker.position.set(p.x, p.y + 0.02, p.z)
     this.markerMat.opacity = 0.9
@@ -1077,7 +1246,7 @@ export class Navigator {
     this.el.removeEventListener('pointerup', this.onUp)
     this.el.removeEventListener('pointercancel', this.onUp)
     this.el.removeEventListener('lostpointercapture', this.onUp)
-    this.el.removeEventListener('wheel', this.onWheel)
+    this.el.removeEventListener('wheel', this.onWheel, true)
     this.el.removeEventListener('contextmenu', this.onContextMenu)
     window.removeEventListener('keydown', this.onKey)
     window.removeEventListener('keyup', this.onKey)

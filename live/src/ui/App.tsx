@@ -1025,7 +1025,11 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
         const perspective = modes.find(([, , , , letter]) => `Key${letter}` === event.code)
-        if (perspective) { event.preventDefault(); goMode(perspective[0]) }
+        // Shift+W enters Walk from the other modes and sprints once in Walk.
+        if (perspective && (perspective[0] !== 'walk' || selectedMode !== 'walk')) {
+          event.preventDefault()
+          goMode(perspective[0])
+        }
         return
       }
       if (!dockShortcuts || event.repeat) return
@@ -1042,7 +1046,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode, selectedMode])
 
   function saveConfiguration(): boolean {
     try {
