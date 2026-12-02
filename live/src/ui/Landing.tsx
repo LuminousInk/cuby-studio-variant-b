@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { preload } from 'react-dom'
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react'
-import type { HomeSpec } from '../model/spec'
+import type { HomeCard } from '../model/homes'
 import { CubyMark, IconNext } from './icons'
 import { LoadingProgress } from './LoadingScene'
 import { ease } from './motion'
@@ -34,8 +34,8 @@ export function preloadLandingPhoto(id: string) {
 }
 
 export function Landing({ home, homes, entering, progress, onDisplayed, onPointer, onSelect, onExplore }: {
-  home: HomeSpec
-  homes: readonly HomeSpec[]
+  home: HomeCard
+  homes: readonly HomeCard[]
   entering: boolean
   progress: { p: number; label: string } | null
   onDisplayed: (id: string) => void

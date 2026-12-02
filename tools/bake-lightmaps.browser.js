@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { LA_REBUILD_STYLES, hasLaInteriors, laSpecWithInterior } from '../live/src/model/homes/laRebuildStyles'
-import { HOMES } from '../live/src/model/homes'
+import { HOMES } from '../live/src/model/homes/all'
 import { buildHome } from '../live/src/builder/buildHome'
 import { placeFurniture } from '../live/src/furniture/catalog'
 import { makeGround, buildTerrain } from '../live/src/landscape/terrain'

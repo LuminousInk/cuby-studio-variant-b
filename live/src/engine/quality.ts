@@ -52,11 +52,14 @@ export function desktopDpr(q: Quality, width: number, height: number, deviceDpr:
 export class QualityGovernor {
   step = 0
   fps = 0
+  readonly targetFps = 60
+  measurement: 'GPU timer' | 'Frame interval' | null = null
   private extension: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null
   private readonly queries: WebGLQuery[] = []
   private readonly gpuSamples: number[] = []
   private readonly frameSamples: number[] = []
   private lastFrame = 0
+  private lastMotion = 0
   private changedAt = 0
   private slow = 0
   private fast = 0
@@ -94,17 +97,22 @@ export class QualityGovernor {
   }
 
   sample(now: number, allowAdjustment: boolean, maxStep: number, minStep = 0, measuredGpu?: number): boolean {
+    if (now - this.lastMotion > 2500) {
+      this.slow = this.fast = 0
+      this.frameSamples.length = 0
+    }
     if (this.lastFrame) this.frameSamples.push(now - this.lastFrame)
     if (measuredGpu !== undefined) this.gpuSamples.push(measuredGpu)
-    this.lastFrame = now
-    if (this.frameSamples.length < 18) return false
+    this.lastFrame = this.lastMotion = now
+    if (this.frameSamples.length < 12) return false
     const median = (samples: number[]) => samples.sort((a, b) => a - b)[samples.length >> 1]
     const frameMs = median(this.frameSamples)
-    const timed = this.gpuSamples.length >= 9
+    const timed = this.gpuSamples.length >= 6
+    this.measurement = timed ? 'GPU timer' : 'Frame interval'
     const gpuMs = timed ? median(this.gpuSamples) : frameMs
     this.fps = Math.round(1000 / frameMs)
     this.frameSamples.length = this.gpuSamples.length = 0
-    this.slow = gpuMs > 19 ? this.slow + 1 : 0
+    this.slow = gpuMs > 1000 / this.targetFps + 2.5 ? this.slow + 1 : 0
     const headroom = timed ? gpuMs < 12 && frameMs < 19 : frameMs < 17.5
     this.fast = headroom ? this.fast + 1 : 0
     if (!allowAdjustment || now - this.changedAt < 3000) return false
@@ -117,10 +125,17 @@ export class QualityGovernor {
     return true
   }
 
+  /** End a motion burst without letting the idle interval skew the next sample. */
+  pause(): void {
+    this.lastFrame = 0
+    this.gpuSamples.length = 0
+    while (this.queries.length) this.gl.deleteQuery(this.queries.pop()!)
+  }
+
   reset(): void {
-    this.lastFrame = this.slow = this.fast = 0
-    this.frameSamples.length = this.gpuSamples.length = 0
-    for (const query of this.queries.splice(0)) this.gl.deleteQuery(query)
+    this.pause()
+    this.lastMotion = this.slow = this.fast = 0
+    this.frameSamples.length = 0
   }
 }
 

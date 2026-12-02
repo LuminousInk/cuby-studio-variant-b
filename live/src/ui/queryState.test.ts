@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { wallRoomKey } from '../model/wallFinish'
 import { decodeQueryState, decodeState, encodeQueryState, encodeState } from './state'
 import type { AppState } from './state'

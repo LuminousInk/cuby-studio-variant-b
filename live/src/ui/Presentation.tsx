@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CubyMark, IconClose, IconNext, IconOrbit, IconPrev, IconZoom } from './icons'
 import { PhotoSphere } from './PhotoSphere'
 import { RenderZoom } from './RenderZoom'
-import { presentationHomes } from './presentationData'
-import type { PhotoPose, RenderShot } from './presentationData'
+import { hasPhotoTour, presentationHomes } from './presentationData'
+import type { PhotoPose, PhotoStation, RenderShot } from './presentationData'
 import type { ViewSpec } from '../model/spec'
 import { focusAfterRender } from './motion'
 import './presentation.css'
@@ -33,7 +33,18 @@ export function Presentation({ initialTour, onClose, onExplore }: {
     && (category === 'All renders' || shot.category === category))
   const shot = screen.type === 'render' ? shots.find(({ id }) => id === screen.id) : undefined
   const shotIndex = shot ? visibleShots.indexOf(shot) : -1
-  const tour = screen.type === 'tour' ? presentationHomes.find(({ id, stops }) => id === screen.homeId && stops.length) : undefined
+  const tour = screen.type === 'tour' ? presentationHomes.find(({ id }) => id === screen.homeId) : undefined
+  const tourId = tour?.id
+  const [stations, setStations] = useState<{ id: string; stops: PhotoStation[] }>()
+  useEffect(() => {
+    if (!tourId) return
+    let current = true
+    void import('./presentationTours').then(({ loadPhotoStations }) => loadPhotoStations(tourId)).then((stops) => {
+      if (current) setStations({ id: tourId, stops })
+    }).catch(() => { if (current) setStations({ id: tourId, stops: [] }) })
+    return () => { current = false }
+  }, [tourId])
+  const tourStations = stations?.id === tourId ? stations : undefined
 
   useLayoutEffect(() => {
     const element = dialog.current!
@@ -128,7 +139,7 @@ export function Presentation({ initialTour, onClose, onExplore }: {
             <span>{shotIndex + 1} / {visibleShots.length}</span>
             <button aria-label="Next render" disabled={shotIndex >= visibleShots.length - 1} onClick={() => step(1)}><IconNext size={19} /></button>
           </div>
-          <button ref={tourReturn} disabled={!presentationHomes.find(({ id }) => id === shot.homeId)?.stops.length} className="presentation-primary" onClick={() => openTour(shot)}><IconOrbit size={19} /> 360° tour</button>
+          <button ref={tourReturn} disabled={!hasPhotoTour(shot.homeId)} className="presentation-primary" onClick={() => openTour(shot)}><IconOrbit size={19} /> 360° tour</button>
         </div>
       </div>}
       {tour && screen.type === 'tour' && <div className="presentation-view presentation-tour">
@@ -137,7 +148,10 @@ export function Presentation({ initialTour, onClose, onExplore }: {
           <h2 id="presentation-title" ref={title} tabIndex={-1}>{tour.name}<span>360° photo tour</span></h2>
           <button className="presentation-icon" aria-label="Close photo tour" onClick={onClose}><IconClose /></button>
         </header>
-        <PhotoSphere stops={tour.stops} index={stop} onStop={setStop} onExplore={(pose) => onExplore(tour.id, tour.stops[stop].view, pose)} />
+        {tourStations?.stops.length
+          ? <PhotoSphere stops={tourStations.stops} index={stop} onStop={setStop}
+            onExplore={(pose) => onExplore(tour.id, tourStations.stops[stop].view, pose)} />
+          : <p className="presentation-empty" role="status">{tourStations ? 'This photo tour is unavailable.' : 'Loading photo tour…'}</p>}
       </div>}
     </dialog>
   )

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { withInteriorAssets } from '../test/interiorAssets'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { auditCollection, auditInterior, visibleLampContinuity } from './interiorAudit'
 import { makeObject } from './catalog'
 import { MaterialLibrary } from '../engine/materials'

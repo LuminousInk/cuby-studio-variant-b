@@ -4,12 +4,12 @@ import {
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { IconNext, IconPrev, IconWalk } from './icons'
-import type { PhotoPose, PresentationHome } from './presentationData'
+import type { PhotoPose, PhotoStation } from './presentationData'
 import { handoff, handoffMs } from './motion'
 import { viewPose } from './presentationData'
 import { usePresentationPointers } from './presentationGestures'
 
-type Stops = PresentationHome['stops']
+type Stops = PhotoStation[]
 const pitchLimit = Math.PI * 0.47
 
 class SphereRenderer {

@@ -1,6 +1,6 @@
 import { it } from 'vitest'
 import { writeFileSync } from 'node:fs'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { lintSpec } from './lintHarness'
 
 // Not an assertion: dumps every home's violations to src/test/lint-report.json for review.

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { undersideAt } from '../builder/roofs'
 import { makeGround } from '../landscape/terrain'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { aspen } from '../model/homes/aspen'
 import { brief } from './brief'
 

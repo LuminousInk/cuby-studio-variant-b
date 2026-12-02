@@ -1,6 +1,7 @@
 import type { HomeSpec, V2 } from '../spec'
 import { listingView } from './listingView'
 import { LA_DEFAULT_STYLE, laStyledFurniture } from './laRebuildStyles'
+import { LA_REBUILD_PLAN_REVISION } from './planRevisions'
 
 // Traced from CUBY – House for LA Rebuild Program, sheet 1.
 // +x east, +z toward the street. Exterior dimensions are to the outside faces.
@@ -46,7 +47,7 @@ const interiorView = (id: string, name: string, desktop: Parameters<typeof listi
 
 export const laRebuild: HomeSpec = {
   id: 'la-rebuild',
-  planRevision: 2,
+  planRevision: LA_REBUILD_PLAN_REVISION,
   interiorStyles: 'la-rebuild',
   name: 'LA Rebuild',
   collection: 'Pacific Palisades',

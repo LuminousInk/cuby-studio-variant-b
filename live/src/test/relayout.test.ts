@@ -1,7 +1,7 @@
 import './domStub'
 import { it } from 'vitest'
 import { writeFileSync } from 'node:fs'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { authoredHome, packageSpec } from '../furniture/interiorPackages'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 import { inPoly, NON_BLOCKING, SURFACE_ITEMS, WALL_ITEMS, walkGrid, walls, type P, type Violation } from '../model/lint'

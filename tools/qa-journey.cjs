@@ -1,4 +1,4 @@
-// xvfb-run -a -s '-screen 0 1600x1000x24' node tools/qa-journey.cjs --dist /tmp/cuby-dist/build --out /tmp/cuby-shots/run [--phone]
+// xvfb-run -a -s '-screen 0 1600x1000x24' node tools/qa-journey.cjs --dist /tmp/cuby-dist/build --out /tmp/cuby-shots/run [--phone] [--headless]
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,7 +40,7 @@ async function run() {
   fs.mkdirSync(out, { recursive: true });
   const viewer = await openViewer({
     dist, phone, view: startScene ? '_' : undefined, q: option('quality', phone ? 'low' : 'medium'),
-    width, height, renderGapMs, collectFrames: true, graphics: option('graphics', 'swiftshader'),
+    width, height, headless: flag('headless'), renderGapMs, collectFrames: true, graphics: option('graphics', 'swiftshader'),
     deviceScaleFactor: Number(option('dpr', phone ? '2' : '1')),
     qs: flag('lightmaps-off') ? 'lightmaps=off' : '',
   });
@@ -541,8 +541,8 @@ async function run() {
             null, sceneTimeout);
         });
         await at('photo-save', async () => {
-          const name = await button('Save PNG').isVisible() ? 'Save PNG' : 'Save preview';
-          await download(id + '.png', () => press(name), (buf) => assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a'));
+          const save = app.getByRole('button', { name: /^Save (PNG|preview)$/ });
+          await download(id + '.png', () => click(save), (buf) => assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a'));
           await press('Close photo panel');
           await hidden(button('Close photo panel'));
         });

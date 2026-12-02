@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { LA_DEFAULT_STYLE, LA_REBUILD_STYLES, laSpecWithInterior } from '../model/homes/laRebuildStyles'
 import { viewMoves, walkViewFailures } from './viewspots'
 import { fitWalkView, setWalkLensShift } from '../nav/walkSpawn'

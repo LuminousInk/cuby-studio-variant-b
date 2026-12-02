@@ -142,8 +142,8 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           ${coast ? `
           float across = vCoast.x;
           float offshore = vCoast.y - shoreBase - (${shorelineGLSL});` : 'float offshore = vCoast.y;'}
-          float shallows = 1.0 - smoothstep(1.0, 52.0, offshore);
-          vec3 water = mix(vec3(0.012, 0.056, 0.085), vec3(0.043, 0.159, 0.157), shallows) * illumination;
+          float shallows = 1.0 - smoothstep(1.5, 48.0 + 12.0 * longSwell.x, offshore);
+          vec3 water = mix(vec3(0.012, 0.056, 0.085), vec3(0.053, 0.136, 0.120), shallows) * illumination;
           water *= 1.0 + 0.105 * longSwell.x + 0.115 * midSwell.y + 0.098 * chop.x;
           // GGX microfacets broaden the reflection of the finite sun into a glitter path.
           vec3 H = normalize(V + sunDirection);
@@ -157,19 +157,25 @@ export class OceanMaterial extends THREE.ShaderMaterial {
           ${coast ? `
           // The tide leaves a porous swash line, and successive waves break at different distances alongshore.
           float aa = clamp(fwidth(offshore) * 0.5, 0.05, 0.85);
-          vec3 foamNoise = texture2D(swell, vCoast * vec2(0.017, 0.034) + vec2(time * 0.013, 0.032)).rgb;
-          float runup = 1.4 + 0.52 * sin(time * 0.47 + across * 0.116) + (foamNoise.r - 0.5) * 3.3;
-          float lace = smoothstep(0.36, 0.65, foamNoise.b * 0.77 + foamNoise.g * 0.23);
-          float swash = foamCrest(offshore - runup, 1.8 + 1.36 * lace, aa) * (0.43 + 0.53 * lace);
-          float incoming = 9.3 + 2.8 * sin(across * 0.091 + time * 0.38) + (foamNoise.r - 0.5) * 6.4;
-          float outside = 19.7 + 3.4 * sin(across * 0.068 - time * 0.48) + (foamNoise.g - 0.5) * 9.3;
-          float breakers = foamCrest(offshore - incoming, 0.69 + 1.10 * lace, aa) * lace
-            + foamCrest(offshore - outside, 0.61 + 0.92 * lace, aa) * smoothstep(0.50, 0.70, foamNoise.r);
-          float backwash = (1.0 - smoothstep(1.0, 5.9, abs(offshore - runup))) * lace * 0.32;
+          vec2 foamUV = vCoast * vec2(0.017, 0.034) + vec2(time * 0.013, 0.032);
+          vec2 foamDx = dFdx(foamUV), foamDy = dFdy(foamUV);
+          float shoreFoam = 0.0;
+          if (offshore < 36.0) {
+            vec3 foamNoise = textureGrad(swell, foamUV, foamDx, foamDy).rgb;
+            float runup = 0.9 + 0.63 * sin(time * 0.47 + across * 0.116) + (foamNoise.r - 0.5) * 4.1;
+            float lace = smoothstep(0.35, 0.68, foamNoise.b * 0.77 + foamNoise.g * 0.23);
+            float swash = foamCrest(offshore - runup, 1.45 + 1.21 * lace, aa) * (0.30 + 0.59 * lace);
+            float incoming = 9.3 + 2.8 * sin(across * 0.091 + time * 0.38) + (foamNoise.r - 0.5) * 6.4;
+            float outside = 19.7 + 3.4 * sin(across * 0.068 - time * 0.48) + (foamNoise.g - 0.5) * 9.3;
+            float breakers = foamCrest(offshore - incoming, 0.65 + 1.1 * lace, aa) * lace
+              + foamCrest(offshore - outside, 0.58 + 0.92 * lace, aa) * smoothstep(0.50, 0.70, foamNoise.r);
+            float backwash = (1.0 - smoothstep(1.0, 5.9, abs(offshore - runup))) * lace * 0.32;
+            shoreFoam = swash + breakers * 0.62 + backwash;
+          }
           float crest = 0.51 * midSwell.b + 0.35 * chop.b + 0.14 * longSwell.b;
           float caps = smoothstep(0.42, 0.62, crest) * smoothstep(0.0012, 0.005, slopeVariance)
             * smoothstep(15.0, 39.0, offshore) * exp(-distanceToEye * 0.0019);
-          float foam = clamp(swash + breakers * 0.70 + backwash + caps * 0.62, 0.0, 0.92);
+          float foam = clamp(shoreFoam + caps * 0.62, 0.0, 0.92);
           color = mix(color, illumination * vec3(0.60, 0.71, 0.71), foam);
 ` : ''}
           // Coastal aerosol evens out the far water as the view approaches the horizon.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { modernFarmhouse } from '../model/homes/modernFarmhouse'
 import { fmt, lintSpec } from './lintHarness'
 import budget from './lint-budget.json'

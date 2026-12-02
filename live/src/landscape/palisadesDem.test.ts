@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { makeCoast } from './coastalSite'
 import { appendPalisadesGrid, decodePalisadesDem, makePalisadesBackdrop } from './palisadesDem'
 import { makeGround, oceanLevel } from './terrain'

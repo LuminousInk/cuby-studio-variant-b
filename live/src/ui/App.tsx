@@ -12,9 +12,9 @@ import type { Upgrades } from '../model/configuration'
 import type { Finishes, FloorZone, HomeSpec, LevelSpec, ViewSpec } from '../model/spec'
 import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, wallRoomKey, WALL_FINISHES } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
-import { HOMES, homeById } from '../model/homes'
-import { CUSTOM_HOME_PREFIX, getCustomHomes, isCustomHome, setOverride } from '../model/homes/overrides'
-import { canonicalInterior, hasInteriorPackages, packageSpec } from '../furniture/interiorPackages'
+import { HOME_ORDER, loadAuthoredHome, preloadNextHome, stageHome } from '../model/homes'
+import { getCustomHomes, getHomeOverride, isCustomHome, setOverride } from '../model/homes/overrides'
+import { canonicalInterior, hasInteriorPackages, packageSpec, releaseInteriorPackages } from '../furniture/interiorPackages'
 import { interiorPalette } from '../engine/materials'
 import { History } from '../editor/ops'
 import { diffFurniture, switchFurnitureStyle, withFurnitureEdits } from '../editor/furnitureEdits'
@@ -28,9 +28,9 @@ import type { HomeOptions } from '../model/options'
 import { SurfaceMaterials } from './SurfaceMaterials'
 import { EMPTY_EXTERIOR } from '../model/exterior'
 import type { ExteriorDesign } from '../model/exterior'
-import { decodeQueryState, decodeState, encodeState, type AppState, type Panel } from './state'
+import { decodeState, encodeState, type AppState, type Panel } from './state'
 import { hourForHome } from '../engine/sky'
-import { DEFAULT_SKY, type SkyMode } from '../engine/weather'
+import type { SkyMode } from '../engine/weather'
 import type { Look } from '../engine/looks'
 import {
   CubyMark, IconBrochure, IconCamera, IconClose, IconCredits, IconDesign, IconEdit, IconExterior, IconHomes, IconMaterials, IconMoon, IconMore, IconNext, IconOptions, IconOrbit, IconPause, IconExpand,
@@ -40,21 +40,23 @@ import { Joystick } from './Joystick'
 import { GestureHints } from './GestureHints'
 import { useIdleChrome } from './idleChrome'
 import { useSceneTransition } from './sceneTransition'
-import { artifactConfiguration, artifactLink, artifactPage, ShareLinks, websiteLink } from './ShareLinks'
+import { artifactConfiguration, artifactLink, ShareLinks, websiteLink } from './ShareLinks'
 import { Collection, SkyControl, TimeControl } from './parts'
 import { DesignDrawer } from './DesignDrawer'
 import { ExportMenu } from './ExportMenu'
 import { SunPanel } from './SunPanel'
 import { DEFAULT_STUDY } from '../sun/study'
 import type { StudySettings } from '../sun/study'
-import { Landing, hasLandingRenders, preloadLandingPhoto } from './Landing'
+import { Landing, hasLandingRenders } from './Landing'
 import { LandingWork } from './landingWork'
 import { LoadingScene } from './LoadingScene'
-import { postStudioMessage, readSiteMessage, readStudioParams } from './embedProtocol'
+import { postStudioMessage, readSiteMessage } from './embedProtocol'
 import type { OpeningProgress } from '../engine/sceneWork'
 import { focusAfterRender, handoffMs, PanelSurface } from './motion'
 import { hasPhotoTour, viewFromPose } from './presentationData'
 import type { PhotoPose } from './presentationData'
+import { artifact, draftId, entry, hideUi, makeDraftHome, readRoute, startingState } from '../studioRoute'
+import type { prepareStudioOpening } from '../studioRoute'
 import modelCredits from '../furniture/modelCredits.json'
 import './styles.css'
 import './explore.css'
@@ -63,17 +65,7 @@ import './luxury.css'
 const isTouch = matchMedia('(pointer: coarse)').matches
 const desktopDockMedia = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)')
 const phoneChromeMedia = matchMedia('(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 760px)')
-const hideUi = new URLSearchParams(location.search).get('ui') === '0'
-const entry = readStudioParams(location.search)
-const artifact = artifactPage()
-const draftHome: HomeSpec = {
-  ...HOMES[0],
-  id: CUSTOM_HOME_PREFIX + 'draft',
-  name: 'New home',
-  site: { ...HOMES[0].site, sky: 'day' },
-  openingLight: undefined,
-}
-const featuredHomes = HOMES.filter(({ id }) => hasLandingRenders(id))
+const featuredHomes = HOME_ORDER.filter(({ id }) => hasLandingRenders(id))
 const modes = [
   ['orbit', 'Exterior', IconExterior, '1', 'O', 'View the exterior'],
   ['walk', 'Walk in', IconWalk, '2', 'W', 'Walk through the home'],
@@ -106,41 +98,6 @@ function showPhotoPose(engine: Engine, view: ViewSpec, pose: PhotoPose) {
   engine.nav.jumpTo(viewFromPose(authored, pose, [x, y, z]), { immediate: true, fit: false })
 }
 
-function startingState(home: HomeSpec, viewId: string | null = null): AppState {
-  return { homeId: home.id, finishes: { ...home.finishes }, upgrades: {}, wallPaint: emptyWallPaint(), hour: hourForHome(home), look: 'Natural', sky: DEFAULT_SKY, viewId }
-}
-
-function artifactState(hash: string, homes: HomeSpec[]): AppState | null {
-  if (!artifact) return null
-  let route = hash.replace(/^#/, '')
-  if (!route && !entry.home && !entry.view) {
-    try { route = localStorage.getItem('cuby.artifact.last-home') ?? '' } catch { /* Local storage can be unavailable. */ }
-  }
-  const viewOnly = route.startsWith('view-')
-  if (viewOnly && route.startsWith('view-cuby-')) {
-    const saved = decodeState(route.slice(5), homes)
-    return saved && { ...saved, viewOnly: true }
-  }
-  const home = homes.find(({ id }) => id === (viewOnly ? route.slice(5) : route))
-  if (!home) return null
-  let saved: AppState | null = null
-  try { saved = decodeState(localStorage.getItem(artifactConfiguration(home.id)) ?? '', [home]) } catch { /* Local storage can be unavailable. */ }
-  return { ...(saved ?? startingState(home)), ...(viewOnly && { viewOnly: true }) }
-}
-
-export function prepareStudioOpening() {
-  const homes = [...HOMES, ...getCustomHomes()]
-  const queryState = decodeQueryState(location.search, homes)
-  const state = entry.startNew ? startingState(draftHome)
-    : artifactState(location.hash, homes) ?? decodeState(location.hash, homes) ?? queryState
-      ?? startingState(homeById(entry.home ?? HOMES[0].id), entry.view)
-  const queryEntry = queryState !== null
-  const landingHomeId = !entry.embed && !entry.startNew && !hideUi && !queryEntry && !location.hash && !entry.view
-    && hasLandingRenders(state.homeId) ? state.homeId : null
-  if (landingHomeId) preloadLandingPhoto(landingHomeId)
-  return { state, queryEntry, landingHomeId }
-}
-
 function useMediaMatch(query: MediaQueryList) {
   const [matches, setMatches] = useState(query.matches)
   useLayoutEffect(() => {
@@ -152,7 +109,7 @@ function useMediaMatch(query: MediaQueryList) {
   return matches
 }
 
-export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpening> }) {
+export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStudioOpening>> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<Engine | null>(null)
   const brandRef = useRef<HTMLButtonElement>(null)
@@ -163,6 +120,9 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
   const pendingPhoto = useRef<{ homeId: string; view: ViewSpec; pose: PhotoPose } | null>(null)
   const { veil, changeScene, cancelSceneChange } = useSceneTransition()
   const [state, setState] = useState(opening.state)
+  const [routeHome, setRouteHome] = useState(opening.base)
+  const pendingRoute = useRef(0)
+  const activeHome = useRef(opening.base.id)
   const { queryEntry } = opening
   const [routeRevision, setRouteRevision] = useState(0)
   const [embedHidden, setEmbedHidden] = useState(entry.preload)
@@ -217,11 +177,30 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
   const tourPause = useRef<HTMLButtonElement>(null)
   const touring = tour !== null
   const [customHomes, setCustomHomes] = useState(getCustomHomes)
-  const homes = [...HOMES, ...customHomes]
-  const newBuild = state.homeId === draftHome.id
-  const home = newBuild ? draftHome : homeById(state.homeId)
+  const homes = [...HOME_ORDER, ...customHomes]
+  const newBuild = state.homeId === draftId
+  const home = newBuild ? routeHome : getHomeOverride(routeHome) ?? routeHome
   const index = homes.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine || !ready || landingHomeId || embedHidden || entry.embed || newBuild) return
+    let canceled = false
+    let timer: number | undefined
+    let idle: number | undefined
+    void engine.whenSettled().then(() => {
+      if (canceled) return
+      timer = window.setTimeout(() => {
+        if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(() => preloadNextHome(home.id))
+        else preloadNextHome(home.id)
+      }, 1800)
+    }).catch(() => {})
+    return () => {
+      canceled = true
+      window.clearTimeout(timer)
+      if (idle !== undefined) cancelIdleCallback(idle)
+    }
+  }, [embedHidden, home.id, landingHomeId, newBuild, ready])
   const skyEnabled = ready && !!engineRef.current?.post.weather
   const collectionOpen = !hideUi && panel === 'homes'
   const presentationOpen = !hideUi && (panel === 'gallery' || panel === 'photo-tour')
@@ -412,7 +391,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
           if (current() && !sceneReady && p < 1) setProgress({ p, label })
         }
         reportEmbed('data', 3)
-        const spec = newBuild ? draftHistory.current?.current ?? (await loadEditor()).newBuildPlan(draftHome) : homeById(state.homeId)
+        const spec = newBuild ? draftHistory.current?.current ?? (await loadEditor()).newBuildPlan(home) : home
         if (!current()) return
         if (newBuild) reportEmbed('data', 5)
         await engine.loadHome(withFloorFinishes(spec, state.floors), state.finishes, state.viewId ?? undefined, state.upgrades,
@@ -668,7 +647,11 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     return () => clearTimeout(timer)
   }, [handoffHome])
 
-  const loadRoute = useCallback((next: AppState) => {
+  const loadRoute = useCallback((next: AppState, base: HomeSpec) => {
+    pendingRoute.current++
+    if (activeHome.current !== base.id) releaseInteriorPackages(activeHome.current)
+    activeHome.current = base.id
+    setRouteHome(base)
     if (pendingPhoto.current?.homeId !== next.homeId) pendingPhoto.current = null
     engineRef.current?.cancelQueuedHour()
     document.body.dataset.ready = '0'
@@ -696,9 +679,15 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     closePanel()
   }, [closePanel])
 
-  const goHome = useCallback((id: string, fromCollection = false, viewId: string | null = null) => {
-    const h = homeById(id)
-    if (h.id === home.id) { closePanel(); return }
+  const goHome = useCallback(async (id: string, fromCollection = false, viewId: string | null = null) => {
+    const ticket = ++pendingRoute.current
+    if (id === home.id) { closePanel(); return }
+    let authored: HomeSpec
+    try { authored = await loadAuthoredHome(id) }
+    catch { if (ticket === pendingRoute.current) flash('The home could not load'); return }
+    if (ticket !== pendingRoute.current) return
+    const base = stageHome(authored)
+    const h = getHomeOverride(base) ?? base
     setHandoffHome(fromCollection ? h.id : null)
     const next: AppState = {
       homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, wallPaint: emptyWallPaint(),
@@ -706,7 +695,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     }
     if (!landingOpen && !entry.embed) {
       let search = location.search
-      if (home.id === draftHome.id) {
+      if (home.id === draftId) {
         const params = new URLSearchParams(search)
         params.delete('start')
         search = params.size ? '?' + params : ''
@@ -715,8 +704,8 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
       else if (queryEntry) history.pushState(null, '', websiteLink(next, location.href))
       else history.pushState(null, '', location.pathname + search + '#' + encodeState(next))
     }
-    loadRoute(next)
-  }, [closePanel, home.id, landingOpen, loadRoute, state.look, state.sky, state.viewOnly])
+    loadRoute(next, base)
+  }, [closePanel, flash, home.id, landingOpen, loadRoute, state.look, state.sky, state.viewOnly])
 
   useLayoutEffect(() => {
     if (!entry.embed || window.parent === window) return
@@ -735,7 +724,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
           break
         }
         case 'switch-home':
-          if ([...HOMES, ...getCustomHomes()].some(({ id }) => id === message.home)) {
+          if ([...HOME_ORDER, ...getCustomHomes()].some(({ id }) => id === message.home)) {
             cancelSceneChange()
             goHome(message.home)
           }
@@ -744,10 +733,16 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
           if (state.viewOnly) break
           cancelSceneChange()
           draftHistory.current = null
-          loadRoute(startingState(draftHome))
-          setEditorModel(false)
-          setNewBuildCoach(true)
-          setPanel('edit')
+          {
+            const ticket = ++pendingRoute.current
+            void makeDraftHome().then((base) => {
+              if (ticket !== pendingRoute.current) return
+              loadRoute(startingState(base), base)
+              setEditorModel(false)
+              setNewBuildCoach(true)
+              setPanel('edit')
+            }).catch(() => { if (ticket === pendingRoute.current) flash('The home could not load') })
+          }
           break
       }
     }
@@ -763,25 +758,27 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
       window.removeEventListener('message', receive)
       window.removeEventListener('keydown', escape, true)
     }
-  }, [cancelSceneChange, goHome, loadRoute, presenting, state.viewOnly])
+  }, [cancelSceneChange, flash, goHome, loadRoute, presenting, state.viewOnly])
 
   useEffect(() => {
-    const onHashChange = () => {
-      const homes = [...HOMES, ...getCustomHomes()]
-      const next = artifactState(location.hash, homes) ?? decodeState(location.hash, homes) ?? (queryEntry ? decodeQueryState(location.search, homes) : null)
-      if (!next) return
-      pendingPhoto.current = null
+    const onHashChange = async () => {
+      const ticket = ++pendingRoute.current
       cancelSceneChange()
-      landingWork.explore()
-      setLandingHomeId(null)
-      setLandingEntering(false)
-      setHandoffHome(null)
-      loadRoute(next)
+      try {
+        const route = await readRoute(location.hash, location.search, [...HOME_ORDER, ...getCustomHomes()], queryEntry, () => ticket === pendingRoute.current)
+        if (!route || ticket !== pendingRoute.current) return
+        pendingPhoto.current = null
+        landingWork.explore()
+        setLandingHomeId(null)
+        setLandingEntering(false)
+        setHandoffHome(null)
+        loadRoute(route.state, route.base)
+      } catch { if (ticket === pendingRoute.current) flash('The home could not load') }
     }
     const event = queryEntry ? 'popstate' : 'hashchange'
     window.addEventListener(event, onHashChange)
     return () => window.removeEventListener(event, onHashChange)
-  }, [cancelSceneChange, landingWork, loadRoute, queryEntry])
+  }, [cancelSceneChange, flash, landingWork, loadRoute, queryEntry])
 
   const displayLanding = useCallback((id: string) => {
     setLandingSelection(id)
@@ -829,17 +826,18 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     editHistory.current = history
     const next = history.current
     setDesignSpec(next)
-    if (next.id === draftHome.id) { draftHistory.current = history; return }
+    if (next.id === draftId) { draftHistory.current = history; return }
     setState((s) => {
       if (s.homeId !== next.id) return s
       const interior = hasInteriorPackages(next) ? next.finishes.interior : s.finishes.interior
-      const base = hasInteriorPackages(next) ? packageSpec(next, interior).furniture : homeById(next.id).furniture
+      const original = getHomeOverride(routeHome) ?? routeHome
+      const base = hasInteriorPackages(next) ? packageSpec(next, interior).furniture : original.furniture
       const furniture = diffFurniture(base, next.furniture)
-      const floors = diffFloorFinishes(homeById(next.id), next)
+      const floors = diffFloorFinishes(original, next)
       return { ...s, floors, finishes: s.finishes.interior === interior ? s.finishes : { ...s.finishes, interior },
         furniture: furniture.length ? furniture : undefined }
     })
-  }, [])
+  }, [routeHome])
 
   const applyFurniture = (next: HomeSpec, settled?: Promise<void>) => {
     const history = editHistory.current
@@ -1061,9 +1059,9 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
 
   function restoreConfiguration(): boolean {
     try {
-      const saved = decodeState(localStorage.getItem(storageKey) ?? '', homes)
+      const saved = decodeState(localStorage.getItem(storageKey) ?? '', [routeHome])
       if (!saved || saved.homeId !== home.id) return false
-      if (state.floors || saved.floors || state.variants || saved.variants) { loadRoute(saved); return true }
+      if (state.floors || saved.floors || state.variants || saved.variants) { loadRoute(saved, routeHome); return true }
       exteriorHistory.current = { past: [], future: [] }
       const engine = engineRef.current
       const current = editHistory.current?.current ?? home
@@ -1259,7 +1257,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
             <header className={`top${newBuild ? '' : ' luxury-top'}`} inert={modalToolsOpen || chromeIdle}>
               {newBuild ? <>
                 <button ref={brandRef} className="brand glass" onClick={(e) => togglePanel('homes', e.currentTarget)} aria-label="All homes" aria-haspopup="dialog"><CubyMark size={20} /></button>
-                <div className="new-build-title glass">{designSpec?.id === draftHome.id ? designSpec.name : draftHome.name}</div>
+                <div className="new-build-title glass">{designSpec?.id === draftId ? designSpec.name : routeHome.name}</div>
                 <button className="new-build-edit glass" disabled={!ready} aria-expanded={panel === 'edit'}
                   onClick={(event) => togglePanel('edit', event.currentTarget)}><IconEdit size={17} /> Floor plan</button>
               </> : <div className="home-bar glass">
@@ -1355,8 +1353,8 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
                 {panel === 'materials' && ready && engineRef.current && <SurfaceMaterials key={home.id} engine={engineRef.current}
                   colorEditor={colorEditor} current={currentSurface} onApply={applySurface} onUndo={undoSurface} canUndo={canUndoSurface} onClose={closePanel} onToast={flash} />}
                 {panel === 'photo' && ready && engineRef.current && <PhotoPanel key={`photo-${home.id}`} engine={engineRef.current} home={home} onClose={closePanel} onToast={flash} />}
-                {panel === 'edit' && ready && (!newBuild || designSpec?.id === draftHome.id) && engineRef.current && <EditorPanel
-                  key={newBuild ? `build-${routeRevision}` : 'edit'} engine={engineRef.current} home={homes[index] ?? home}
+                {panel === 'edit' && ready && (!newBuild || designSpec?.id === draftId) && engineRef.current && <EditorPanel
+                  key={newBuild ? `build-${routeRevision}` : 'edit'} engine={engineRef.current} home={isCustomHome(routeHome.id) ? home : routeHome}
                   newBuild={newBuild} showCoach={newBuildCoach} onDismissCoach={() => setNewBuildCoach(false)} embedded={entry.embed}
                   sharedHistory={editHistory.current ?? undefined} onHistoryChange={syncEditorHistory}
                   exportFinishes={state.finishes} exportOptions={{ exterior: state.exterior, paint: state.wallPaint }}
@@ -1516,7 +1514,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
               onGallery={(trigger) => openPresentation('gallery', trigger)} />}
             {brochureBusy && <div key="brochure-progress" className="brochure-progress glass" role="status">{brochureStage}</div>}
             {showingPoster && <LoadingScene key={home.id} home={home} progress={progress} transitioning={handoffHome === home.id} instant={entry.embed} />}
-            {landingHomeId && <Landing key="landing" home={homeById(landingHomeId)} homes={featuredHomes} entering={landingEntering}
+            {landingHomeId && <Landing key="landing" home={featuredHomes.find(({ id }) => id === landingHomeId)!} homes={featuredHomes} entering={landingEntering}
               progress={showLandingProgress ? (ready ? { p: 1, label: 'Opening the scene' } : progress) : null}
               onDisplayed={displayLanding} onPointer={holdLanding} onSelect={selectLanding} onExplore={(id) => {
                 opener.current = brandRef.current

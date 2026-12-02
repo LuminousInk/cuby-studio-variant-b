@@ -30,32 +30,27 @@ export function decodePalisadesDem(data: ArrayBuffer): PalisadesDem {
   return { heights, slopes: bytes.slice(2 * PIXELS, 3 * PIXELS), coastAndDrainage: bytes.slice(3 * PIXELS) }
 }
 
-const loads = new Map<string, Promise<PalisadesDem | undefined>>()
+/** One generic terrain raster is shared by Palisades sites. Only its decoded result is reusable. */
+let sharedDem: PalisadesDem | undefined
 
-/** Load the baked asset alongside the home's opening data. A failed fetch leaves the procedural backdrop usable. */
-export function loadPalisadesDem(site: SiteSpec): Promise<PalisadesDem | undefined> | undefined {
+/** Load alongside the selected site. An aborted switch can retry from the browser's cache. */
+export function loadPalisadesDem(site: SiteSpec, signal?: AbortSignal): Promise<PalisadesDem | undefined> | undefined {
   if (site.climate !== 'palisades' || !site.ocean || !site.slope) return
-  const url = assetUrl('terrain/palisades-dem.bin')
-  let request = loads.get(url)
-  if (!request) {
-    request = fetch(url).then(async (response) => {
-      if (!response.ok) throw new Error('Palisades DEM unavailable')
-      return decodePalisadesDem(await response.arrayBuffer())
-    }).catch(() => {
-      loads.delete(url)
-      return undefined
-    })
-    loads.set(url, request)
-  }
-  return request
+  if (sharedDem) return Promise.resolve(sharedDem)
+  return fetch(assetUrl('terrain/palisades-dem.bin'), { signal }).then(async (response) => {
+    if (!response.ok) throw new Error('Palisades DEM unavailable')
+    const bytes = await response.arrayBuffer()
+    if (signal?.aborted) return undefined
+    return sharedDem ??= decodePalisadesDem(bytes)
+  }).catch(() => undefined)
 }
 
 export const PALISADES_BLEND_START = 205
 const END = 470
-const dry = new THREE.Color('#817758')
-const chaparral = new THREE.Color('#535d42')
-const rock = new THREE.Color('#97846c')
-const draw = new THREE.Color('#424e41')
+const dry = new THREE.Color('#786e51')
+const chaparral = new THREE.Color('#49563c')
+const rock = new THREE.Color('#877965')
+const draw = new THREE.Color('#364638')
 
 function sample(values: Uint16Array | Uint8Array, x: number, z: number, mask = 65535): number {
   const u = clamp((x / EXTENT + 0.5) * SIDE - 0.5, 0, SIDE - 1)
@@ -91,7 +86,8 @@ export function makePalisadesBackdrop(
     if (inland <= 0) return near(x, z)
     const [e, s] = raster(u, v)
     // Match the existing model's vertical datum at the water and retain the site-specific bluff.
-    const height = sea + demHeight(e, s) * smoothstep(inland, 0, 155)
+    const elevation = demHeight(e, s)
+    const height = sea + elevation * (1 + 0.16 * smoothstep(elevation, 75, 240)) * smoothstep(inland, 0, 155)
     const blend = smoothstep(radius, PALISADES_BLEND_START, END) * smoothstep(inland, 12, 78)
     // Taper the last few hundred metres behind the visible ridges to close the finite mesh.
     const boundary = Math.max(Math.abs(x), Math.abs(z))
@@ -104,10 +100,12 @@ export function makePalisadesBackdrop(
     const water = sample(dem.coastAndDrainage, e, s, 128) / 128
     const drainage = sample(dem.coastAndDrainage, e, s, 127) / 127 * (1 - water)
     const downhillSouth = (demHeight(e, s - 23) - demHeight(e, s + 23)) / 46
+    const eastFace = (demHeight(e - 23, s) - demHeight(e + 23, s)) / 46
     const patches = Math.sin(e * 0.027 + Math.sin(s * 0.017) * 2.1) * Math.cos(s * 0.031 - e * 0.009)
-    const cover = clamp(0.55 - 0.77 * downhillSouth + patches * 0.24, 0, 1)
+    const cover = clamp(0.49 - 0.65 * downhillSouth + patches * 0.24 + drainage * 0.38, 0, 1)
     const ledge = smoothstep(grade + patches * 0.075, 0.40, 0.78)
-    target.copy(dry).lerp(chaparral, cover).lerp(rock, ledge * 0.77).lerp(draw, drainage * 0.65).multiply(tintScale)
+    const aspect = clamp(0.91 + 0.17 * eastFace - 0.12 * downhillSouth, 0.72, 1.14)
+    target.copy(dry).lerp(chaparral, cover).lerp(rock, ledge * 0.67).lerp(draw, drainage * 0.66).multiplyScalar(aspect).multiply(tintScale)
     return drainage
   }
   return { ground, colour, textureColour }
@@ -150,7 +148,7 @@ export function* appendPalisadesGrid(
   const coords = Array.from({ length: side }, (_, i) => {
     const distance = Math.abs(i - half)
     const t = (distance - hole) / (half - hole)
-    const radius = distance <= hole ? INNER * distance / hole : INNER + t * (950 + t * (OUTER - INNER - 950))
+    const radius = distance <= hole ? INNER * distance / hole : INNER + t * (700 + t * (OUTER - INNER - 700))
     return Math.sign(i - half) * radius
   })
   const grid = new Int32Array(side * side).fill(-1)

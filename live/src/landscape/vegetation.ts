@@ -6,6 +6,7 @@ import { createInstanceBatch, instanceGeometry, isInstanceBatch, releaseInstance
 import { mulberry, pointInPoly } from '../builder/geo'
 import { oceanLevel } from './terrain'
 import { makeCoast, isStreet, type Coast } from './coastalSite'
+import { gullyAt } from './landform'
 import { instanceScrub } from './scrub'
 import type { GroundFn } from './terrain'
 import { pathSides, segmentDistance } from './groundMaterial'
@@ -54,7 +55,6 @@ interface ModelOptions {
   radialNormals?: number
   grade?: { sat: number; gain: number; tint?: string }
   tree?: boolean
-  mirror?: boolean
   clearFootprint?: boolean
 }
 
@@ -113,7 +113,7 @@ async function instanceModel(key: string, place: Placement[], opts: ModelOptions
       clears(part.geometry, m4.multiplyMatrices(matrix, part.matrix))))
     if (!transforms.length) continue
     for (const [partIndex, p] of parts.entries()) {
-      let geo = opts.mirror ? mirroredRock(p.geometry) : p.geometry
+      let geo = p.geometry
       if (opts.radialNormals && (p.material as THREE.MeshStandardMaterial).alphaTest > 0) geo = radialize(geo, p.matrix, centre, opts.radialNormals)
       const pm = p.material as THREE.MeshStandardMaterial
       const leaf = !rockSet && key !== 'moss' &&
@@ -201,25 +201,6 @@ function withFoliageFlex(source: THREE.BufferGeometry, matrix: THREE.Matrix4): T
   for (let i = 0; i < flex.length; i++) flex[i] = (flex[i] - base) ** 2 / height
   geo.setAttribute('foliageFlex', new THREE.BufferAttribute(flex, 1))
   return geo
-}
-
-const reflectedRockGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
-function mirroredRock(source: THREE.BufferGeometry): THREE.BufferGeometry {
-  const cached = reflectedRockGeometry.get(source)
-  if (cached) return cached
-  // Reflect the scan and reverse its winding once. InstancedMesh requires positive scales.
-  const geometry = source.clone().scale(-1, 1, 1)
-  const indices = geometry.index ?? new THREE.Uint32BufferAttribute(
-    Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i), 1,
-  )
-  for (let i = 0; i < indices.count; i += 3) {
-    const second = indices.getX(i + 1)
-    indices.setX(i + 1, indices.getX(i + 2))
-    indices.setX(i + 2, second)
-  }
-  geometry.setIndex(indices)
-  reflectedRockGeometry.set(source, geometry)
-  return geometry
 }
 
 /** colour-graded clone of a model material (e.g. turn warm sandstone into grey granite) */
@@ -456,10 +437,8 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
   if (coast && !compact) {
     if (stream && !await stream.pause()) return group
     const { outcrops, boulders } = hillsideRocks(site, o, coast)
-    queueModel('coastal_outcrop', outcrops.filter((_, i) => i % 2 === 0), { castShadow: true })
-    queueModel('coastal_outcrop', outcrops.filter((_, i) => i % 2 === 1), { castShadow: true, mirror: true })
-    queueModel('coastal_boulder', boulders, { castShadow: true })
     rubble = [...outcrops, ...boulders]
+    if (rubble.length) group.add(instanceHillsideRocks(outcrops, boulders))
     const scrubRng = mulberry((o.rng ?? 11) + 1281)
     const patches = scrubPatches(site, o, coast, [...scrubParents, ...rubble], scrubRng)
     const far: Placement[] = [], shrubs: Placement[] = []
@@ -600,18 +579,56 @@ function hillsideRocks(site: SiteSpec, o: VegetationOpts, coast: Coast) {
     for (let attempt = 0; attempt < 22; attempt++) {
       const u = across + (rnd() - 0.5) * 35
       const [x, z] = coast.point(u, coast.shore(u) - 65 - rnd() * 34)
-      if (slopeAt(x, z) < 0.23 || !safe(x, o.ground(x, z), z, 3.1)) continue
+      if (slopeAt(x, z) < 0.23 || gullyAt(u + coast.phase * 4, coast.along(x, z)) > 0.44 ||
+        !safe(x, o.ground(x, z), z, 3.1)) continue
       if (outcrops.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 22 ** 2)) continue
-      outcrops.push(add(x, z, 0.64 + rnd() * 1.07, 1.1 + rnd() * 0.3))
+      outcrops.push(add(x, z, 1.5 + rnd() * 1.5, 0.16))
       for (let j = 0; j < 6; j++) {
         const [bx, bz] = coast.point(u + (rnd() - 0.5) * 11, coast.along(x, z) + 1.6 + rnd() ** 1.5 * 6.3)
         if (!safe(bx, o.ground(bx, bz), bz, 1.7)) continue
-        boulders.push(add(bx, bz, 0.18 + rnd() ** 1.7 * 0.69, 0.5 + rnd() * 0.14))
+        boulders.push(add(bx, bz, 0.21 + rnd() ** 1.7 * 0.74, 0.12))
       }
       break
     }
   }
   return { outcrops, boulders }
+}
+
+// An irregular, low-poly sandstone ledge. Instance size, bedding tilt, colour and
+// partial burial turn the same geometry into an outcrop or loose fragments.
+const hillsideRockMaterial = new THREE.MeshStandardMaterial({ color: '#8a7a67', roughness: 1, vertexColors: true })
+
+function instanceHillsideRocks(outcrops: Placement[], scree: Placement[]): THREE.InstancedMesh {
+  const geometry = new THREE.IcosahedronGeometry(1, 1)
+  const position = geometry.getAttribute('position')
+  const colors = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+    const k = 0.9 + 0.14 * Math.sin(x * 8.9 + y * 5.1 + z * 11.4)
+    const bedding = Math.round(y * 3.2) / 3.2
+    position.setXYZ(i, x * k + bedding * 0.19, bedding, z * k)
+    colors.fill(0.83 + 0.17 * Math.cos(bedding * 5.8 + x * 1.7), 3 * i, 3 * i + 3)
+  }
+  geometry.computeVertexNormals()
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  const rocks = new THREE.InstancedMesh(geometry, hillsideRockMaterial, outcrops.length + scree.length)
+  const matrix = new THREE.Matrix4(), position3 = new THREE.Vector3(), scale = new THREE.Vector3()
+  const orientation = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, 'YXZ')
+  const color = new THREE.Color()
+  for (const [i, rock] of [...outcrops, ...scree].entries()) {
+    const [sx, sy, sz] = rock.stretch ?? [1, 1, 1]
+    orientation.setFromEuler(euler.set(rock.tilt ?? 0, rock.rot, (sx - sz) * 0.27))
+    scale.set(sx, sy * 0.58, sz * 0.72).multiplyScalar(rock.scale)
+    matrix.compose(position3.set(rock.x, rock.y, rock.z), orientation, scale)
+    rocks.setMatrixAt(i, matrix)
+    const shade = 0.85 + 0.18 * Math.sin(rock.rot * 2.7)
+    rocks.setColorAt(i, color.setRGB(shade * 1.06, shade, shade * 0.94))
+  }
+  rocks.receiveShadow = true
+  rocks.name = 'sandstone outcrops and scree'
+  rocks.userData.ownsBatchGeometry = true
+  rocks.userData.horizonFoliage = true
+  return rocks
 }
 
 const rockShade = new THREE.MeshBasicMaterial({
@@ -662,11 +679,17 @@ function scrubPatches(site: SiteSpec, o: VegetationOpts, coast: Coast, parents: 
   for (let z = -limit; z <= limit; z += 8) for (let x = -limit; x <= limit; x += 8) {
     const dx = x + (rnd() - 0.5) * 7, dz = z + (rnd() - 0.5) * 7
     const r = Math.hypot(dx, dz)
-    if (r < 22 || r > limit || rnd() > (r < 69 ? 0.38 : 0.26) || o.ground(dx, dz) < sea + 4) continue
-    groups.push({ x: dx, y: 0, z: dz, rot: 0, scale: 0.64 + rnd() * 0.92 })
+    if (r < 22 || r > limit || o.ground(dx, dz) < sea + 4) continue
+    const crossSlope = (o.ground(dx + 2, dz) - o.ground(dx - 2, dz)) / 4
+    const downSlope = (o.ground(dx, dz + 2) - o.ground(dx, dz - 2)) / 4
+    const slope = Math.hypot(crossSlope, downSlope)
+    const moisture = gullyAt(coast.across(dx, dz) + coast.phase * 4, coast.along(dx, dz))
+    const shelter = (0.62 + moisture * 1.12) * (1 - 0.76 * THREE.MathUtils.smoothstep(slope, 0.42, 0.97))
+    if (rnd() > (r < 69 ? 0.38 : 0.26) * shelter) continue
+    groups.push({ x: dx, y: 0, z: dz, rot: Math.atan2(crossSlope, -downSlope), scale: 0.58 + rnd() * 0.76 + moisture * 0.54 })
   }
   for (const parent of groups) {
-    const phase = rnd() * 6.283, stretch = 0.42 + rnd() * 0.44
+    const phase = parent.rot + (rnd() - 0.5) * 1.8, stretch = 0.42 + rnd() * 0.44
     const cos = Math.cos(phase), sin = Math.sin(phase)
     const n = 3 + Math.floor(rnd() * 5)
     for (let i = 0; i < n; i++) {
@@ -685,7 +708,8 @@ function scrubPatches(site: SiteSpec, o: VegetationOpts, coast: Coast, parents: 
       patches.push({ x, y: y - 0.06, z, rot: rnd() * Math.PI * 2, scale })
     }
   }
-  return patches
+  const budget = 760
+  return patches.length <= budget ? patches : Array.from({ length: budget }, (_, i) => patches[Math.floor(i * patches.length / budget)])
 }
 
 /** Each cached coastal variant shares its instance transforms across bark and foliage. */

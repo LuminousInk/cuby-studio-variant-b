@@ -28,7 +28,7 @@ async function inventory({ home, publicOnly }) {
     server: { middlewareMode: true, watch: null, ws: false },
   })
   try {
-    const { HOMES } = await vite.ssrLoadModule('/src/model/homes/index.ts')
+    const { HOMES } = await vite.ssrLoadModule('/src/model/homes/all.ts')
     const { interiorPackages } = await vite.ssrLoadModule('/src/furniture/interiorPackages.ts')
     return HOMES.filter(spec => (!home || spec.id === home) && (!publicOnly || spec.id !== 'la-rebuild'))
       .map(spec => [spec.id, spec.views.find(view => view.mode === 'walk').id, interiorPackages(spec).map(({ id }) => id)])

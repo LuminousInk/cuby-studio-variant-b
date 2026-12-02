@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Engine } from '../engine/Engine'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { exportBrochure } from './brochure'
 import { saveFile } from './save'
 import { EMPTY_EXTERIOR } from '../model/exterior'

@@ -1,6 +1,6 @@
 import '../test/domStub'
 import { describe, expect, it } from 'vitest'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { MaterialLibrary } from '../engine/materials'
 import { makeGround, buildTerrain } from '../landscape/terrain'
 import { buildHome } from './buildHome'
