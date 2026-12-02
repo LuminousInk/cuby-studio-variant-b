@@ -12,7 +12,7 @@ import { LA_REBUILD_STYLES, laSpecWithInterior } from '../model/homes/laRebuildS
 import { emptyWallPaint, paintWall, wallRoomKey } from '../model/wallFinish'
 import '../nav/Navigator'
 import { fetchLightmapData, fetchLightmapManifest } from './lightmaps'
-import { LIGHTMAP_PRESETS } from './lightmapFormat'
+import { LIGHTMAP_PRESETS, lightmapShellKey } from './lightmapFormat'
 import type { LightmapMesh, LightmapManifest } from './lightmapFormat'
 import { MaterialLibrary } from './materials'
 import { WallFinishes } from './wallFinishes'
@@ -45,8 +45,12 @@ describe('shipped daylight atlases', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const la = authoredHome(HOMES.find(({ id }) => id === 'la-rebuild')!)
-  const scenes = [...HOMES.filter(({ id }) => id !== la.id).map(authoredHome),
-    ...LA_REBUILD_STYLES.map(({ id }) => laSpecWithInterior(la, id))]
+  const laStyles = LA_REBUILD_STYLES.map(({ id }) => laSpecWithInterior(la, id))
+  const { styles: laManifests } = JSON.parse(readFileSync(new URL('la-rebuild/manifest.json', path), 'utf8')) as {
+    styles?: Record<string, LightmapManifest>
+  }
+  const hasCurrentBake = (spec: typeof la) => laManifests?.[spec.finishes.interior]?.shell === lightmapShellKey(spec)
+  const scenes = [...HOMES.filter(({ id }) => id !== la.id).map(authoredHome), ...laStyles.filter(hasCurrentBake)]
 
   for (const spec of scenes) {
     it.each([
@@ -117,11 +121,19 @@ describe('shipped daylight atlases', () => {
     expect(files.reduce((sum, name) => sum + readFileSync(new URL(name, directory)).length, 0)).toBeLessThanOrEqual(6_000_000)
   })
 
-  it('rejects edited LA furniture for every style and still accepts the authored layout', async () => {
+  it('rejects stale LA bakes across all styles and accepts current bakes for the matching specification', async () => {
     const signal = new AbortController().signal
-    for (const { id } of LA_REBUILD_STYLES) {
-      const spec = laSpecWithInterior(la, id)
-      expect((await fetchLightmapManifest(spec, signal))?.style).toBe(id)
+    for (const spec of laStyles) {
+      const id = spec.finishes.interior
+      const manifest = await fetchLightmapManifest(spec, signal)
+      const staged = await fetchLightmapManifest(packageSpec(la, id), signal)
+      if (hasCurrentBake(spec)) {
+        expect(manifest?.style).toBe(id)
+        expect(staged?.style).toBe(id)
+      } else {
+        expect(manifest).toBeNull()
+        expect(staged).toBeNull()
+      }
       const edited = structuredClone(spec)
       edited.furniture!.find((item) => item.id === 'sofa')!.x += 0.25
       expect(await fetchLightmapManifest(edited, signal)).toBeNull()
@@ -170,11 +182,11 @@ describe('shipped daylight atlases', () => {
   it.each([
     { id: 'woodland-modern', roomId: 'primary', wall: ['i-l-mid', 'right'], sides: 2 },
     { id: 'la-rebuild', roomId: 'great', wall: ['w-back-living', 'left'], sides: 1 },
-  ])('keeps the same baked UVs and triangle count after regrouping wall finishes in $id', async ({ id, roomId, wall, sides }) => {
+  ])('preserves the lighting mode and triangle count after regrouping wall finishes in $id', async ({ id, roomId, wall, sides }) => {
     const authored = HOMES.find((home) => home.id === id)!
     const spec = id === 'la-rebuild' ? packageSpec(authored, 'japandi') : authored
     const signal = new AbortController().signal
-    const manifest = (await fetchLightmapManifest(spec, signal))!
+    const manifest = await fetchLightmapManifest(spec, signal)
     const lib = new MaterialLibrary()
     lib.furn(true)
     lib.applyFinishes(spec.finishes)
@@ -183,8 +195,8 @@ describe('shipped daylight atlases', () => {
     const furniture = await placeFurniture(spec, lib, home, ground, { bakeOnly: true, configurableKitchen: true })
     const receivers = [...home.lightmapMeshes,
       ...furniture.children.filter((mesh): mesh is LightmapMesh => !!mesh.userData.lightmapLevel)]
-    const daylight = (await fetchLightmapData(spec.id, manifest, signal))!.apply(receivers)!
-    const mesh = home.lightmapMeshes.find((mesh) => mesh.geometry.hasAttribute('wallFace'))! as Mesh<
+    const daylight = manifest ? (await fetchLightmapData(spec.id, manifest, signal))!.apply(receivers) : null
+    const mesh = home.lightmapMeshes.find((node) => node.geometry.hasAttribute('wallFace'))! as Mesh<
       LightmapMesh['geometry'], MeshStandardMaterial | MeshStandardMaterial[]>
     const bakedGeometry = mesh.geometry
     const bakedMaterial = mesh.material as MeshStandardMaterial
@@ -197,7 +209,7 @@ describe('shipped daylight atlases', () => {
     try {
       wallFinishes.apply(home, paintWall(emptyWallPaint(), face, 13), daylight, new Map())
       expect(mesh.geometry.index!.count).toBe(bakedGeometry.index!.count)
-      expect(mesh.geometry.getAttribute('uv2').array).toEqual(bakedGeometry.getAttribute('uv2').array)
+      expect(mesh.geometry.getAttribute('uv2')?.array).toEqual(bakedGeometry.getAttribute('uv2')?.array)
       expect(mesh.geometry.groups).toHaveLength(2)
       expect((mesh.material as MeshStandardMaterial[]).find((mat) => mat.name === 'Wall · Zellige tile')?.lightMap)
         .toBe(bakedMaterial.lightMap)
@@ -206,7 +218,7 @@ describe('shipped daylight atlases', () => {
       expect(mesh.material).toBe(bakedMaterial)
     } finally {
       wallFinishes.dispose()
-      daylight.dispose()
+      daylight?.dispose()
       home.dispose()
     }
   })

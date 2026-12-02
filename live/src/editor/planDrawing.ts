@@ -326,6 +326,25 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     stair(ctx, s.from, s.to, s.width, Math.max(1, Math.round(rise / 0.175)), u, false)
   }
 
+  // The end faces meet around the center of a T-junction, leaving a small
+  // polygon between the adjoining wall bands when viewed from above.
+  if (level.preserveWallThickness) {
+    const ends = new Map<string, V2[]>()
+    for (const f of frames) {
+      for (const [index, id] of [f.wall.a, f.wall.b].entries()) {
+        const points = ends.get(id) ?? []
+        points.push(f.left[index], f.right[index])
+        ends.set(id, points)
+      }
+    }
+    ctx.fillStyle = '#aabdbc'
+    for (const [id, points] of ends) {
+      if (points.length < 6) continue
+      const [x, z] = level.corners[id]
+      path(ctx, points.sort((a, b) => Math.atan2(a[1] - z, a[0] - x) - Math.atan2(b[1] - z, b[0] - x)), true)
+      ctx.fill()
+    }
+  }
   for (const f of frames) {
     const id = authoredWallId(f.wall.id, wallIds)
     const cuts = visibleOpenings(f)
@@ -348,6 +367,12 @@ export function drawPlan(ctx: Ctx, data: Drawing) {
     for (const { opening: o, start, end: stop } of cuts) drawOpening(ctx, f, o, start, stop, u, selected('opening', o.id) ? accent : o.kind === 'window' || o.kind === 'slider' ? '#bce3ed' : '#edf1ee', rooms)
   }
 
+  const column = ([x, z]: V2, size: number) => ctx.fillRect(x - size / 2, z - size / 2, size, size)
+  ctx.fillStyle = '#364b50'
+  for (const { at, size } of level.columns ?? []) column(at, size)
+  if (index === 0) for (const r of spec.roofs) {
+    for (const at of r.posts ?? []) column(at, r.postSize ?? 0.14)
+  }
   if (roof) for (const r of spec.roofs) {
     const planes = roofPlanes(r)
     ctx.strokeStyle = '#8ce4e6'

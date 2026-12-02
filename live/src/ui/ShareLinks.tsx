@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
+import type { HomeSpec } from '../model/spec'
 import { encodeQueryState, encodeState } from './state'
 import type { AppState } from './state'
 import { IconShare } from './icons'
@@ -38,12 +40,12 @@ export function embedSnippet(url: URL, name: string): string {
   return `<iframe src="${escape(url.href)}" title="${escape(name)} walkthrough" width="100%" height="640" loading="lazy" allow="fullscreen; clipboard-write"></iframe>`
 }
 
-export function ShareLinks({ state, name, artifact, onToast }: {
-  state: AppState; name: string; artifact?: URL; onToast: (message: string) => void
+export function ShareLinks({ state, home, artifact, onToast }: {
+  state: AppState; home: HomeSpec; artifact?: URL; onToast: (message: string) => void
 }) {
   const [fallback, setFallback] = useState<{ label: string; value: string }>()
   const output = useRef<HTMLTextAreaElement>(null)
-  const base = artifact ? new URL(state.homeId === 'la-rebuild' ? 'private/' : 'app/', website).href : location.href
+  const base = artifact && !hasLaInteriors(home) ? new URL('app/', website).href : location.href
   const link = (viewOnly?: true) => {
     const shared = { ...state, viewOnly }
     return (artifact ? artifactLink(shared, artifact) : websiteLink(shared, base)).href
@@ -61,7 +63,7 @@ export function ShareLinks({ state, name, artifact, onToast }: {
   return <>
     <div className="tool-rows share-link-rows">
       <button type="button" onClick={() => void copy('Configuration link', link())}><IconShare size={19} />Copy configuration link</button>
-      <button type="button" onClick={() => void copy('Embed snippet', embedSnippet(websiteLink(state, base, true), name))}>Copy embed snippet</button>
+      <button type="button" onClick={() => void copy('Embed snippet', embedSnippet(websiteLink(state, base, true), home.name))}>Copy embed snippet</button>
       <button type="button" onClick={() => void copy('View-only link', link(true))}>Copy view-only link</button>
     </div>
     {fallback && <textarea ref={output} className="share-link-output" rows={3} readOnly aria-label={fallback.label} value={fallback.value}

@@ -1,7 +1,7 @@
 import type { HomeSpec } from '../spec'
 import { registerInteriorPackages } from '../../furniture/interiorPackages'
 import { woodland } from './woodland'
-import { getOverride, isCustomHome } from './overrides'
+import { getOverride, getShippedOverride, isCustomHome } from './overrides'
 
 // Every module in this folder that exports a HomeSpec joins the collection automatically
 // (the worker models write new homes here). Woodland Modern stays first.
@@ -28,5 +28,5 @@ export function homeById(id: string): HomeSpec {
     if (saved?.id === id && saved.levels?.length && saved.views?.length) return saved
   }
   const base = HOMES.find((h) => h.id === id) ?? HOMES[0]
-  return getOverride(base.id) ?? base
+  return getShippedOverride(base) ?? base
 }

@@ -185,7 +185,7 @@ h1, h2, h3 { line-height: 1.02; letter-spacing: -.045em; text-wrap: balance; }
 .section-head > p { max-width: 330px; justify-self: end; color: var(--muted); }
 .custom-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 .custom-card { display: flex; min-width: 0; flex-direction: column; background: var(--panel); border: 1px solid var(--line); text-decoration: none; }
-.custom-card:hover h3, .home-card a:hover, .locked-card:hover strong, .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.custom-card:hover h3, .home-card a:hover, .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .media { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #ded7c9; }
 .custom-card .media { aspect-ratio: 2.15; }
 .custom-copy { display: grid; gap: 5px; padding: 15px 17px 16px; }
@@ -254,12 +254,6 @@ h1, h2, h3 { line-height: 1.02; letter-spacing: -.045em; text-wrap: balance; }
 .home-card-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block: -6px; }
 .home-card-links a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 .home-card-links a + a { color: var(--accent-text); }
-.locked-card { display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 12px 18px; border: 1px solid var(--line); min-height: 64px; text-decoration: none; }
-.locked-card strong, .locked-card strong + span { display: block; }
-.locked-card strong + span { color: var(--muted); }
-.locked-arrow { margin-left: auto; color: var(--accent-text); }
-.lock { position: relative; margin: 5px 2px 0; width: 14px; height: 11px; border: 1.5px solid currentColor; border-radius: 2px; }
-.lock::before { content: ""; position: absolute; left: 2px; right: 2px; bottom: 8px; height: 7px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 7px 7px 0 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 19px; }
 .chip { background: transparent; border: 1px solid #b9b0a1; border-radius: 2px; color: var(--muted); min-width: 44px; min-height: 44px; padding: 8px 13px; line-height: 1.2; }
 .chip:hover { background: var(--panel); color: var(--ink); }

@@ -13,7 +13,7 @@ const landingRenders: Record<string, readonly [focus: number, portraitPreview: s
   'woodland-modern': [51, 'UklGRlYAAABXRUJQVlA4IEoAAADQAQCdASoJABAAAoBGJbACdADcdD7AAAD+zeWzqQiA+3lJaHt3ZU93cwbqh+X6E6iDDPd/264sw9Hq1xYnreMq+ivOsjHj60AAAA=='],
   aspen: [54, 'UklGRlYAAABXRUJQVlA4IEoAAADwAQCdASoJABAAAoBGJaACdGuAAjv/duAA/qNq5IxY7Wu4qQEVPzIz3hYTYXLRi/A6dEp7b/VHtHsX3Qc4QfwZLx0nm8VDVcqCAA=='],
   'modern-farmhouse': [56, 'UklGRlwAAABXRUJQVlA4IFAAAADwAQCdASoJABAAAoBGJbACdGuAAoTLkMAA/qwzfW4dsj3WltrMlUmuWNCpHFBlELerHXXH8S23P3snC6HpAB/rTPEH/inc/n0cgSSfhnDQAA=='],
-  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': [56, 'UklGRlQAAABXRUJQVlA4IEgAAAAQAgCdASoJABAAAoBGJbACdEf/gbgFJ8coAP68iefaqTQ00nRRL7M5QFY0wxdlmdWAEGhP91YskvuPN79FfHHrqzzAr8ctAAA='] }),
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': [56, 'UklGRkgAAABXRUJQVlA4IDwAAADwAQCdASoJABAAAwBSJQBOgCHcUWwfyIAA/vLU1Q0dJ7SqTVOMX8sk0B+DzaIg2zc9s2+7ZdcHb+OgAAA='] }),
   'desert-694': [49, 'UklGRlQAAABXRUJQVlA4IEgAAADwAQCdASoJABAAAoBGJbACdAEOzBwFyCAA/uw3gOgpYmbC86ZTti8snJ1Plm7wOMyDCo/+7KqkfxIF1chR378zlp+3CjnNcAA='],
   'desert-1118': [56, 'UklGRloAAABXRUJQVlA4IE4AAAAQAgCdASoJABAAAoBGJbACdEf/gbdGogEAAP7Q2f3xQS0PHtHJ+TmrZuDLT38WHttjVR8zRPBid/XYb4E9Ue2uBAv2gBN5sF5OAPugAAA='],
 }

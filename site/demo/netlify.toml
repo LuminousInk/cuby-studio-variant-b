@@ -2,9 +2,7 @@
   publish = "public"
   command = "echo 'static site, no build step'"
 
-# The client-preview build only carries files that differ from the public app; everything it shares
-# (models, textures, common JS chunks) is served from /studio/app. Real files in /studio/private win
-# because this rewrite is not forced. The studio-gate edge function runs before this rule.
+# Send legacy gated Studio links to the public app after the edge function checks access.
 [[redirects]]
   from = "/studio/private/*"
   to = "/studio/app/:splat"

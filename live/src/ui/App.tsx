@@ -363,6 +363,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     const load = new AbortController()
     const current = () => !load.signal.aborted && engineRef.current === engine
     let frame = 0
+    let sceneReady = false
     const opening = landingOpen ? {
       signal: load.signal,
       resume: () => landingWork.next(load.signal),
@@ -385,6 +386,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     }
     const finish = () => {
       if (!current()) return
+      sceneReady = true
       if (pendingPhoto.current?.homeId === engine.spec?.id && pendingPhoto.current?.homeId === state.homeId) {
         const { view, pose } = pendingPhoto.current
         showPhotoPose(engine, view, pose)
@@ -407,7 +409,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
     const loadScene = async () => {
       try {
         engine.events.onProgress = (p, label) => {
-          if (current() && p < 1) setProgress({ p, label })
+          if (current() && !sceneReady && p < 1) setProgress({ p, label })
         }
         reportEmbed('data', 3)
         const spec = newBuild ? draftHistory.current?.current ?? (await loadEditor()).newBuildPlan(draftHome) : homeById(state.homeId)
@@ -1435,7 +1437,7 @@ export function App({ opening }: { opening: ReturnType<typeof prepareStudioOpeni
                       <h2>Share and export</h2>
                       <button className="act" data-panel-focus onClick={closePanel} aria-label="Close share and export"><IconClose /></button>
                     </div>
-                    <ShareLinks state={state} name={home.name} artifact={artifact} onToast={flash} />
+                    <ShareLinks state={state} home={home} artifact={artifact} onToast={flash} />
                     <ExportMenu home={designSpec?.id === home.id ? designSpec : home} finishes={state.finishes}
                       options={{ exterior: state.exterior, paint: state.wallPaint }} engine={ready ? engineRef.current : null} onToast={flash} />
                   </PanelSurface>

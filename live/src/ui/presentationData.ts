@@ -19,7 +19,7 @@ export interface PhotoStation { view: ViewSpec; src: string; blur?: string }
 
 interface BakedTour {
   complete: boolean
-  stations: Array<{ id: string; view: ViewSpec; blur: string }>
+  stations: Array<{ id: string; view: ViewSpec & { planRevision?: number }; blur: string }>
 }
 
 const panoramas = import.meta.env.CUBY_PANORAMAS as Record<string, BakedTour>
@@ -33,11 +33,12 @@ export const presentationHomes = HOMES.flatMap((home) => {
   if (!entry) return []
   const views = (ids: string[]) => ids.flatMap((id) => home.views.find((view) => view.id === id) ?? [])
   const baked = panoramas[home.id]
-  const stops: PhotoStation[] = (baked?.stations ?? []).map(({ id, view, blur }) => ({
+  const stations = baked?.stations.filter(({ view }) => view.planRevision === home.planRevision) ?? []
+  const stops: PhotoStation[] = stations.map(({ id, view, blur }) => ({
     view, src: `./assets/panos/${home.id}/${id}.webp`, blur: `data:image/webp;base64,${blur}`,
   }))
   if (!baked?.complete) {
-    const replaced = new Set(baked?.stations.map(({ id }) => id))
+    const replaced = new Set(stations.map(({ id }) => id))
     for (const view of views(entry.stops)) {
       if (!replaced.has(view.id)) stops.push({ view, src: imageUrl(home.id, 'pano', view.id) })
     }

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { it } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { HOMES } from '../model/homes'
+import { hasLaInteriors } from '../model/homes/laRebuildStyles'
 import type { FurnitureItem, HomeSpec } from '../model/spec'
 import { DEFAULT_EXT_THICKNESS, DEFAULT_INT_THICKNESS } from '../model/spec'
 import { MaterialLibrary } from '../engine/materials'
@@ -20,10 +21,11 @@ function box(type: string, p: Record<string, unknown> = {}): THREE.Box3 | null {
 }
 
 it('writes briefs', () => {
+  const homes = HOMES.filter((home) => !hasLaInteriors(home))
   // ---- furniture sizes
   const used = new Map<string, Record<string, unknown>>()
   for (const t of furnitureTypes()) used.set(`${t}|{}`, {})
-  for (const h of HOMES) for (const it of h.furniture ?? []) used.set(`${it.type}|${JSON.stringify(it.p ?? {})}`, it.p ?? {})
+  for (const h of homes) for (const it of h.furniture ?? []) used.set(`${it.type}|${JSON.stringify(it.p ?? {})}`, it.p ?? {})
   const rows = [...used.entries()].sort().map(([k, p]) => {
     const [type] = k.split('|')
     const b = box(type, p)
@@ -49,5 +51,5 @@ it('writes briefs', () => {
   ].join('\n'))
 
   // ---- per-home layout briefs
-  for (const h of HOMES) writeFileSync(`docs/layout/${h.id}.md`, brief(h))
+  for (const h of homes) writeFileSync(`docs/layout/${h.id}.md`, brief(h))
 }, 60000)
