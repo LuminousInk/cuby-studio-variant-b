@@ -57,7 +57,8 @@ Order that the manifest enforces:
 1. `ext-s5` (final exterior) is the anchor. Check it first against `guides/aspen/ext-final.jpg`: same house shape, roof lines, windows, slope, camera. If it drifts, fix the prompt template in `higgs/scripts/build-manifest.mjs`, rebuild the manifest, and retry before spending on anything else.
 2. `ext-s1` … `ext-s4` (stages, each references `ext-s5`), then `vid-ext-1..4` (start = stage k, end = stage k+1).
 3. `int-<room>-mountain-modern` (6 anchors), then the 12 `california-modern` / `modern-farmhouse` variants that reference their anchor.
-4. Tier 2/3 only if credits remain after the reserve.
+4. **Tier 2 = independent layers** (like the reference site's countertops): each `lay-<room>-<axis>-<option>` is "same room, change ONLY <object>" from the anchor. `higgs.mjs record` then runs `layers.py`, which diffs it against the anchor and writes a transparent overlay to `higgs/assets/layers/`. The site stacks one overlay per axis, so any combination works (4 cabinets x 3 countertops from 7 stills). Axes: kitchen cabinets and countertops, great-room sofa and rug, primary bed, bath vanity, deck seating. Optional masks from our model (`higgs/guides/aspen/masks/<room>-<axis>.png`, white = object) clean up drift; check each overlay visually over the base. Overlays only apply on the default style (Mountain Modern); the other two styles are whole-room packs.
+5. Tier 3 only if credits remain after the reserve.
 
 ### Gate for stills
 - Architecture matches the guide: window count and positions, openings, ceiling height, view direction.

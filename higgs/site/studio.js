@@ -57,7 +57,7 @@ if (data.placeholder) $('#phTag').hidden = false
 /* ---------------- rooms: static image cycler ---------------- */
 const rooms = data.rooms, styles = data.styles
 const tabs = $('#roomTabs'), chips = $('#chips'), stage = $('#stage'), imgA = $('#imgA'), imgB = $('#imgB')
-const finishRow = $('#finishRow'), note = $('#styleNote'), count = $('#count')
+const axesEl = $('#axes'), layers = $('#layers'), sel = {}, note = $('#styleNote'), count = $('#count')
 let room = 0, style = 0, finish = null, front = imgA, timer = null
 
 const mk = (tag, props = {}, kids = []) => Object.assign(document.createElement(tag), props, { })
@@ -70,7 +70,6 @@ styles.forEach((s, i) => {
 })
 function current() {
   const r = rooms[room], s = styles[style]
-  if (finish) { const f = r.finishes?.find((x) => x.id === finish); if (f) return f }
   return r.images[s.id]
 }
 function preload(src) { if (src) { const i = new Image(); i.src = src } }
@@ -86,19 +85,23 @@ function render() {
   const r = rooms[room], s = styles[style], cur = current()
   ;[...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', String(i === room)))
   ;[...chips.children].forEach((b, i) => b.setAttribute('aria-checked', String(i === style)))
-  $('#stageRoom').textContent = r.name; $('#stageStyle').textContent = finish ? `${s.name} · ${r.finishes.find((x) => x.id === finish).label}` : s.name
+  $('#stageRoom').textContent = r.name; $('#stageStyle').textContent = s.name
   count.textContent = `${style + 1} / ${styles.length}`
   note.textContent = s.note || ''
   imgA.alt = imgB.alt = `${r.name} in the ${s.name} style`
   show(cur?.src, cur?.placeholder)
-  // finish row only when this room has micro-variants and the base style is the one they were made from
-  const showFinish = !!(r.finishes?.length) && s.id === r.finishBase
-  finishRow.hidden = !showFinish; finishRow.replaceChildren()
-  if (showFinish) {
-    const all = [{ id: null, label: 'Default' }, ...r.finishes]
-    all.forEach((f) => { const b = mk('button', { type: 'button', textContent: f.label }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(finish === f.id)); b.onclick = () => { finish = f.id; render() }; finishRow.append(b) })
-  }
-  Object.values(r.images).forEach((i) => preload(i.src)); r.finishes?.forEach((f) => preload(f.src))
+  // independent layers (overlays generated from the base style): sofa, rug, cabinets, countertops...
+  const showAx = !!r.axes?.length && s.id === r.axesBase
+  axesEl.hidden = !showAx; axesEl.replaceChildren(); layers.replaceChildren()
+  if (showAx) r.axes.forEach((ax) => {
+    const h = mk('h3', { textContent: ax.label }), row = mk('div', { className: 'row' }); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', ax.label)
+    const img = mk('img', { className: 'off', alt: '', decoding: 'async' }); layers.append(img)
+    const pick = (oid) => { sel[`${r.id}.${ax.id}`] = oid; const o = ax.options.find((x) => x.id === oid); if (o) { img.src = o.src; img.classList.remove('off') } else img.classList.add('off'); [...row.children].forEach((b) => b.setAttribute('aria-checked', String(b.dataset.o === String(oid)))) }
+    ;[{ id: null, label: 'Default' }, ...ax.options].forEach((o) => { const b = mk('button', { type: 'button', textContent: o.label }); b.dataset.o = o.id; b.setAttribute('role', 'radio'); b.onclick = () => pick(o.id); row.append(b) })
+    axesEl.append(h, row); pick(sel[`${r.id}.${ax.id}`] ?? null)
+    ax.options.forEach((o) => preload(o.src))
+  })
+  Object.values(r.images).forEach((i) => preload(i.src))
   rooms[(room + 1) % rooms.length] && Object.values(rooms[(room + 1) % rooms.length].images).forEach((i) => preload(i.src))
 }
 const step = (d) => { style = (style + d + styles.length) % styles.length; finish = null; render() }

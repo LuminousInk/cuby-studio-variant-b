@@ -43,6 +43,15 @@ for a in manifest['assets']:
     im = gradient(1920, 1080, top, bot); label(im, a['title'], a['id'])
     im.save(os.path.join(HIGGS, 'assets/placeholders', a['id'] + '.webp'), quality=70)
 
+# ---- demo overlays for layer assets (translucent colour bands so the compositing mechanic is visible before real media exists)
+os.makedirs(os.path.join(HIGGS, 'assets/placeholders/layers'), exist_ok=True)
+COLS = [(40, 70, 140), (120, 150, 110), (150, 120, 80), (60, 60, 60), (180, 160, 130)]
+for k, a in enumerate([x for x in manifest['assets'] if x.get('layer_out')]):
+    im = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = COLS[k % len(COLS)]
+    y0 = 560 + (k % 3) * 60
+    d.rounded_rectangle([260, y0, 1660, y0 + 150], 30, fill=c + (150,)); d.text((960, y0 + 75), a['label'], font=font(48), fill=(255, 255, 255, 255), anchor='mm')
+    im.save(os.path.join(HIGGS, 'assets/placeholders/layers', a['id'] + '.webp'), quality=80)
+
 # ---- hero placeholder sequence (schematic house that "builds") ----
 frames_json = os.path.join(HIGGS, 'assets/frames.json')
 if os.path.exists(frames_json) and not json.load(open(frames_json)).get('placeholder', True):

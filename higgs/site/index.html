@@ -26,7 +26,7 @@
       </div>
       <div class="hero__bar" aria-hidden="true"><b id="heroProg"></b></div>
       <p class="hero__hint" id="heroHint">Scroll</p>
-      <p class="tag tag--ph" id="phTag" hidden>Placeholder frames: Higgsfield media not generated yet</p>
+      <p class="tag tag--ph" id="phTag" hidden>Preview: stand-in media until Higgsfield generates the final images</p>
     </div>
   </section>
 
@@ -39,13 +39,14 @@
     <div class="stage" id="stage" tabindex="0" aria-label="Room preview. Left and right arrow keys change the style.">
       <img class="stage__img" id="imgA" alt="" decoding="async">
       <img class="stage__img stage__img--b" id="imgB" alt="" decoding="async">
+      <div class="stage__layers" id="layers" aria-hidden="true"></div>
       <div class="stage__cap"><b id="stageRoom">Great room</b><span id="stageStyle">Mountain Modern</span></div>
       <button class="stage__nav stage__nav--prev" id="prev" aria-label="Previous style">‹</button>
       <button class="stage__nav stage__nav--next" id="next" aria-label="Next style">›</button>
-      <span class="tag tag--ph" id="stagePh" hidden>Placeholder</span>
+      <span class="tag tag--ph" id="stagePh" hidden>Stand-in image</span>
     </div>
     <div class="chips" id="chips" role="radiogroup" aria-label="Furniture and finish style"></div>
-    <div class="finish" id="finishRow" hidden role="radiogroup" aria-label="Kitchen cabinet finish"></div>
+    <div class="axes" id="axes" hidden></div>
     <p class="note" id="styleNote"></p>
     <div class="rooms__actions">
       <button class="btn btn--ghost" id="play" aria-pressed="false">Cycle styles</button>

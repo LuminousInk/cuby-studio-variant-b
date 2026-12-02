@@ -83,20 +83,21 @@ styles.stations.forEach((st, si) => {
   })
 })
 
-// ---------- tier 2: kitchen finish micro-variants (one axis at a time) ----------
-const kitchenFinishes = [
-  ['navy', 'deep navy-blue painted cabinets with brass hardware'],
-  ['ivory', 'warm ivory painted shaker cabinets with matte black hardware'],
-  ['oak', 'natural rift-cut white-oak slab cabinets with integrated pulls'],
-]
-for (const [fid, desc] of kitchenFinishes) {
-  add({
-    id: `fin-kitchen-${fid}`, kind: 'image', tier: 2, prio: 200, group: 'finish:kitchen', style: 'mountain-modern', station: 'kitchen', aspect: '16:9',
-    title: `Kitchen cabinets — ${fid}`, deps: ['int-kitchen-mountain-modern'],
-    refs: [{ type: 'asset', id: 'int-kitchen-mountain-modern' }],
-    prompt: `${SAME} Change ONLY the kitchen cabinet finish to ${desc}. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. ${NO}`,
-    out: `higgs/assets/images/fin-kitchen-${fid}.webp`,
-  })
+// ---------- tier 2: independent layers (one axis at a time), composited client-side as alpha overlays ----------
+// Each option = "same room, change ONLY <target>" from the default-style anchor. higgs.mjs record -> layers.py turns the raw still into an
+// RGBA overlay (diff against the anchor, limited to the object mask when one exists), so any combination of axes works without a combinatorial grid.
+const baseStyle = styles.styles[0].id
+let lp = 200
+for (const ax of styles.axes) {
+  for (const o of ax.options) {
+    const id = `lay-${ax.room}-${ax.id}-${o.id}`, anchor = `int-${ax.room}-${baseStyle}`
+    add({
+      id, kind: 'image', tier: 2, prio: lp++, group: `layer:${ax.room}`, style: baseStyle, station: ax.room, axis: ax.id, option: o.id, label: o.label, aspect: '16:9',
+      title: `${ax.room} / ${ax.label}: ${o.label}`, deps: [anchor], refs: [{ type: 'asset', id: anchor }],
+      prompt: `${SAME} Change ONLY ${ax.target} to ${o.change}. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. ${NO}`,
+      out: `higgs/assets/images/${id}.webp`, layer_out: `higgs/assets/layers/${id}.webp`,
+    })
+  }
 }
 
 // ---------- tier 3: interior flythrough clips (optional) ----------

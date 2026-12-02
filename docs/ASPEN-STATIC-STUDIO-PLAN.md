@@ -22,6 +22,12 @@ Use the **Aspen** plan (generic, public). The Pacific Palisades / LA Rebuild mod
    Modern Farmhouse). Chips, arrows, ←/→, swipe, "Cycle styles". The kitchen has an extra row of cabinet finishes (navy, ivory, oak).
 3. **Outro:** call to action (wired later to the estimate form).
 
+## Configurator model (matches the Blueprint reference, plus furniture)
+Reference: blueprint-360-demo.vercel.app. Its kitchen uses a full image per cabinet choice and a transparent full-frame overlay per countertop choice, so axes combine freely. We do the same and add **furniture styles as axes**:
+- whole-room style packs (3 styles x 6 rooms, tier 1) for coherent looks;
+- independent layers on the base style (tier 2, 23 stills): kitchen cabinets (4) and countertops (3), sofa style (3), rug (3), bed (3), bath vanity (4), deck seating (3).
+Later (not built): ballpark price per selection with a summary panel and estimate form, as in the reference.
+
 ## Why this structure is cheap enough for about $50
 - Interiors are **stills, one anchor per room, then restyle-only edits** ("same room, same camera, change only furniture and finishes"). Stills are the cheap unit.
 - Only **four 5-second clips** carry the construction story (stage k → stage k+1 with first/last frame). Scrubbing makes 20 s feel long.

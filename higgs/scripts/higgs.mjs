@@ -69,6 +69,11 @@ if (cmd === 'status') {
   else ff(['-i', tmp, '-an', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out])
   if (a.kind === 'image') ff(['-i', tmp, '-vf', 'scale=640:-2', '-c:v', 'libwebp', '-quality', '78', '-frames:v', '1', out.replace('.webp', '-thumb.webp')])
   rmSync(tmp, { force: true })
+  if (a.layer_out) {
+    mkdirSync(dirname(abs(a.layer_out)), { recursive: true })
+    const base = byId(m, a.deps[0]).out, mask = abs(`higgs/guides/aspen/masks/${a.station}-${a.axis}.png`)
+    execFileSync('python3', [join(HIGGS, 'scripts/layers.py'), abs(base), out, abs(a.layer_out), ...(existsSync(mask) ? [mask] : [])], { stdio: 'inherit' })
+  }
   a.status = 'done'; a.url = flag('url', a.url); a.job_id = flag('job', a.job_id); a.model = flag('model', a.model)
   if (flag('cost') != null) a.cost_credits = Number(flag('cost'))
   save(m); console.log(`${a.id}: done -> ${a.out}`)

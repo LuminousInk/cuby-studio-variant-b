@@ -827,15 +827,18 @@
       "cost_credits": null,
       "model": null,
       "notes": "",
-      "id": "fin-kitchen-navy",
+      "id": "lay-kitchen-cabinets-warm-white",
       "kind": "image",
       "tier": 2,
       "prio": 200,
-      "group": "finish:kitchen",
+      "group": "layer:kitchen",
       "style": "mountain-modern",
       "station": "kitchen",
+      "axis": "cabinets",
+      "option": "warm-white",
+      "label": "Warm White Shaker",
       "aspect": "16:9",
-      "title": "Kitchen cabinets — navy",
+      "title": "kitchen / Cabinets: Warm White Shaker",
       "deps": [
         "int-kitchen-mountain-modern"
       ],
@@ -845,8 +848,9 @@
           "id": "int-kitchen-mountain-modern"
         }
       ],
-      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the kitchen cabinet finish to deep navy-blue painted cabinets with brass hardware. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
-      "out": "higgs/assets/images/fin-kitchen-navy.webp"
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY all kitchen cabinet doors and drawer fronts to warm white painted shaker cabinets with brushed brass pulls. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-cabinets-warm-white.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-cabinets-warm-white.webp"
     },
     {
       "status": "pending",
@@ -855,15 +859,18 @@
       "cost_credits": null,
       "model": null,
       "notes": "",
-      "id": "fin-kitchen-ivory",
+      "id": "lay-kitchen-cabinets-navy",
       "kind": "image",
       "tier": 2,
-      "prio": 200,
-      "group": "finish:kitchen",
+      "prio": 201,
+      "group": "layer:kitchen",
       "style": "mountain-modern",
       "station": "kitchen",
+      "axis": "cabinets",
+      "option": "navy",
+      "label": "Navy",
       "aspect": "16:9",
-      "title": "Kitchen cabinets — ivory",
+      "title": "kitchen / Cabinets: Navy",
       "deps": [
         "int-kitchen-mountain-modern"
       ],
@@ -873,8 +880,9 @@
           "id": "int-kitchen-mountain-modern"
         }
       ],
-      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the kitchen cabinet finish to warm ivory painted shaker cabinets with matte black hardware. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
-      "out": "higgs/assets/images/fin-kitchen-ivory.webp"
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY all kitchen cabinet doors and drawer fronts to deep navy-blue painted shaker cabinets with brass pulls. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-cabinets-navy.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-cabinets-navy.webp"
     },
     {
       "status": "pending",
@@ -883,15 +891,18 @@
       "cost_credits": null,
       "model": null,
       "notes": "",
-      "id": "fin-kitchen-oak",
+      "id": "lay-kitchen-cabinets-sage",
       "kind": "image",
       "tier": 2,
-      "prio": 200,
-      "group": "finish:kitchen",
+      "prio": 202,
+      "group": "layer:kitchen",
       "style": "mountain-modern",
       "station": "kitchen",
+      "axis": "cabinets",
+      "option": "sage",
+      "label": "Sage Green",
       "aspect": "16:9",
-      "title": "Kitchen cabinets — oak",
+      "title": "kitchen / Cabinets: Sage Green",
       "deps": [
         "int-kitchen-mountain-modern"
       ],
@@ -901,8 +912,649 @@
           "id": "int-kitchen-mountain-modern"
         }
       ],
-      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the kitchen cabinet finish to natural rift-cut white-oak slab cabinets with integrated pulls. Everything else stays identical: island, stools, pendants, counters, backsplash, appliances, windows, floor, light. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
-      "out": "higgs/assets/images/fin-kitchen-oak.webp"
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY all kitchen cabinet doors and drawer fronts to soft sage-green painted shaker cabinets with matte black pulls. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-cabinets-sage.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-cabinets-sage.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-kitchen-cabinets-rift-oak",
+      "kind": "image",
+      "tier": 2,
+      "prio": 203,
+      "group": "layer:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "axis": "cabinets",
+      "option": "rift-oak",
+      "label": "Rift White Oak",
+      "aspect": "16:9",
+      "title": "kitchen / Cabinets: Rift White Oak",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY all kitchen cabinet doors and drawer fronts to natural rift-cut white-oak slab cabinets with integrated pulls. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-cabinets-rift-oak.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-cabinets-rift-oak.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-kitchen-countertops-calacatta",
+      "kind": "image",
+      "tier": 2,
+      "prio": 204,
+      "group": "layer:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "axis": "countertops",
+      "option": "calacatta",
+      "label": "Calacatta",
+      "aspect": "16:9",
+      "title": "kitchen / Countertops: Calacatta",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the island and perimeter countertops only to white calacatta marble-look countertops with soft grey veining. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-countertops-calacatta.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-countertops-calacatta.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-kitchen-countertops-soapstone",
+      "kind": "image",
+      "tier": 2,
+      "prio": 205,
+      "group": "layer:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "axis": "countertops",
+      "option": "soapstone",
+      "label": "Soapstone",
+      "aspect": "16:9",
+      "title": "kitchen / Countertops: Soapstone",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the island and perimeter countertops only to honed charcoal soapstone countertops. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-countertops-soapstone.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-countertops-soapstone.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-kitchen-countertops-walnut",
+      "kind": "image",
+      "tier": 2,
+      "prio": 206,
+      "group": "layer:kitchen",
+      "style": "mountain-modern",
+      "station": "kitchen",
+      "axis": "countertops",
+      "option": "walnut",
+      "label": "Walnut Butcher Block",
+      "aspect": "16:9",
+      "title": "kitchen / Countertops: Walnut Butcher Block",
+      "deps": [
+        "int-kitchen-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-kitchen-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the island and perimeter countertops only to warm walnut butcher-block countertops. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-kitchen-countertops-walnut.webp",
+      "layer_out": "higgs/assets/layers/lay-kitchen-countertops-walnut.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-great-sofa-deep-wool",
+      "kind": "image",
+      "tier": 2,
+      "prio": 207,
+      "group": "layer:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "axis": "sofa",
+      "option": "deep-wool",
+      "label": "Deep wool",
+      "aspect": "16:9",
+      "title": "great / Sofa style: Deep wool",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the main sofa only to a deep, low wool-upholstered sofa in oatmeal. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-great-sofa-deep-wool.webp",
+      "layer_out": "higgs/assets/layers/lay-great-sofa-deep-wool.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-great-sofa-linen-sectional",
+      "kind": "image",
+      "tier": 2,
+      "prio": 208,
+      "group": "layer:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "axis": "sofa",
+      "option": "linen-sectional",
+      "label": "Linen sectional",
+      "aspect": "16:9",
+      "title": "great / Sofa style: Linen sectional",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the main sofa only to a long natural-linen sectional with a chaise. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-great-sofa-linen-sectional.webp",
+      "layer_out": "higgs/assets/layers/lay-great-sofa-linen-sectional.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-great-sofa-leather",
+      "kind": "image",
+      "tier": 2,
+      "prio": 209,
+      "group": "layer:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "axis": "sofa",
+      "option": "leather",
+      "label": "Leather",
+      "aspect": "16:9",
+      "title": "great / Sofa style: Leather",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the main sofa only to a tailored cognac leather sofa with track arms. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-great-sofa-leather.webp",
+      "layer_out": "higgs/assets/layers/lay-great-sofa-leather.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-great-rug-shag-cream",
+      "kind": "image",
+      "tier": 2,
+      "prio": 210,
+      "group": "layer:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "axis": "rug",
+      "option": "shag-cream",
+      "label": "Cream shag",
+      "aspect": "16:9",
+      "title": "great / Rug: Cream shag",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the area rug only to a shaggy cream wool rug. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-great-rug-shag-cream.webp",
+      "layer_out": "higgs/assets/layers/lay-great-rug-shag-cream.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-great-rug-kilim",
+      "kind": "image",
+      "tier": 2,
+      "prio": 211,
+      "group": "layer:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "axis": "rug",
+      "option": "kilim",
+      "label": "Kilim",
+      "aspect": "16:9",
+      "title": "great / Rug: Kilim",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the area rug only to a muted vintage kilim rug in rust and indigo. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-great-rug-kilim.webp",
+      "layer_out": "higgs/assets/layers/lay-great-rug-kilim.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-great-rug-jute",
+      "kind": "image",
+      "tier": 2,
+      "prio": 212,
+      "group": "layer:great",
+      "style": "mountain-modern",
+      "station": "great",
+      "axis": "rug",
+      "option": "jute",
+      "label": "Jute",
+      "aspect": "16:9",
+      "title": "great / Rug: Jute",
+      "deps": [
+        "int-great-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-great-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the area rug only to a natural woven jute rug. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-great-rug-jute.webp",
+      "layer_out": "higgs/assets/layers/lay-great-rug-jute.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-primary-bed-walnut-platform",
+      "kind": "image",
+      "tier": 2,
+      "prio": 213,
+      "group": "layer:primary",
+      "style": "mountain-modern",
+      "station": "primary",
+      "axis": "bed",
+      "option": "walnut-platform",
+      "label": "Walnut platform",
+      "aspect": "16:9",
+      "title": "primary / Bed style: Walnut platform",
+      "deps": [
+        "int-primary-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-primary-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the bed frame and headboard only to a low walnut platform bed with a slatted headboard. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-primary-bed-walnut-platform.webp",
+      "layer_out": "higgs/assets/layers/lay-primary-bed-walnut-platform.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-primary-bed-upholstered",
+      "kind": "image",
+      "tier": 2,
+      "prio": 214,
+      "group": "layer:primary",
+      "style": "mountain-modern",
+      "station": "primary",
+      "axis": "bed",
+      "option": "upholstered",
+      "label": "Upholstered",
+      "aspect": "16:9",
+      "title": "primary / Bed style: Upholstered",
+      "deps": [
+        "int-primary-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-primary-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the bed frame and headboard only to a tall linen-upholstered bed with a channel-tufted headboard. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-primary-bed-upholstered.webp",
+      "layer_out": "higgs/assets/layers/lay-primary-bed-upholstered.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-primary-bed-spindle-oak",
+      "kind": "image",
+      "tier": 2,
+      "prio": 215,
+      "group": "layer:primary",
+      "style": "mountain-modern",
+      "station": "primary",
+      "axis": "bed",
+      "option": "spindle-oak",
+      "label": "Spindle oak",
+      "aspect": "16:9",
+      "title": "primary / Bed style: Spindle oak",
+      "deps": [
+        "int-primary-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-primary-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the bed frame and headboard only to a white-oak spindle bed. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-primary-bed-spindle-oak.webp",
+      "layer_out": "higgs/assets/layers/lay-primary-bed-spindle-oak.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-bath-vanity-spa-white",
+      "kind": "image",
+      "tier": 2,
+      "prio": 216,
+      "group": "layer:bath",
+      "style": "mountain-modern",
+      "station": "bath",
+      "axis": "vanity",
+      "option": "spa-white",
+      "label": "Spa White",
+      "aspect": "16:9",
+      "title": "bath / Vanity: Spa White",
+      "deps": [
+        "int-bath-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-bath-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the double vanity cabinet only to a white shaker double vanity with a marble top. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-bath-vanity-spa-white.webp",
+      "layer_out": "higgs/assets/layers/lay-bath-vanity-spa-white.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-bath-vanity-modern-black",
+      "kind": "image",
+      "tier": 2,
+      "prio": 217,
+      "group": "layer:bath",
+      "style": "mountain-modern",
+      "station": "bath",
+      "axis": "vanity",
+      "option": "modern-black",
+      "label": "Modern Black",
+      "aspect": "16:9",
+      "title": "bath / Vanity: Modern Black",
+      "deps": [
+        "int-bath-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-bath-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the double vanity cabinet only to a matte black flat-front double vanity. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-bath-vanity-modern-black.webp",
+      "layer_out": "higgs/assets/layers/lay-bath-vanity-modern-black.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-bath-vanity-navy-brass",
+      "kind": "image",
+      "tier": 2,
+      "prio": 218,
+      "group": "layer:bath",
+      "style": "mountain-modern",
+      "station": "bath",
+      "axis": "vanity",
+      "option": "navy-brass",
+      "label": "Navy & Brass",
+      "aspect": "16:9",
+      "title": "bath / Vanity: Navy & Brass",
+      "deps": [
+        "int-bath-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-bath-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the double vanity cabinet only to a navy double vanity with brass hardware. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-bath-vanity-navy-brass.webp",
+      "layer_out": "higgs/assets/layers/lay-bath-vanity-navy-brass.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-bath-vanity-zellige",
+      "kind": "image",
+      "tier": 2,
+      "prio": 219,
+      "group": "layer:bath",
+      "style": "mountain-modern",
+      "station": "bath",
+      "axis": "vanity",
+      "option": "zellige",
+      "label": "Warm Zellige",
+      "aspect": "16:9",
+      "title": "bath / Vanity: Warm Zellige",
+      "deps": [
+        "int-bath-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-bath-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the double vanity cabinet only to a warm clay double vanity with handmade zellige tile surround. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-bath-vanity-zellige.webp",
+      "layer_out": "higgs/assets/layers/lay-bath-vanity-zellige.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-deck-seating-teak-lounge",
+      "kind": "image",
+      "tier": 2,
+      "prio": 220,
+      "group": "layer:deck",
+      "style": "mountain-modern",
+      "station": "deck",
+      "axis": "seating",
+      "option": "teak-lounge",
+      "label": "Teak lounge",
+      "aspect": "16:9",
+      "title": "deck / Deck seating: Teak lounge",
+      "deps": [
+        "int-deck-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-deck-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the outdoor seating group only to a weathered-teak outdoor sofa with cream cushions. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-deck-seating-teak-lounge.webp",
+      "layer_out": "higgs/assets/layers/lay-deck-seating-teak-lounge.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-deck-seating-fire-table",
+      "kind": "image",
+      "tier": 2,
+      "prio": 221,
+      "group": "layer:deck",
+      "style": "mountain-modern",
+      "station": "deck",
+      "axis": "seating",
+      "option": "fire-table",
+      "label": "Fire table set",
+      "aspect": "16:9",
+      "title": "deck / Deck seating: Fire table set",
+      "deps": [
+        "int-deck-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-deck-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the outdoor seating group only to four cedar lounge chairs around a stone fire table. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-deck-seating-fire-table.webp",
+      "layer_out": "higgs/assets/layers/lay-deck-seating-fire-table.webp"
+    },
+    {
+      "status": "pending",
+      "job_id": null,
+      "url": null,
+      "cost_credits": null,
+      "model": null,
+      "notes": "",
+      "id": "lay-deck-seating-dining",
+      "kind": "image",
+      "tier": 2,
+      "prio": 222,
+      "group": "layer:deck",
+      "style": "mountain-modern",
+      "station": "deck",
+      "axis": "seating",
+      "option": "dining",
+      "label": "Dining",
+      "aspect": "16:9",
+      "title": "deck / Deck seating: Dining",
+      "deps": [
+        "int-deck-mountain-modern"
+      ],
+      "refs": [
+        {
+          "type": "asset",
+          "id": "int-deck-mountain-modern"
+        }
+      ],
+      "prompt": "Same place, same camera, same framing and lens as the reference image. Change ONLY the outdoor seating group only to an oak outdoor dining table for six. Every other object, surface, shadow, window, light and the whole camera view stay pixel-identical. No people, no text, no logos, no watermarks. Natural colors, real textures, real-world proportions and scale.",
+      "out": "higgs/assets/images/lay-deck-seating-dining.webp",
+      "layer_out": "higgs/assets/layers/lay-deck-seating-dining.webp"
     },
     {
       "status": "pending",

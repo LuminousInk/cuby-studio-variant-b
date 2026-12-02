@@ -7,12 +7,19 @@
       "name": "Mountain Modern",
       "tagline": "Knotty pine, copper and deep green.",
       "recipeDoc": "docs/interiors/mountain-modern.md",
-      "palette": ["knotty pine", "reclaimed oak", "hammered copper", "deep green", "aged brass", "wool cream"],
+      "palette": [
+        "knotty pine",
+        "reclaimed oak",
+        "hammered copper",
+        "deep green",
+        "aged brass",
+        "wool cream"
+      ],
       "materials": "knotty-pine paneled accent walls and ceiling, reclaimed wide-plank oak floors, hammered-copper fireplace surround, honed stone and dark walnut counters, deep-green glazed tile, aged brass and blackened iron hardware",
       "light": "warm layered light, amber glow from brass and paper pendants",
       "rooms": {
-        "great": "a deep wool-upholstered sofa and two bouclé lounge chairs around a ceruse-oak coffee table on a shaggy cream wool rug, hammered-copper fireplace, a paper-shade floor lamp, a framed landscape painting",
-        "kitchen": "dark walnut and oak cabinetry, a honed-stone island with three bouclé counter stools, deep-green tile backsplash, two oversized aged-brass pendants, a pro range with a brass hood",
+        "great": "a deep wool-upholstered sofa and two boucl\u00e9 lounge chairs around a ceruse-oak coffee table on a shaggy cream wool rug, hammered-copper fireplace, a paper-shade floor lamp, a framed landscape painting",
+        "kitchen": "dark walnut and oak cabinetry, a honed-stone island with three boucl\u00e9 counter stools, deep-green tile backsplash, two oversized aged-brass pendants, a pro range with a brass hood",
         "primary": "a low walnut platform bed with a chunky wool throw, oak nightstands with ceramic lamps, a leather bench, a wool rug, heavy linen drapes, knotty-pine ceiling",
         "bath": "a freestanding stone-resin tub, a walnut double vanity with honed stone top, round aged-brass mirrors with sconces, deep-green zellige wall tile, oak floor mat",
         "office": "a reclaimed-oak desk, a leather task chair, built-in pine shelving with books and ceramics, a brass swing-arm lamp, a wool rug",
@@ -24,7 +31,14 @@
       "name": "California Modern",
       "tagline": "Honeyed oak, limestone and linen.",
       "recipeDoc": "docs/interiors/california-modern.md",
-      "palette": ["honey white oak", "honed limestone", "natural linen", "olive", "terracotta", "brushed brass"],
+      "palette": [
+        "honey white oak",
+        "honed limestone",
+        "natural linen",
+        "olive",
+        "terracotta",
+        "brushed brass"
+      ],
       "materials": "plaster-finished walls in warm white, honeyed white-oak plank floors, honed limestone fireplace and counters, brushed brass fixtures, slim black window frames",
       "light": "soft warm daylight, gentle shadows, a calm airy mood",
       "rooms": {
@@ -41,7 +55,14 @@
       "name": "Modern Farmhouse",
       "tagline": "Shiplap, soapstone and sage.",
       "recipeDoc": "docs/interiors/modern-farmhouse.md",
-      "palette": ["warm white shiplap", "white oak", "soapstone", "sage", "clay", "blackened iron"],
+      "palette": [
+        "warm white shiplap",
+        "white oak",
+        "soapstone",
+        "sage",
+        "clay",
+        "blackened iron"
+      ],
       "materials": "warm-white shiplap and board-and-batten walls, wide white-oak plank floors, soapstone and honed marble counters, blackened iron and aged brass hardware, sage and clay accents",
       "light": "bright soft daylight with warm lamp accents",
       "rooms": {
@@ -55,18 +76,246 @@
     }
   ],
   "stations": [
-    { "id": "great", "name": "Great room", "camera": "wide 24mm view across the great room toward the tall glazing, eye level 1.2 m, camera centered", "view": "the hillside beyond the glass" },
-    { "id": "kitchen", "name": "Kitchen", "camera": "24mm view from the dining end toward the kitchen island, eye level 1.3 m", "view": "a window over the sink" },
-    { "id": "primary", "name": "Primary suite", "camera": "24mm view from the room entry toward the bed and the tall windows, eye level 1.3 m", "view": "the hillside through the windows" },
-    { "id": "bath", "name": "Primary bath", "camera": "24mm view from the door toward the tub and vanity, eye level 1.3 m", "view": "a frosted window above the tub" },
-    { "id": "office", "name": "Office", "camera": "24mm view from the door toward the desk and window, eye level 1.3 m", "view": "a window onto the garden" },
-    { "id": "deck", "name": "Deck", "camera": "24mm view along the deck from the great-room doors toward the railing and the hillside, eye level 1.5 m", "view": "the hillside and distant trees" }
+    {
+      "id": "great",
+      "name": "Great room",
+      "camera": "wide 24mm view across the great room toward the tall glazing, eye level 1.2 m, camera centered",
+      "view": "the hillside beyond the glass"
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "camera": "24mm view from the dining end toward the kitchen island, eye level 1.3 m",
+      "view": "a window over the sink"
+    },
+    {
+      "id": "primary",
+      "name": "Primary suite",
+      "camera": "24mm view from the room entry toward the bed and the tall windows, eye level 1.3 m",
+      "view": "the hillside through the windows"
+    },
+    {
+      "id": "bath",
+      "name": "Primary bath",
+      "camera": "24mm view from the door toward the tub and vanity, eye level 1.3 m",
+      "view": "a frosted window above the tub"
+    },
+    {
+      "id": "office",
+      "name": "Office",
+      "camera": "24mm view from the door toward the desk and window, eye level 1.3 m",
+      "view": "a window onto the garden"
+    },
+    {
+      "id": "deck",
+      "name": "Deck",
+      "camera": "24mm view along the deck from the great-room doors toward the railing and the hillside, eye level 1.5 m",
+      "view": "the hillside and distant trees"
+    }
   ],
   "exteriorStages": [
-    { "id": "s1", "title": "Staked on your lot.", "body": "Survey stakes, string lines, and your plan laid over the land.", "prompt": "The empty cleared hillside lot at first light with orange survey stakes, string lines and flagged corner posts marking the footprint; a faint glowing cyan architectural blueprint wireframe of the house is overlaid at full scale on the lot. Bare graded dirt, no building yet." },
-    { "id": "s2", "title": "The frame goes up.", "body": "Galvanized steel framing, straight and true, in days.", "prompt": "The house under construction showing only its galvanized light-gauge steel frame: studs, floor joists, beams and roof rafters on a concrete foundation, open windows and doors, no cladding, with a few workers in the distance and a construction crane-free site." },
-    { "id": "s3", "title": "Closed in.", "body": "Sheathed, wrapped and weathertight.", "prompt": "The house sheathed and wrapped in white weather barrier with window and door openings fitted, roof deck covered in dark underlayment, deck framing in place, raw dirt around the site." },
-    { "id": "s4", "title": "Clad and glazed.", "body": "Charcoal cedar, standing-seam roof, tall glass.", "prompt": "The house with charcoal-stained cedar cladding, standing-seam metal roof and tall glazing installed, deck complete, site still raw with dirt and gravel and no landscaping yet." },
-    { "id": "s5", "title": "The final touches.", "body": "Landscaping, lighting, and your garden path. Home.", "prompt": "The finished house at golden hour with landscaping, a curved garden path and boulders, native shrubs, warm interior lights glowing through the glazing, and the deck furnished." }
+    {
+      "id": "s1",
+      "title": "Staked on your lot.",
+      "body": "Survey stakes, string lines, and your plan laid over the land.",
+      "prompt": "The empty cleared hillside lot at first light with orange survey stakes, string lines and flagged corner posts marking the footprint; a faint glowing cyan architectural blueprint wireframe of the house is overlaid at full scale on the lot. Bare graded dirt, no building yet."
+    },
+    {
+      "id": "s2",
+      "title": "The frame goes up.",
+      "body": "Galvanized steel framing, straight and true, in days.",
+      "prompt": "The house under construction showing only its galvanized light-gauge steel frame: studs, floor joists, beams and roof rafters on a concrete foundation, open windows and doors, no cladding, with a few workers in the distance and a construction crane-free site."
+    },
+    {
+      "id": "s3",
+      "title": "Closed in.",
+      "body": "Sheathed, wrapped and weathertight.",
+      "prompt": "The house sheathed and wrapped in white weather barrier with window and door openings fitted, roof deck covered in dark underlayment, deck framing in place, raw dirt around the site."
+    },
+    {
+      "id": "s4",
+      "title": "Clad and glazed.",
+      "body": "Charcoal cedar, standing-seam roof, tall glass.",
+      "prompt": "The house with charcoal-stained cedar cladding, standing-seam metal roof and tall glazing installed, deck complete, site still raw with dirt and gravel and no landscaping yet."
+    },
+    {
+      "id": "s5",
+      "title": "The final touches.",
+      "body": "Landscaping, lighting, and your garden path. Home.",
+      "prompt": "The finished house at golden hour with landscaping, a curved garden path and boulders, native shrubs, warm interior lights glowing through the glazing, and the deck furnished."
+    }
+  ],
+  "axes": [
+    {
+      "room": "kitchen",
+      "id": "cabinets",
+      "label": "Cabinets",
+      "target": "all kitchen cabinet doors and drawer fronts",
+      "options": [
+        {
+          "id": "warm-white",
+          "label": "Warm White Shaker",
+          "change": "warm white painted shaker cabinets with brushed brass pulls"
+        },
+        {
+          "id": "navy",
+          "label": "Navy",
+          "change": "deep navy-blue painted shaker cabinets with brass pulls"
+        },
+        {
+          "id": "sage",
+          "label": "Sage Green",
+          "change": "soft sage-green painted shaker cabinets with matte black pulls"
+        },
+        {
+          "id": "rift-oak",
+          "label": "Rift White Oak",
+          "change": "natural rift-cut white-oak slab cabinets with integrated pulls"
+        }
+      ]
+    },
+    {
+      "room": "kitchen",
+      "id": "countertops",
+      "label": "Countertops",
+      "target": "the island and perimeter countertops only",
+      "options": [
+        {
+          "id": "calacatta",
+          "label": "Calacatta",
+          "change": "white calacatta marble-look countertops with soft grey veining"
+        },
+        {
+          "id": "soapstone",
+          "label": "Soapstone",
+          "change": "honed charcoal soapstone countertops"
+        },
+        {
+          "id": "walnut",
+          "label": "Walnut Butcher Block",
+          "change": "warm walnut butcher-block countertops"
+        }
+      ]
+    },
+    {
+      "room": "great",
+      "id": "sofa",
+      "label": "Sofa style",
+      "target": "the main sofa only",
+      "options": [
+        {
+          "id": "deep-wool",
+          "label": "Deep wool",
+          "change": "a deep, low wool-upholstered sofa in oatmeal"
+        },
+        {
+          "id": "linen-sectional",
+          "label": "Linen sectional",
+          "change": "a long natural-linen sectional with a chaise"
+        },
+        {
+          "id": "leather",
+          "label": "Leather",
+          "change": "a tailored cognac leather sofa with track arms"
+        }
+      ]
+    },
+    {
+      "room": "great",
+      "id": "rug",
+      "label": "Rug",
+      "target": "the area rug only",
+      "options": [
+        {
+          "id": "shag-cream",
+          "label": "Cream shag",
+          "change": "a shaggy cream wool rug"
+        },
+        {
+          "id": "kilim",
+          "label": "Kilim",
+          "change": "a muted vintage kilim rug in rust and indigo"
+        },
+        {
+          "id": "jute",
+          "label": "Jute",
+          "change": "a natural woven jute rug"
+        }
+      ]
+    },
+    {
+      "room": "primary",
+      "id": "bed",
+      "label": "Bed style",
+      "target": "the bed frame and headboard only",
+      "options": [
+        {
+          "id": "walnut-platform",
+          "label": "Walnut platform",
+          "change": "a low walnut platform bed with a slatted headboard"
+        },
+        {
+          "id": "upholstered",
+          "label": "Upholstered",
+          "change": "a tall linen-upholstered bed with a channel-tufted headboard"
+        },
+        {
+          "id": "spindle-oak",
+          "label": "Spindle oak",
+          "change": "a white-oak spindle bed"
+        }
+      ]
+    },
+    {
+      "room": "bath",
+      "id": "vanity",
+      "label": "Vanity",
+      "target": "the double vanity cabinet only",
+      "options": [
+        {
+          "id": "spa-white",
+          "label": "Spa White",
+          "change": "a white shaker double vanity with a marble top"
+        },
+        {
+          "id": "modern-black",
+          "label": "Modern Black",
+          "change": "a matte black flat-front double vanity"
+        },
+        {
+          "id": "navy-brass",
+          "label": "Navy & Brass",
+          "change": "a navy double vanity with brass hardware"
+        },
+        {
+          "id": "zellige",
+          "label": "Warm Zellige",
+          "change": "a warm clay double vanity with handmade zellige tile surround"
+        }
+      ]
+    },
+    {
+      "room": "deck",
+      "id": "seating",
+      "label": "Deck seating",
+      "target": "the outdoor seating group only",
+      "options": [
+        {
+          "id": "teak-lounge",
+          "label": "Teak lounge",
+          "change": "a weathered-teak outdoor sofa with cream cushions"
+        },
+        {
+          "id": "fire-table",
+          "label": "Fire table set",
+          "change": "four cedar lounge chairs around a stone fire table"
+        },
+        {
+          "id": "dining",
+          "label": "Dining",
+          "change": "an oak outdoor dining table for six"
+        }
+      ]
+    }
   ]
 }
