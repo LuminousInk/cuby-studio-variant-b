@@ -1,32 +1,44 @@
-import { useLayoutEffect, useState } from 'react'
+import { useState } from 'react'
 import type { NavMode } from '../nav/Navigator'
+import './gestureHints.css'
 
-const storageKey = 'cuby.viewer.hint-dismissed'
-let dismissedInPage = false
+const instructions = {
+  orbit: {
+    desktop: 'Drag to orbit · Right-drag to pan · Scroll or pinch to zoom',
+    touch: 'Drag to orbit · Pinch to zoom · Slide with two fingers to pan',
+  },
+  walk: {
+    desktop: 'Drag to look · Click to walk · WASD to move · Shift to run',
+    touch: 'Drag to look · Tap the floor to walk · Use the stick to move',
+  },
+  plan: {
+    desktop: 'Drag to pan · Scroll to zoom · Click a room to enter',
+    touch: 'Drag to pan · Pinch to zoom · Tap a room to enter',
+  },
+}
+const dismissedInPage = new Set<string>()
 
-function wasDismissed() {
-  try { return dismissedInPage || sessionStorage.getItem(storageKey) === '1' }
-  catch { return dismissedInPage }
+function wasDismissed(key: string) {
+  try { return dismissedInPage.has(key) || sessionStorage.getItem(key) === '1' }
+  catch { return dismissedInPage.has(key) }
 }
 
 export function GestureHints({ available, idle, mode, touch }: { available: boolean; idle: boolean; mode: NavMode; touch: boolean }) {
-  const [dismissed, setDismissed] = useState(wasDismissed)
-  useLayoutEffect(() => {
-    if (!available || dismissed) return
-    const dismiss = () => {
-      dismissedInPage = true
-      setDismissed(true)
-      try { sessionStorage.setItem(storageKey, '1') } catch { /* Use in-memory state in a restricted embed. */ }
-    }
-    const inputs = ['pointerdown', 'wheel', 'keydown', 'click'] as const
-    for (const type of inputs) window.addEventListener(type, dismiss, { capture: true, passive: true })
-    return () => {
-      for (const type of inputs) window.removeEventListener(type, dismiss, { capture: true })
-    }
-  }, [available, dismissed])
+  const device = touch ? 'touch' : 'desktop'
+  const key = `cuby.viewer.controls.${mode}.${device}`
+  const [dismissed, setDismissed] = useState<string[]>([])
+  if (!available || dismissed.includes(key) || wasDismissed(key)) return null
 
-  const hint = mode === 'walk' ? (touch ? 'Tap the floor to walk' : 'Click the floor to walk')
-    : mode === 'plan' ? 'Drag to pan' : 'Drag to look around'
+  function dismiss() {
+    dismissedInPage.add(key)
+    try { sessionStorage.setItem(key, '1') } catch { /* Fall back to memory in a restricted embed. */ }
+    setDismissed((keys) => [...keys, key])
+  }
 
-  return <p className="hint" data-dismissed={!available || dismissed || undefined} inert={!available || idle || dismissed}>{hint}</p>
+  return (
+    <div className="hint gesture-hint" inert={idle}>
+      <p role="status">{instructions[mode][device]}</p>
+      <button type="button" onClick={dismiss}>Got it</button>
+    </div>
+  )
 }

@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { KeyboardEvent } from 'react'
 import { AnimatePresence, LayoutGroup, MotionConfig } from 'motion/react'
 import type { Engine } from '../engine/Engine'
-import { classifyGpu, readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
+import { readQualityMode, saveQualityMode, type QualityMode } from '../engine/quality'
 import type { RoomInfo } from '../builder/buildHome'
 import { PerformancePanel } from './PerformancePanel'
 import type { NavSnapshot, NavMode } from '../nav/Navigator'
@@ -475,15 +475,10 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   }, [])
 
   function showGraphicsNotice(engine: Engine, adjusted = false) {
-    if (hideUi || graphicsNotice.current || !engine.quality.desktop) return
-    const message = engine.gpu.software || classifyGpu(engine.gpu.renderer) === 'software'
-      ? 'Software graphics active. See View settings for graphics options.'
-      : graphics === 'auto' && (adjusted || engine.quality.tier !== 'high')
-        ? 'Auto selected lighter graphics for this GPU.'
-        : null
-    if (!message) return
+    if (hideUi || graphicsNotice.current || !engine.quality.desktop || engine.gpu.software ||
+      graphics !== 'auto' || (!adjusted && engine.quality.tier === 'high')) return
     graphicsNotice.current = true
-    flash(message, 3500)
+    flash('Auto selected lighter graphics for this GPU.', 3500)
   }
 
   useEffect(() => {
@@ -1032,7 +1027,11 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       if (event.key === 'Escape' && chromeHidden) { event.preventDefault(); setChromeHidden(false); return }
       if (event.shiftKey) {
         const perspective = modes.find(([, , , , letter]) => `Key${letter}` === event.code)
-        if (perspective) { event.preventDefault(); goMode(perspective[0]) }
+        // Shift+W enters Walk from the other modes and sprints once in Walk.
+        if (perspective && (perspective[0] !== 'walk' || selectedMode !== 'walk')) {
+          event.preventDefault()
+          goMode(perspective[0])
+        }
         return
       }
       if (!dockShortcuts || event.repeat) return
@@ -1049,7 +1048,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode])
+  }, [ready, viewerCovered, panel, timeOpen, embedHidden, touring, paintActive, presenting, chromeHidden, dockShortcuts, goMode, selectedMode])
 
   function saveConfiguration(): boolean {
     try {
@@ -1531,6 +1530,10 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
             <Presentation initialTour={panel === 'photo-tour' ? home.id : undefined} onClose={closePresentation} onExplore={explorePhoto} />
           </Suspense>}
           {!hideUi && !chromeHidden && !presenting && !touring && !planLabels && toast && <div className="toast glass" role="status">{toast}</div>}
+          {!hideUi && ready && !viewerCovered && engineRef.current?.gpu.software &&
+            <div className="toast graphics-fallback glass" role="status">
+              Software graphics are active. Enable hardware acceleration in your browser and restart it. If you have a discrete GPU, assign your browser to it in system graphics settings.
+            </div>}
           {performanceOpen && ready && !viewerCovered && engineRef.current &&
             <PerformancePanel engine={engineRef.current} onClose={() => setPerformanceOpen(false)} />}
         </div>

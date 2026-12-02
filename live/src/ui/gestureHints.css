@@ -1,0 +1,38 @@
+.hint.gesture-hint {
+  inset: auto 0 calc(var(--safe-b) + 58px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  font: 500 12px/1.4 var(--ui-font);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.gesture-hint p { margin: 0; }
+
+.gesture-hint button {
+  flex: none;
+  min-width: 48px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.gesture-hint button:hover,
+.gesture-hint button:focus-visible { background: var(--glass-strong); }
+
+.gesture-hint[inert] button { pointer-events: none; }
