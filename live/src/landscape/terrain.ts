@@ -187,12 +187,13 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const backdrop = actual?.backdrop ?? (coast && dem ? makePalisadesBackdrop(dem, coast, seaHeight, ground, homeKey, site.ground) : undefined)
   const paths = sitePaths(site.paths ?? [], coast)
   const g = yield* adaptiveGrid(size / 2, compact && (coast || actual) ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
-  const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views) : null
+  const surfaceHeight = actual && terrainHeight(g, ground)
+  const mask = site.climate === 'palisades' || site.boundary ? yield* groundMaskSlices({ ...site, paths }, excl, contacts, views, !!actual) : null
   const daylight = new THREE.Uniform(1)
   const windowDetail = backplate ? new THREE.Uniform(0) : undefined
   const bakeEye = views.find((view) => view.id === 'hero' && view.mode === 'orbit') ?? views.find((view) => view.mode === 'orbit')
   const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25]))) : undefined
-  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, seaHeight, daylight, windowDetail, backplate, bake)
+  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, seaHeight, daylight, windowDetail, backplate, bake, !!actual)
     : lawnMaterial(site.ground)
   if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour, !!actual)
   if (mask) {
@@ -223,7 +224,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   yield
   const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail, backdrop?.ground) : null
   if (neighbours) group.add(neighbours.group)
-  if (actual) group.add(...(yield* actual.buildContext(compact, terrainHeight(g, ground))))
+  if (actual && surfaceHeight) group.add(...(yield* actual.buildContext(compact, surfaceHeight, site, lib)))
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
   let ocean: OceanMaterial | null = null
   let sea: THREE.Mesh | undefined
@@ -267,14 +268,16 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   }
   for (const bed of site.beds ?? []) {
     yield
-    const surface = drapePolygon(bed.poly, ground, bedMats[bed.ground], 0.03)
-    if (compact) addSurface(bed.ground, surface)
+    const verge = surfaceHeight && bed.id.startsWith('verge-')
+    const surface = drapePolygon(bed.poly, verge ? surfaceHeight : ground, bedMats[bed.ground], verge ? 0.026 : 0.03, verge ? 0.83 : 0.5)
+    if (compact || actual) addSurface(bed.ground, surface)
     else group.add(surface)
   }
   for (const p of paths) {
     yield
-    const path = buildPath(p, ground, lib, compact, backplate)
-    if (compact && p.kind === 'gravel') addSurface('gravel paths', path)
+    const pathHeight = actual && surfaceHeight ? actual.pathGround(p, surfaceHeight) : ground
+    const path = buildPath(p, pathHeight, lib, compact, backplate)
+    if ((compact || actual) && p.kind === 'gravel') addSurface('gravel paths', path)
     else group.add(path)
   }
   for (const [key, pieces] of surfaces) {

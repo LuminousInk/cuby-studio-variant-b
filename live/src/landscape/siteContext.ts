@@ -5,13 +5,26 @@ import { STREET_END, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { assetTexture, setTextureDependencies } from '../engine/materials'
 import type { GroundFn } from './terrain'
 
-export function roadAsphalt(): THREE.MeshStandardMaterial {
+export function roadAsphalt(curbed = false): THREE.MeshStandardMaterial {
   const asphalt = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.98, side: THREE.DoubleSide,
     map: assetTexture('tex/sandy_gravel/color.webp', true, 1.3),
     alphaTest: 0.38, alphaToCoverage: true,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   })
+  if (curbed) {
+    asphalt.alphaTest = 0
+    asphalt.alphaToCoverage = false
+    asphalt.customProgramCacheKey = () => 'curbed-asphalt'
+    asphalt.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+        float aggregate = texture2D(map, vMapUv * 1.7).r;
+        float grain = texture2D(map, vMapUv * 5.4).r;
+        diffuseColor.rgb *= 0.58 + aggregate * 0.57 + grain * 0.42;
+      `)
+    }
+    return asphalt
+  }
   asphalt.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float roadEdge;\nvarying float vRoadEdge;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadEdge = roadEdge;')
