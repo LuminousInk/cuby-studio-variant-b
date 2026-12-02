@@ -35,3 +35,8 @@ Furniture overhaul + design packages, grey glass UI with white Chakra Petch and 
 - LA Rebuild is a real client project: private build only, never in the public build, site, published docs or external services; no Gemini on its frames. Public homes use generic locations only.
 - Artifact (private): https://claude.ai/artifact/FqnGFAnNyrmCVyHy7vUa3J (currently v77). Publish flow: `tools/agents/night/prepare-publish.sh`, then the Artifact tool with a files map (removals as null; at most 255 entries and 64 MB per publish, 512 entries per version), then `python3 tools/publish_diff.py live/dist <state.json> --write`.
 - Palisades 694/1118 plans are kept (lazily loaded). A full archive exists on branch `archive/with-palisades-694-1118-plans`.
+
+## 2026-12-02 evening: direction change to the Aspen static studio
+The owner now wants a Higgsfield-built static studio (scroll-scrubbed construction film + cyclable furnished stills) using the **Aspen** plan.
+Everything is in `higgs/` (start with `higgs/README.md` and `higgs/RUNBOOK.md`); plan and open questions in `docs/ASPEN-STATIC-STUDIO-PLAN.md`.
+Higgsfield budget is about $50 of credits: quote before spending. The cloud Claude session (not the local one) does the Higgsfield build.

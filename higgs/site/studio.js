@@ -16,7 +16,7 @@ function load(i) {
 let dirty = true, target = 0, shown = -1
 // progressive: first frame, then every 8th, then the rest
 load(0); for (let i = 8; i < set.count; i += 8) load(i); load(set.count - 1)
-requestIdleCallback ? requestIdleCallback(() => { for (let i = 1; i < set.count; i++) load(i) }) : setTimeout(() => { for (let i = 1; i < set.count; i++) load(i) }, 600)
+typeof requestIdleCallback === 'function' ? requestIdleCallback(() => { for (let i = 1; i < set.count; i++) load(i) }) : setTimeout(() => { for (let i = 1; i < set.count; i++) load(i) }, 600)
 
 function fit() {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight
