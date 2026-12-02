@@ -1111,7 +1111,7 @@ export class Engine {
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', signal)
     const manifestRequest = this.requestLightmapManifest(spec, signal)
     const parcelRequest = import.meta.env.CUBY_PUBLIC !== '1' && __CUBY_PRIVATE_PARCEL__ && spec.id === 'la-rebuild'
-      ? import('../landscape/privateParcel').then(({ loadPrivateParcel }) => loadPrivateParcel(signal)) : undefined
+      ? import('../landscape/privateParcel').then(({ loadPrivateParcel }) => loadPrivateParcel(signal, spec)) : undefined
     const demRequest = parcelRequest ? undefined : loadPalisadesDem(spec.site, signal)
     this.upgrades = upgrades
     this.lib.furn(true)
@@ -1396,9 +1396,21 @@ export class Engine {
       if (!this.embedded && (!this.quality.desktop || this.paused)) this.refreshWindowEnvironment()
       this.shadowsDirty = true
       this.refreshRoomLight()
+      if (this.parcel && terrain) this.prepareParcelPrograms(terrain.group)
       performance.mark('scene-settled')
     } finally {
       if (active()) this.streamingShadows = false
+    }
+  }
+
+  private prepareParcelPrograms(group: THREE.Group): void {
+    const target = this.renderer.getRenderTarget()
+    this.renderer.setRenderTarget(this.post.composer.inputBuffer)
+    try {
+      // Permanent light slots keep the same shader layout as the user scrubs time.
+      this.renderer.compile(group, this.camera, this.scene)
+    } finally {
+      this.renderer.setRenderTarget(target)
     }
   }
 
@@ -1534,7 +1546,7 @@ export class Engine {
     opening?: { ready: () => void; continue: Promise<boolean> }): Promise<void> {
     if (this.parcel) {
       // Keep the planted garden. The real parcel has no synthetic coastal shelf or street.
-      spec = { ...spec, site: { ...this.parcel.site(spec.site), slope: undefined } }
+      spec = { ...spec, site: { ...this.parcel.site(spec.site, false), slope: undefined } }
     }
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
@@ -2515,7 +2527,11 @@ export class Engine {
     this.moonDirection.copy(towardHero).applyAxisAngle(THREE.Object3D.DEFAULT_UP, moonAzimuth)
       .multiplyScalar(Math.cos(moonElevation)).setY(Math.sin(moonElevation))
     const tier = this.quality.tier
-    this.landscapeLights ??= new LandscapeLights(spec, this.ground, tier)
+    if (!this.landscapeLights) {
+      const paths = this.parcel?.site(spec.site, false).paths
+      const lightingSpec = paths ? { ...spec, site: { ...spec.site, paths } } : spec
+      this.landscapeLights = new LandscapeLights(lightingSpec, this.ground, tier)
+    }
     this.interiorLights.add(this.landscapeLights)
     const hearths = this.furnitureRoot?.userData.hearths as Hearth[] | undefined
     if (hearths?.length) {
