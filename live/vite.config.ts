@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { LA_REBUILD_PLAN_REVISION } from './src/model/homes/planRevisions.ts'
 
 const publicBuild = process.env.CUBY_PUBLIC === '1'
 const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
@@ -12,7 +13,7 @@ const isPublicAsset = (path: string) => !/(?:^|[\/\\])(?:la-rebuild(?:[-./\\]|$)
 // Resolve against the packaged files so a partial copy never advertises a missing station.
 function panoramaManifest() {
   const root = join(publicAssets, 'assets/panos')
-  type Entry = { complete: boolean; stations: Array<{ id: string }> }
+  type Entry = { complete: boolean; stations: Array<{ id: string; view: { planRevision?: number } }> }
   const read = (path: string): Record<string, Entry> =>
     existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
   const publicEntries = read(join(root, 'manifest.json'))
@@ -21,7 +22,9 @@ function panoramaManifest() {
   const entries = privateEntry ? { ...publicEntries, 'la-rebuild': privateEntry } : publicEntries
   const safeId = /^[a-z0-9][a-z0-9-]*$/
   return Object.fromEntries(Object.entries(entries).filter(([home]) => safeId.test(home)).map(([home, entry]) => {
-    const stations = entry.stations.filter(({ id }) => safeId.test(id) && existsSync(join(root, home, `${id}.webp`)))
+    const planRevision = home === 'la-rebuild' ? LA_REBUILD_PLAN_REVISION : undefined
+    const stations = entry.stations.filter(({ id, view }) => view.planRevision === planRevision &&
+      safeId.test(id) && existsSync(join(root, home, `${id}.webp`)))
     return [home, { complete: entry.complete && stations.length === entry.stations.length, stations }]
   }))
 }
@@ -32,8 +35,8 @@ export default defineConfig({
   base: './',
   define: {
     'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild ? '1' : '0'),
-    'import.meta.env.CUBY_PANORAMAS': JSON.stringify(bakedPanoramas),
-    'import.meta.env.CUBY_PHOTO_TOURS': JSON.stringify(Object.keys(bakedPanoramas).filter((id) => bakedPanoramas[id].stations.length)),
+    __CUBY_PANORAMAS__: JSON.stringify(bakedPanoramas),
+    __CUBY_PHOTO_TOURS__: JSON.stringify(Object.keys(bakedPanoramas).filter((id) => bakedPanoramas[id].stations.length)),
   },
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },

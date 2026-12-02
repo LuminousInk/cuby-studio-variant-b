@@ -2,7 +2,7 @@
   "woodland-modern": { "exterior": "hero", "interior": "great", "stops": ["great", "kitchen"] },
   "aspen": { "exterior": "hero", "interior": "great", "stops": ["great", "kitchen"] },
   "modern-farmhouse": { "exterior": "hero", "stops": ["great", "kitchen"] },
-  "la-rebuild": { "exterior": "hero", "stops": ["great", "kitchen"] },
+  "la-rebuild": { "exterior": "hero", "stops": [] },
   "desert-694": { "exterior": "front", "stops": ["living", "kitchen"] },
   "desert-1118": { "exterior": "terrace", "stops": ["great", "kitchen"] }
 }

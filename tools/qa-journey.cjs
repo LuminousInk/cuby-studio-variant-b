@@ -371,6 +371,10 @@ async function run() {
       await press('Clay', drawer);
     };
     const addChair = async () => {
+      if (await app.evaluate(() => window.engine.nav.mode) !== 'orbit') {
+        await choose('Exterior');
+        await mode('orbit');
+      }
       await useTool('Edit interior');
       await app.getByRole('searchbox', { name: 'Search furniture' }).fill('armchair', { timeout });
       const tile = app.locator('.catalog-tile').first();
@@ -382,10 +386,10 @@ async function run() {
     const furniture = () => app.evaluate(() => window.engine.spec.furniture.map(({ id, x, z, rot, p }) => ({ id, x, z, rot, p })));
     const furnitureChanged = (before) => wait((before) =>
       JSON.stringify(window.engine.spec.furniture.map(({ id, x, z, rot, p }) => ({ id, x, z, rot, p }))) !== before, before);
-    const placeFurniture = async (moving = false) => {
+    const placeFurniture = async (moving = false, blocked = []) => {
       const box = await stage.boundingBox();
       const before = JSON.stringify(await furniture());
-      const points = await app.evaluate((moving) => {
+      const points = await app.evaluate(({ moving, blocked }) => {
         const e = window.engine;
         const items = e.spec.furniture;
         const movingPiece = moving ? items.at(-1) : null;
@@ -400,6 +404,7 @@ async function run() {
             [cx + (x - cx) * t, cz + (z - cz) * t]))];
           return targets.flatMap(([x, z]) => {
             if (movingPiece && Math.hypot(x - movingPiece.x, z - movingPiece.z) < 1.5) return [];
+            if (blocked.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 0.75)) return [];
             const walls = Math.min(...room.poly.map((point, i) => distanceToEdge(x, z, point, room.poly[(i + 1) % room.poly.length])));
             const furniture = Math.min(...items.filter((item) => item !== movingPiece && (!item.level || item.level === room.level))
               .map((item) => Math.hypot(x - item.x, z - item.z)));
@@ -408,7 +413,7 @@ async function run() {
           });
         });
         return candidates.sort((a, b) => b.clearance - a.clearance).map(({ point }) => point);
-      }, moving);
+      }, { moving, blocked });
       // Project actual floors to viewport coordinates, then place using pointer input.
       for (const [x, y] of points.slice(0, 24)) {
         const position = { x: box.width * x, y: box.height * y };
@@ -608,9 +613,29 @@ async function run() {
       await at('buy-place', addChair);
       await at('buy-move', async () => { await press('Move furniture'); await placeFurniture(true); });
       await at('buy-rotate', async () => {
-        const before = JSON.stringify(await furniture());
-        await press('Rotate right 45 degrees');
-        await furnitureChanged(before);
+        const blocked = [];
+        let hint;
+        // A chair can fit at one angle and hit a wall or doorway at the next.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const { id, x, z, rot = 0 } = (await furniture()).at(-1);
+          await hidden(app.locator('.toast'));
+          await press('Rotate right 45 degrees');
+          const result = await app.waitForFunction(({ id, rotation }) => {
+            const chair = window.engine.spec.furniture.find((item) => item.id === id);
+            if (chair?.rot === rotation) return 'rotated';
+            const message = document.querySelector('.toast')?.textContent ?? '';
+            return /^(Overlaps |Keep the door|Blocks a window)/.test(message) ? message : false;
+          }, { id, rotation: ((rot + 45) % 360 + 360) % 360 }, { timeout, polling: 100 });
+          hint = await result.jsonValue();
+          await result.dispose();
+          if (hint === 'rotated') return;
+          blocked.push([x, z]);
+          if (attempt < 2) {
+            await press('Move furniture');
+            await placeFurniture(true, blocked);
+          }
+        }
+        assert.fail(`Could not find a clear place to rotate the chair. Last placement check: ${hint}`);
       });
       await at('buy-recolour', async () => {
         const before = JSON.stringify(await furniture());
@@ -637,13 +662,18 @@ async function run() {
           await at(label.toLowerCase().replace(' ', '-'), async () => {
             await addChair();
             await press('Done', app.locator('.buy-tray'));
-            const before = (await furniture()).at(-1).id;
+            const item = (await furniture()).at(-1).id;
+            const previousStyle = await app.evaluate(() => window.engine.spec.finishes.interior);
             await openStyle();
             await pickStyle();
             await press(label);
-            await wait(({ before, keep }) => window.engine.spec.furniture.some(({ id }) => id === before) === keep,
-              { before, keep: label === 'Keep edits' }, sceneTimeout);
+            await wait(({ item, previousStyle, keep }) => {
+              const { furniture, finishes } = window.engine.spec;
+              return finishes.interior !== previousStyle && furniture.some(({ id }) => id === item) === keep;
+            }, { item, previousStyle, keep: label === 'Keep edits' }, sceneTimeout);
+            await visible(app.locator('.style-card-list[aria-busy="false"]'), sceneTimeout);
             await press('Close design');
+            await hidden(drawer);
           });
         }
       }

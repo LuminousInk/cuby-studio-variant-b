@@ -5,159 +5,159 @@
   "byMat": {
    "baseboard": {
     "meshes": 1,
-    "tris": 816,
-    "verts": 1632,
-    "checksum": 18495.577
+    "tris": 888,
+    "verts": 1776,
+    "checksum": 20049.757
    },
    "blackMetal": {
     "meshes": 1,
-    "tris": 144,
-    "verts": 288,
-    "checksum": 3810.4880000000003
+    "tris": 156,
+    "verts": 312,
+    "checksum": 4076.137
    },
    "board": {
     "meshes": 1,
     "tris": 6,
     "verts": 8,
-    "checksum": 79.571
+    "checksum": 80.087
    },
    "ceiling": {
     "meshes": 1,
-    "tris": 28,
-    "verts": 46,
-    "checksum": 618.248
+    "tris": 29,
+    "verts": 47,
+    "checksum": 631.22
    },
    "concrete": {
     "meshes": 1,
-    "tris": 45,
-    "verts": 89,
-    "checksum": 1555.482
+    "tris": 46,
+    "verts": 90,
+    "checksum": 1573.511
    },
    "deck": {
     "meshes": 1,
-    "tris": 42,
-    "verts": 84,
-    "checksum": -156.536
+    "tris": 18,
+    "verts": 36,
+    "checksum": 38.259
    },
    "door": {
     "meshes": 1,
     "tris": 48,
     "verts": 96,
-    "checksum": 1699.1580000000001
+    "checksum": 1700.118
    },
    "fascia": {
     "meshes": 2,
     "tris": 286,
     "verts": 520,
-    "checksum": 6916.603
+    "checksum": 6945.4310000000005
    },
    "floorTile": {
     "meshes": 1,
     "tris": 3,
     "verts": 5,
-    "checksum": 70.177
+    "checksum": 69.99
    },
    "floorWood": {
     "meshes": 1,
-    "tris": 17,
-    "verts": 27,
-    "checksum": 304.363
+    "tris": 18,
+    "verts": 28,
+    "checksum": 314.878
    },
    "foundation": {
     "meshes": 1,
-    "tris": 163,
-    "verts": 317,
-    "checksum": 2567.047
+    "tris": 185,
+    "verts": 359,
+    "checksum": 2971.314
    },
    "frame": {
     "meshes": 1,
     "tris": 1064,
     "verts": 1824,
-    "checksum": 21408.62
+    "checksum": 21375.183
    },
    "garage": {
     "meshes": 1,
     "tris": 108,
     "verts": 216,
-    "checksum": 2201.802
+    "checksum": 2224.371
    },
    "glass": {
     "meshes": 1,
     "tris": 26,
     "verts": 52,
-    "checksum": 658.748
+    "checksum": 659.6560000000001
    },
    "glow": {
     "meshes": 1,
     "tris": 48,
     "verts": 96,
-    "checksum": 1126.742
+    "checksum": 1133.486
    },
    "gutter": {
     "meshes": 1,
     "tris": 500,
     "verts": 904,
-    "checksum": 6154.798
+    "checksum": 6209.073
    },
    "post": {
     "meshes": 2,
-    "tris": 96,
-    "verts": 192,
-    "checksum": 227.869
+    "tris": 264,
+    "verts": 528,
+    "checksum": 4123.381
    },
    "roof": {
     "meshes": 1,
     "tris": 8,
     "verts": 16,
-    "checksum": 145.153
+    "checksum": 149.116
    },
    "soffit": {
     "meshes": 1,
     "tris": 2,
     "verts": 4,
-    "checksum": 15.815
+    "checksum": 17.729
    },
    "soffitWhite": {
     "meshes": 1,
     "tris": 4,
     "verts": 8,
-    "checksum": 84.325
+    "checksum": 85.265
    },
    "stucco": {
     "meshes": 1,
-    "tris": 64,
-    "verts": 88,
-    "checksum": 962.072
+    "tris": 72,
+    "verts": 104,
+    "checksum": 1162.1000000000001
    },
    "trim": {
     "meshes": 1,
     "tris": 152,
     "verts": 304,
-    "checksum": 3320.165
+    "checksum": 3314.852
    },
    "wallInt": {
     "meshes": 1,
-    "tris": 280,
-    "verts": 474,
-    "checksum": 6319.5740000000005
+    "tris": 284,
+    "verts": 482,
+    "checksum": 6416.397
    }
   },
   "bounds": [
    -0.462,
    -0.4,
-   -7.3735,
-   16.262,
-   4.7109000000000005,
+   -6.7256,
+   16.1846,
+   4.711,
    5.24
   ]
  },
- "colliders": 34,
- "walkables": 6,
+ "colliders": 36,
+ "walkables": 5,
  "rooms": [
   [
    "main",
    0.45,
-   5
+   6
   ],
   [
    "main",
@@ -182,7 +182,7 @@
   [
    "main",
    0.45,
-   7
+   8
   ],
   [
    "main",
@@ -191,12 +191,12 @@
   ]
  ],
  "footprint": [
-  5,
+  6,
   6,
   5,
   5,
   5,
-  7,
+  8,
   4
  ],
  "terrain": {
@@ -213,7 +213,7 @@
     "meshes": 1,
     "tris": 1664,
     "verts": 940,
-    "checksum": 30300.564000000002
+    "checksum": 30230.773
    },
    "ocean": {
     "meshes": 1,
@@ -225,7 +225,7 @@
     "meshes": 1,
     "tris": 232,
     "verts": 150,
-    "checksum": 3324.1800000000003
+    "checksum": 3327.291
    }
   },
   "bounds": [

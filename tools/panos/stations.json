@@ -38,10 +38,10 @@
     {"id":"terrace","name":"Terrace","platform":"back-terrace"}
   ],
   "la-rebuild": [
-    {"id":"great","name":"Great room & dining","view":"great","room":"great"},
-    {"id":"primary","name":"Primary suite","view":"master","room":"master"},
+    {"id":"great","name":"Kitchen & Living","view":"great","room":"great"},
+    {"id":"primary","name":"Primary Bedroom","view":"master","room":"master"},
     {"id":"bath","name":"Bath","view":"bath","room":"bath"},
-    {"id":"bedroom","name":"Guest bedroom","view":"bedroom","room":"bedroom"},
-    {"id":"deck","name":"Deck","view":"deckwalk","platform":"deck"}
+    {"id":"bedroom","name":"South Bedroom","view":"bedroom","room":"bedroom"},
+    {"id":"deck","name":"Covered Deck","view":"deckwalk","platform":"deck"}
   ]
 }

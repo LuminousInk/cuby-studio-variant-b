@@ -1,10 +1,10 @@
-// Password gate for /studio/private/* (the client-preview build of Cuby Studio that includes the LA Rebuild home).
+// Password gate for legacy Studio preview URLs.
 // The password lives in the STUDIO_PASSWORD environment variable (secret). A correct password sets an HttpOnly cookie
 // holding an HMAC of the password, so changing STUDIO_PASSWORD signs everyone out.
 import type { Config, Context } from "@netlify/edge-functions";
 
 const COOKIE = "cuby_studio_private";
-const HOME = "/studio/private/?home=la-rebuild";
+const HOME = "/studio/private/";
 const enc = new TextEncoder();
 
 async function sign(secret: string): Promise<string> {
@@ -46,8 +46,8 @@ button{margin-top:16px;width:100%;font:inherit;font-weight:500;letter-spacing:.0
 .err{color:#ff8a7a;font-size:.9rem;margin:12px 0 0}
 a{color:#a7abb2}
 </style></head><body><form class="box" method="post" action="/studio/private/login">
-<img src="/assets/cuby-logo-white.png" alt="Cuby"><p class="k">Client preview</p><h1>LA Rebuild</h1>
-<p>This home is private. Enter the password your Cuby team gave you.</p>
+<img src="/assets/cuby-logo-white.png" alt="Cuby"><p class="k">Client preview</p><h1>Cuby Studio</h1>
+<p>Enter the password your Cuby team gave you.</p>
 <label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
 <input type="hidden" name="next" value="${esc(next)}">
 <button type="submit">Open the preview</button>${failed ? '<p class="err" role="alert">That password did not match. Please try again.</p>' : ""}
