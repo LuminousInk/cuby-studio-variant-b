@@ -30,24 +30,19 @@ export function decodePalisadesDem(data: ArrayBuffer): PalisadesDem {
   return { heights, slopes: bytes.slice(2 * PIXELS, 3 * PIXELS), coastAndDrainage: bytes.slice(3 * PIXELS) }
 }
 
-const loads = new Map<string, Promise<PalisadesDem | undefined>>()
+/** One generic terrain raster is shared by Palisades sites. Only its decoded result is reusable. */
+let sharedDem: PalisadesDem | undefined
 
-/** Load the baked asset alongside the home's opening data. A failed fetch leaves the procedural backdrop usable. */
-export function loadPalisadesDem(site: SiteSpec): Promise<PalisadesDem | undefined> | undefined {
+/** Load alongside the selected site. An aborted switch can retry from the browser's cache. */
+export function loadPalisadesDem(site: SiteSpec, signal?: AbortSignal): Promise<PalisadesDem | undefined> | undefined {
   if (site.climate !== 'palisades' || !site.ocean || !site.slope) return
-  const url = assetUrl('terrain/palisades-dem.bin')
-  let request = loads.get(url)
-  if (!request) {
-    request = fetch(url).then(async (response) => {
-      if (!response.ok) throw new Error('Palisades DEM unavailable')
-      return decodePalisadesDem(await response.arrayBuffer())
-    }).catch(() => {
-      loads.delete(url)
-      return undefined
-    })
-    loads.set(url, request)
-  }
-  return request
+  if (sharedDem) return Promise.resolve(sharedDem)
+  return fetch(assetUrl('terrain/palisades-dem.bin'), { signal }).then(async (response) => {
+    if (!response.ok) throw new Error('Palisades DEM unavailable')
+    const bytes = await response.arrayBuffer()
+    if (signal?.aborted) return undefined
+    return sharedDem ??= decodePalisadesDem(bytes)
+  }).catch(() => undefined)
 }
 
 export const PALISADES_BLEND_START = 205

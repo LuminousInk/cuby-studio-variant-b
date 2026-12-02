@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { blankPlan } from '../editor/drawingImport'
 import { archToHome, homeToArch } from './arch'
 import { archExamples, archPrompt } from './archExamples'
-import { HOMES } from './homes'
+import { HOMES } from './homes/all'
 import type { HomeSpec, LevelSpec, V2 } from './spec'
 
 const publicHomes = HOMES.filter((home) => home.id !== 'la-rebuild')

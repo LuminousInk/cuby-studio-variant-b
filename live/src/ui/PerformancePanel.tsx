@@ -18,6 +18,11 @@ export function PerformancePanel({ engine, onClose }: { engine: Engine; onClose:
   }, [engine])
   const rows = [
     ['GPU class', report.gpuClass], ['Tier', report.tier], ['Governor step', String(report.step)],
+    ['Rendering', report.renderState],
+    ['Desktop governor', report.targetFps ? (report.adaptive ? `Auto · ${report.targetFps} fps target` : 'Fixed tier') : '—'],
+    ['Governor timing', report.timingSource ?? 'Waiting for motion'],
+    ['Render scale', Math.round(report.scale * 100) + '%'],
+    ['MSAA / AO', `${report.msaa ? report.msaa + '×' : 'Off'} / ${report.aoMode}`],
     ['Drawing buffer', report.megapixels.toFixed(2) + ' MP'],
     ['Frame p50 / p95', `${milliseconds(report.p50)} / ${milliseconds(report.p95)}`],
     ['Frame samples', `${report.frameSamples} / 120`],

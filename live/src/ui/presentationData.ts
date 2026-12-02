@@ -1,4 +1,4 @@
-import { HOMES } from '../model/homes'
+import { HOME_ORDER } from '../model/homes'
 import catalog from './presentationCatalog.json'
 import type { ViewSpec } from '../model/spec'
 
@@ -17,41 +17,26 @@ export function viewFromPose(view: ViewSpec, { yaw, pitch, fov }: PhotoPose, pos
 
 export interface PhotoStation { view: ViewSpec; src: string; blur?: string }
 
-interface BakedTour {
-  complete: boolean
-  stations: Array<{ id: string; view: ViewSpec; blur: string }>
-}
-
-const panoramas = import.meta.env.CUBY_PANORAMAS as Record<string, BakedTour>
-
-const findEntry = (id: string) => catalog[id as keyof typeof catalog]
-const imageUrl = (homeId: string, kind: 'pano' | 'still', viewId: string) =>
+export const presentationEntry = (id: string) => catalog[id as keyof typeof catalog]
+export const imageUrl = (homeId: string, kind: 'pano' | 'still', viewId: string) =>
   `./assets/presentation/${homeId}-${kind}-${viewId}.webp`
 
-export const presentationHomes = HOMES.flatMap((home) => {
-  const entry = findEntry(home.id)
+const bakedTourIds = import.meta.env.CUBY_PHOTO_TOURS as string[]
+export const hasPhotoTour = (id: string) => bakedTourIds.includes(id) || Boolean(presentationEntry(id)?.stops.length)
+
+const exteriorNames: Record<string, string> = {
+  'woodland-modern': 'Terrace', aspen: 'Walk-out', 'modern-farmhouse': 'Golden Hour',
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? {} : { 'la-rebuild': 'Street View' }),
+  'desert-694': 'Front', 'desert-1118': 'Terrace',
+}
+
+export const presentationHomes = HOME_ORDER.flatMap(({ id, name }) => {
+  const entry = presentationEntry(id)
   if (!entry) return []
-  const views = (ids: string[]) => ids.flatMap((id) => home.views.find((view) => view.id === id) ?? [])
-  const baked = panoramas[home.id]
-  const stops: PhotoStation[] = (baked?.stations ?? []).map(({ id, view, blur }) => ({
-    view, src: `./assets/panos/${home.id}/${id}.webp`, blur: `data:image/webp;base64,${blur}`,
-  }))
-  if (!baked?.complete) {
-    const replaced = new Set(baked?.stations.map(({ id }) => id))
-    for (const view of views(entry.stops)) {
-      if (!replaced.has(view.id)) stops.push({ view, src: imageUrl(home.id, 'pano', view.id) })
-    }
-  }
-  return [{ id: home.id, name: home.name,
-    shots: views([entry.exterior, ...('interior' in entry ? [entry.interior] : [])]).map((view) => ({
-      id: `${home.id}/${view.id}`, homeId: home.id, homeName: home.name, label: view.name,
-      category: view.mode === 'walk' ? 'Interiors' as const : 'Exteriors' as const,
-      src: imageUrl(home.id, 'still', view.id),
-    })),
-    stops,
-  }]
+  const shot = (viewId: string, label: string, category: 'Exteriors' | 'Interiors') =>
+    ({ id: `${id}/${viewId}`, homeId: id, homeName: name, label, category, src: imageUrl(id, 'still', viewId) })
+  return [{ id, name, shots: [shot(entry.exterior, exteriorNames[id], 'Exteriors'),
+    ...('interior' in entry ? [shot(entry.interior, 'Great Room', 'Interiors')] : [])] }]
 })
 
-export const hasPhotoTour = (id: string) => presentationHomes.some((home) => home.id === id && home.stops.length > 0)
-export type PresentationHome = (typeof presentationHomes)[number]
-export type RenderShot = PresentationHome['shots'][number]
+export type RenderShot = (typeof presentationHomes)[number]['shots'][number]

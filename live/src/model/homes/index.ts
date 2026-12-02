@@ -1,32 +1,44 @@
 import type { HomeSpec } from '../spec'
 import { registerInteriorPackages } from '../../furniture/interiorPackages'
-import { woodland } from './woodland'
 import { getOverride, isCustomHome } from './overrides'
 
-// Every module in this folder that exports a HomeSpec joins the collection automatically
-// (the worker models write new homes here). Woodland Modern stays first.
-const mods = import.meta.glob('./*.ts', { eager: true }) as Record<string, Record<string, unknown>>
-const found: HomeSpec[] = []
-for (const [path, mod] of Object.entries(mods)) {
-  if (path.endsWith('index.ts')) continue
-  for (const v of Object.values(mod)) {
-    const h = v as HomeSpec
-    if (h && typeof h === 'object' && typeof h.id === 'string' && Array.isArray(h.levels) && Array.isArray(h.views)) found.push(h)
-  }
+export type HomeCard = Pick<HomeSpec, 'id' | 'name' | 'collection'> & {
+  facts: Pick<HomeSpec['facts'], 'beds' | 'baths' | 'sqft'>
 }
 
-const ORDER = ['woodland-modern', 'aspen', 'modern-farmhouse', 'la-rebuild', 'desert-694', 'desert-1118']
-export const HOMES: HomeSpec[] = [woodland, ...found.filter((h) => h.id !== woodland.id)]
-  .filter((h, i, a) => a.findIndex((x) => x.id === h.id) === i)
-  .sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99))
-  .map(registerInteriorPackages)
+const collection = 'Pacific Palisades'
+const card = (id: string, name: string, beds: number, baths: number, sqft: number): HomeCard =>
+  ({ id, name, collection, facts: { beds, baths, sqft } })
 
-/** the home, or this device's edited version of it */
-export function homeById(id: string): HomeSpec {
+const entries = [
+  { card: card('woodland-modern', 'Canyon Modern', 3, 2, 2110), load: () => import('./woodland').then(({ woodland }) => woodland) },
+  { card: card('aspen', 'Aspen', 6, 5.5, 4375), load: () => import('./aspen').then(({ aspen }) => aspen) },
+  { card: card('modern-farmhouse', 'Modern Farmhouse', 4, 2, 2140), load: () => import('./modernFarmhouse').then(({ modernFarmhouse }) => modernFarmhouse) },
+  ...(import.meta.env.CUBY_PUBLIC === '1' ? [] : [
+    { card: card('la-rebuild', 'LA Rebuild', 2, 1, 950), load: () => import('./laRebuild').then(({ laRebuild }) => laRebuild) },
+  ]),
+  { card: card('desert-694', 'Palisades 694', 1, 1, 694), load: () => import('./desertOne').then(({ desertOne }) => desertOne) },
+  { card: card('desert-1118', 'Palisades 1118', 3, 2, 1118), load: () => import('./desertThree').then(({ desertThree }) => desertThree) },
+]
+
+export const HOME_ORDER = entries.map(({ card }) => card)
+export const DEFAULT_HOME = HOME_ORDER[0].id
+
+export async function loadAuthoredHome(id: string): Promise<HomeSpec> {
   if (isCustomHome(id)) {
     const saved = getOverride(id)
     if (saved?.id === id && saved.levels?.length && saved.views?.length) return saved
   }
-  const base = HOMES.find((h) => h.id === id) ?? HOMES[0]
-  return getOverride(base.id) ?? base
+  const entry = entries.find(({ card }) => card.id === id) ?? entries[0]
+  return entry.load()
+}
+
+export function stageHome(spec: HomeSpec): HomeSpec {
+  return isCustomHome(spec.id) ? spec : registerInteriorPackages(spec)
+}
+
+/** Warm only the next card's module. Staging and scene assets wait for selection. */
+export function preloadNextHome(id: string): void {
+  const index = entries.findIndex(({ card }) => card.id === id)
+  if (index >= 0) void entries[(index + 1) % entries.length].load().catch(() => {})
 }

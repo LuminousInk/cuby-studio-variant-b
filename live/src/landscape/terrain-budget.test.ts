@@ -1,7 +1,7 @@
 import '../test/domStub'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { HOMES as SITE_HOMES } from '../model/homes'
+import { HOMES as SITE_HOMES } from '../model/homes/all'
 import { FIXTURE_HOMES as HOMES } from '../test/fixtures'
 import { MaterialLibrary } from '../engine/materials'
 import { buildHome } from '../builder/buildHome'

@@ -2,7 +2,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { exportSweetHome } from '../editor/sweetHomeExport'
 import { archToHome, homeToArch } from './arch'
-import { HOMES } from './homes'
+import { HOMES } from './homes/all'
 import { hotspotImage, hotspotLink, readHotspots } from './hotspots'
 import type { HotspotSpec } from './spec'
 
