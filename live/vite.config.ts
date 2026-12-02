@@ -141,6 +141,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Public transforms replace the private home modules with stubs. Vitest's
+    // default disk cache key does not account for CUBY_PUBLIC.
+    fsModuleCachePath: fileURLToPath(new URL(`./node_modules/.vitest-cache/${publicBuild ? 'public' : 'private'}`, import.meta.url)),
     // Geometry-heavy suites compete for CPU and heap on the shared integration runner.
     maxWorkers: 2,
     testTimeout: 120000,
