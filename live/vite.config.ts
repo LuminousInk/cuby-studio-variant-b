@@ -139,8 +139,8 @@ export default defineConfig({
     apply: 'build',
     enforce: 'post',
     transform(code, id) {
-      if (!/\/(?:assetDecode|floorSolver)\.worker\.ts\?worker&inline$/.test(id)) return
-      // Let the app's decoder handle failure when the host won't start a blob worker.
+      if (!id.endsWith('.worker.ts?worker&inline')) return
+      // The app handles worker startup failures. The artifact CSP permits blob workers.
       const fallback = /return new Worker\(\s*["']data:text\/javascript;charset=utf-8,["']\s*\+\s*encodeURIComponent\(jsContent\),\s*\{[^}]*\}\s*\);?/
       if (!fallback.test(code)) throw new Error('The inline worker wrapper changed')
       return code.replace(fallback, 'if (objURL) URL.revokeObjectURL(objURL); throw e;')

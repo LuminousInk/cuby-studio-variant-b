@@ -436,6 +436,7 @@ export class Engine {
   private onContextLost = (e: Event): void => {
     e.preventDefault()
     this.contextLost = true
+    this.updateMovingChrome(false)
     this.firelight.halt()
     this.governor.reset()
     this.performanceReport.clearGpu()

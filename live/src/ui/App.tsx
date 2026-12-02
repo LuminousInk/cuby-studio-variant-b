@@ -726,8 +726,8 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
       homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, wallPaint: emptyWallPaint(),
       hour: hourForHome(h), viewId, look: state.look, sky: state.sky, viewOnly: state.viewOnly,
     }
+    pendingPersistence.current?.flush()
     if (!landingOpen && !entry.embed) {
-      pendingPersistence.current?.flush()
       let search = location.search
       if (home.id === draftId) {
         const params = new URLSearchParams(search)
@@ -1584,8 +1584,7 @@ function PlanLabels({ engine, levelId, onRoom, idle }: {
   const layer = useRef<HTMLDivElement>(null)
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const home = engine?.home
-  const rooms = useMemo(() => (home?.rooms.filter((r) => r.level === levelId && r.area > 2.5) ?? [])
-    .sort((a, b) => b.area - a.area), [home, levelId])
+  const rooms = useMemo(() => home?.rooms.filter((r) => r.level === levelId && r.area > 2.5) ?? [], [home, levelId])
   useEffect(() => {
     const overlay = layer.current
     if (!engine || !overlay) return
@@ -1594,8 +1593,8 @@ function PlanLabels({ engine, levelId, onRoom, idle }: {
     const dock = controls?.querySelector('.bottom')
     const labels = rooms.flatMap((room, i) => {
       const el = refs.current[i]
-      return el ? [{ el, width: 0, height: 0, point: { x: room.center[0], y: room.floorY + 0.1, z: room.center[1] } }] : []
-    })
+      return el ? [{ el, area: room.area, width: 0, height: 0, point: { x: room.center[0], y: room.floorY + 0.1, z: room.center[1] } }] : []
+    }).sort((a, b) => b.area - a.area)
     function measure() {
       for (const label of labels) {
         label.width = label.el.offsetWidth
