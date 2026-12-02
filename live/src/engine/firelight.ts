@@ -94,7 +94,7 @@ interface Fire {
 export class Firelight {
   readonly group = new THREE.Group()
   private readonly geometry = flameCards()
-  private readonly light = new THREE.PointLight('#ff9442', 0, 2.0, -0.28)
+  readonly light = new THREE.PointLight('#ff9442', 0, 2.0, -0.28)
   private readonly time = new THREE.Uniform(0)
   private readonly strength = new THREE.Uniform(0)
   private readonly frustum = new THREE.Frustum()
@@ -114,7 +114,6 @@ export class Firelight {
   constructor() {
     this.group.name = 'firelight'
     this.group.visible = false
-    this.group.add(this.light)
   }
 
   setHearths(hearths: Hearth[], shell: THREE.Object3D[]): void {
@@ -146,7 +145,8 @@ export class Firelight {
   }
 
   halt(): void {
-    this.group.visible = this.light.visible = false
+    this.group.visible = false
+    this.light.intensity = 0
     this.closest = undefined
     this.cullDirty = true
   }
@@ -192,7 +192,8 @@ export class Firelight {
       }
     }
     const fire = this.closest
-    this.group.visible = this.light.visible = !!fire
+    this.group.visible = !!fire
+    if (!fire) this.light.intensity = 0
     if (fire) {
       this.light.position.copy(fire.center)
       if (!fire.hearth.open) this.light.position.addScaledVector(fire.forward, 0.21)

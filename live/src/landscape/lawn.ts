@@ -1,6 +1,6 @@
 import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
-import { createInstanceBatch } from '../engine/instances'
+import { createInstanceBatch, isInstanceBatch } from '../engine/instances'
 import { mulberry } from '../builder/geo'
 import type { GroundFn } from './terrain'
 import type { V2, ViewSpec } from '../model/spec'
@@ -279,6 +279,7 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
         const key = `${view.id}:${x}:${z}`
         if (station === key) return
         station = key
+        batch?.disposeBVH()
         const direction = Math.atan2(view.target[2] - z, view.target[0] - x)
         const random = mulberry(9941)
         let n = 0
@@ -301,6 +302,7 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
         if (batch) {
           batch.userData.full = n
           for (let i = 0; i < capacity; i++) batch.setActiveAt(i, i < n)
+          if (n > 0) batch.computeBVH({ margin: 0.05 })
         } else if (detail instanceof THREE.InstancedMesh) {
           detail.count = n
           detail.instanceMatrix.needsUpdate = true
@@ -330,7 +332,7 @@ export function* buildLawnSlices(o: LawnOpts): Generator<void, Lawn> {
 export function updateLawnLod(lawn: THREE.Object3D, eye: THREE.Vector3, density = 1): void {
   for (const c of lawn.children) {
     const im = c as THREE.InstancedMesh
-    if (!im.isInstancedMesh || !im.boundingSphere || im.userData.full === undefined) continue
+    if (!im.isInstancedMesh || isInstanceBatch(im) || !im.boundingSphere || im.userData.full === undefined) continue
     const d = Math.max(0, im.boundingSphere.center.distanceTo(eye) - im.boundingSphere.radius)
     const share = 1 - THREE.MathUtils.smoothstep(d, 8, GRASS_RANGE)
     im.count = Math.round((im.userData.full as number) * share * density)

@@ -83,12 +83,25 @@ ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin
       }
     }`,
   )
+  .replace(
+    /(void get(?:Point|Spot)LightInfo\( const in (?:Point|Spot)Light (pointLight|spotLight),[^\n]+\{)/g,
+    `$1
+    if ( $2.color == vec3( 0.0 ) ) {
+      light.color = vec3( 0.0 );
+      light.direction = vec3( 0.0, 0.0, 1.0 );
+      light.visible = false;
+      return;
+    }`,
+  )
 
 // A small-radius practical covers only a fraction of the image. Skip the
-// point-light BRDF outside that radius, including its sheen and clearcoat lobes.
+// point and spot BRDFs outside that radius, and skip LTC for empty window slots.
 const directLighting = ShaderChunk.lights_fragment_begin.replace(
-  /(getPointLightInfo\( pointLight, geometryPosition, directLight \);[\s\S]*?)(RE_Direct\( [^\n]+\);)/,
+  /(get(?:Point|Spot)LightInfo\( (?:point|spot)Light, geometryPosition, directLight \);[\s\S]*?)(RE_Direct\( [^\n]+\);)/g,
   '$1if ( directLight.visible ) { $2 }',
+).replace(
+  /RE_Direct_RectArea\( rectAreaLight, [^\n]+\);/,
+  'if ( rectAreaLight.color != vec3( 0.0 ) ) { $& }',
 )
 // A second directional shadow is a larger receiver region for the same sun. Keep the
 // tight map at the house and blend over its last few texels before it clips.

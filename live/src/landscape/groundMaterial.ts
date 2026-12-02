@@ -3,7 +3,7 @@ import type { LaBackplate } from '../engine/laBackplate'
 import { finishSlices } from '../engine/sceneWork'
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
-import { assetTexture, setTextureDependencies } from '../engine/materials'
+import { assetTexture, setTextureDependencies, withoutWindowLighting } from '../engine/materials'
 import { mulberry, pointInPoly } from '../builder/geo'
 import { exteriorForegrounds, shorelineGLSL, streetGLSL, STREET_END, makeCoast, isStreet, type Coast } from './coastalSite'
 
@@ -223,13 +223,16 @@ export class GroundBake {
   private target: THREE.WebGLRenderTarget | null = null
   readonly texture = new THREE.Uniform<THREE.Texture | null>(null)
   readonly ready = new THREE.Uniform(false)
-  readonly detailRange = new THREE.Uniform(new THREE.Vector2(4, 10))
+  readonly detailRange: THREE.Uniform<THREE.Vector2>
 
-  constructor(private readonly eye: THREE.Vector3) {}
+  constructor(private readonly eye: THREE.Vector3, private readonly high = false) {
+    this.detailRange = new THREE.Uniform(high ? new THREE.Vector2(7, 15) : new THREE.Vector2(4, 10))
+  }
 
   render(renderer: THREE.WebGLRenderer, source: THREE.MeshStandardMaterial, surfaces: readonly THREE.Mesh[]): void {
     if (this.target || !source.map?.image) return
-    const target = new THREE.WebGLRenderTarget(1536, 1536, {
+    const size = this.high ? 2048 : 1536
+    const target = new THREE.WebGLRenderTarget(size, size, {
       depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true,
       type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType,
     })
@@ -362,6 +365,7 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
       }
     ` + sh.fragmentShader
       .replace('#include <map_fragment>', '')
+      .replace('#include <lights_fragment_begin>', withoutWindowLighting(THREE.ShaderChunk.lights_fragment_begin))
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         iblIrradiance *= ${surveyed ? 'max(uGroundSkyDiffuse, 0.52)' : 'uGroundSkyDiffuse'};`)
       .replace('#include <opaque_fragment>', `

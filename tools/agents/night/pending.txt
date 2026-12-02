@@ -35,3 +35,4 @@ perf-arc-1:
 perf-arc-2: perf-arc-1
 perf-arc-3: perf-arc-2
 la-parcel-2:
+terrain-imagery-1: la-parcel-2
