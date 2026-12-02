@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { SiteSpec, V2, ViewSpec } from '../model/spec'
+import { gullyAt } from './landform'
 
 const smooth = THREE.MathUtils.smoothstep
 const mix = THREE.MathUtils.lerp
@@ -51,7 +52,7 @@ export function coastalShoulder(coast: Coast, x: number, z: number): number {
   const inland = coast.shore(u) - v
   const slope = smooth(Math.hypot(u, v), 27, 53) * smooth(v, 17, 43) * smooth(inland, 51, 69)
   const fold = Math.sin(u * 0.092 + 0.72 * Math.sin(v * 0.062 + coast.phase))
-  const wash = (0.5 + 0.5 * Math.cos(u * 0.067 + v * 0.036 - coast.phase)) ** 4
+  const wash = gullyAt(u + coast.phase * 4, v)
   return slope * (2.65 * fold + 1.15 * Math.sin(u * 0.17 - v * 0.052) - 3.6 * wash)
 }
 
@@ -86,7 +87,8 @@ export function coastalHeight(coast: Coast, x: number, z: number, natural: numbe
     const rim = start + 43 + 3.6 * Math.sin(u * 0.078 + 1.3) + 2.4 * Math.sin(u * 0.133)
     const bluff = 35.9 + 1.65 * Math.sin(u * 0.064 + 1.3) + 1.1 * Math.sin(u * 0.039)
     const sand = Math.max(-26, Math.min(3.0, 0.14 * inland))
-    const face = sea + mix(sand, bluff, smooth(inland, start, rim))
+    const cut = gullyAt(u + coast.phase * 4, v) * smooth(inland, 14, 27) * (1 - smooth(inland, rim - 8, rim))
+    const face = sea + mix(sand, bluff, smooth(inland, start, rim)) - cut * 1.7
     const ledge = sea + bluff + 0.027 * (inland - rim)
     const shoulder = mix(height, ledge, smooth(v, 23, 55))
     height = mix(face, shoulder, smooth(inland, rim - 0.5, rim + 2.0))

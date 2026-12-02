@@ -32,6 +32,14 @@ describe('ArchLang plans', () => {
     expect(losses).toHaveLength(2)
   })
 
+  it('round-trips structural columns on their level', () => {
+    const [home] = publicHomes
+    const columns = [{ at: [3, 4] as V2, size: 0.16 }, { at: [-2, 0] as V2, size: 0.12 }]
+    const [floor, ...upper] = home.levels
+    const { arch } = homeToArch({ ...home, levels: [{ ...floor, columns }, ...upper] })
+    expect(archToHome(arch).home?.levels.find(({ id }) => id === floor.id)?.columns).toEqual(columns)
+  })
+
   it.each(archExamples)('opens the $name example', ({ source }) => {
     const { home, diagnostics } = archToHome(source)
     expect(diagnostics).toEqual([])

@@ -87,15 +87,21 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   const asphalt = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.98, side: THREE.DoubleSide,
     map: assetTexture('tex/sandy_gravel/color.webp', true, 1.3),
+    alphaTest: 0.38, alphaToCoverage: true,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   })
   asphalt.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-      float aggregate = texture2D(map, vMapUv).r;
-      diffuseColor.rgb *= 0.67 + aggregate * 0.57;
-    `)
+    shader.vertexShader = 'attribute float roadEdge;\nvarying float vRoadEdge;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadEdge = roadEdge;')
+    shader.fragmentShader = 'varying float vRoadEdge;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        float aggregate = texture2D(map, vMapUv).r;
+        float verge = smoothstep(0.77, 1.0, abs(vRoadEdge) + (aggregate - 0.4) * 0.16);
+        diffuseColor.rgb *= (0.67 + aggregate * 0.57) * mix(vec3(1.0), vec3(1.40, 1.25, 1.04), verge);
+        diffuseColor.a *= 1.0 - verge;
+      `)
   }
-  const roadPositions: number[] = [], roadColors: number[] = [], roadUV: number[] = [], roadIndices: number[] = []
+  const roadPositions: number[] = [], roadColors: number[] = [], roadUV: number[] = [], roadIndices: number[] = [], roadEdges: number[] = []
   const addStrip = (centres: V2[], halfWidth: number, tint: string, lift: number) => {
     if (!roadMesh) return
     const colour = new THREE.Color(tint)
@@ -105,12 +111,13 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
       const len = Math.hypot(b[0] - a[0], b[1] - a[1])
       const nx = -(b[1] - a[1]) / len, nz = (b[0] - a[0]) / len
       const row = roadPositions.length / 3
-      const width = halfWidth * (i === 0 || i === centres.length - 1 ? 0.73 : 1)
+      const width = (halfWidth + 0.29) * (i === 0 || i === centres.length - 1 ? 0.73 : 1)
       for (const k of [-1, 0, 1]) {
         const px = x + k * width * nx, pz = z + k * width * nz
         const edge = k === 0 ? 1 : 0.79
         roadPositions.push(px, ground(px, pz) + lift, pz)
         roadUV.push(px, -pz)
+        roadEdges.push(k)
         roadColors.push(colour.r * edge, colour.g * edge, colour.b * edge)
       }
       if (i) for (let k = 0; k < 2; k++) {
@@ -198,6 +205,7 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   roads.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3))
   roads.setAttribute('color', new THREE.Float32BufferAttribute(roadColors, 3))
   roads.setAttribute('uv', new THREE.Float32BufferAttribute(roadUV, 2))
+  roads.setAttribute('roadEdge', new THREE.Float32BufferAttribute(roadEdges, 1))
   roads.setIndex(roadIndices)
   roads.computeVertexNormals()
   const street = new THREE.Mesh(roads, asphalt)

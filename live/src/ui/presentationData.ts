@@ -21,8 +21,11 @@ export const presentationEntry = (id: string) => catalog[id as keyof typeof cata
 export const imageUrl = (homeId: string, kind: 'pano' | 'still', viewId: string) =>
   `./assets/presentation/${homeId}-${kind}-${viewId}.webp`
 
-const bakedTourIds = import.meta.env.CUBY_PHOTO_TOURS as string[]
-export const hasPhotoTour = (id: string) => bakedTourIds.includes(id) || Boolean(presentationEntry(id)?.stops.length)
+declare const __CUBY_PHOTO_TOURS__: string[]
+export const hasPhotoTour = (id: string) => {
+  const entry = presentationEntry(id)
+  return Boolean(entry && (__CUBY_PHOTO_TOURS__.includes(id) || entry.stops.length))
+}
 
 const exteriorNames: Record<string, string> = {
   'woodland-modern': 'Terrace', aspen: 'Walk-out', 'modern-farmhouse': 'Golden Hour',

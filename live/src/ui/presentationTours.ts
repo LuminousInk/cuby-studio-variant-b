@@ -8,10 +8,10 @@ interface BakedTour {
   stations: Array<{ id: string; view: ViewSpec; blur: string }>
 }
 
-const panoramas = import.meta.env.CUBY_PANORAMAS as Record<string, BakedTour>
+declare const __CUBY_PANORAMAS__: Record<string, BakedTour | undefined>
 
 export async function loadPhotoStations(homeId: string): Promise<PhotoStation[]> {
-  const baked = panoramas[homeId]
+  const baked = __CUBY_PANORAMAS__[homeId]
   const stops: PhotoStation[] = (baked?.stations ?? []).map(({ id, view, blur }) => ({
     view, src: `./assets/panos/${homeId}/${id}.webp`, blur: `data:image/webp;base64,${blur}`,
   }))

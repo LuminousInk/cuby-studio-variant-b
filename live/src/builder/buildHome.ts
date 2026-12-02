@@ -7,7 +7,7 @@ import type { PaintableFace } from '../model/wallFinish'
 import { GeoBuilder, centroid, pointInPoly, signedArea, v3 } from './geo'
 import { buildWall, wallFrames, type WallFrame } from './walls'
 import { buildOpening, buildSconce, type GlazingPane } from './openings'
-import { buildRoof } from './roofs'
+import { buildRoof, wallTopAt } from './roofs'
 import { buildPlatform, buildStair, buildStairRail } from './platforms'
 import { buildCeiling, buildFlatCeilingUnder, buildFloor, roomPoly } from './rooms'
 import { normalizeSpec } from './normalize'
@@ -263,6 +263,10 @@ export function* buildHomeSlices(authored: HomeSpec, lib: MaterialLibrary, groun
       }
     }
     joinWallSides(wallSides, wallFaces)
+    for (const { at: [x, z], size } of level.columns ?? []) {
+      const top = wallTopAt(spec.roofs, x, z) ?? level.elevation + level.ceiling
+      gbWalls.box('post', v3(x, (level.elevation + top) / 2, z), v3(size, top - level.elevation, size))
+    }
     for (const room of level.rooms) {
       yield
       if (room.floorVisible !== false) buildFloor(receiver?.floors ?? gbBase, level, room)

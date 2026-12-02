@@ -501,7 +501,8 @@ export function EditorPanel({ engine, home, sharedHistory, onHistoryChange, show
   }
 
   const save = async () => {
-    onToast(await onSaveHome(spec, false) ? 'Saved on this device.' : 'The home could not be saved on this device.')
+    const saved = spec.planRevision === home.planRevision ? spec : { ...spec, planRevision: home.planRevision }
+    onToast(await onSaveHome(saved, false) ? 'Saved on this device.' : 'The home could not be saved on this device.')
   }
 
   const applyScale = () => {

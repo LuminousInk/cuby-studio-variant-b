@@ -13,7 +13,7 @@ import type { Finishes, FloorZone, HomeSpec, LevelSpec, ViewSpec } from '../mode
 import { emptyWallPaint, paintRoom, paintWall, resolveWallFinish, wallFinish, wallRoomKey, WALL_FINISHES } from '../model/wallFinish'
 import type { WallPaint } from '../model/wallFinish'
 import { HOME_ORDER, loadAuthoredHome, preloadNextHome, stageHome } from '../model/homes'
-import { getCustomHomes, getOverride, isCustomHome, setOverride } from '../model/homes/overrides'
+import { getCustomHomes, getHomeOverride, isCustomHome, setOverride } from '../model/homes/overrides'
 import { canonicalInterior, hasInteriorPackages, packageSpec, releaseInteriorPackages } from '../furniture/interiorPackages'
 import { interiorPalette } from '../engine/materials'
 import { History } from '../editor/ops'
@@ -179,7 +179,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
   const [customHomes, setCustomHomes] = useState(getCustomHomes)
   const homes = [...HOME_ORDER, ...customHomes]
   const newBuild = state.homeId === draftId
-  const home = newBuild ? routeHome : getOverride(routeHome.id) ?? routeHome
+  const home = newBuild ? routeHome : getHomeOverride(routeHome) ?? routeHome
   const index = homes.findIndex((h) => h.id === home.id)
   const ready = progress.p >= 1
   useEffect(() => {
@@ -342,6 +342,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     const load = new AbortController()
     const current = () => !load.signal.aborted && engineRef.current === engine
     let frame = 0
+    let sceneReady = false
     const opening = landingOpen ? {
       signal: load.signal,
       resume: () => landingWork.next(load.signal),
@@ -364,6 +365,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     }
     const finish = () => {
       if (!current()) return
+      sceneReady = true
       if (pendingPhoto.current?.homeId === engine.spec?.id && pendingPhoto.current?.homeId === state.homeId) {
         const { view, pose } = pendingPhoto.current
         showPhotoPose(engine, view, pose)
@@ -386,7 +388,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     const loadScene = async () => {
       try {
         engine.events.onProgress = (p, label) => {
-          if (current() && p < 1) setProgress({ p, label })
+          if (current() && !sceneReady && p < 1) setProgress({ p, label })
         }
         reportEmbed('data', 3)
         const spec = newBuild ? draftHistory.current?.current ?? (await loadEditor()).newBuildPlan(home) : home
@@ -685,7 +687,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     catch { if (ticket === pendingRoute.current) flash('The home could not load'); return }
     if (ticket !== pendingRoute.current) return
     const base = stageHome(authored)
-    const h = getOverride(base.id) ?? base
+    const h = getHomeOverride(base) ?? base
     setHandoffHome(fromCollection ? h.id : null)
     const next: AppState = {
       homeId: h.id, finishes: { ...h.finishes }, upgrades: {}, wallPaint: emptyWallPaint(),
@@ -828,7 +830,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
     setState((s) => {
       if (s.homeId !== next.id) return s
       const interior = hasInteriorPackages(next) ? next.finishes.interior : s.finishes.interior
-      const original = getOverride(routeHome.id) ?? routeHome
+      const original = getHomeOverride(routeHome) ?? routeHome
       const base = hasInteriorPackages(next) ? packageSpec(next, interior).furniture : original.furniture
       const furniture = diffFurniture(base, next.furniture)
       const floors = diffFloorFinishes(original, next)
@@ -1437,7 +1439,7 @@ export function App({ opening }: { opening: Awaited<ReturnType<typeof prepareStu
                       <h2>Share and export</h2>
                       <button className="act" data-panel-focus onClick={closePanel} aria-label="Close share and export"><IconClose /></button>
                     </div>
-                    <ShareLinks state={state} name={home.name} artifact={artifact} onToast={flash} />
+                    <ShareLinks state={state} home={home} artifact={artifact} onToast={flash} />
                     <ExportMenu home={designSpec?.id === home.id ? designSpec : home} finishes={state.finishes}
                       options={{ exterior: state.exterior, paint: state.wallPaint }} engine={ready ? engineRef.current : null} onToast={flash} />
                   </PanelSurface>

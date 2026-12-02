@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { HOMES } from '../model/homes/all'
 import { HOME_ORDER } from '../model/homes'
-import { presentationHomes, viewFromPose, viewPose } from './presentationData'
+import { hasPhotoTour, presentationHomes, viewFromPose, viewPose } from './presentationData'
 import { loadPhotoStations } from './presentationTours'
 import type { ViewSpec } from '../model/spec'
 
 describe('presentation viewpoints', () => {
-  it('gives every shipped home an exterior render and distinct walkable photo tour stops', async () => {
+  it('gives every shipped home an exterior render and advertises current, distinct walkable photo stops', async () => {
     expect(presentationHomes.map(({ id }) => id)).toEqual(HOMES.map(({ id }) => id))
     expect(HOME_ORDER).toEqual(HOMES.map(({ id, name, collection, facts: { beds, baths, sqft } }) =>
       ({ id, name, collection, facts: { beds, baths, sqft } })))
@@ -19,7 +19,9 @@ describe('presentation viewpoints', () => {
         expect(view?.name).toBe(shot.label)
         expect(view?.mode === 'walk' ? 'Interiors' : 'Exteriors').toBe(shot.category)
       }
-      expect(stops.length).toBeGreaterThan(0)
+      if (home.planRevision === undefined) expect(stops.length).toBeGreaterThan(0)
+      else expect(stops.every(({ view }) => (view as ViewSpec & { planRevision?: number }).planRevision === home.planRevision)).toBe(true)
+      expect(hasPhotoTour(id)).toBe(stops.length > 0)
       expect(new Set(stops.map(({ view }) => view.id)).size).toBe(stops.length)
       expect(stops.every(({ view }) => view.mode === 'walk')).toBe(true)
     }

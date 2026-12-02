@@ -15,6 +15,11 @@ export function getOverride(id: string): HomeSpec | null {
   return meshHomes.get(id) ?? safe(() => { const t = localStorage.getItem(KEY + id); return t ? (JSON.parse(t) as HomeSpec) : null }, null)
 }
 
+export function getHomeOverride(base: HomeSpec): HomeSpec | null {
+  const saved = getOverride(base.id)
+  return isCustomHome(base.id) || saved?.planRevision === base.planRevision ? saved : null
+}
+
 function openDatabase(): Promise<IDBDatabase | null> {
   return database ??= new Promise<IDBDatabase | null>((resolve) => {
     if (typeof indexedDB === 'undefined') { resolve(null); return }

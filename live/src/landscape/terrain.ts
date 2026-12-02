@@ -9,6 +9,7 @@ import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import { OceanMaterial } from './ocean'
 import { coastalHeight, coastalShoulder, makeCoast, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { buildNeighbours } from './siteContext'
+import { landformTextureSlices } from './landform'
 import { appendPalisadesGrid, makePalisadesBackdrop, PALISADES_BLEND_START, shadePalisadesBackdrop } from './palisadesDem'
 import type { PalisadesBackdrop, PalisadesDem } from './palisadesDem'
 import { coastalGround, colorPhotoGround, GroundBake, groundMaskSlices, PATH_SHOULDER, pathSides, segmentDistance } from './groundMaterial'
@@ -188,7 +189,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const windowDetail = backplate ? new THREE.Uniform(0) : undefined
   const bakeEye = views.find((view) => view.id === 'hero' && view.mode === 'orbit') ?? views.find((view) => view.mode === 'orbit')
   const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25]))) : undefined
-  const lawn = mask ? coastalGround(site.ground, mask, compact, coast, oceanLevel(site), daylight, windowDetail, backplate, bake)
+  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, oceanLevel(site), daylight, windowDetail, backplate, bake)
     : lawnMaterial(site.ground)
   if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour)
   if (mask) {
@@ -481,9 +482,10 @@ function pavedPath(p: PathSpec, ground: GroundFn, lib: MaterialLibrary, compact:
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vJoint = jointUV;')
       sh.fragmentShader = 'varying vec2 vJoint;\n' + sh.fragmentShader
         .replace('#include <alphatest_fragment>', `
-          float edgeNoise = sin(vJoint.y * 16.0 + sin(vJoint.y * 53.0)) * 0.047
-            + sin(vJoint.y * 7.0) * 0.029;
-          diffuseColor.a *= 1.0 - smoothstep(-0.08, 0.28, vJoint.x + edgeNoise);
+          float aa = fwidth(vJoint.y);
+          float edgeNoise = sin(vJoint.y * 16.0 + sin(vJoint.y * 31.0)) * 0.065
+            * (1.0 - smoothstep(0.03, 0.19, aa)) + sin(vJoint.y * 4.0) * 0.062;
+          diffuseColor.a *= 1.0 - smoothstep(-0.10, 0.35, vJoint.x + edgeNoise);
           #include <alphatest_fragment>`)
     }
     mat.customProgramCacheKey = () => 'gravel-shoulder'
@@ -614,10 +616,11 @@ function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn, 
       colours.setXYZ(i, colour.r, colour.g, colour.b)
       continue
     }
-    if (x * x + z * z < 95 ** 2) continue
-    const laplacian = ground(x - step, z) + ground(x + step, z) +
-      ground(x, z - step) + ground(x, z + step) - 4 * p.getY(i)
-    curvature[i] = THREE.MathUtils.smoothstep(laplacian, 0.18, 1.7)
+    if (x * x + z * z < 38 ** 2) continue
+    const reach = x * x + z * z < 95 ** 2 ? 4 : step
+    const laplacian = ground(x - reach, z) + ground(x + reach, z) +
+      ground(x, z - reach) + ground(x, z + reach) - 4 * p.getY(i)
+    curvature[i] = THREE.MathUtils.smoothstep(laplacian / reach, 0.019, 0.18)
   }
   geometry.setAttribute('curvature', new THREE.BufferAttribute(curvature, 1))
 }

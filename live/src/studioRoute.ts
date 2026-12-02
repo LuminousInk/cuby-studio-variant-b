@@ -2,7 +2,7 @@ import { hourForHome } from './engine/sky'
 import { DEFAULT_SKY } from './engine/weather'
 import { DEFAULT_HOME, HOME_ORDER, loadAuthoredHome, stageHome } from './model/homes'
 import type { HomeCard } from './model/homes'
-import { CUSTOM_HOME_PREFIX, getCustomHomes, getOverride } from './model/homes/overrides'
+import { CUSTOM_HOME_PREFIX, getCustomHomes, getHomeOverride } from './model/homes/overrides'
 import type { HomeSpec } from './model/spec'
 import { emptyWallPaint } from './model/wallFinish'
 import { readStudioParams } from './ui/embedProtocol'
@@ -79,6 +79,6 @@ export async function prepareStudioOpening() {
   if (landingHomeId) preloadLandingPhoto(landingHomeId)
   const route = entry.startNew ? null : await readRoute(hash, search, homes, true)
   const base = route?.base ?? (entry.startNew ? await makeDraftHome() : stageHome(await loadAuthoredHome(selectedId)))
-  return { base, state: route?.state ?? startingState(getOverride(base.id) ?? base, entry.view),
+  return { base, state: route?.state ?? startingState(getHomeOverride(base) ?? base, entry.view),
     queryEntry: route?.queryEntry ?? false, landingHomeId }
 }

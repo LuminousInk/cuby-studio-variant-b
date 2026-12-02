@@ -7,7 +7,9 @@ import { assetTexture, setTextureDependencies } from '../engine/materials'
 import { mulberry, pointInPoly } from '../builder/geo'
 import { exteriorForegrounds, shorelineGLSL, streetGLSL, STREET_END, makeCoast, isStreet, type Coast } from './coastalSite'
 
-export const PATH_SHOULDER = 0.31
+import { LANDFORM_PERIOD } from './landform'
+
+export const PATH_SHOULDER = 0.41
 export const groundSkyDiffuse = new THREE.Uniform(1)
 export const groundValleyHaze = new THREE.Uniform(0)
 
@@ -97,11 +99,17 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
     for (const [a, b] of foregrounds) yield* paint(0, a, b, 4.8, 11)
   }
   if (site.boundary) {
+    const boundary = site.boundary
     for (let j = 0; j < res; j++) {
       if (j % 4 === 0) yield
       for (let i = 0; i < res; i++) {
         const k = (j * res + i) * 4
-        if (data[k] && !pointInPoly(origin.x + (i + 0.5) * dx, origin.y + (j + 0.5) * dz, site.boundary)) data[k] = 0
+        if (!data[k]) continue
+        const x = origin.x + (i + 0.5) * dx, z = origin.y + (j + 0.5) * dz
+        if (!pointInPoly(x, z, boundary)) { data[k] = 0; continue }
+        let edge = 2.5
+        for (let a = 0; a < boundary.length; a++) edge = Math.min(edge, segmentDistance(x, z, boundary[a], boundary[(a + 1) % boundary.length]))
+        data[k] *= smooth(edge + roughEdge(x, z) * 0.55, 0.45, 2.5)
       }
     }
   }
@@ -121,6 +129,7 @@ export function* groundMaskSlices(site: SiteSpec, footprint: V2[][], walls: Grou
   map.magFilter = THREE.LinearFilter
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.generateMipmaps = true
+  map.anisotropy = 4
   map.needsUpdate = true
   const sample = (x: number, z: number, channel: number) => {
     const px = (x - origin.x) / dx - 0.5, pz = (z - origin.y) / dz - 0.5
@@ -266,8 +275,9 @@ export class GroundBake {
 }
 
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
-export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compact: boolean, coast: Coast | null, sea: number,
+export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.DataTexture, compact: boolean, coast: Coast | null, sea: number,
   daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate, bake?: GroundBake): THREE.MeshStandardMaterial {
+  const kind = site.ground
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
   const tile = gravel ? 1.6 : 2.2
@@ -282,13 +292,16 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
   const stone = assetTexture('tex/coastal_rock/color.webp')
   const drainage = assetTexture('tex/sandy_gravel/color.webp')
   const micro = gravel ? null : turfMicroTexture()
-  setTextureDependencies(mat, micro ? [straw, soil, stone, drainage, micro] : [straw, soil, stone, drainage])
+  setTextureDependencies(mat, [straw, soil, stone, drainage, relief, ...(micro ? [micro] : [])])
   const olive = new THREE.Color('#3e482d'), sage = new THREE.Color('#5b6549')
   const turfRoot = new THREE.Color(kind === 'meadow' ? '#607242' : '#557039')
   const terrainRoad = compact && coast !== null
+  const marineHaze = THREE.MathUtils.lerp(1.13, 0.83, THREE.MathUtils.smoothstep(site.slope?.grade ?? 0, 0.12, 0.34))
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       uGroundMask: { value: mask.map },
+      uLandform: { value: relief },
+      uMarineHaze: { value: marineHaze },
       ...(micro && { uTurfMicro: { value: micro } }),
       ...(bake && { uGroundBake: bake.texture, uGroundBakeEnabled: bake.ready, uGroundDetailRange: bake.detailRange }),
       uGroundSkyDiffuse: groundSkyDiffuse,
@@ -318,11 +331,11 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       varying vec3 vSite;
       varying vec3 vSiteNormal;
       varying float vCurvature;
-      uniform sampler2D uGroundMask, uStraw, uSoil, uStone, uDrainage;
+      uniform sampler2D uGroundMask, uLandform, uStraw, uSoil, uStone, uDrainage;
       ${micro ? 'uniform sampler2D uTurfMicro;' : ''}
       uniform vec2 uMaskOrigin, uMaskSize;
       uniform vec3 uOlive, uSage, uCoastFrame, uTurfRoot;
-      uniform float uSeaLevel, uShoreBase, uSiteDaylight, uGroundSkyDiffuse, uGroundValleyHaze;
+      uniform float uSeaLevel, uShoreBase, uSiteDaylight, uGroundSkyDiffuse, uGroundValleyHaze, uMarineHaze;
       float terrainHash(vec2 p) {
         vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
         q += dot(q, q.yzx + 33.33);
@@ -334,28 +347,12 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         return mix(mix(terrainHash(i), terrainHash(i + vec2(1, 0)), f.x),
                    mix(terrainHash(i + vec2(0, 1)), terrainHash(i + vec2(1, 1)), f.x), f.y);
       }
-      // Turn smooth world-space noise into overlapping random texture phases.
-      vec4 terrainPhases(float variation) {
-        float cell = floor(variation);
-        vec2 a = vec2(terrainHash(vec2(cell, 4.7)), terrainHash(vec2(cell, 8.1)));
-        vec2 b = vec2(terrainHash(vec2(cell + 1.0, 4.7)), terrainHash(vec2(cell + 1.0, 8.1)));
-        return vec4(a, b);
-      }
       uniform float uGroundWindowDetail;
       ${bake ? `uniform highp sampler2D uGroundBake;
       uniform bool uGroundBakeEnabled;
       uniform vec2 uGroundDetailRange;
       uniform vec3 uBakeEye;` : ''}
       ${backplate ? laBackplateGLSL : ''}
-      vec3 terrainTile(sampler2D tex, vec2 uv, vec4 phases, float blend, vec2 dx, vec2 dy, float eyeDistance) {
-        ${compact ? `if (uGroundWindowDetail < 0.5 || eyeDistance >= 28.0)
-          return textureGrad(tex, uv + mix(phases.xy, phases.zw, blend), dx, dy).rgb;` : ''}
-        ${compact ? `
-          float detail = 1.0 - smoothstep(19.0, 28.0, eyeDistance);
-          vec2 phase = mix(phases.xy, phases.zw, blend);
-          phases = mix(vec4(phase, phase), phases, detail);` : ''}
-        return mix(textureGrad(tex, uv + phases.xy, dx, dy), textureGrad(tex, uv + phases.zw, dx, dy), blend).rgb;
-      }
       float terrainLuma(vec3 color) {
         return dot(color, vec3(0.299, 0.587, 0.114));
       }
@@ -366,14 +363,15 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         ${coast ? `if (eyeDistance > 120.0) {
           // Integrate the first ridges into a shallow coastal inversion.
           // Higher crests stay clearer than the valleys at the same depth.
-          float nearHaze = smoothstep(120.0, 410.0, eyeDistance);
-          float middleHaze = smoothstep(360.0, 920.0, eyeDistance);
-          float farHaze = smoothstep(780.0, 2400.0, eyeDistance);
+          float hazeDistance = eyeDistance * uMarineHaze;
+          float nearHaze = smoothstep(120.0, 410.0, hazeDistance);
+          float middleHaze = smoothstep(360.0, 920.0, hazeDistance);
+          float farHaze = smoothstep(670.0, 2150.0, hazeDistance);
           float valley = 1.0 - smoothstep(22.0, 135.0, vSite.y - uSeaLevel);
           float inversion = valley * nearHaze * uGroundValleyHaze;
           vec3 air = mix(vec3(0.075, 0.097, 0.148), vec3(0.29, 0.40, 0.52), uSiteDaylight);
           air = mix(air, vec3(0.44, 0.35, 0.28), inversion * 0.52);
-          float fog = (0.12 * nearHaze + 0.18 * middleHaze + 0.27 * farHaze + 0.16 * inversion)
+          float fog = (0.08 * nearHaze + 0.15 * middleHaze + 0.47 * farHaze + 0.16 * inversion)
             * mix(0.28, 1.0, uSiteDaylight);
           outgoingLight = mix(outgoingLight, air, fog);
         }` : ''}
@@ -391,8 +389,9 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         // 0.25 mip of sharpening, with stable gradients through phase changes and distance fades.
         const float mip = 0.841;
         vec2 dx = dFdx(p) * mip, dy = dFdy(p) * mip;
-        vec3 siteDx = dFdx(vSite) * mip, siteDy = dFdy(vSite) * mip;
-        vec2 yardDx = dFdx(vMapUv) * mip, yardDy = dFdy(vMapUv) * mip;
+        float strataFootprint = fwidth(vSite.y);
+        const mat2 scanFrame = mat2(0.916, 0.401, -0.401, 0.916);
+        vec2 yardDx = scanFrame * dFdx(vMapUv) * mip, yardDy = scanFrame * dFdy(vMapUv) * mip;
         #ifdef GROUND_BAKE
           float eyeDistance = length(vSite - uBakeEye);
         #else
@@ -415,73 +414,54 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         vec4 mask = textureGrad(uGroundMask, (p - uMaskOrigin) / uMaskSize, dx / (uMaskSize * mip), dy / (uMaskSize * mip));
         vec3 n = normalize(vSiteNormal);
         float slope = length(n.xz) / max(n.y, 0.1);
-        float broad = terrainNoise(p * 0.059 + 12.5);
-        float mottle = terrainNoise(p * 0.34 + vec2(12.3, -9.7));
-        float patches = broad * 0.42 + terrainNoise(p * 0.133 - 24.3) * 0.32 + mottle * 0.26;
         ${coast ? `
         float across = p.x * uCoastFrame.y - p.y * uCoastFrame.x;
         float along = p.x * uCoastFrame.x + p.y * uCoastFrame.y;
         float phase = uCoastFrame.z;
+        mat2 coastFrame = mat2(uCoastFrame.y, uCoastFrame.x, -uCoastFrame.x, uCoastFrame.y) / ${LANDFORM_PERIOD}.0;
+        vec2 landUV = vec2(across + phase * 4.0, along) / ${LANDFORM_PERIOD}.0;
         float inland = uShoreBase + (${shorelineGLSL}) - along;
-        float bluff = smoothstep(11.0, 21.0, inland) * (1.0 - smoothstep(54.0, 72.0, inland));
-        float headland = smoothstep(32.0, 51.0, inland) * smoothstep(21.0, 46.0, along);
+        float bluff = smoothstep(11.0, 24.0, inland) * (1.0 - smoothstep(54.0, 77.0, inland));
         float upland = smoothstep(77.0, 152.0, length(p)) * (1.0 - smoothstep(-25.0, 35.0, along));` :
-          'float bluff = 0.0; float upland = 0.0; float headland = 0.0;'}
-        float scrub = mix(smoothstep(0.21, 0.60, patches), 0.80, headland * 0.73);
-        float rock = smoothstep(0.44, 0.93, slope + (patches - 0.49) * 0.29)
-          * mix(0.32 * (1.0 - upland), 1.0, bluff);
+          `const mat2 coastFrame = mat2(1.0 / ${LANDFORM_PERIOD}.0);
+          vec2 landUV = p / ${LANDFORM_PERIOD}.0;
+          const float bluff = 0.0, upland = 0.0;`}
+        vec4 land = textureGrad(uLandform, landUV, coastFrame * dx / mip, coastFrame * dy / mip);
+        float broad = land.r, mottle = land.g;
+        float patches = mix(broad, mottle, 0.44);
         float turf = mask.r * (1.0 - smoothstep(0.36, 0.83, slope));
-        float phaseShift = terrainNoise(p * 0.055 + 8.7) * 5.0;
-        vec4 phases = terrainPhases(phaseShift);
-        float phaseBlend = smoothstep(0.14, 0.86, fract(phaseShift));
-        vec2 tileOffset = mix(phases.xy, phases.zw, phaseBlend);
-        float midDetail = 1.0 - smoothstep(62.0, 155.0, eyeDistance);
-        float macroDetail = 0.0;
-        vec3 wild = vec3(0.0);
-        if (turf < 1.0 && upland < 1.0) {
-          vec3 dry = terrainTile(uStraw, p * 0.44, phases, phaseBlend, dx * 0.44, dy * 0.44, eyeDistance);
-          vec3 earth = terrainTile(uSoil, p * 0.39 + vec2(0.6, 0.31), phases.yxwz, phaseBlend, dx * 0.39, dy * 0.39, eyeDistance);
-          vec3 macroStraw = textureGrad(uStraw, p * 0.09 + tileOffset, dx * 0.09, dy * 0.09).rgb;
-          vec3 macroSoil = textureGrad(uSoil, p * 0.02 - tileOffset.yx, dx * 0.02, dy * 0.02).rgb;
-          macroDetail = terrainLuma(mix(macroStraw * 1.2, macroSoil * 0.75, 0.46));
-          vec3 canopy = mix(uOlive, uSage, smoothstep(0.30, 0.77, broad * 0.64 + mottle * 0.36));
-          canopy *= 0.76 + 0.29 * mottle + 0.94 * macroDetail;
-          wild = mix(dry * vec3(0.53, 0.53, 0.43), earth * vec3(0.48, 0.46, 0.42), 0.48);
-          wild = mix(wild, canopy, scrub) * (0.88 + 0.88 * macroDetail);
-        }
-        float colony = terrainNoise(p * 0.021 + vec2(14.0, -9.0)) * 0.76 + broad * 0.24;
-        float cover = smoothstep(0.23, 0.57, colony);
-        vec3 distant = mix(uSage * 0.62, uOlive * 0.81, cover);
-        distant *= mix(0.75, 1.0, uSiteDaylight) * mix(0.70, 1.0, 1.0 - vCurvature);
-        distant *= 1.0 + (mottle - 0.5) * 0.20 * uSiteDaylight;
-        distant = mix(uOlive * 0.47, distant, mix(0.30, 1.0, uSiteDaylight));
-        wild = mix(wild, distant, upland);
+        float wetDraw = clamp(land.b * smoothstep(0.09, 0.47, slope) + vCurvature * 0.54, 0.0, 1.0);
+        float scrub = smoothstep(0.28, 0.76, patches + wetDraw * 0.27) * (1.0 - bluff * 0.47);
+        float rock = smoothstep(0.37, 0.97, slope + (mottle - 0.5) * 0.24 - wetDraw * 0.31)
+          * mix(0.70, 1.0, bluff);
         float exposed = rock * (1.0 - turf);
-        // Fixed-axis projections keep texture density steady across bends and steep banks.
-        vec3 projection = abs(n);
-        projection *= projection;
-        projection *= projection;
-        projection /= projection.x + projection.y + projection.z;
-        vec2 rockXZ = p * vec2(0.62, 0.85);
-        vec2 rockYZ = vec2(p.y * 0.66, -vSite.y * 1.12);
-        vec2 rockXY = vec2(p.x * 0.66, -vSite.y * 1.12);
-        vec2 rockYZdx = siteDx.zy * vec2(0.66, -1.12), rockYZdy = siteDy.zy * vec2(0.66, -1.12);
-        vec2 rockXYdx = siteDx.xy * vec2(0.66, -1.12), rockXYdy = siteDy.xy * vec2(0.66, -1.12);
-        bool sideX = projection.x > projection.z;
-        vec2 sideUV = sideX ? rockYZ : rockXY;
-        vec2 sideDx = sideX ? rockYZdx : rockXYdx;
-        vec2 sideDy = sideX ? rockYZdy : rockXYdy;
-        vec3 sandstone = vec3(0.0);
+        float midDetail = 1.0 - smoothstep(42.0, 125.0, eyeDistance);
+        float bankDetail = 1.0 - smoothstep(48.0, 148.0, eyeDistance);
+        // Two oblique planar frames and a slow continuous warp disrupt the scan repeat.
+        const mat2 soilFrame = mat2(0.743, -0.669, 0.669, 0.743);
+        vec2 tileOffset = vec2(broad, patches) * 1.5;
+        vec3 canopy = mix(uSage, uOlive, scrub) * (0.79 + 0.42 * mottle);
+        vec3 dry = vec3(0.19, 0.171, 0.107) * (0.76 + 0.49 * broad);
+        vec3 earth = vec3(0.118, 0.097, 0.066);
+        float litter = clamp(0.22 + wetDraw * 0.52 + (1.0 - broad) * 0.23, 0.0, 1.0);
+        if (turf < 1.0 && midDetail > 0.0 && upland < 1.0) {
+          dry = mix(dry, textureGrad(uStraw, scanFrame * p * 0.44 + tileOffset,
+            scanFrame * dx * 0.44, scanFrame * dy * 0.44).rgb * vec3(0.69, 0.66, 0.51), midDetail);
+          earth = mix(earth, textureGrad(uSoil, soilFrame * p * 0.36 - tileOffset,
+            soilFrame * dx * 0.36, soilFrame * dy * 0.36).rgb * vec3(0.55, 0.46, 0.37), midDetail);
+        }
+        vec3 wild = mix(mix(dry, earth, litter), canopy, scrub * (0.69 + wetDraw * 0.29));
+        wild = mix(wild, canopy * mix(1.05, 0.59, wetDraw), upland);
+        vec3 sandstone = mix(vec3(0.23, 0.18, 0.133), vec3(0.42, 0.35, 0.268), broad);
         if (exposed > 0.0) {
-          vec3 topRock = textureGrad(uStone, rockXZ + tileOffset, dx * vec2(0.62, 0.85), dy * vec2(0.62, 0.85)).rgb;
-          ${compact ? `
-          vec3 sideRock = textureGrad(uStone, sideUV + tileOffset, sideDx, sideDy).rgb;
-          sandstone = mix(sideRock, topRock, projection.y);` : `
-          sandstone = textureGrad(uStone, rockYZ + tileOffset, rockYZdx, rockYZdy).rgb * projection.x + topRock * projection.y
-                     + textureGrad(uStone, rockXY + tileOffset, rockXYdx, rockXYdy).rgb * projection.z;`}
-          sandstone = mix(sandstone, vec3(terrainLuma(sandstone)), 0.33);
-          sandstone *= mix(vec3(0.55, 0.52, 0.43), vec3(0.99, 0.94, 0.82),
-            smoothstep(0.24, 0.84, terrainNoise(vec2(p.x * 0.09 + p.y * 0.1, vSite.y * 0.44))));
+          if (bankDetail > 0.0) {
+            vec2 rockScale = vec2(0.48, 0.67);
+            vec3 rockScan = textureGrad(uStone, scanFrame * p * rockScale + tileOffset,
+              scanFrame * dx * rockScale, scanFrame * dy * rockScale).rgb;
+            float strata = sin(vSite.y * 2.3 + broad * 4.5)
+              * (1.0 - smoothstep(0.16, 1.5, strataFootprint));
+            sandstone = mix(sandstone, rockScan * (0.83 + strata * 0.13), bankDetail);
+          }
           wild = mix(wild, sandstone, exposed);
         }
 
@@ -490,7 +470,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         float sand = (1.0 - smoothstep(2.8, 4.8, aboveSea + (patches - 0.5) * 2.4)) * (1.0 - rock);
         ${terrainRoad ? `
         float bend = ${streetGLSL};
-        float road = (1.0 - smoothstep(2.85, 3.45, abs(along - bend)))
+        float road = (1.0 - smoothstep(2.68, 3.82, abs(along - bend) + (mottle - 0.5) * 0.33))
           * (1.0 - smoothstep(${STREET_END - 4}.0, ${STREET_END + 1}.0, abs(across)));` : 'const float road = 0.0;'}
         float wash = 0.0;
         if (sand > 0.0 || road > 0.0) {
@@ -501,7 +481,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
 
         vec3 yard = vec3(0.0);
         if (turf > 0.0) {
-          yard = terrainTile(map, vMapUv, phases, phaseBlend, yardDx, yardDy, eyeDistance);
+          yard = textureGrad(map, scanFrame * vMapUv + tileOffset, yardDx, yardDy).rgb;
           ${gravel ? `
           yard *= vec3(0.88, 0.87, 0.79);` : `
           float grain = mottle;
@@ -518,13 +498,15 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
             float side = clamp(dot((cameraPosition.xz - p) / max(eyeDistance, 0.01), stripeDir) * 3.0, -1.0, 1.0);
         #endif
           float wear = max(1.0 - smoothstep(0.27, 0.92, turf), mask.b * 0.85) * (0.40 + 0.60 * growth);
-          yard = mix(uTurfRoot, yard * vec3(0.90, 0.82, 0.96), 0.46);
-          yard *= (1.0 + 0.35 * (growth - 0.5) + 0.20 * (grain - 0.5) + 0.11 * stripe * side);
+          yard = mix(uTurfRoot, yard * vec3(0.90, 0.82, 0.96), 0.55);
+          yard *= (1.0 + 0.42 * (growth - 0.5) + 0.22 * (grain - 0.5) + 0.07 * stripe * side);
+          yard = mix(yard, yard * vec3(1.23, 1.04, 0.67),
+            smoothstep(0.40, 0.76, mix(broad, mottle, 0.52)) * (0.61 + (1.0 - turf) * 0.24));
           yard = mix(yard, yard * vec3(1.24, 1.08, 0.72), wear * 0.72);`}
         }
         float transition = 4.0 * turf * (1.0 - turf);
         float yardCover = clamp(turf + (mottle - 0.53) * transition * 0.32, 0.0, 1.0);
-        vec3 groundColor = mix(wild, yard, yardCover);
+        vec3 groundColor = mix(wild * (0.86 + 0.27 * broad), yard, yardCover);
         float border = smoothstep(0.11, 0.91, max(mask.g, mask.b * 0.77));
         ${terrainRoad ? 'groundColor = mix(groundColor, vec3(0.144, 0.134, 0.128) * (0.91 + 0.18 * wash), road);' : ''}
         float closeDetail = (1.0 - smoothstep(5.0, 21.0, eyeDistance)) * (1.0 - road) * (1.0 - sand) * (1.0 - border);
@@ -555,21 +537,17 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
               - 0.377);
           }
           float wildCover = 1.0 - yardCover;
-          float litter = wildCover * (1.0 - exposed);
-          if (litter > 0.0) {
+          float looseCover = wildCover * (1.0 - exposed);
+          if (looseCover > 0.0) {
             float soilCover = mix(0.34, 0.66, mottle);
-            detailSample.y = litter * (1.0 - soilCover) *
+            detailSample.y = looseCover * (1.0 - soilCover) *
               (terrainLuma(textureGrad(uStraw, detailUV + 0.32, detailDx, detailDy).rgb) - 0.123);
-            detailSample.z = litter * soilCover *
+            detailSample.z = looseCover * soilCover *
               (terrainLuma(textureGrad(uSoil, detailUV - 0.39, detailDx, detailDy).rgb) - 0.248);
           }
           if (exposed > 0.0) {
-            // Continue the rock grain up the bank, where a horizontal projection would stretch it.
-            vec3 rockTop = textureGrad(uStone, detailUV, detailDx, detailDy).rgb;
-            const vec2 rockDetailScale = vec2(1.0 / 0.66, 1.0 / 1.12) / 0.45;
-            vec3 rockSide = textureGrad(uStone, sideUV * rockDetailScale + tileOffset,
-              sideDx * rockDetailScale, sideDy * rockDetailScale).rgb;
-            detailSample.w = wildCover * exposed * (terrainLuma(mix(rockSide, rockTop, projection.y)) - 0.161);
+            detailSample.w = wildCover * exposed *
+              (terrainLuma(textureGrad(uStone, detailUV, detailDx, detailDy).rgb) - 0.161);
           }
         }
         float albedoDetail = dot(detailSample, vec4(2.5, 8.0, 3.2, 2.8));
@@ -582,7 +560,7 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         #ifndef GROUND_BAKE
           if (uGroundBakeEnabled) microCover *= 1.0 - smoothstep(uGroundDetailRange.y * 0.65, uGroundDetailRange.y, eyeDistance);
         #endif` : ''}
-        microPhase = phaseShift;
+        microPhase = broad + 0.7 * mottle;
         `}
         vec3 gravel = vec3(0.0);
         if (border > 0.0) {
@@ -593,12 +571,10 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
         }
         float contact = mask.a * 0.54 + smoothstep(0.37, 0.99, mask.g) * 0.12
           + smoothstep(0.56, 0.99, mask.b) * 0.16;
-        diffuseColor.rgb = mix(groundColor * mix(1.0, mix(0.84, 1.13, broad), (1.0 - turf) * (1.0 - upland)), gravel, border) * (1.0 - contact);
-      float bankDetail = 1.0 - smoothstep(50.0, 115.0, eyeDistance);
-      groundHeight = terrainLuma(sandstone) * 0.063 * exposed * bankDetail
-        ${gravel ? '+ dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail' : ''}
-        + macroDetail * 0.31 * midDetail * (1.0 - turf) * (1.0 - upland) * smoothstep(3.0, 13.0, eyeDistance)
-        + mottle * scrub * (1.0 - turf) * 0.09 * bankDetail;
+        diffuseColor.rgb = mix(groundColor, gravel, border) * (1.0 - contact);
+        groundHeight = terrainLuma(sandstone) * 0.041 * exposed * bankDetail
+          ${gravel ? '+ dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail' : ''}
+          + (land.a - 0.5) * (0.27 + bluff * 0.56) * bankDetail * (1.0 - turf) * (1.0 - sand) * (1.0 - road);
       ${windowDetail ? `if (uGroundWindowDetail > 0.5) {
         float foreground = 1.0 - smoothstep(24.0, 44.0, eyeDistance);
         groundHeight = mix(groundHeight, graniteHeight + mottle * 0.010, foreground);
@@ -645,7 +621,8 @@ export function coastalGround(kind: SiteSpec['ground'], mask: GroundMask, compac
       vec3 groundNormal = normal;
       #ifdef USE_NORMALMAP_TANGENTSPACE
         if (bakedBlend < 1.0) {
-          vec3 mapN = textureGrad(normalMap, vNormalMapUv + groundOffset, yardDx, yardDy).xyz * 2.0 - 1.0;
+          vec3 mapN = textureGrad(normalMap, scanFrame * vNormalMapUv + groundOffset, yardDx, yardDy).xyz * 2.0 - 1.0;
+          mapN.xy = transpose(scanFrame) * mapN.xy;
           mapN.xy *= normalScale * groundTurf * (1.0 - smoothstep(12.0, 92.0, eyeDistance)) * (1.0 - groundBorder) * (1.0 - bakedBlend);
           ${windowDetail ? 'if (uGroundWindowDetail > 0.5) mapN.xy *= 0.33;' : ''}
           normal = normalize(tbn * mapN);
