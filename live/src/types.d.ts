@@ -13,3 +13,7 @@ declare module 'n8ao' {
     setSize(w: number, h: number): void
   }
 }
+declare module 'virtual:cuby-model-titles' {
+  const titles: Record<string, string>
+  export default titles
+}

@@ -48,6 +48,32 @@ export interface SolveOptions {
   seed?: number
 }
 
+export interface FloorSolveJob {
+  objects: SolverObject[]
+  initial: Placement[]
+  seeds: number[]
+  maxMs: number
+}
+
+export function solveFloor(G: RoomGeom, { objects, initial, seeds, maxMs }: FloorSolveJob) {
+  return seeds.map((seed) => {
+    const solver = new FloorSolver(G, { seed, maxMs })
+    const solutions = solver.solve(objects, initial)
+    return { solutions, doorKeep: solver.doorKeep }
+  })
+}
+
+export type FloorSolveResult = ReturnType<typeof solveFloor>
+export type FloorSolveRequest = FloorSolveJob & { G: RoomGeom }
+
+export function solveFloorLocally<T>(steps: Generator<FloorSolveRequest, T, FloorSolveResult>): T {
+  const request = steps.next()
+  if (request.done) return request.value
+  const result = steps.next(solveFloor(request.value.G, request.value))
+  if (result.done) return result.value
+  throw new Error('Unexpected additional floor solve')
+}
+
 const deg = (r: number) => (r * 180) / Math.PI
 export const normRot = (r: number): number => { let a = Math.round(r) % 360; if (a > 180) a -= 360; if (a <= -180) a += 360; return a }
 const facing = (rotDeg: number): P => { const t = (rotDeg * Math.PI) / 180; return [Math.sin(t), Math.cos(t)] }

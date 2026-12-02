@@ -172,19 +172,25 @@ export function pickFurniture(ray: THREE.Ray, ctx: ReturnType<typeof placementCo
   const point = new THREE.Vector3()
   const offset = new THREE.Vector3()
   const up = new THREE.Vector3(0, 1, 0)
-  let best: { item: FurnitureItem; point: THREE.Vector3; distance: number } | null = null
+  const bounds = new THREE.Box3()
+  let best: FurnitureItem | undefined
+  let nearest = Infinity
   for (const { item, box, baseY } of ctx.items) {
     const base = baseY ?? ctx.base(item)
     const rot = -(item.rot ?? 0) * Math.PI / 180
     offset.set(item.x, base, item.z)
     local.origin.copy(ray.origin).sub(offset).applyAxisAngle(up, rot)
     local.direction.copy(ray.direction).applyAxisAngle(up, rot)
-    const bounds = new THREE.Box3(new THREE.Vector3(...box.min), new THREE.Vector3(...box.max))
+    bounds.min.fromArray(box.min)
+    bounds.max.fromArray(box.max)
     if (!local.intersectBox(bounds, point)) continue
     const distance = point.distanceTo(local.origin)
-    if (!best || distance < best.distance) best = { item, distance, point: ray.at(distance, new THREE.Vector3()) }
+    if (distance < nearest) {
+      best = item
+      nearest = distance
+    }
   }
-  return best
+  return best ? { item: best, distance: nearest, point: ray.at(nearest, point) } : null
 }
 
 export function focusModel(engine: Engine, L: LevelSpec, room?: RoomSpec) {

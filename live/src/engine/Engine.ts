@@ -88,7 +88,7 @@ export interface EngineEvents {
   onRoomChange?: (room: string | null) => void
   onViewChange?: (viewId: string | null) => void
   /** time of day changed (hours) */
-  onHour?: (hour: number) => void
+  onHour?: (hour: number, committed: boolean) => void
   onTourChange?: (status: TourStatus | null, finalView?: ViewSpec) => void
   /** the GPU dropped the WebGL context (true) / it came back and the scene is being rebuilt (false) */
   onContextLost?: (lost: boolean) => void
@@ -136,12 +136,14 @@ function lowSunWeight(elevation: number): number {
 
 export class Engine {
   readonly canvas: HTMLCanvasElement
+  private readonly appRoot: HTMLElement | null
   private paused = false
   get renderPaused(): boolean { return this.paused }
   set renderPaused(paused: boolean) {
     if (paused === this.paused) return
     this.paused = paused
-    if (!paused) this.requestFrame()
+    if (paused) this.updateMovingChrome(false)
+    else this.requestFrame()
   }
   readonly renderer: THREE.WebGLRenderer
   readonly scene = new THREE.Scene()
@@ -309,6 +311,7 @@ export class Engine {
 
   constructor(canvas: HTMLCanvasElement, opts: { quality?: string | null; qualityMode?: QualityMode; resume?: SceneYield; embed?: boolean } = {}) {
     this.canvas = canvas
+    this.appRoot = canvas.closest<HTMLElement>('.app')
     this.embedded = !!opts.embed
     const query = new URLSearchParams(location.search)
     const attributes = { antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!opts.embed } as const
@@ -433,6 +436,7 @@ export class Engine {
   private onContextLost = (e: Event): void => {
     e.preventDefault()
     this.contextLost = true
+    this.updateMovingChrome(false)
     this.firelight.halt()
     this.governor.reset()
     this.performanceReport.clearGpu()
@@ -494,6 +498,14 @@ export class Engine {
     return () => {
       observers.delete(draw)
       if (!observers.size) this.overlays = undefined
+    }
+  }
+
+  private updateMovingChrome(moving: boolean): void {
+    const app = this.appRoot
+    if (app && moving !== (app.dataset.moving === 'true')) {
+      if (moving) app.dataset.moving = 'true'
+      else delete app.dataset.moving
     }
   }
 
@@ -601,6 +613,8 @@ export class Engine {
       this.performanceReport.endFrame()
       this.governor.end(query)
     }
+    this.updateMovingChrome((this.quality.tier !== 'high' || this.gpu.isArc) &&
+      (this.frameMoving || this.nav.moving) && !this.photo && !this.capturing)
     this.overlays?.forEach((draw) => draw())
     const minStep = this.conservativeMediumBudget ? -1 : 0
     const measuredGpu = this.performanceReport.takeGpuSample()
@@ -2211,6 +2225,8 @@ export class Engine {
       })
     }
     if (releaseAssets) {
+      this.materialBalls?.dispose()
+      this.materialBalls = null
       const textures = new Set<THREE.Texture>()
       for (const material of materials) {
         for (const texture of meshMaterialTextures(material)) {
@@ -2361,10 +2377,11 @@ export class Engine {
     }
   }
 
-  setHour(hour: number): void {
+  setHour(hour: number, committed = true): void {
     if (!Number.isFinite(hour)) return
     hour = THREE.MathUtils.clamp(hour, HOUR_MIN, HOUR_MAX)
-    if (hour !== this.hour) this.applyHour(hour)
+    if (hour !== this.hour) this.applyHour(hour, true, committed)
+    else if (committed) this.events.onHour?.(hour, true)
   }
 
   /** Consume only the newest slider input on each rendered frame. */
@@ -2388,7 +2405,10 @@ export class Engine {
       this.scrubbing = false
       this.scrubSteps = 0
       if (input.hour !== this.hour) this.applyHour(input.hour)
-      else if (wasScrubbing && this.shadowFitPending) this.fitShadow()
+      else {
+        if (wasScrubbing && this.shadowFitPending) this.fitShadow()
+        this.events.onHour?.(input.hour, true)
+      }
       this.releasedHour = Boolean(this.hourChangedAt)
     } else {
       this.scrubbing = true
@@ -2400,7 +2420,7 @@ export class Engine {
       }
       if (input.hour !== this.hour) {
         const refresh = !this.quality.desktop || ++this.scrubSteps % 3 === 0
-        this.applyHour(input.hour, refresh)
+        this.applyHour(input.hour, refresh, false)
       }
     }
   }
@@ -2422,7 +2442,7 @@ export class Engine {
     this.updateContactShadows(goldenHour)
   }
 
-  private applyHour(hour: number, refreshShadow = true): void {
+  private applyHour(hour: number, refreshShadow = true, committed = true): void {
     this.invalidate()
     this.hour = hour
     const elevation = this.sunElevation = this.atmosphere.setHour(hour)
@@ -2476,7 +2496,7 @@ export class Engine {
     this.setNightLights(look.lights)
     if (!this.moonActive || !wasMoon) this.fitShadow(refreshShadow || wasMoon !== this.moonActive)
     this.hourChangedAt = performance.now()
-    this.events.onHour?.(hour)
+    this.events.onHour?.(hour, committed)
   }
 
   private updateSkyEnvironment(refreshProbes = true, fade = false): void {
@@ -3094,7 +3114,7 @@ export class Engine {
       status: (status) => this.events.onTourChange?.(status),
       hourProgress: (progress) => {
         // Throttle shadow updates while the sun settles toward the site's authored golden hour.
-        if (!interior) this.setHour(THREE.MathUtils.lerp(startHour, golden, Math.round(progress * 12) / 12))
+        if (!interior) this.setHour(THREE.MathUtils.lerp(startHour, golden, Math.round(progress * 12) / 12), false)
       },
       finish: () => this.stopTour(interior ? undefined : plan.hero),
     })
@@ -3526,7 +3546,7 @@ export class Engine {
     this.sun.dispose()
     this.farSun?.dispose()
     this.lib.clearExteriorMaterials()
-    this.materialBalls?.dispose()
+    this.updateMovingChrome(false)
     this.renderer.dispose()
   }
 }

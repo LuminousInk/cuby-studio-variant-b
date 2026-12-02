@@ -3,9 +3,11 @@ import { CATALOG, catalogItem } from '../furniture/catalog'
 import { NON_BLOCKING, SURFACE_ITEMS, WALL_ITEMS, inPoly, rect } from '../model/lint'
 import { planArea } from '../model/planHome'
 import type { FurnitureItem, HomeSpec, LevelSpec, RoomKind, RoomSpec, V2 } from '../model/spec'
-import { relayoutRoom } from './relayout'
+import { relayoutRoomSteps } from './relayout'
 import type { LayoutContext } from './relayout'
 import { roomGeom, roomOfPoint, solidRuns } from './room'
+import { solveFloorLocally } from './solver'
+import type { FloorSolveRequest, FloorSolveResult } from './solver'
 
 const roomDefaults: Record<RoomKind, string[]> = {
   living: ['sofa', 'coffeeTable', 'armchair', 'rug', 'floorLamp'],
@@ -54,6 +56,14 @@ function styleItem(item: FurnitureItem, spec: HomeSpec, area: number, solidRun: 
 }
 
 export function proposeRoomFurniture(ctx: LayoutContext, spec: HomeSpec, level: LevelSpec, room: RoomSpec, nextId: () => string, styled = false) {
+  return solveFloorLocally(proposeRoomFurnitureSteps(ctx, spec, level, room, nextId, styled))
+}
+
+type Proposal = { message: string; spec?: undefined; added?: undefined; requested?: undefined }
+  | { spec: HomeSpec; added: FurnitureItem[]; requested: number; message?: undefined }
+
+function* proposeRoomFurnitureSteps(ctx: LayoutContext, spec: HomeSpec, level: LevelSpec, room: RoomSpec, nextId: () => string, styled: boolean):
+Generator<FloorSolveRequest, Proposal, FloorSolveResult> {
   const poly = room.poly.map((id) => level.corners[id])
   const area = poly.length >= 3 && poly.every(Boolean) ? planArea(poly) : 0
   if (area < 0.1 || room.floorVisible === false) return { message: 'This room has no usable floor' }
@@ -86,7 +96,7 @@ export function proposeRoomFurniture(ctx: LayoutContext, spec: HomeSpec, level: 
       rot: Math.atan2(x, z) * 180 / Math.PI, w: s.width, d: Math.hypot(x, z) + 0.55,
     }
   })
-  const [candidate] = relayoutRoom(ctx, [...existing, ...additions], level.id, room.id, {
+  const [candidate] = yield* relayoutRoomSteps(ctx, [...existing, ...additions], level.id, room.id, {
     additions: ids, seeds: styled ? [1] : [1, 2], maxMs: styled ? 115 : 230, allowFreestanding: styled, reserved: stairs,
   })
   const placed = candidate?.furniture.filter((it) => {
@@ -114,7 +124,8 @@ const rationale: Record<RoomKind, string> = {
   entry: 'Left the entrance approach open.',
 }
 
-export async function furnishRooms(spec: HomeSpec, bounds: LayoutContext['bounds'], yieldRoom = async () => {}) {
+export async function furnishRooms(spec: HomeSpec, bounds: LayoutContext['bounds'], yieldRoom = async () => {},
+  solve?: (request: FloorSolveRequest) => Promise<FloorSolveResult>) {
   const normalized = { ...spec, levels: spec.levels.map(normalizeLevel) }
   const levelHeights = new Map(spec.levels.map((level) => [level.id, level.elevation]))
   const ctx: LayoutContext = { spec: normalized, bounds, floorAt: (id) => levelHeights.get(id) ?? 0 }
@@ -135,7 +146,8 @@ export async function furnishRooms(spec: HomeSpec, bounds: LayoutContext['bounds
       !NON_BLOCKING.has(it.type) && !SURFACE_ITEMS.has(it.type) && !WALL_ITEMS.has(it.type) &&
       roomOfPoint(level, it.x, it.z, it.type)?.id === room.id)) continue
     await yieldRoom()
-    const result = proposeRoomFurniture(ctx, next, level, room, nextId, true)
+    const steps = proposeRoomFurnitureSteps(ctx, next, level, room, nextId, true)
+    const result = solve ? await finishRoom(steps, solve) : solveFloorLocally(steps)
     if (result.spec) {
       next = result.spec
       count += result.added.length
@@ -147,4 +159,13 @@ export async function furnishRooms(spec: HomeSpec, bounds: LayoutContext['bounds
     })
   }
   return { home: next, added: count, rooms: report }
+}
+
+async function finishRoom(steps: Generator<FloorSolveRequest, Proposal, FloorSolveResult>,
+  solve: (request: FloorSolveRequest) => Promise<FloorSolveResult>): Promise<Proposal> {
+  const request = steps.next()
+  if (request.done) return request.value
+  const result = steps.next(await solve(request.value))
+  if (result.done) return result.value
+  throw new Error('Unexpected additional floor solve')
 }

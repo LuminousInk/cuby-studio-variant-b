@@ -1,4 +1,4 @@
-import { useIsPresent } from 'motion/react'
+import { LayoutGroup, useIsPresent } from 'motion/react'
 import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import type { Finishes, HomeSpec } from '../model/spec'
 import { INTERIOR_COLORS, COLOR_TARGETS, PAINT_FINISHES, faceColorKey } from '../model/surfaceColor'
@@ -250,13 +250,13 @@ export function DesignDrawer({
           </section>}
           <section className="group">
             <h3 className="group-title" id="design-look">Look</h3>
-            <div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
+            <LayoutGroup><div className="tod-chips look-chips" role="group" aria-labelledby="design-look">
               {LOOKS.map((value) => (
                 <button key={value} aria-pressed={look === value} onClick={() => onLook(value)}>
                   {look === value && <Selection id={lookSelectionId} />}<span>{value}</span>
                 </button>
               ))}
-            </div>
+            </div></LayoutGroup>
           </section>
         </>}
 

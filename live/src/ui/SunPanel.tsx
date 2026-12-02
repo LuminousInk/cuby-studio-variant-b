@@ -285,16 +285,15 @@ function StudyOverlay({ engine, mode, level, day, date, settings, yaw, hour, sel
     const sunLocation = fromSun(sunVector(marker, yaw))
     const projection = new Matrix4(), lastProjection = new Matrix4().makeScale(0, 0, 0)
     const vector = new Vector4()
-    let width = 0, height = 0, frame = 0
+    let width = 0, height = 0
 
     function project([x, y, z]: readonly [number, number, number]) {
       vector.set(x, y, z, 1).applyMatrix4(projection)
       if (vector.w <= 0 || Math.abs(vector.z) > vector.w) return null
       return [((vector.x / vector.w + 1) * width / 2).toFixed(1), ((1 - vector.y / vector.w) * height / 2).toFixed(1)]
     }
-    function draw() {
-      frame = requestAnimationFrame(draw)
-      if (!layer) return
+    const draw = () => {
+      engine.camera.updateMatrixWorld()
       projection.multiplyMatrices(engine.camera.projectionMatrix, engine.camera.matrixWorldInverse)
       const w = layer.clientWidth, h = layer.clientHeight
       if (projection.equals(lastProjection) && w === width && h === height) return
@@ -328,8 +327,7 @@ function StudyOverlay({ engine, mode, level, day, date, settings, yaw, hour, sel
         if (p) { dot.setAttribute('cx', p[0]); dot.setAttribute('cy', p[1]) }
       }
     }
-    draw()
-    return () => cancelAnimationFrame(frame)
+    return engine.observeSceneOverlay(draw)
   }, [engine, paths, rooms, bounds, marker, yaw])
 
   if (mode === 'walk') return null

@@ -9,6 +9,8 @@ export interface AssetDecodeJobs {
   atlas: { input: { blob: Blob; width: number; height: number; compact: boolean; packed: boolean }; result: AtlasData }
 }
 
+export type MeshoptInput = { count: number; stride: number; source: Uint8Array; mode: string; filter: string }
+
 export const decodeAsset: { [K in keyof AssetDecodeJobs]: (input: AssetDecodeJobs[K]['input']) => Promise<AssetDecodeJobs[K]['result']> } = {
   async pack(buffer) {
     // Three little-endian lengths followed by their original WebP bytes.

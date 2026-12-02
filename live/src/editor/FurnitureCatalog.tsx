@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { SceneTextures } from '../engine/materials'
 import type { MaterialLibrary } from '../engine/materials'
@@ -146,6 +146,9 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const drag = useRef<{ pointer: number; x: number; y: number; moved: boolean } | null>(null)
+  const frame = useRef(0)
+  const pendingPoint = useRef<{ entry: CatalogEntry; x: number; y: number; free: boolean } | null>(null)
+  const pointHandler = useRef(onPoint)
   const suppressClick = useRef(false)
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const filtered = CATALOG.filter((entry) => terms.length
@@ -153,10 +156,16 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
     : entry.group === group)
   const pages = Math.ceil(filtered.length / PAGE_SIZE)
 
+  useLayoutEffect(() => { pointHandler.current = onPoint }, [onPoint])
+  useLayoutEffect(() => () => cancelAnimationFrame(frame.current), [])
+
   function finish(e: PointerEvent<HTMLButtonElement>, entry: CatalogEntry, canceled = false) {
     const gesture = drag.current
     if (!gesture || gesture.pointer !== e.pointerId) return
     drag.current = null
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    pendingPoint.current = null
     if (!gesture.moved) return
     suppressClick.current = true
     if (canceled) onCancel()
@@ -194,7 +203,13 @@ export function FurnitureCatalog({ library, armed, onArm, onPoint, onCancel }: P
           if (!gesture || gesture.pointer !== e.pointerId) return
           if (!gesture.moved && Math.hypot(gesture.x - e.clientX, gesture.y - e.clientY) < 7) return
           gesture.moved = true
-          onPoint(entry, e.clientX, e.clientY, false, e.altKey)
+          pendingPoint.current = { entry, x: e.clientX, y: e.clientY, free: e.altKey }
+          if (!frame.current) frame.current = requestAnimationFrame(() => {
+            frame.current = 0
+            const point = pendingPoint.current
+            pendingPoint.current = null
+            if (point) pointHandler.current(point.entry, point.x, point.y, false, point.free)
+          })
         }}
         onPointerUp={(e) => finish(e, entry)}
         onPointerCancel={(e) => finish(e, entry, true)}

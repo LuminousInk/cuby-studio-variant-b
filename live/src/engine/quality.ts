@@ -40,7 +40,7 @@ export function detectGpu(gl: WebGL2RenderingContext, majorCaveat: boolean, over
   const renderer = debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : ''
   const actual = majorCaveat ? 'software' : classifyGpu(renderer)
   const kind = actual !== 'software' && (override === 'integrated' || override === 'discrete' || override === 'software') ? override : actual
-  return { kind, renderer, software: kind === 'software', isArcD3D11: /\barc\b.*(?:d3d11|direct3d11)/i.test(renderer) }
+  return { kind, renderer, software: kind === 'software', isArc: ARC_RENDERER.test(renderer), isArcD3D11: /\barc\b.*(?:d3d11|direct3d11)/i.test(renderer) }
 }
 
 export function desktopDpr(q: Quality, width: number, height: number, deviceDpr: number, scale: number,

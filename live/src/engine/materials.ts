@@ -81,6 +81,21 @@ async function loadTextureImage(path: string, url: string): Promise<HTMLImageEle
   }
 }
 
+async function cropExteriorTile(atlas: HTMLImageElement, slot: number): Promise<ImageBitmap | HTMLCanvasElement> {
+  const size = atlas.width / 4
+  const x = slot % 4 * size, y = Math.floor(slot / 4) * size
+  if (typeof createImageBitmap === 'function') {
+    try {
+      // ImageBitmap uploads ignore UNPACK_FLIP_Y_WEBGL. Match the canvas upload here.
+      return await createImageBitmap(atlas, x, y, size, size, { imageOrientation: 'flipY' })
+    } catch { /* Keep the canvas path for browsers that reject bitmap crops. */ }
+  }
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  canvas.getContext('2d')!.drawImage(atlas, x, y, size, size, 0, 0, size, size)
+  return canvas
+}
+
 const textureFiles = new WeakMap<THREE.Texture, TextureFile>()
 const files = new Map<string, TextureFile>()
 const materialDependencies = new WeakMap<THREE.Material, THREE.Texture[]>()
@@ -109,15 +124,24 @@ class TextureFile {
   private full: Promise<void> | null = null
   private image: HTMLImageElement | null = null
   private generation = 0
-  private readonly textures = new Map<THREE.Texture, ((texture: THREE.Texture) => void) | undefined>()
+  private readonly textures = new Map<THREE.Texture, { onLoad?: (texture: THREE.Texture) => void; slot?: number }>()
+  private crops = new Map<number, ReturnType<typeof cropExteriorTile>>()
   constructor(readonly path: string, readonly url: string) {}
 
-  add(texture: THREE.Texture, onLoad?: (texture: THREE.Texture) => void): void {
-    this.textures.set(texture, onLoad)
-    if (this.image) this.update(texture, this.image, onLoad)
+  add(texture: THREE.Texture, onLoad?: (texture: THREE.Texture) => void, slot?: number): void {
+    this.textures.set(texture, { onLoad, slot })
+    if (this.image) void this.update(texture, this.image, onLoad, slot)
   }
 
-  private update(texture: THREE.Texture, image: HTMLImageElement, onLoad?: (texture: THREE.Texture) => void): void {
+  private async update(texture: THREE.Texture, atlas: HTMLImageElement, onLoad?: (texture: THREE.Texture) => void, slot?: number): Promise<void> {
+    let image: HTMLImageElement | HTMLCanvasElement | ImageBitmap = atlas
+    if (slot !== undefined) {
+      let crop = this.crops.get(slot)
+      if (!crop) this.crops.set(slot, crop = cropExteriorTile(atlas, slot))
+      image = await crop
+      if (this.image !== atlas) return
+      texture.flipY = image instanceof HTMLCanvasElement
+    }
     // WebGL texture storage is immutable after the preview's first upload.
     // Release it before changing dimensions, keeping the material's Texture reference.
     if (texture.image && texture.image !== image) texture.dispose()
@@ -126,9 +150,21 @@ class TextureFile {
     texture.needsUpdate = true
   }
 
-  private publish(image: HTMLImageElement): void {
+  private async publish(image: HTMLImageElement): Promise<void> {
+    const previous = this.crops
+    this.crops = new Map()
     this.image = image
-    for (const [texture, onLoad] of this.textures) this.update(texture, image, onLoad)
+    try {
+      await Promise.all([...this.textures].map(([texture, { onLoad, slot }]) => this.update(texture, image, onLoad, slot)))
+    } finally {
+      this.releaseCrops(previous)
+    }
+  }
+
+  private releaseCrops(crops: typeof this.crops): void {
+    for (const crop of crops.values()) void crop.then((image) => {
+      if ('close' in image) image.close()
+    }, () => {})
   }
 
   async preview(encoded: string): Promise<boolean> {
@@ -138,8 +174,8 @@ class TextureFile {
       // CSP permits data: as an image source. ImageLoader never fetches the URI.
       const image = await images.loadAsync('data:image/webp;base64,' + encoded)
       if (generation !== this.generation || this.full) return false
-      this.publish(image)
-      return true
+      await this.publish(image)
+      return generation === this.generation && !this.full
     } catch {
       return false
     }
@@ -152,7 +188,7 @@ class TextureFile {
       const fromFile = () => loadTextureImage(this.path, this.url)
       const image = encoded ? images.loadAsync('data:image/webp;base64,' + encoded).catch(fromFile) : fromFile()
       this.full = image.then((image) => {
-        if (generation === this.generation) this.publish(image)
+        if (generation === this.generation) return this.publish(image)
       }).catch(() => {
         if (generation === this.generation) this.full = null
       }).finally(() => { loading-- })
@@ -164,6 +200,8 @@ class TextureFile {
     this.generation++
     this.full = null
     this.image = null
+    this.releaseCrops(this.crops)
+    this.crops = new Map()
     for (const texture of this.textures.keys()) {
       texture.dispose()
       texture.image = null
@@ -283,10 +321,10 @@ export class SceneTextures {
 }
 
 /** One Texture per sampling transform and one decoded source image per URL. */
-function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void, part = ''): THREE.Texture {
+function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t: THREE.Texture) => void, slot?: number): THREE.Texture {
   const url = assetUrl(path)
   const aniso = path.startsWith('tex/') && groundTextureFolders.has(path.split('/')[1]) ? groundAniso : maxAniso
-  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}|${part}`
+  const key = `${url}|${srgb ? 's' : 'l'}|${rep.toFixed(4)}|${rot.toFixed(3)}|${aniso}|${slot ?? ''}`
   let t = texCache.get(key)
   if (!t) {
     t = new THREE.Texture()
@@ -297,7 +335,7 @@ function tex(path: string, srgb: boolean, rep: number, rot: number, onLoad?: (t:
     t.rotation = rot
     let file = files.get(url)
     if (!file) files.set(url, file = new TextureFile(path, url))
-    file.add(t, onLoad)
+    file.add(t, onLoad, slot)
     textureFiles.set(t, file)
     texCache.set(key, t)
   }
@@ -735,14 +773,7 @@ const exteriorRecipes: Record<string, { source: TexKey | number; tile: number; h
 
 function exteriorTile(slot: number, channel: string, tile: number, height: number): THREE.Texture {
   // Crop each repeatable tile before upload so wrapping and mipmaps never sample its neighbours.
-  const texture = tex(`tex/exterior-${channel}.webp`, channel === 'color', 1 / tile, 0, (t) => {
-    const atlas = t.image as HTMLImageElement
-    const size = atlas.width / 4
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = size
-    canvas.getContext('2d')!.drawImage(atlas, slot % 4 * size, Math.floor(slot / 4) * size, size, size, 0, 0, size, size)
-    t.image = canvas
-  }, String(slot))
+  const texture = tex(`tex/exterior-${channel}.webp`, channel === 'color', 1 / tile, 0, undefined, slot)
   texture.repeat.y = 1 / height
   return texture
 }

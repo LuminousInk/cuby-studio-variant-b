@@ -54,7 +54,6 @@ interface Props {
   onSelect: (selection: Selection | null) => void
   onTool: (tool: Tool) => void
   onChange: (spec: HomeSpec) => void
-  onPreview: (spec: HomeSpec | null) => void
   onDelete: () => void
   onRotate: (degrees: number) => void
   showTools: boolean
@@ -112,7 +111,7 @@ function editJunction(spec: HomeSpec, L: LevelSpec, id: string, joints: Junction
 }
 
 export function PlanCanvas(props: Props) {
-  const { spec, levelId, tool, selection, bounds, onChange, onSelect, onPreview, onTool } = props
+  const { spec, levelId, tool, selection, bounds, onChange, onSelect, onTool } = props
   const { drawing, drawingAction, drawingPoints, site } = props
   const wrap = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -141,6 +140,40 @@ export function PlanCanvas(props: Props) {
   const hold = useRef(0)
   const committed = useRef(spec)
   const longPressed = useRef(false)
+  type PointerSample = { pointerId: number; pointerType: string; clientX: number; clientY: number; buttonTarget: boolean; palette: boolean }
+  const pointerFrame = useRef(0)
+  const latestMove = useRef<PointerSample | null>(null)
+  const touchMoves = useRef(new Map<number, PointerSample>())
+  const applyMove = useRef<(sample: PointerSample) => void>(() => {})
+
+  function cancelMove() {
+    cancelAnimationFrame(pointerFrame.current)
+    pointerFrame.current = 0
+    latestMove.current = null
+    touchMoves.current.clear()
+  }
+
+  function flushMove(sample = latestMove.current) {
+    if (sample && gesture.current?.kind === 'pinch') {
+      const r = wrap.current!.getBoundingClientRect()
+      for (const [id, input] of touchMoves.current) touches.current.set(id, [input.clientX - r.left, input.clientY - r.top])
+    }
+    cancelMove()
+    if (sample) applyMove.current(sample)
+  }
+
+  function queueMove(e: ReactPointerEvent<HTMLElement>, palette = false) {
+    const sample = {
+      pointerId: e.pointerId, pointerType: e.pointerType, clientX: e.clientX, clientY: e.clientY, palette,
+      buttonTarget: e.target instanceof HTMLElement && !!e.target.closest('button'),
+    }
+    if (!palette && touches.current.has(sample.pointerId)) touchMoves.current.set(sample.pointerId, sample)
+    latestMove.current = sample
+    if (!pointerFrame.current) pointerFrame.current = requestAnimationFrame(() => flushMove())
+  }
+
+  useLayoutEffect(() => { applyMove.current = (sample) => sample.palette ? paletteMove(sample) : pointerMove(sample) })
+  useLayoutEffect(() => () => cancelMove(), [levelId, site, tool, drawingAction, props.fitVersion])
 
   const displayed = preview ?? spec
   const L = level(displayed, levelId)
@@ -222,6 +255,7 @@ export function PlanCanvas(props: Props) {
 
   useLayoutEffect(() => {
     if (committed.current === spec) return
+    cancelMove()
     committed.current = spec
     // A simultaneous undo or inspector edit invalidates an active drag's starting spec.
     if (gesture.current?.kind === 'press') gesture.current = null
@@ -253,7 +287,6 @@ export function PlanCanvas(props: Props) {
     if (!pending.current) return
     pending.current = null
     setPreview(null)
-    onPreview(null)
   }
 
   function zoom(p: V2, factor: number) {
@@ -406,13 +439,14 @@ export function PlanCanvas(props: Props) {
     }
     pending.current = next
     setPreview(next)
-    if (hit.kind !== 'furniture') onPreview(next)
   }
 
   function pointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button > 2 || (e.pointerType === 'mouse' && e.button === 2)) return
     const rotate = !drawingAction && !site && tool === 'select' && selectedPiece && e.target instanceof HTMLElement && !!e.target.closest('.plan-rotate')
     if (!rotate && e.target instanceof HTMLElement && e.target.closest('button')) return
+    if (touches.current.size) flushMove()
+    else cancelMove()
     const p = location(e)
     wrap.current!.focus({ preventScroll: true })
     // Synthetic pointer events exercise the same path and have no browser-owned capture.
@@ -455,7 +489,7 @@ export function PlanCanvas(props: Props) {
     if ((tool === 'measure' || tool === 'roof') && !measurement) setEnd({ point: pointForTool(p, touch) })
   }
 
-  function pointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+  function pointerMove(e: PointerSample) {
     const p = location(e)
     const g = gesture.current
     if (g && touches.current.has(e.pointerId)) {
@@ -484,7 +518,7 @@ export function PlanCanvas(props: Props) {
       }
       return
     }
-    if (e.pointerType !== 'mouse' || e.target instanceof HTMLElement && e.target.closest('button')) return
+    if (e.pointerType !== 'mouse' || e.buttonTarget) return
     const world = toWorld(p, view.current)
     if (drawingAction) {
       if (drawingAction !== 'move') setDrawingHover(tracePoint(world))
@@ -501,7 +535,12 @@ export function PlanCanvas(props: Props) {
   }
 
   function pointerEnd(e: ReactPointerEvent<HTMLDivElement>, canceled = false) {
-    if (!touches.current.delete(e.pointerId)) return
+    if (!touches.current.has(e.pointerId)) return
+    if (canceled) cancelMove()
+    else if (latestMove.current) {
+      flushMove({ pointerId: e.pointerId, pointerType: e.pointerType, clientX: e.clientX, clientY: e.clientY, buttonTarget: false, palette: false })
+    }
+    touches.current.delete(e.pointerId)
     window.clearTimeout(hold.current)
     const g = gesture.current
     if (g?.kind === 'pinch' && touches.current.size > 0) return
@@ -522,7 +561,7 @@ export function PlanCanvas(props: Props) {
     }
   }
 
-  function paletteMove(e: ReactPointerEvent<HTMLButtonElement>) {
+  function paletteMove(e: PointerSample) {
     const drag = palette.current
     if (!drag || drag.id !== e.pointerId) return
     const p = location(e)
@@ -533,6 +572,8 @@ export function PlanCanvas(props: Props) {
   function paletteEnd(e: ReactPointerEvent<HTMLButtonElement>, canceled = false) {
     const drag = palette.current
     if (!drag || drag.id !== e.pointerId) return
+    cancelMove()
+    if (!canceled && distance(location(e), drag.origin) > 5) drag.moved = true
     palette.current = null
     setPlacement(null)
     if (!drag.moved) return
@@ -567,7 +608,7 @@ export function PlanCanvas(props: Props) {
           if (e.nativeEvent.isTrusted) e.currentTarget.setPointerCapture(e.pointerId)
           palette.current = { id: e.pointerId, tool: id, origin: location(e), moved: false }
         }}
-        onPointerMove={paletteMove} onPointerUp={(e) => paletteEnd(e)} onPointerCancel={(e) => paletteEnd(e, true)}
+        onPointerMove={(e) => queueMove(e, true)} onPointerUp={(e) => paletteEnd(e)} onPointerCancel={(e) => paletteEnd(e, true)}
         onClick={() => { if (!suppressClick.current) { onSelect(null); onTool(id) } suppressClick.current = false }}>
         {label}
       </button>)}
@@ -607,9 +648,9 @@ export function PlanCanvas(props: Props) {
     <div className="ed-canvas">
       <div ref={wrap} className="plan-viewport" role="region" aria-label={site ? '2D site plan' : '2D floor plan'} tabIndex={0}
         style={{ cursor }}
-        onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={(e) => pointerEnd(e)}
+        onPointerDown={pointerDown} onPointerMove={(e) => queueMove(e)} onPointerUp={(e) => pointerEnd(e)}
         onPointerCancel={(e) => pointerEnd(e, true)} onLostPointerCapture={(e) => pointerEnd(e, true)}
-        onPointerLeave={() => { setHover(null); if (!chain && !draftStart) setEnd(null); setPlacement(null); setDrawingHover(null); if (tool === 'furniture') props.onAimFurniture(null) }}
+        onPointerLeave={() => { if (!gesture.current) cancelMove(); setHover(null); if (!chain && !draftStart) setEnd(null); setPlacement(null); setDrawingHover(null); if (tool === 'furniture') props.onAimFurniture(null) }}
         onDoubleClick={() => { setChain(null); setEnd(null); setLengthText(''); setDraftError('') }}
         onContextMenu={(e) => {
           e.preventDefault()

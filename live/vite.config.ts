@@ -43,6 +43,20 @@ export default defineConfig({
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },
   optimizeDeps: { exclude: ['@dgreenheck/ez-tree'] },
   plugins: [react(), furnitureArchives(publicAssets, publicBuild ? isPublicAsset : undefined), {
+    name: 'model-titles',
+    resolveId(id) {
+      if (id === 'virtual:cuby-model-titles') return '\0' + id
+    },
+    load(id) {
+      if (id !== '\0virtual:cuby-model-titles') return
+      const source = fileURLToPath(new URL('./src/furniture/modelCredits.json', import.meta.url))
+      this.addWatchFile(source)
+      const credits = JSON.parse(readFileSync(source, 'utf8')) as Record<string, { title: string }>
+      return `export default ${JSON.stringify(Object.fromEntries(
+        Object.entries(credits).map(([key, { title }]) => [key, title]),
+      ))}`
+    },
+  }, {
     name: 'third-party-notices',
     apply: 'build',
     generateBundle() {
@@ -121,14 +135,14 @@ export default defineConfig({
       }
     },
   }, {
-    name: 'asset-decode-blob-worker',
+    name: 'cuby-blob-workers',
     apply: 'build',
     enforce: 'post',
     transform(code, id) {
-      if (!id.endsWith('/assetDecode.worker.ts?worker&inline')) return
-      // Let the app's decoder handle failure when the host won't start a blob worker.
+      if (!id.endsWith('.worker.ts?worker&inline')) return
+      // The app handles worker startup failures. The artifact CSP permits blob workers.
       const fallback = /return new Worker\(\s*["']data:text\/javascript;charset=utf-8,["']\s*\+\s*encodeURIComponent\(jsContent\),\s*\{[^}]*\}\s*\);?/
-      if (!fallback.test(code)) throw new Error('The asset decode worker wrapper changed')
+      if (!fallback.test(code)) throw new Error('The inline worker wrapper changed')
       return code.replace(fallback, 'if (objURL) URL.revokeObjectURL(objURL); throw e;')
     },
   }],
