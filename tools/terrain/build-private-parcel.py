@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the private parcel asset from an external address file.
 
-Uses the same NumPy, SciPy and Pillow dependencies as build-dem.py. Network
-requests take place only here. The artifact loads one local binary.
+Uses NumPy, SciPy and Pillow. The imagery bake also needs laspy, lazrs and
+pyproj. Network requests take place only here. The artifact loads one local binary.
 """
 import argparse
 import hashlib
@@ -290,7 +290,7 @@ def round_points(points):
     return np.asarray(points).round(3).tolist()
 
 
-def build(address, raw_dir, preview):
+def build(address, raw_dir, preview, with_imagery):
     # Keep source responses (including the geocoder address echo) outside the
     # worktree and isolate caches by address and then by verified parcel center.
     folder = raw_dir / hashlib.sha256(address.encode()).hexdigest()[:24]
@@ -346,15 +346,24 @@ def build(address, raw_dir, preview):
         nearSide=near.shape[0], nearExtent=NEAR_EXTENT, farResolution=far_step, nearResolution=step,
         credits=['USGS 3DEP · public domain', 'Los Angeles County Assessor · parcel geometry',
                  'Los Angeles County CAMS · street centerlines', 'LARIAC / Los Angeles County · 2023 building outlines'])
+    far_bytes = GENERIC['pack_dem'](far, sea)
+    imagery = b''
+    if with_imagery:
+        surface = runpy.run_path(str(ROOT / 'tools/terrain/build-terrain-imagery.py'))
+        try:
+            imagery, _ = surface['bake'](raw / 'surface', *origin, 'CA_LosAngeles_1_B23')
+        except (ImportError, OSError, ValueError, KeyError):
+            raise ValueError('Private surface bake failed. Use the existing private cache or --without-imagery.') from None
+        manifest['farBytes'] = len(far_bytes)
+        manifest['credits'].append('USDA NAIP and USGS 3DEP · public domain')
     data = json.dumps(manifest, separators=(',', ':')).encode()
     # Horizontal deltas with low/high byte planes retain centimetre precision.
     heights = np.rint(near * 100).astype('<u2')
     delta = np.diff(heights, axis=1, prepend=np.zeros((near.shape[0], 1), dtype='<u2'))
     near_bytes = zlib.compress(delta.astype('u1').tobytes() + (delta >> 8).astype('u1').tobytes(), 6)
-    far_bytes = GENERIC['pack_dem'](far, sea)
     OUT.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = OUT.with_suffix('.tmp')
-    tmp.write_bytes(struct.pack('<4sII', b'LAP1', len(data), len(near_bytes)) + data + near_bytes + far_bytes)
+    tmp.write_bytes(struct.pack('<4sII', b'LAP1', len(data), len(near_bytes)) + data + near_bytes + far_bytes + imagery)
     tmp.replace(OUT)
     if preview:
         shade = np.uint8(35 + 155*(near-near.min())/np.ptp(near))
@@ -375,6 +384,7 @@ def main():
     parser.add_argument('--address-file', type=Path, required=True)
     parser.add_argument('--raw-dir', type=Path, required=True)
     parser.add_argument('--preview', type=Path)
+    parser.add_argument('--without-imagery', action='store_true', help='Build the elevation and parcel layers only')
     args = parser.parse_args()
     for p in (args.address_file, args.raw_dir, args.preview):
         if p and p.resolve().is_relative_to(ROOT):
@@ -384,7 +394,7 @@ def main():
         address = ' '.join(args.address_file.read_text().split())
         if not address:
             raise ValueError('The address file is empty')
-        build(address, args.raw_dir.resolve(), args.preview)
+        build(address, args.raw_dir.resolve(), args.preview, not args.without_imagery)
     except (OSError, ValueError, KeyError, IndexError) as exc:
         # Errors may contain private source fields and URLs. Keep diagnostics local and redacted.
         sys.exit(str(exc) if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError)

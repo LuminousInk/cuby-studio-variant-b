@@ -5,8 +5,11 @@ import { assetUrl, type MaterialLibrary } from '../engine/materials'
 import type { SiteGeography } from '../engine/sky'
 import type { HomeSpec, PathSpec, SiteSpec, V2, ViewSpec } from '../model/spec'
 import type { GroundFn } from './terrain'
+import { segmentDistance } from './groundMaterial'
 import { buildParcelContext, parcelArrival, parcelFrontage } from './privateParcelContext'
 import { decodePalisadesDem, makePalisadesBackdrop, samplePalisadesPlane } from './palisadesDem'
+import { decodeTerrainImagery, registerTerrainImagery } from './terrainImagery'
+import type { SurfaceData } from './terrainImagery'
 
 interface Outline { points: V2[]; height: number }
 interface Street { points: V2[]; width: number }
@@ -24,6 +27,7 @@ interface ParcelMetadata {
   buildings: Outline[]
   nearSide: number
   nearExtent: number
+  farBytes?: number
 }
 
 const { clamp, lerp, smoothstep, radToDeg } = THREE.MathUtils
@@ -50,15 +54,19 @@ export async function loadPrivateParcel(signal: AbortSignal, spec: HomeSpec) {
       near[i] = height
     }
   }
-  const far = decodePalisadesDem(data.slice(nearEnd))
-  return makePrivateParcel(metadata, near, far, spec)
+  const farEnd = metadata.farBytes ? nearEnd + metadata.farBytes : data.byteLength
+  if (farEnd > data.byteLength || farEnd <= nearEnd) throw new Error('Private far DEM has an invalid length')
+  const far = decodePalisadesDem(data.slice(nearEnd, farEnd))
+  const surface = farEnd < data.byteLength ? decodeTerrainImagery(data.slice(farEnd)) : undefined
+  return makePrivateParcel(metadata, near, far, spec, surface)
 }
 
 export type PrivateParcel = ReturnType<typeof makePrivateParcel>
 
-function makePrivateParcel(m: ParcelMetadata, near: Uint16Array, far: ReturnType<typeof decodePalisadesDem>, spec: HomeSpec) {
+function makePrivateParcel(m: ParcelMetadata, near: Uint16Array, far: ReturnType<typeof decodePalisadesDem>, spec: HomeSpec, surface?: SurfaceData) {
   const cos = Math.cos(m.location.yaw), sin = Math.sin(m.location.yaw)
   const raster = (x: number, z: number) => [m.origin[0] + cos*x + sin*z, m.origin[1] - sin*x + cos*z] as const
+  const imagery = surface && registerTerrainImagery(surface, raster)
   const natural: GroundFn = (x, z) => {
     const [e, s] = raster(x, z)
     const edge = Math.max(Math.abs(e), Math.abs(s))
@@ -167,13 +175,30 @@ function makePrivateParcel(m: ParcelMetadata, near: Uint16Array, far: ReturnType
   }
 
   function buildContext(compact: boolean, height: GroundFn, renderSite: SiteSpec, lib: MaterialLibrary) {
-    return buildParcelContext(m.roads, m.buildings, m.pad, frontage, {
+    const buildings = m.buildings.map((building) => {
+      // Keep the county footprint and its survey height when the nDSM has no matching patch.
+      const measured = imagery?.masses.find(({ x, z, height }) =>
+        Math.abs(height - building.height) < 2.8 && pointInPoly(x, z, building.points))
+      return measured ? { ...building, height: measured.height } : building
+    })
+    const farCanopy = imagery?.canopy.filter(({ x, z, height, radius }) => {
+      const distance = Math.hypot(x, z)
+      if (distance < 82 || distance > 350 || height > 20 || natural(x, z) < m.sea + 10) return false
+      if (roadsNear(x, z, radius)) return false
+      return !buildings.some(({ points }) => pointInPoly(x, z, points))
+    })
+    return buildParcelContext(m.roads, buildings, m.pad, frontage, {
       paths: renderSite.paths ?? [],
       frontBeds: renderSite.beds?.filter((bed) => bed.id.startsWith('verge-')) ?? [],
       left: Math.min(...m.boundary.map(([x]) => x)),
       right: Math.max(...m.boundary.map(([x]) => x)),
-    }, height, lib, compact)
+    }, height, lib, compact, farCanopy && { trees: farCanopy, ground: natural })
   }
 
-  return { site, ground, backdrop, offshore, views, sea: m.sea, seaBearing, location: m.location, buildContext, pathGround }
+  function roadsNear(x: number, z: number, radius: number) {
+    return m.roads.some(({ points, width }) => points.slice(1).some((point, i) =>
+      segmentDistance(x, z, points[i], point) < width / 2 + radius))
+  }
+
+  return { site, ground, backdrop, imagery, offshore, views, sea: m.sea, seaBearing, location: m.location, buildContext, pathGround }
 }

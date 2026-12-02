@@ -1,3 +1,4 @@
+import type { SurveyedTree } from './terrainImagery'
 import * as THREE from 'three'
 import { Billboard, Tree, TreePreset } from '@dgreenheck/ez-tree'
 import { mulberry } from '../builder/geo'
@@ -286,7 +287,7 @@ function styleLeaves(geo: THREE.BufferGeometry, height: number, seed: number, bi
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 }
 
-interface Placement { x: number; y: number; z: number; rot: number; scale: number }
+interface Placement { x: number; y: number; z: number; rot: number; scale: number; surveyed?: SurveyedTree }
 
 export function instanceSpecimenTrees(species: Species, placements: Placement[], detail: Detail, alphaToCoverage: boolean,
   tintRng?: () => number, clears?: ClearsPlanting, singleVariant = false): THREE.Group {
@@ -294,7 +295,8 @@ export function instanceSpecimenTrees(species: Species, placements: Placement[],
   const group = new THREE.Group()
   group.name = `trees:${species}:${detail}`
   const first = placements[0]
-  const offset = Math.abs(Math.floor(first.x * 13 + first.z * 23)) % variants.length
+  const [x, z] = first.surveyed?.variantAnchor ?? [first.x, first.z]
+  const offset = Math.abs(Math.floor(x * 13 + z * 23)) % variants.length
   const random = tintRng ?? mulberry(9937 + offset)
   const color = new THREE.Color()
   const transform = new THREE.Object3D()
@@ -309,7 +311,12 @@ export function instanceSpecimenTrees(species: Species, placements: Placement[],
     for (const placement of list) {
       transform.position.set(placement.x, placement.y, placement.z)
       transform.rotation.y = placement.rot
-      transform.scale.setScalar(placement.scale)
+      if (placement.surveyed) {
+        if (!geometry.leaves.boundingBox) geometry.leaves.computeBoundingBox()
+        const { min, max } = geometry.leaves.boundingBox!
+        const radius = 0.25 * (max.x - min.x + max.z - min.z)
+        transform.scale.set(placement.surveyed.radius / radius, placement.surveyed.height / max.y, placement.surveyed.radius / radius)
+      } else transform.scale.setScalar(placement.scale)
       transform.updateMatrix()
       const brightness = 0.92 + random() * 0.16
       color.setRGB(brightness * (0.96 + random() * 0.08), brightness, brightness * (0.96 + random() * 0.08))

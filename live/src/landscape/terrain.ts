@@ -15,6 +15,7 @@ import { appendPalisadesGrid, makePalisadesBackdrop, PALISADES_BLEND_START, shad
 import type { PalisadesBackdrop, PalisadesDem } from './palisadesDem'
 import { coastalGround, colorPhotoGround, GroundBake, groundMaskSlices, PATH_SHOULDER, pathSides, segmentDistance } from './groundMaterial'
 import type { GroundContact } from './groundMaterial'
+import { registerTerrainImagery, type TerrainImagery, type SurfaceData } from './terrainImagery'
 
 // ---------------------------------------------------------------------------------------------
 // ground height: smooth mounds + gentle long-wavelength undulation
@@ -161,6 +162,8 @@ export interface TerrainResult {
   surfaces: readonly THREE.Mesh[]
   ocean: OceanMaterial | null
   daylight: THREE.Uniform<number>
+  imagery?: TerrainImagery
+  backdropGround?: GroundFn
   paths: PathSpec[]
   setWindowDetail?: (active: boolean) => void
   bakeGround?: (renderer: THREE.WebGLRenderer) => void
@@ -171,13 +174,13 @@ export interface TerrainResult {
 
 export function buildTerrain(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
   contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround: boolean | 'high' = false,
-  dem?: PalisadesDem, homeKey = '', parcel?: PrivateParcel): TerrainResult {
-  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround, dem, homeKey, parcel))
+  dem?: PalisadesDem, homeKey = '', parcel?: PrivateParcel, surfaceData?: SurfaceData): TerrainResult {
+  return finishSlices(buildTerrainSlices(site, ground, lib, excl, compact, contacts, views, backplate, cacheGround, dem, homeKey, parcel, surfaceData))
 }
 
 export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: MaterialLibrary, excl: V2[][], compact = false,
   contacts: GroundContact[] = [], views: readonly ViewSpec[] = [], backplate?: LaBackplate, cacheGround: boolean | 'high' = false,
-  dem?: PalisadesDem, homeKey = '', parcel?: PrivateParcel): Generator<void, TerrainResult> {
+  dem?: PalisadesDem, homeKey = '', parcel?: PrivateParcel, surfaceData?: SurfaceData): Generator<void, TerrainResult> {
   const group = new THREE.Group()
   group.name = 'terrain'
   const size = 150
@@ -185,6 +188,8 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const coast = actual ? null : makeCoast(site)
   const seaHeight = actual?.sea ?? oceanLevel(site)
   const backdrop = actual?.backdrop ?? (coast && dem ? makePalisadesBackdrop(dem, coast, seaHeight, ground, homeKey, site.ground) : undefined)
+  const imagery = actual?.imagery ?? (surfaceData ? registerTerrainImagery(surfaceData,
+    homeKey === 'woodland-modern' ? backdrop?.raster : undefined) : undefined)
   const paths = sitePaths(site.paths ?? [], coast)
   const g = yield* adaptiveGrid(size / 2, compact && (coast || actual) ? 19 : 24, 0.5, ground, compact ? 2.9 : 2)
   const surfaceHeight = actual && terrainHeight(g, ground)
@@ -193,12 +198,12 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
   const windowDetail = backplate ? new THREE.Uniform(0) : undefined
   const bakeEye = views.find((view) => view.id === 'hero' && view.mode === 'orbit') ?? views.find((view) => view.mode === 'orbit')
   const bake = mask && cacheGround ? new GroundBake(new THREE.Vector3(...(bakeEye?.pos ?? [0, 25, 25])), cacheGround === 'high') : undefined
-  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, seaHeight, daylight, windowDetail, backplate, bake, !!actual)
+  const lawn = mask ? coastalGround(site, mask, yield* landformTextureSlices(), compact, coast, seaHeight, daylight, windowDetail, backplate, bake, !!actual, !!imagery)
     : lawnMaterial(site.ground)
   if (backdrop) shadePalisadesBackdrop(lawn, backdrop.textureColour, !!actual)
   if (mask) {
     yield* colorPhotoGround(g, site.ground, mask)
-    yield* setTerrainCurvature(g, ground)
+    yield* setTerrainCurvature(g, ground, undefined, imagery, coast)
   }
   const mesh = new THREE.Mesh(g, lawn)
   mesh.receiveShadow = true
@@ -207,7 +212,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     : farTerrain(size * 0.48, ground, !!site.slope)
   if (mask) {
     yield* colorPhotoGround(far, site.ground, mask)
-    yield* setTerrainCurvature(far, backdrop?.ground ?? ground, backdrop)
+    yield* setTerrainCurvature(far, backdrop?.ground ?? ground, backdrop, imagery, coast)
   }
   const farMesh = new THREE.Mesh(far, lawn)
   farMesh.name = 'coastal slopes and ridges'
@@ -222,7 +227,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
     group.add(surface)
   } else group.add(mesh, farMesh)
   yield
-  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail, backdrop?.ground) : null
+  const neighbours = coast ? buildNeighbours(coast, ground, views, !compact, daylight, excl, windowDetail, backdrop?.ground, imagery, seaHeight) : null
   if (neighbours) group.add(neighbours.group)
   if (actual && surfaceHeight) group.add(...(yield* actual.buildContext(compact, surfaceHeight, site, lib)))
   // Follow the planet curvature offshore so distant water meets the atmospheric horizon.
@@ -322,7 +327,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
       if (child.userData.pathMaterial) child.userData.pathMaterial.dispose()
     }
   }
-  return { group, ground, mesh, surfaces: bakeSurfaces, ocean, daylight, paths, lawnAt, dispose,
+  return { group, ground, mesh, surfaces: bakeSurfaces, ocean, daylight, paths, lawnAt, dispose, imagery, backdropGround: backdrop?.ground,
     bakeGround: bake && ((renderer) => bake.render(renderer, lawn, bakeSurfaces)),
     setWindowDetail: windowDetail ? (active) => {
       windowDetail.value = Number(active)
@@ -609,27 +614,45 @@ function mergeUV(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** Positive curvature picks out concave draws in the distant chaparral. */
-function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn, backdrop?: PalisadesBackdrop): Generator<void> {
+function* setTerrainCurvature(geometry: THREE.BufferGeometry, ground: GroundFn, backdrop?: PalisadesBackdrop,
+  imagery?: TerrainImagery, coast?: Coast | null): Generator<void> {
   const p = geometry.getAttribute('position')
-  const curvature = new Float32Array(p.count)
-  const colours = backdrop ? geometry.getAttribute('color') : null
-  const colour = new THREE.Color()
+  const stride = imagery ? 4 : 1
+  const curvature = new Float32Array(p.count * stride)
+  const colours = geometry.getAttribute('color')
+  const colour = new THREE.Color(), aerial = new THREE.Color(), tint = new THREE.Color()
+  const neutral = new THREE.Color('#776e52')
   const step = 11
   for (let i = 0; i < p.count; i++) {
     if (i % 512 === 0) yield
     const x = p.getX(i), z = p.getZ(i)
-    if (backdrop && colours && x * x + z * z > PALISADES_BLEND_START ** 2) {
-      curvature[i] = backdrop.colour(x, z, colour)
-      colours.setXYZ(i, colour.r, colour.g, colour.b)
-      continue
+    const distance = x * x + z * z, at = i * stride
+    const distant = backdrop && distance > PALISADES_BLEND_START ** 2
+    if (distant) {
+      curvature[at] = backdrop.colour(x, z, colour)
+    } else if (distance >= 38 ** 2) {
+      const reach = distance < 95 ** 2 ? 4 : step
+      const laplacian = ground(x - reach, z) + ground(x + reach, z) +
+        ground(x, z - reach) + ground(x, z + reach) - 4 * p.getY(i)
+      curvature[at] = THREE.MathUtils.smoothstep(laplacian / reach, 0.019, 0.18)
     }
-    if (x * x + z * z < 38 ** 2) continue
-    const reach = x * x + z * z < 95 ** 2 ? 4 : step
-    const laplacian = ground(x - reach, z) + ground(x + reach, z) +
-      ground(x, z - reach) + ground(x, z + reach) - 4 * p.getY(i)
-    curvature[i] = THREE.MathUtils.smoothstep(laplacian / reach, 0.019, 0.18)
+    if (imagery) {
+      let weight = THREE.MathUtils.smoothstep(distance, 43 ** 2, 95 ** 2)
+      if (coast && weight) weight *= THREE.MathUtils.smoothstep(coast.shore(coast.across(x, z)) - coast.along(x, z), 22, 60)
+      if (weight) weight *= imagery.sample(x, z, aerial)
+      if (distant && weight) {
+        const { r, g, b } = backdrop.textureColour
+        tint.setRGB(aerial.r / r, aerial.g / g, aerial.b / b)
+        colour.lerp(tint, weight * 0.66)
+      }
+      const amount = weight * 0.72
+      const gain = (value: number, base: number) => THREE.MathUtils.lerp(1, THREE.MathUtils.clamp(value / base, 0.52, 1.50), amount)
+      tint.setRGB(gain(aerial.r, neutral.r), gain(aerial.g, neutral.g), gain(aerial.b, neutral.b)).toArray(curvature, at + 1)
+      if (!distant) colours.setXYZ(i, colours.getX(i) * tint.r, colours.getY(i) * tint.g, colours.getZ(i) * tint.b)
+    }
+    if (distant) colours.setXYZ(i, colour.r, colour.g, colour.b)
   }
-  geometry.setAttribute('curvature', new THREE.BufferAttribute(curvature, 1))
+  geometry.setAttribute('curvature', new THREE.BufferAttribute(curvature, stride))
 }
 
 /** Start at the exact square boundary, then decimate the perimeter away from the house. */

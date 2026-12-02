@@ -110,7 +110,7 @@ export function makePalisadesBackdrop(
     target.copy(dry).lerp(chaparral, cover).lerp(rock, ledge * 0.67).lerp(draw, drainage * 0.66).multiplyScalar(aspect).multiply(tintScale)
     return drainage
   }
-  return { ground, colour, textureColour }
+  return { ground, colour, textureColour, raster: georeference ?? ((x: number, z: number) => raster(coast!.across(x, z), coast!.along(x, z))) }
 }
 
 export type PalisadesBackdrop = ReturnType<typeof makePalisadesBackdrop>

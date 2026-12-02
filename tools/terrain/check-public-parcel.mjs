@@ -14,7 +14,7 @@ test('public output excludes private terrain, coordinates and address', () => {
   assert.equal(secret.subarray(0, 4).toString(), 'LAP1')
   const end = 12 + secret.readUInt32LE(4)
   const farOffset = end + secret.readUInt32LE(8)
-  const { location, geocode } = JSON.parse(secret.subarray(12, end))
+  const { location, geocode, farBytes } = JSON.parse(secret.subarray(12, end))
   const address = readFileSync(addressFile, 'utf8').trim().replace(/\s+/g, ' ').toLowerCase()
   assert.ok(address.length > 8)
   const addressLine = address.split(',')[0]
@@ -25,6 +25,7 @@ test('public output excludes private terrain, coordinates and address', () => {
     addressLine.replaceAll(' ', '+'), ...coordinateStrings,
   ])]
   const signatures = [secret.subarray(end, end + 64), secret.subarray(farOffset, farOffset + 64)]
+  if (farBytes) signatures.push(secret.subarray(farOffset + farBytes, farOffset + farBytes + 64))
   const privatePath = /private[-_]?parcel|private-assets|la-rebuild-parcel|(?:^|\/)la-rebuild(?:[-./]|$)/i
   let files = 0
   for (const file of readdirSync(dist, { recursive: true, withFileTypes: true })) {

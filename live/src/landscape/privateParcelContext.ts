@@ -1,3 +1,4 @@
+import type { Canopy, SurveyedTree } from './terrainImagery'
 import * as THREE from 'three'
 import { mulberry, pointInPoly, signedArea } from '../builder/geo'
 import type { MaterialLibrary } from '../engine/materials'
@@ -316,7 +317,9 @@ function* houses(buildings: Outline[], height: GroundFn, compact: boolean) {
   return mesh
 }
 
-function planting(arrival: Arrival, frontage: Frontage, buildings: Outline[], height: GroundFn, compact: boolean) {
+interface FarCanopy { trees: Canopy[]; ground: GroundFn }
+
+function planting(arrival: Arrival, frontage: Frontage, buildings: Outline[], height: GroundFn, compact: boolean, far?: FarCanopy) {
   const random = mulberry(90529)
   const group: THREE.Mesh[] = []
   const transform = new THREE.Object3D()
@@ -325,7 +328,7 @@ function planting(arrival: Arrival, frontage: Frontage, buildings: Outline[], he
   })
   const agaves: ReturnType<typeof place>[] = [], grasses: ReturnType<typeof place>[] = []
   const rosemary: ReturnType<typeof place>[] = []
-  const olives: ReturnType<typeof place>[] = []
+  const olives: (ReturnType<typeof place> & { surveyed?: SurveyedTree })[] = []
   for (const { poly } of arrival.frontBeds) {
     const lx = poly[0][0], rx = poly[3][0]
     const pockets = Math.max(1, Math.round((rx - lx) / 0.73))
@@ -378,6 +381,13 @@ function planting(arrival: Arrival, frontage: Frontage, buildings: Outline[], he
     mesh.receiveShadow = true
     group.push(mesh)
   }
+  if (far?.trees.length) {
+    const count = compact ? 3 : 5
+    for (let i = 0; i < Math.min(count, far.trees.length); i++) {
+      const { x, z, height, radius } = far.trees[Math.floor(i * far.trees.length / count)]
+      olives.push({ ...place(x, z, 1), y: far.ground(x, z) - 0.16, surveyed: { height, radius } })
+    }
+  }
   const trees = instanceSpecimenTrees('olive', olives, compact ? 'forest' : 'mobile', false, random, undefined, true)
   for (const child of trees.children) {
     const mesh = child as THREE.InstancedMesh
@@ -389,7 +399,7 @@ function planting(arrival: Arrival, frontage: Frontage, buildings: Outline[], he
 }
 
 export function* buildParcelContext(roads: Street[], buildings: Outline[], pad: V2[], frontage: Frontage,
-  arrival: Arrival, height: GroundFn, lib: MaterialLibrary, compact: boolean) {
+  arrival: Arrival, height: GroundFn, lib: MaterialLibrary, compact: boolean, far?: FarCanopy) {
   yield
   const road = yield* streetSurface(roads, height, compact)
   yield
@@ -403,5 +413,5 @@ export function* buildParcelContext(roads: Street[], buildings: Outline[], pad: 
   const paving = hardscape.mesh('Concrete curb, sidewalk and capped retaining walls', concrete)
   const neighbourhood = yield* houses(buildings, height, compact)
   yield
-  return [road, paving, neighbourhood, ...planting(arrival, frontage, buildings, height, compact)]
+  return [road, paving, neighbourhood, ...planting(arrival, frontage, buildings, height, compact, far)]
 }
