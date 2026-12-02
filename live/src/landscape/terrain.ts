@@ -156,6 +156,7 @@ export interface TerrainResult {
   ground: GroundFn
   /** walkable terrain mesh (near) */
   mesh: THREE.Mesh
+  surfaces: readonly THREE.Mesh[]
   ocean: OceanMaterial | null
   daylight: THREE.Uniform<number>
   paths: PathSpec[]
@@ -313,7 +314,7 @@ export function* buildTerrainSlices(site: SiteSpec, ground: GroundFn, lib: Mater
       if (child.userData.pathMaterial) child.userData.pathMaterial.dispose()
     }
   }
-  return { group, ground, mesh, ocean, daylight, paths, lawnAt, dispose,
+  return { group, ground, mesh, surfaces: bakeSurfaces, ocean, daylight, paths, lawnAt, dispose,
     bakeGround: bake && ((renderer) => bake.render(renderer, lawn, bakeSurfaces)),
     setWindowDetail: windowDetail ? (active) => {
       windowDetail.value = Number(active)

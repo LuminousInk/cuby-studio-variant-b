@@ -90,8 +90,8 @@ export function clearModelCache(): void {
   modelImages.clear()
   archiveFiles.clear()
   archiveModels.clear()
-  archiveAbort.abort()
-  archiveAbort = new AbortController()
+  modelLoad.abort()
+  modelLoad = new AbortController()
 }
 
 type ModelLod = 5 | 15 | 50
@@ -113,14 +113,18 @@ export function modelLodKey(key: string, level?: ModelLod): string {
 export function loadModelLod(key: string, level?: ModelLod): Promise<THREE.Group> {
   const best = modelLodLevel(key, level)
   if (best === undefined) return loadModel(key)
-  return loadScene(key, best).catch(() => loadModel(key))
+  const { signal } = modelLoad
+  return loadScene(key, best).catch((error) => {
+    if (signal.aborted) throw error
+    return loadModel(key)
+  })
 }
 
 type ArchiveRecord = [archive: string, offset: number, bytes: number]
 const modelArchives: Record<string, ArchiveRecord> = import.meta.env.CUBY_MODEL_ARCHIVES ?? {}
 const archiveFiles = new Map<string, Promise<Blob>>()
 const archiveModels = new Map<string, Promise<PackedModel>>()
-let archiveAbort = new AbortController()
+let modelLoad = new AbortController()
 
 function loadArchiveModel(name: string, [archive, offset, bytes]: ArchiveRecord): Promise<PackedModel> {
   const model = archiveModels.get(name)
@@ -129,7 +133,7 @@ function loadArchiveModel(name: string, [archive, offset, bytes]: ArchiveRecord)
   if (!file) {
     const path = assetUrl(`models/${archive}`)
     const timeout = AbortSignal.timeout(LOAD_TIMEOUT_MS)
-    const signal = AbortSignal.any?.([archiveAbort.signal, timeout]) ?? timeout
+    const signal = AbortSignal.any?.([modelLoad.signal, timeout]) ?? timeout
     file = fetch(path, { signal }).then((response) => {
       if (!response.ok) throw new Error(`Model archive ${path} returned ${response.status}`)
       return response.blob()
@@ -156,7 +160,9 @@ async function fetchModelDocument(url: string): Promise<PackedModel> {
   const name = url.split('/').at(-1)!
   const archive = modelArchives[name]
   if (archive) return loadArchiveModel(name, archive)
-  const response = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
+  const timeout = AbortSignal.timeout(LOAD_TIMEOUT_MS)
+  const signal = AbortSignal.any?.([modelLoad.signal, timeout]) ?? timeout
+  const response = await fetch(url, { signal })
   if (!response.ok) throw new Error(`Model ${url} returned ${response.status}`)
   return response.json()
 }

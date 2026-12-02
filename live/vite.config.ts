@@ -33,6 +33,7 @@ export default defineConfig({
   define: {
     'import.meta.env.CUBY_PUBLIC': JSON.stringify(publicBuild ? '1' : '0'),
     'import.meta.env.CUBY_PANORAMAS': JSON.stringify(bakedPanoramas),
+    'import.meta.env.CUBY_PHOTO_TOURS': JSON.stringify(Object.keys(bakedPanoramas).filter((id) => bakedPanoramas[id].stations.length)),
   },
   // EZ-Tree's distributed bundle embeds and eagerly loads all its textures as data URLs.
   resolve: { alias: { '@dgreenheck/ez-tree': fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/index.js', import.meta.url)) } },

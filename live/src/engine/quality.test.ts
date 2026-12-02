@@ -52,6 +52,26 @@ describe('render governor', () => {
     expect(governor.step).toBe(0)
   })
 
+  it('retains evidence across short gestures and ignores the idle time between them', () => {
+    const gl = { getExtension: () => null } as unknown as WebGL2RenderingContext
+    const governor = new QualityGovernor(gl)
+    let now = 4000
+    for (let gesture = 0; gesture < 5; gesture++) {
+      for (let i = 0; i < 7; i++) governor.sample(now += 35, true, 3)
+      governor.pause()
+      now += 250
+    }
+    expect(governor.step).toBe(1)
+
+    governor.reset()
+    for (let gesture = 0; gesture < 5; gesture++) {
+      for (let i = 0; i < 7; i++) governor.sample(now += 35, true, 3)
+      governor.pause()
+      now += 2600
+    }
+    expect(governor.step).toBe(1)
+  })
+
   it('raises the initial moving budget by one step when integrated graphics has sustained headroom', () => {
     const gl = { getExtension: () => null } as unknown as WebGL2RenderingContext
     const governor = new QualityGovernor(gl)

@@ -23,7 +23,7 @@ registerHooks({
     let source = readFileSync(file, 'utf8')
     const imports = []
     // These are the static, eager globs in our source. Tool arguments cannot influence module paths.
-    if (['furniture/catalog.ts', 'model/homes/index.ts'].some((name) => url === src + name)) source = source.replace(/import\.meta\.glob\('(\.[^']+)', \{ eager: true(?:, import: 'default')? \}\)/g, (match, pattern) => {
+    if (url === src + 'furniture/catalog.ts') source = source.replace(/import\.meta\.glob\('(\.[^']+)', \{ eager: true(?:, import: 'default')? \}\)/g, (match, pattern) => {
       const suffix = pattern.endsWith('.json') ? '.json' : '.ts'
       const prefix = pattern.slice(0, pattern.lastIndexOf('/') + 1)
       const files = pattern.includes('*')

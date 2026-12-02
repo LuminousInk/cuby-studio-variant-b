@@ -76,6 +76,15 @@ export function encodeState(s: AppState): string {
   return `cuby-${s.homeId}-${digits}-${hour}${s.viewId ? '-' + s.viewId : ''}${look}${sky}${suffix}${complete}`
 }
 
+/** Share codes can contain home IDs that are prefixes of other IDs. */
+export function sharedHome<T extends { id: string }>(code: string, homes: readonly T[]): T | undefined {
+  const match = /^#?cuby-([^~!@]+)/.exec(code)
+  if (!match) return
+  const body = match[1]
+  return [...homes].sort((a, b) => b.id.length - a.id.length)
+    .find(({ id }) => body === id || body.startsWith(id + '-'))
+}
+
 export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   const [configuration, design = '', furnitureField = '', floorField = '', variantField = '', colorOrLegacyMode = '', legacyColors] = code.replace(/^#/, '').split('@', 7)
   // Older codes reserved this position for a camera mode and put colours one slot later.
@@ -84,8 +93,7 @@ export function decodeState(code: string, homes: HomeSpec[]): AppState | null {
   const [c, lookId, skyId] = legacy.split('~', 3)
   if (!c.startsWith('cuby-')) return null
   const body = c.slice(5)
-  // home ids contain dashes: match the longest known id prefix
-  const home = [...homes].sort((a, b) => b.id.length - a.id.length).find((h) => body === h.id || body.startsWith(h.id + '-'))
+  const home = sharedHome(c, homes)
   if (!home) return null
   const rest = body.slice(home.id.length + 1).split('-')
   const finishes = { ...home.finishes }

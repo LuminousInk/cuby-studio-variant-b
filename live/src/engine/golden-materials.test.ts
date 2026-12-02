@@ -2,7 +2,7 @@ import '../test/domStub'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { MaterialLibrary, INTERIOR_PALETTES } from './materials'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { golden } from '../test/golden'
 
 // Every material's look-defining parameters (colours, PBR values, texture files and tiling) must stay the same

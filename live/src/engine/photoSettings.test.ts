@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HOMES } from '../model/homes'
+import { HOMES } from '../model/homes/all'
 import { photoPresets } from './photoSettings'
 
 describe('photo presets', () => {
