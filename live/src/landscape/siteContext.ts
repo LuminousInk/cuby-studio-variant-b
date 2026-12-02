@@ -5,6 +5,27 @@ import { STREET_END, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { assetTexture, setTextureDependencies } from '../engine/materials'
 import type { GroundFn } from './terrain'
 
+export function roadAsphalt(): THREE.MeshStandardMaterial {
+  const asphalt = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.98, side: THREE.DoubleSide,
+    map: assetTexture('tex/sandy_gravel/color.webp', true, 1.3),
+    alphaTest: 0.38, alphaToCoverage: true,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  })
+  asphalt.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute float roadEdge;\nvarying float vRoadEdge;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadEdge = roadEdge;')
+    shader.fragmentShader = 'varying float vRoadEdge;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        float aggregate = texture2D(map, vMapUv).r;
+        float verge = smoothstep(0.77, 1.0, abs(vRoadEdge) + (aggregate - 0.4) * 0.16);
+        diffuseColor.rgb *= (0.67 + aggregate * 0.57) * mix(vec3(1.0), vec3(1.40, 1.25, 1.04), verge);
+        diffuseColor.a *= 1.0 - verge;
+      `)
+  }
+  return asphalt
+}
+
 export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean,
   daylight: THREE.Uniform<number>, parcel: readonly V2[][], windowDetail?: THREE.Uniform<number>, backdrop?: GroundFn) {
   const group = new THREE.Group()
@@ -84,23 +105,7 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   }
   roof.computeVertexNormals()
   const tile = new THREE.MeshStandardMaterial({ roughness: 0.88 })
-  const asphalt = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.98, side: THREE.DoubleSide,
-    map: assetTexture('tex/sandy_gravel/color.webp', true, 1.3),
-    alphaTest: 0.38, alphaToCoverage: true,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-  })
-  asphalt.onBeforeCompile = (shader) => {
-    shader.vertexShader = 'attribute float roadEdge;\nvarying float vRoadEdge;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadEdge = roadEdge;')
-    shader.fragmentShader = 'varying float vRoadEdge;\n' + shader.fragmentShader
-      .replace('#include <map_fragment>', `
-        float aggregate = texture2D(map, vMapUv).r;
-        float verge = smoothstep(0.77, 1.0, abs(vRoadEdge) + (aggregate - 0.4) * 0.16);
-        diffuseColor.rgb *= (0.67 + aggregate * 0.57) * mix(vec3(1.0), vec3(1.40, 1.25, 1.04), verge);
-        diffuseColor.a *= 1.0 - verge;
-      `)
-  }
+  const asphalt = roadAsphalt()
   const roadPositions: number[] = [], roadColors: number[] = [], roadUV: number[] = [], roadIndices: number[] = [], roadEdges: number[] = []
   const addStrip = (centres: V2[], halfWidth: number, tint: string, lift: number) => {
     if (!roadMesh) return

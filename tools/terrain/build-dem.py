@@ -20,22 +20,28 @@ VERTICAL_SCALE = 0.01
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def source_raster(raw_dir, resolution):
-    """Request elevation values in a WGS84 float GeoTIFF using Esri exportImage."""
-    if raw_dir.resolve().is_relative_to(ROOT):
-        raise ValueError("Raw elevation must be stored outside the repository")
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    side = EXTENT // resolution
+def elevation_export(bounds, side, geographic=True):
+    """Build a National Map floating-point DEM request for a WGS84 window."""
     params = {
-        "bbox": ",".join(map(str, BOUNDS)),
+        "bbox": ",".join(map(str, bounds)),
         "bboxSR": "4326",
         "size": f"{side},{side}",
         "format": "tiff",
         "pixelType": "F32",
         "f": "image",
     }
-    if resolution == 10:
+    if geographic:
         params.update(imageSR="4326", adjustAspectRatio="false")
+    return params
+
+
+def source_raster(raw_dir, resolution):
+    """Request elevation values in a WGS84 float GeoTIFF using Esri exportImage."""
+    if raw_dir.resolve().is_relative_to(ROOT):
+        raise ValueError("Raw elevation must be stored outside the repository")
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    side = EXTENT // resolution
+    params = elevation_export(BOUNDS, side, geographic=resolution == 10)
     url = f"{SERVICE}/exportImage?{urlencode(params)}"
     cache = raw_dir / f"export-{resolution}.tif"
     if not cache.exists():
@@ -87,6 +93,22 @@ def process(raw, coarse, coarse_grid):
     return heights, coast, slope, drainage, east, south
 
 
+def pack_dem(heights, coast, slope=None, drainage=None):
+    """Encode a 6 km far-field plane for the shared runtime decoder."""
+    if slope is None:
+        south, east = np.gradient(heights, EXTENT / SIZE)
+        slope = np.hypot(east, south)
+    if drainage is None:
+        drainage = np.clip((ndimage.gaussian_filter(heights, 3.6) - heights - 0.45) / 7, 0, 1)
+    elevation = np.rint(heights / VERTICAL_SCALE)
+    if elevation.max() > np.iinfo(np.uint16).max:
+        raise ValueError("Height scale would overflow uint16")
+    packed_slope = np.rint(np.minimum(slope, 1.5) * (255 / 1.5)).astype("u1")
+    packed_coast = np.rint(drainage * 127).astype("u1") | (coast.astype("u1") << 7)
+    payload = elevation.astype("<u2").tobytes() + packed_slope.tobytes() + packed_coast.tobytes()
+    return b"PDEM" + SIZE.to_bytes(2, "little") + zlib.compress(payload, 9)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-dir", type=Path, default=Path("/home/user/dem-raw"))
@@ -95,13 +117,7 @@ def main():
     raw, _ = source_raster(args.raw_dir, 10)
     coarse, coarse_grid = source_raster(args.raw_dir, 30)
     heights, coast, slope, drainage, east, south = process(raw, coarse, coarse_grid)
-    elevation = np.rint(heights / VERTICAL_SCALE)
-    if elevation.max() > np.iinfo(np.uint16).max:
-        raise ValueError("Height scale would overflow uint16")
-    packed_slope = np.rint(np.minimum(slope, 1.5) * (255 / 1.5)).astype("u1")
-    packed_coast = np.rint(drainage * 127).astype("u1") | (coast.astype("u1") << 7)
-    payload = elevation.astype("<u2").tobytes() + packed_slope.tobytes() + packed_coast.tobytes()
-    binary = b"PDEM" + SIZE.to_bytes(2, "little") + zlib.compress(payload, 9)
+    binary = pack_dem(heights, coast, slope, drainage)
     if len(binary) > 700_000:
         raise ValueError(f"Processed heightfield exceeds budget: {len(binary)} bytes")
     out = ROOT / "live/public/assets/terrain"

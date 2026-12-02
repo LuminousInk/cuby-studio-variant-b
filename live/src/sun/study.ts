@@ -9,6 +9,8 @@ import type { StudyWorker } from './studyWorker'
 
 export interface StudySettings { site: SolarSite; year: number }
 export const DEFAULT_STUDY: StudySettings = { site: DEFAULT_SOLAR_SITE, year: 2026 }
+export const studySettings = (engine?: Engine | null): StudySettings =>
+  engine?.siteGeography ? { ...DEFAULT_STUDY, site: engine.siteGeography } : DEFAULT_STUDY
 export const comparisonDates = (year: number) => SEASONS.slice(0, 3).map(({ date }) => `${year}-${date}`)
 export const roomKey = ({ level, id }: { level: string; id: string }) => JSON.stringify([level, id])
 export function compass(bearing: number, full = false): string {
@@ -56,7 +58,7 @@ export async function runSunStudy(
   const spec = engine.spec
   if (!scene || !spec || home !== scene.home) throw new DOMException('Scene changed during sunlight study', 'AbortError')
   const started = performance.now()
-  const yaw = siteYaw(spec.site.sunAzimuth, spec.site.sunElevation)
+  const yaw = engine.siteGeography?.yaw ?? siteYaw(spec.site.sunAzimuth, spec.site.sunElevation)
   let cached = scenes.get(scene.home)
   if (!cached || !sameRoots(cached.roots, scene.roots)) {
     cached = { roots: scene.roots, days: new Map() }

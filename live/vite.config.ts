@@ -7,6 +7,7 @@ import { join, relative } from 'node:path'
 import { LA_REBUILD_PLAN_REVISION } from './src/model/homes/planRevisions.ts'
 
 const publicBuild = process.env.CUBY_PUBLIC === '1'
+const privateParcel = fileURLToPath(new URL('./private-assets/parcel/site.bin', import.meta.url))
 const publicAssets = fileURLToPath(new URL('./public', import.meta.url))
 const isPublicAsset = (path: string) => !/(?:^|[\/\\])(?:la-rebuild(?:[-./\\]|$)|la-(?:styles|window)\.)/i.test(path)
 
@@ -97,6 +98,21 @@ export default defineConfig({
       }
     },
   }, {
+    name: 'private-parcel',
+    apply: 'build',
+    config() {
+      return { define: { __CUBY_PRIVATE_PARCEL__: JSON.stringify(!publicBuild && existsSync(privateParcel)) } }
+    },
+    generateBundle() {
+      if (!publicBuild && existsSync(privateParcel)) this.emitFile({
+        type: 'asset', fileName: 'assets/terrain/la-rebuild-parcel.bin', source: readFileSync(privateParcel),
+      })
+    },
+  }, {
+    name: 'private-parcel-serve',
+    apply: 'serve',
+    config() { return { define: { __CUBY_PRIVATE_PARCEL__: 'false' } } },
+  }, {
     name: 'ez-tree-local-textures',
     enforce: 'pre',
     resolveId(source, importer) {
@@ -116,7 +132,10 @@ export default defineConfig({
       return code.replace(fallback, 'if (objURL) URL.revokeObjectURL(objURL); throw e;')
     },
   }],
-  server: { host: true, port: 5180 },
+  server: {
+    host: true, port: 5180,
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/private-assets/**'] },
+  },
   preview: { host: true, port: 4180 },
   build: { target: 'es2022', cssCodeSplit: false, chunkSizeWarningLimit: 4000 },
   test: {
