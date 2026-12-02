@@ -283,7 +283,7 @@ export class GroundBake {
 
 /** A single opaque PBR surface blends dry cover, soil and rock into the maintained yard. */
 export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.DataTexture, compact: boolean, coast: Coast | null, sea: number,
-  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate, bake?: GroundBake, surveyed = false): THREE.MeshStandardMaterial {
+  daylight: THREE.Uniform<number>, windowDetail?: THREE.Uniform<number>, backplate?: LaBackplate, bake?: GroundBake, surveyed = false, imagery = false): THREE.MeshStandardMaterial {
   const kind = site.ground
   const gravel = kind === 'gravel' || kind === 'desert'
   const yard = gravel ? 'tex/sandy_gravel' : 'tex/coastal_turf'
@@ -329,15 +329,17 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
       uShoreBase: { value: coast?.shoreBase ?? 0 },
       uCoastFrame: { value: new THREE.Vector3(Math.sin(coast?.angle ?? 0), Math.cos(coast?.angle ?? 0), coast?.phase ?? 0) },
     })
-    sh.vertexShader = 'attribute float curvature;\nvarying float vCurvature;\nvarying vec3 vSite;\nvarying vec3 vSiteNormal;\n' + sh.vertexShader
+    const terrainVarying = imagery ? 'varying vec4 vTerrain;' : 'varying float vCurvature;'
+    sh.vertexShader = `attribute ${imagery ? 'vec4' : 'float'} curvature;\n${terrainVarying}\nvarying vec3 vSite;\nvarying vec3 vSiteNormal;\n` + sh.vertexShader
       .replace('#include <project_vertex>', `#include <project_vertex>
         vSite = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vSiteNormal = mat3(modelMatrix) * normal;
-        vCurvature = curvature;`)
+        ${imagery ? 'vTerrain' : 'vCurvature'} = curvature;`)
     sh.fragmentShader = `
       varying vec3 vSite;
       varying vec3 vSiteNormal;
-      varying float vCurvature;
+      ${terrainVarying}
+      ${imagery ? '#define vCurvature vTerrain.x' : ''}
       uniform sampler2D uGroundMask, uLandform, uStraw, uSoil, uStone, uDrainage;
       ${micro ? 'uniform sampler2D uTurfMicro;' : ''}
       uniform vec2 uMaskOrigin, uMaskSize;
@@ -582,6 +584,7 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
         }
         float contact = mask.a * 0.54 + smoothstep(0.37, 0.99, mask.g) * 0.12
           + smoothstep(0.56, 0.99, mask.b) * 0.16;
+        ${imagery ? 'groundColor *= mix(vTerrain.yzw, vec3(1.0), max(turf, max(road, sand)));' : ''}
         diffuseColor.rgb = mix(groundColor, gravel, border) * (1.0 - contact);
         groundHeight = terrainLuma(sandstone) * 0.041 * exposed * bankDetail
           ${gravel ? '+ dot(detailSample, vec4(0.027, 0.049, 0.032, 0.026)) * closeDetail' : ''}
@@ -648,7 +651,7 @@ export function coastalGround(site: SiteSpec, mask: GroundMask, relief: THREE.Da
       normal = normalize(max(abs(det), 0.00000001) * normal - grad * (1.0 - groundBorder));
     `)
   }
-  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}-${!!bake}${surveyed ? '-surveyed' : ''}`
+  mat.customProgramCacheKey = () => `coastal-ground-${gravel}-${compact}-${coast !== null}-${!!windowDetail}-${!!bake}${surveyed ? '-surveyed' : ''}${imagery ? '-imagery' : ''}`
   return mat
 }
 

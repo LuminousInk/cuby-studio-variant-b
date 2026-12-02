@@ -4,6 +4,7 @@ import type { V2, ViewSpec } from '../model/spec'
 import { STREET_END, STREET_HALF_WIDTH, type Coast } from './coastalSite'
 import { assetTexture, setTextureDependencies } from '../engine/materials'
 import type { GroundFn } from './terrain'
+import type { TerrainImagery } from './terrainImagery'
 
 export function roadAsphalt(curbed = false): THREE.MeshStandardMaterial {
   const asphalt = new THREE.MeshStandardMaterial({
@@ -40,7 +41,7 @@ export function roadAsphalt(curbed = false): THREE.MeshStandardMaterial {
 }
 
 export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly ViewSpec[], roadMesh: boolean,
-  daylight: THREE.Uniform<number>, parcel: readonly V2[][], windowDetail?: THREE.Uniform<number>, backdrop?: GroundFn) {
+  daylight: THREE.Uniform<number>, parcel: readonly V2[][], windowDetail?: THREE.Uniform<number>, backdrop?: GroundFn, imagery?: TerrainImagery, sea = -Infinity) {
   const group = new THREE.Group()
   group.name = 'hillside neighbourhood'
   const rnd = mulberry(Math.round(coast.phase * 7413))
@@ -145,7 +146,7 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
     }
   }
 
-  const homes: { x: number; z: number; y: number; w: number; d: number; h: number; yaw: number; garage: boolean }[] = []
+  const homes: { x: number; z: number; y: number; w: number; d: number; h: number; yaw: number; garage: boolean; surveyed?: boolean }[] = []
   addStrip(Array.from({ length: 219 }, (_, i) => {
     const u = (i / 218 * 2 - 1) * STREET_END
     return coast.point(u, coast.street(u))
@@ -177,10 +178,29 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
       }
     }
   }
+  if (imagery) {
+    const used = new Set<(typeof imagery.masses)[number]>()
+    for (const home of homes) {
+      if (home.garage) continue
+      let distance = 11 ** 2
+      let match: (typeof imagery.masses)[number] | undefined
+      for (const mass of imagery.masses) {
+        const d = (mass.x - home.x) ** 2 + (mass.z - home.z) ** 2
+        if (d >= distance || used.has(mass)) continue
+        distance = d
+        match = mass
+      }
+      if (!match) continue
+      used.add(match)
+      home.h = match.height
+      home.surveyed = true
+    }
+  }
   if (backdrop) {
     // A few houses on the lower ridges reuse the existing neighborhood instances.
     // Keep the authored road and foreground row on their existing grade.
     const random = mulberry(Math.round(coast.phase * 27217))
+    const fallback = []
     for (const [across, inland] of [[-350, -217], [312, -242], [558, -390]]) {
       for (let i = -2; i <= 2; i++) {
         const [x, z] = coast.point(across + i * 22, inland + (random() - 0.5) * 24)
@@ -189,9 +209,19 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
         const dz = backdrop(x, z + 6) - backdrop(x, z - 6)
         if (Math.hypot(dx, dz) > 2.6) continue
         const yaw = Math.atan2(dz, dx)
-        homes.push({ x, y, z, yaw, w: 7 + random() * 3, d: 6 + random() * 2, h: 3.1 + random(), garage: false })
+        fallback.push({ x, y, z, yaw, w: 7 + random() * 3, d: 6 + random() * 2, h: 3.1 + random(), garage: false })
       }
     }
+    const measured = imagery?.masses.flatMap(({ x, z, yaw, height, width, depth }) => {
+      const distance = Math.hypot(x, z)
+      if (distance < 205 || distance > 680 || coast.along(x, z) > coast.shore(coast.across(x, z)) - 38) return []
+      const y = backdrop(x, z)
+      const dx = backdrop(x + 6, z) - backdrop(x - 6, z)
+      const dz = backdrop(x, z + 6) - backdrop(x, z - 6)
+      if (y < sea + 8 || Math.hypot(dx, dz) > 2.6) return []
+      return [{ x, y, z, yaw, w: width, d: depth, h: height, garage: false, surveyed: true }]
+    }) ?? []
+    homes.push(...(measured.length ? measured.slice(0, fallback.length) : fallback))
   }
   const facade = new Float32Array(homes.length * 3)
   box.setAttribute('facade', new THREE.InstancedBufferAttribute(facade, 3))
@@ -204,13 +234,14 @@ export function buildNeighbours(coast: Coast, ground: GroundFn, views: readonly 
   const matrix = new THREE.Matrix4(), pos = new THREE.Vector3(), scale = new THREE.Vector3()
   const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), color = new THREE.Color()
   let wallTone = wallColours[0], roofTone = roofColours[0]
-  homes.forEach(({ x, y, z, w, d, h, yaw, garage }, i) => {
+  homes.forEach(({ x, y, z, w, d, h, yaw, garage, surveyed }, i) => {
     q.setFromAxisAngle(up, yaw)
     const skirt = garage ? 0.45 : 0.95
-    walls.setMatrixAt(i, matrix.compose(pos.set(x, y + h * 0.5 - skirt * 0.5, z), q, scale.set(w, h + skirt, d)))
     const pitch = garage ? 0.09 : 0.08 + rnd() ** 2 * 0.50
+    const wallHeight = surveyed ? Math.max(2, h - 1.5 * pitch) : h
+    walls.setMatrixAt(i, matrix.compose(pos.set(x, y + wallHeight * 0.5 - skirt * 0.5, z), q, scale.set(w, wallHeight + skirt, d)))
     const overhang = garage ? 0.49 : 0.86
-    roofs.setMatrixAt(i, matrix.compose(pos.set(x, y + h + 0.02, z), q, scale.set(w + overhang, pitch, d + overhang)))
+    roofs.setMatrixAt(i, matrix.compose(pos.set(x, y + wallHeight + 0.02, z), q, scale.set(w + overhang, pitch, d + overhang)))
     if (!garage) {
       wallTone = wallColours[Math.floor(rnd() * wallColours.length)]
       roofTone = roofColours[Math.floor(rnd() * roofColours.length)]

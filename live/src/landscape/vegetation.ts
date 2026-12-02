@@ -16,6 +16,7 @@ import { CONIFER_SPECIES, coniferGeometry, coniferMaterials } from './conifer'
 import { addFoliageWind, addLeafCoverage, addLeafTransmission, PROC_SPECIES, procMaterial, procVariants } from './coastal'
 import type { CoastalDetail } from './coastal'
 import { instanceSpecimenTrees, isSpecimenTree } from './specimenTrees'
+import type { Canopy, SurveyedTree, TerrainImagery } from './terrainImagery'
 
 // ---------------------------------------------------------------------------------------------
 // Instanced scatter: every model part becomes one InstancedMesh, so a forest is a handful of draws.
@@ -47,7 +48,7 @@ export const PLANTS: Record<string, { keys: string[]; scale: number; variants?: 
 
 const baseSpecies = (sp: string) => sp.replace(/_lo$/, '')
 
-interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number; stretch?: [number, number, number] }
+interface Placement { x: number; y: number; z: number; rot: number; scale: number; tilt?: number; stretch?: [number, number, number]; surveyed?: SurveyedTree }
 
 interface ModelOptions {
   variants?: boolean
@@ -255,6 +256,8 @@ interface MobileScatter { renderer: THREE.WebGLRenderer; low: boolean; phone: bo
 export interface VegetationOpts {
   ground: GroundFn
   lawnAt: (x: number, z: number) => number | boolean
+  imagery?: TerrainImagery
+  backdropGround?: GroundFn
   /** areas that must stay clear (house footprint, platforms) */
   clear: V2[][]
   /** Highest point of the architecture for canopy clearance. */
@@ -321,6 +324,15 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
     : [])
   for (const t of trees) if (onLot(t.x, t.z)) add(liteOf(t.species), { x: t.x, y: o.ground(t.x, t.z) - 0.05, z: t.z, rot: THREE.MathUtils.degToRad(t.rot ?? rnd() * 360), scale: t.scale ?? 1 })
   if (site.forest) {
+    const backdropGround = o.backdropGround ?? o.ground
+    const sea = oceanLevel(site)
+    const canopy = o.imagery?.canopy.filter(({ x, z, radius }) => {
+      const distance = Math.hypot(x, z)
+      if (distance < 52 || distance > 465 || o.stations?.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 19 + radius)) return false
+      if (coast && (isStreet(coast, x, z, 4 + radius) || coast.shore(coast.across(x, z)) - coast.along(x, z) < 54)) return false
+      return backdropGround(x, z) > sea + 10 && outsideGarden(site, o, x, z, radius + 2, 0.08)
+    }) ?? []
+    const used = new Set<Canopy>()
     const n = Math.round(site.forest.count * o.forestScale)
     let placed = 0, guard = 0
     while (placed < n && guard++ < n * 20) {
@@ -331,9 +343,26 @@ export async function buildVegetation(site: SiteSpec, o: VegetationOpts): Promis
       // keep the view from the front open: thin the ring in a cone toward +z
       if (z > 10 && Math.abs(x) < z * 0.9 && rnd() < 0.75) continue
       if (o.stations?.some(([sx, sz]) => (x - sx) ** 2 + (z - sz) ** 2 < 17 * 17)) continue
-      const sp = site.forest.species[Math.floor(rnd() * site.forest.species.length)]
+      const sp: TreeSpec['species'] = site.forest.species[Math.floor(rnd() * site.forest.species.length)]
       const lo = hasLo(sp) || PROC_SPECIES[sp] || isSpecimenTree(sp) ? `${sp}_lo` : sp
-      add(lo as TreeSpec['species'], { x, y: o.ground(x, z) - 0.1, z, rot: rnd() * Math.PI * 2, scale: 0.75 + rnd() * 0.55 })
+      const placement = { x, y: o.ground(x, z) - 0.1, z, rot: rnd() * Math.PI * 2, scale: 0.75 + rnd() * 0.55 }
+      let measured: Canopy | undefined
+      if (placed % 4 !== 0 && (isSpecimenTree(sp) || CONIFER_SPECIES[lo])) {
+        const reach = placed % 3 === 0 ? 3.4 : 1.65
+        let closest = 135 ** 2
+        for (const candidate of canopy) {
+          const span = (candidate.x - x * reach) ** 2 + (candidate.z - z * reach) ** 2
+          if (span >= closest || used.has(candidate)) continue
+          closest = span
+          measured = candidate
+        }
+      }
+      if (measured) {
+        used.add(measured)
+        add(lo as TreeSpec['species'], { ...placement, x: measured.x, z: measured.z,
+          y: backdropGround(measured.x, measured.z) - 0.18,
+          surveyed: { height: measured.height, radius: measured.radius, variantAnchor: [x, z] } })
+      } else add(lo as TreeSpec['species'], placement)
       placed++
     }
   }
@@ -695,7 +724,8 @@ function scrubPatches(site: SiteSpec, o: VegetationOpts, coast: Coast, parents: 
     const slope = Math.hypot(crossSlope, downSlope)
     const moisture = gullyAt(coast.across(dx, dz) + coast.phase * 4, coast.along(dx, dz))
     const shelter = (0.62 + moisture * 1.12) * (1 - 0.76 * THREE.MathUtils.smoothstep(slope, 0.42, 0.97))
-    if (rnd() > (r < 69 ? 0.38 : 0.26) * shelter) continue
+    const maskWeight = o.imagery && r > 46 ? THREE.MathUtils.lerp(0.23, 1.2, o.imagery.sample(dx, dz)) : 1
+    if (rnd() > (r < 69 ? 0.38 : 0.26) * shelter * maskWeight) continue
     groups.push({ x: dx, y: 0, z: dz, rot: Math.atan2(crossSlope, -downSlope), scale: 0.58 + rnd() * 0.76 + moisture * 0.54 })
   }
   for (const parent of groups) {
@@ -785,7 +815,12 @@ function instanceConifers(sp: string, list: Placement[], castShadow: boolean, mu
     let count = 0
     for (const pl of mine) {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pl.rot)
-      s.set(pl.scale * (1 + 0.12 * Math.cos(pl.rot)), pl.scale * (1 + 0.15 * Math.sin(pl.rot)), pl.scale)
+      if (pl.surveyed) {
+        if (!v.foliage.boundingBox) v.foliage.computeBoundingBox()
+        const { min, max } = v.foliage.boundingBox!
+        const radius = 0.25 * (max.x - min.x + max.z - min.z)
+        s.set(pl.surveyed.radius / radius, pl.surveyed.height / v.height, pl.surveyed.radius / radius)
+      } else s.set(pl.scale * (1 + 0.12 * Math.cos(pl.rot)), pl.scale * (1 + 0.15 * Math.sin(pl.rot)), pl.scale)
       t.set(pl.x, pl.y, pl.z)
       m4.compose(t, q, s)
       // gentle per-tree hue/value variation: blue-green to yellow-green

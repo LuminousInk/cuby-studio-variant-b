@@ -50,6 +50,7 @@ import { groundSkyDiffuse, groundValleyHaze, pathSides, segmentDistance } from '
 import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { loadPalisadesDem } from '../landscape/palisadesDem'
 import type { PrivateParcel } from '../landscape/privateParcel'
+import { loadTerrainImagery } from '../landscape/terrainImagery'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
 import { itemMaterial, placeFurniture } from '../furniture/catalog'
@@ -1127,6 +1128,7 @@ export class Engine {
     const parcelRequest = import.meta.env.CUBY_PUBLIC !== '1' && __CUBY_PRIVATE_PARCEL__ && spec.id === 'la-rebuild'
       ? import('../landscape/privateParcel').then(({ loadPrivateParcel }) => loadPrivateParcel(signal, spec)) : undefined
     const demRequest = parcelRequest ? undefined : loadPalisadesDem(spec.site, signal)
+    const imageryRequest = builtIn && !parcelRequest ? loadTerrainImagery(spec.id, signal) : undefined
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
@@ -1162,9 +1164,9 @@ export class Engine {
     progress(0.32, 'Preparing the landscape')
     const backplate = !parcel && hasLaInteriors(spec) ? this.laBackplate : undefined
     const cacheGround = this.quality.desktop && (this.quality.tier === 'high' ? 'high' : true)
-    const dem = await demRequest
+    const [dem, surfaceData] = await Promise.all([demRequest, imageryRequest])
     if (!active()) return
-    const terrainArgs = [renderSite, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id, parcel] as const
+    const terrainArgs = [renderSite, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id, parcel, surfaceData] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
     if (!terrain) return
     if (!active()) {
@@ -1607,6 +1609,8 @@ export class Engine {
         renderer: this.quality.desktop ? this.renderer : this.mobileRenderer,
         movingView: this.quality.desktop && this.quality.tier === 'medium' ? this.movingLandscapeView : undefined,
         exteriorViews: this.nav.exteriorCameraViews(home, spec.views),
+        imagery: terrain.imagery,
+        backdropGround: terrain.backdropGround,
         stations: spec.views.filter((v) => v.mode === 'orbit').map((v) => [v.pos[0], v.pos[2]] as V2),
       }
       const veg = await buildVegetation({ ...spec.site, paths: terrain.paths }, { ...planting, stream: { pause, register } })
