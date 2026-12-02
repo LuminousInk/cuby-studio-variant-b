@@ -52,19 +52,21 @@ const chaparral = new THREE.Color('#49563c')
 const rock = new THREE.Color('#877965')
 const draw = new THREE.Color('#364638')
 
-function sample(values: Uint16Array | Uint8Array, x: number, z: number, mask = 65535): number {
-  const u = clamp((x / EXTENT + 0.5) * SIDE - 0.5, 0, SIDE - 1)
-  const v = clamp((z / EXTENT + 0.5) * SIDE - 0.5, 0, SIDE - 1)
-  const i = Math.min(SIDE - 2, Math.floor(u)), j = Math.min(SIDE - 2, Math.floor(v))
-  const k = j * SIDE + i
+export function samplePalisadesPlane(values: Uint16Array | Uint8Array, x: number, z: number, mask = 65535,
+  side = SIDE, extent = EXTENT): number {
+  const u = clamp((x / extent + 0.5) * side - 0.5, 0, side - 1)
+  const v = clamp((z / extent + 0.5) * side - 0.5, 0, side - 1)
+  const i = Math.min(side - 2, Math.floor(u)), j = Math.min(side - 2, Math.floor(v))
+  const k = j * side + i
   return lerp(lerp(values[k] & mask, values[k + 1] & mask, u - i),
-    lerp(values[k + SIDE] & mask, values[k + SIDE + 1] & mask, u - i), v - j)
+    lerp(values[k + side] & mask, values[k + side + 1] & mask, u - i), v - j)
 }
 
 // Capture a different part of the same generic ridge for each home. The east/south raster frame
 // follows the local coast bearing, plus a small rotation and an offset derived from the home key.
 export function makePalisadesBackdrop(
-  dem: PalisadesDem, coast: Coast, sea: number, near: GroundFn, homeKey: string, kind?: SiteSpec['ground'],
+  dem: PalisadesDem, coast: Coast | undefined, sea: number, near: GroundFn, homeKey: string, kind?: SiteSpec['ground'],
+  georeference?: (x: number, z: number) => readonly [number, number],
 ) {
   let hash = 2166136261
   for (let i = 0; i < homeKey.length; i++) hash = Math.imul(hash ^ homeKey.charCodeAt(i), 16777619)
@@ -77,10 +79,10 @@ export function makePalisadesBackdrop(
   // Centre the samples on the foothills just inland of the reference point.
   const east = 470 * variation(8), south = -210 - 430 * variation(16)
   const raster = (u: number, v: number) => [east + cos * u + sin * v, south - sin * u + cos * v] as const
-  const demHeight = (e: number, s: number) => sample(dem.heights, e, s) * HEIGHT_METRES
+  const demHeight = (e: number, s: number) => samplePalisadesPlane(dem.heights, e, s) * HEIGHT_METRES
   const ground: GroundFn = (x, z) => {
     const radius = Math.hypot(x, z)
-    if (radius <= PALISADES_BLEND_START) return near(x, z)
+    if (!coast || radius <= PALISADES_BLEND_START) return near(x, z)
     const u = coast.across(x, z), v = coast.along(x, z)
     const inland = coast.shore(u) - v
     if (inland <= 0) return near(x, z)
@@ -95,10 +97,10 @@ export function makePalisadesBackdrop(
     return lerp(blend < 1 ? lerp(near(x, z), height, blend) : height, sea - 3, taper)
   }
   const colour = (x: number, z: number, target: THREE.Color): number => {
-    const [e, s] = raster(coast.across(x, z), coast.along(x, z))
-    const grade = sample(dem.slopes, e, s) * 1.5 / 255
-    const water = sample(dem.coastAndDrainage, e, s, 128) / 128
-    const drainage = sample(dem.coastAndDrainage, e, s, 127) / 127 * (1 - water)
+    const [e, s] = georeference ? georeference(x, z) : raster(coast!.across(x, z), coast!.along(x, z))
+    const grade = samplePalisadesPlane(dem.slopes, e, s) * 1.5 / 255
+    const water = samplePalisadesPlane(dem.coastAndDrainage, e, s, 128) / 128
+    const drainage = samplePalisadesPlane(dem.coastAndDrainage, e, s, 127) / 127 * (1 - water)
     const downhillSouth = (demHeight(e, s - 23) - demHeight(e, s + 23)) / 46
     const eastFace = (demHeight(e - 23, s) - demHeight(e + 23, s)) / 46
     const patches = Math.sin(e * 0.027 + Math.sin(s * 0.017) * 2.1) * Math.cos(s * 0.031 - e * 0.009)
@@ -114,7 +116,7 @@ export function makePalisadesBackdrop(
 export type PalisadesBackdrop = ReturnType<typeof makePalisadesBackdrop>
 
 /** Reuse the near surface's lighting, bake, fog and backplate hooks for the shared terrain draw. */
-export function shadePalisadesBackdrop(material: THREE.MeshStandardMaterial, textureColour: THREE.Color): void {
+export function shadePalisadesBackdrop(material: THREE.MeshStandardMaterial, textureColour: THREE.Color, georeferenced = false): void {
   const compile = material.onBeforeCompile
   const key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
@@ -125,13 +127,13 @@ export function shadePalisadesBackdrop(material: THREE.MeshStandardMaterial, tex
         float demAlong = dot(p, uCoastFrame.xy);
         float demAcross = dot(p, vec2(uCoastFrame.y, -uCoastFrame.x));
         float demWeight = smoothstep(${PALISADES_BLEND_START}.0, 375.0, length(p))
-          * (1.0 - smoothstep(24.0, 85.0, demAlong - 0.055 * abs(demAcross)));
+          ${georeferenced ? '' : '* (1.0 - smoothstep(24.0, 85.0, demAlong - 0.055 * abs(demAcross)))'};
         if (demWeight < 1.0) {`)
       .replace('#include <alphamap_fragment>', `}
         diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * uDemTextureColour * mix(0.76, 1.0, uSiteDaylight), demWeight);
         #include <alphamap_fragment>`)
   }
-  material.customProgramCacheKey = () => key + '|palisades-dem'
+  material.customProgramCacheKey = () => key + (georeferenced ? '|aligned-dem' : '|palisades-dem')
 }
 
 const INNER = 220

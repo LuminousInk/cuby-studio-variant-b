@@ -87,7 +87,7 @@ export function SunPanel({ engine, mode, level, settings, onSettings, onMode, on
   const columns = dates.includes(date) ? dates : [...dates, date]
   const scene = engine.home
   const spec = engine.spec
-  const yaw = spec ? siteYaw(spec.site.sunAzimuth, spec.site.sunElevation) : 0
+  const yaw = engine.siteGeography?.yaw ?? (spec ? siteYaw(spec.site.sunAzimuth, spec.site.sunElevation) : 0)
   const position = useMemo(() => solarPosition(civilInstant(date, hour * 60, site.timeZone), site), [site, date, hour])
   const events = useMemo(() => solarEvents(date, site), [site, date])
   const selectedResult = results[date]?.rooms.find(({ room }) => roomKey(room) === selected)

@@ -49,6 +49,7 @@ import { exteriorForegrounds } from '../landscape/coastalSite'
 import { groundSkyDiffuse, groundValleyHaze, pathSides, segmentDistance } from '../landscape/groundMaterial'
 import { buildTerrain, buildTerrainSlices, makeGround, type GroundFn, type TerrainResult } from '../landscape/terrain'
 import { loadPalisadesDem } from '../landscape/palisadesDem'
+import type { PrivateParcel } from '../landscape/privateParcel'
 import { buildVegetation } from '../landscape/vegetation'
 import { buildLawn, buildLawnSlices, updateLawnLod, windUniforms, type Lawn } from '../landscape/lawn'
 import { itemMaterial, placeFurniture } from '../furniture/catalog'
@@ -106,6 +107,8 @@ interface FurniturePose {
   box: ItemBounds
   baseY: number
 }
+
+declare const __CUBY_PRIVATE_PARCEL__: boolean
 
 const JITTER_SIZE = new THREE.Vector2()
 const VIEWPORT_SIZE = new THREE.Vector2()
@@ -172,6 +175,9 @@ export class Engine {
   private overlays?: Set<() => void>
   spec: HomeSpec | null = null
   baseSpec: HomeSpec | null = null
+  private parcel: PrivateParcel | undefined
+  get siteGeography() { return this.parcel?.location }
+  get siteViews() { return this.parcel?.views }
   private options: HomeOptions = EMPTY_OPTIONS
   home: BuiltHome | null = null
   terrain: TerrainResult | null = null
@@ -1070,14 +1076,22 @@ export class Engine {
     const builtIn = !isCustomHome(spec.id)
     const textures = this.sceneTextures = new SceneTextures(builtIn ? spec.id : '', signal)
     const manifestRequest = this.requestLightmapManifest(spec, signal)
-    const demRequest = loadPalisadesDem(spec.site, signal)
+    const parcelRequest = import.meta.env.CUBY_PUBLIC !== '1' && __CUBY_PRIVATE_PARCEL__ && spec.id === 'la-rebuild'
+      ? import('../landscape/privateParcel').then(({ loadPrivateParcel }) => loadPrivateParcel(signal)) : undefined
+    const demRequest = parcelRequest ? undefined : loadPalisadesDem(spec.site, signal)
     this.upgrades = upgrades
     this.lib.furn(true)
     this.lib.applyFinishes(finishes ?? spec.finishes, upgrades, spec.finishes.roof)
     this.finishListingTrim()
-    this.ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
-    const manifest = await manifestRequest
+    if (!parcelRequest) this.ground = makeGround(spec.site, spec.site.boundary ? Object.values(spec.levels[0].corners) : undefined)
+    const [manifest, parcel] = await Promise.all([manifestRequest, parcelRequest]).catch((error) => {
+      if (active()) throw error
+      return [null, undefined] as const
+    })
     if (!active() || (resume && !await resume())) return
+    this.parcel = parcel
+    const renderSite = parcel?.site(spec.site) ?? spec.site
+    if (parcel) this.ground = parcel.ground
     report?.('data', 8)
     progress(0.15, 'Building the house')
     const lightmapReceivers = manifest !== null || (builtIn && hasLaInteriors(spec))
@@ -1098,11 +1112,11 @@ export class Engine {
     const excl = [...this.home.footprint, ...(spec.platforms ?? []).map((p) => p.poly)]
     const exteriorViews = this.nav.exteriorCameraViews(this.home, spec.views)
     progress(0.32, 'Preparing the landscape')
-    const backplate = hasLaInteriors(spec) ? this.laBackplate : undefined
+    const backplate = !parcel && hasLaInteriors(spec) ? this.laBackplate : undefined
     const cacheGround = this.quality.desktop && this.quality.tier !== 'high'
     const dem = await demRequest
     if (!active()) return
-    const terrainArgs = [spec.site, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id] as const
+    const terrainArgs = [renderSite, this.ground, this.lib, excl, this.quality.tier === 'low', home.foundationContacts, exteriorViews, backplate, cacheGround, dem, spec.id, parcel] as const
     const terrain = resume ? await runSlices(buildTerrainSlices(...terrainArgs), resume) : buildTerrain(...terrainArgs)
     if (!terrain) return
     if (!active()) {
@@ -1119,7 +1133,7 @@ export class Engine {
     }
     this.world.add(terrain.group)
     report?.('scene', 22)
-    const world = { home, terrain: terrain.mesh, spec }
+    const world = { home, terrain: terrain.mesh, spec: this.navigationSpec(spec) }
     if (resume) {
       await runSlices(this.nav.setWorldSlices(world), resume)
       if (!active()) return
@@ -1127,7 +1141,7 @@ export class Engine {
     const wallTextures = this.applyWallPaint()
     this.applySurfaceColors()
     // camera to the first view immediately so something is on screen
-    const view = spec.views.find((v) => v.id === viewId) ?? spec.views[0]
+    const view = world.spec.views.find((v) => v.id === viewId) ?? spec.views[0]
     if (siteEdit) {
       this.planLevelId = siteEdit.level
       this.nav.restore(siteEdit.camera)
@@ -1150,7 +1164,7 @@ export class Engine {
       if (!await resume()) return
     }
     progress(0.68, 'Lighting the scene')
-    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
+    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, this.parcel?.site(spec.site) ?? spec.site, this.siteGeography)
     if (siteEdit) this.setHour(siteEdit.hour)
     else {
       this.setTime(spec.openingLight?.sky ?? spec.site.sky, !resume)
@@ -1336,7 +1350,7 @@ export class Engine {
       (openingPlanting ?? this.prepareVegetation(spec, textures, signal)).finally(vegetationReady),
       furnishing,
       this.atmosphere.loadStars(),
-      hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
+      !this.parcel && hasLaInteriors(spec) ? this.laBackplate.prepare() : undefined,
       bakeGround(),
       refine,
     ]
@@ -1350,7 +1364,7 @@ export class Engine {
   }
 
   private setListingExterior(interior: boolean): void {
-    if (!this.spec || !hasLaInteriors(this.spec)) return
+    if (this.parcel || !this.spec || !hasLaInteriors(this.spec)) return
     const active = this.laBackplate.setView(interior)
     this.terrain?.setWindowDetail?.(active)
     // Distant coverage is already in the photograph. Keep the authored
@@ -1474,6 +1488,10 @@ export class Engine {
 
   private async prepareVegetation(spec: HomeSpec, textures: SceneTextures, signal: AbortSignal,
     opening?: { ready: () => void; continue: Promise<boolean> }): Promise<void> {
+    if (this.parcel) {
+      // Keep the planted garden. The real parcel has no synthetic coastal shelf or street.
+      spec = { ...spec, site: { ...this.parcel.site(spec.site), slope: undefined } }
+    }
     const dbg = new URLSearchParams(location.search).get('skip') ?? ''
     if (dbg.includes('veg')) { spec = { ...spec, site: { ...spec.site, trees: dbg.includes('trees') ? [] : spec.site.trees, forest: dbg.includes('forest') ? undefined : spec.site.forest, beds: dbg.includes('beds') ? [] : spec.site.beds } } }
     const mobile = this.mobileRenderer ? {
@@ -1746,7 +1764,7 @@ export class Engine {
     this.world.add(next.root)
     this.buildSolarUpgrade()
     void this.sceneTextures?.prepare(next.root)
-    this.nav.setWorld({ home: next, terrain: terrain.mesh, spec })
+    this.nav.setWorld({ home: next, terrain: terrain.mesh, spec: this.navigationSpec(spec) })
     this.applyWallPaint()
     this.syncPlanLevels()
     if (this.furnitureRoot) {
@@ -1763,7 +1781,7 @@ export class Engine {
     this.applyModeVisibility(this.nav.mode)
     this.buildLightPool()
     this.refreshRoomLight()
-    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, spec.site)
+    this.atmosphere.setSite(spec.site.sunAzimuth, spec.site.sunElevation, this.parcel?.site(spec.site) ?? spec.site, this.siteGeography)
     this.applyHour(this.hour)
     if (this.moonActive) this.fitShadow()
   }
@@ -2120,6 +2138,7 @@ export class Engine {
     this.furnitureOcclusion.clear()
     this.thinTransmission.clear()
     this.laBackplate.setView(false)
+    this.parcel = undefined
     this.windowProbePending = false
     this.lawnObj = null
     this.vegObj = null
@@ -2903,6 +2922,10 @@ export class Engine {
     this.invalidate()
     void textures?.then(this.invalidate, this.invalidate)
     return textures
+  }
+
+  private navigationSpec(spec: HomeSpec): HomeSpec {
+    return this.siteViews ? { ...spec, views: [...spec.views, ...this.siteViews] } : spec
   }
 
   flyTo(view: ViewSpec, immediate = false): void {
