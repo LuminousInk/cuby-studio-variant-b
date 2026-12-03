@@ -1,0 +1,254 @@
+{
+  "home": "aspen",
+  "width": 2048,
+  "height": 1152,
+  "appearance": "Aspen default finishes and Fair sky. The capture build omits island countertop props and trees within 16 m of the 270 and 315 degree orbit stations.",
+  "coordinateSystem": "App world metres [x, y, z], +Y up. FOV is vertical in degrees.",
+  "azimuthMapping": "Camera bearing from the orbit target. 0 = west/street (-Z), 90 = north (+X), 180 = east/downhill (+Z), 270 = south (-X). Intermediate bearings combine those axes.",
+  "orbitRadiusM": 33.5,
+  "orbitTarget": [
+    -0.4,
+    0.8,
+    0.7
+  ],
+  "orbitGradeDatumM": -0.3048,
+  "heightAboveGradeM": 7.62,
+  "heightReference": "Orbit height is relative to the A102/A104 grade datum at the house. The lot shot is 25 ft above app terrain directly below its camera.",
+  "flags": {
+    "CUBY_PUBLIC": "1",
+    "home": "aspen",
+    "view": "front",
+    "ui": "0",
+    "q": "high",
+    "acc": "0",
+    "ssr": "0",
+    "shafts": "0"
+  },
+  "shots": [
+    {
+      "file": "orbit-az000.png",
+      "mode": "orbit",
+      "azimuth": 0,
+      "position": [
+        -0.3999999999999959,
+        7.3152000000000035,
+        -32.79999999999999
+      ],
+      "target": [
+        -0.4,
+        0.799999999999998,
+        0.6999999999999957
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": 2.6461564644147777
+    },
+    {
+      "file": "orbit-az045.png",
+      "mode": "orbit",
+      "azimuth": 45,
+      "position": [
+        23.28807716974936,
+        7.3152000000000035,
+        -22.988077169749314
+      ],
+      "target": [
+        -0.3999999999999915,
+        0.8000000000000016,
+        0.7000000000000028
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": 3.39083810668532
+    },
+    {
+      "file": "orbit-az090.png",
+      "mode": "orbit",
+      "azimuth": 90,
+      "position": [
+        33.099999999999994,
+        7.3152000000000035,
+        0.700000000000002
+      ],
+      "target": [
+        -0.3999999999999915,
+        0.8000000000000007,
+        0.6999999999999982
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": 0.11448560059241553
+    },
+    {
+      "file": "orbit-az135.png",
+      "mode": "orbit",
+      "azimuth": 135,
+      "position": [
+        23.288077169749336,
+        7.3152000000000035,
+        24.388077169749337
+      ],
+      "target": [
+        -0.399999999999995,
+        0.8000000000000007,
+        0.6999999999999993
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": -2.934741963839872
+    },
+    {
+      "file": "orbit-az180.png",
+      "mode": "orbit",
+      "azimuth": 180,
+      "position": [
+        -0.4,
+        7.3152000000000035,
+        34.199999999999996
+      ],
+      "target": [
+        -0.4,
+        0.8000000000000007,
+        0.70000000000001
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": -2.5255293369748157
+    },
+    {
+      "file": "orbit-az225.png",
+      "mode": "orbit",
+      "azimuth": 225,
+      "position": [
+        -24.088077169749344,
+        7.315199999999997,
+        24.388077169749348
+      ],
+      "target": [
+        -0.40000000000000213,
+        0.7999999999999998,
+        0.6999999999999993
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": -2.9526970543511815
+    },
+    {
+      "file": "orbit-az270.png",
+      "mode": "orbit",
+      "azimuth": 270,
+      "position": [
+        -33.89999999999999,
+        7.3152000000000035,
+        0.700000000000002
+      ],
+      "target": [
+        -0.4000000000000057,
+        0.8000000000000007,
+        0.6999999999999982
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": -0.11466181642523487
+    },
+    {
+      "file": "orbit-az315.png",
+      "mode": "orbit",
+      "azimuth": 315,
+      "position": [
+        -24.088077169749337,
+        7.3152000000000035,
+        -22.988077169749335
+      ],
+      "target": [
+        -0.40000000000000213,
+        0.8000000000000016,
+        0.7000000000000064
+      ],
+      "fov": 61.50000000000001,
+      "room": null,
+      "terrainYBelowCameraM": 1.1976493294727313
+    },
+    {
+      "file": "int-balcony-door.png",
+      "mode": "walk",
+      "position": [
+        0.42,
+        1.62,
+        2.71
+      ],
+      "target": [
+        -1.2499999999999998,
+        1.28,
+        -3.749999999999999
+      ],
+      "fov": 57.00000000000001,
+      "room": "great"
+    },
+    {
+      "file": "int-kitchen-hero.png",
+      "mode": "walk",
+      "position": [
+        1.6,
+        1.58,
+        -0.22
+      ],
+      "target": [
+        -3.6500000000000017,
+        1.2199999999999998,
+        -3.5000000000000004
+      ],
+      "fov": 51,
+      "room": "great"
+    },
+    {
+      "file": "int-living-hero.png",
+      "mode": "walk",
+      "position": [
+        -5.15,
+        1.58,
+        -0.2
+      ],
+      "target": [
+        2.200000000000002,
+        1.45,
+        1.2999999999999987
+      ],
+      "fov": 58.00000000000001,
+      "room": "great"
+    },
+    {
+      "file": "int-kitchen-island-laptop-position.png",
+      "mode": "walk",
+      "position": [
+        -3.5,
+        1.18,
+        -4.85
+      ],
+      "target": [
+        -3.6600000000000006,
+        0.99,
+        -2.2
+      ],
+      "fov": 52,
+      "room": "great"
+    },
+    {
+      "file": "lot-wide-25ft.png",
+      "mode": "orbit",
+      "position": [
+        -0.5000000000000046,
+        11.113410883809726,
+        -47
+      ],
+      "target": [
+        -0.4,
+        -0.6000000000000032,
+        10.999999999999993
+      ],
+      "fov": 54.99999999999999,
+      "room": null,
+      "terrainYBelowCameraM": 3.493410883809724
+    }
+  ]
+}

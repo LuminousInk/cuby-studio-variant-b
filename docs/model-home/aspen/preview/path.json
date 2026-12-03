@@ -1,0 +1,48 @@
+{
+  "_comment": "Single source for the build cycle + flythrough. p = master progress 0..1. Units are feet. Frame: +x east (toward the 4-car garage), +z downhill (toward the deck and the sea), +y up. Orbit is circular at drone altitude; the sea is visible only when the camera is on the uphill (north, -z) side looking south, which happens mid-orbit.",
+  "center": [40, 0, 36],
+  "lookAt": [40, 6, 36],
+  "orbit": { "from": 0.03, "to": 0.66, "radiusStart": 150, "radius": 120, "altitudeStart": 45, "altitude": 25, "turns": 1, "startAzimuth": "south (deck side)", "endAzimuth": "south (deck side)" },
+  "hold": { "from": 0.66, "to": 0.76, "radiusEnd": 112, "altitudeEnd": 22, "note": "finished home seen from the deck side; the 6 s style cycle runs here" },
+  "styleCycle": { "order": ["farmhouse", "coastal", "midcentury"], "intervalMs": 6000, "crossfadeMs": 700 },
+  "autoplay": { "startDelayMs": 3000, "idleResumeMs": 3000, "durationSec": 54, "segments": [[0, 0.66, 26], [0.66, 0.76, 14], [0.76, 1.0, 14]], "segmentNote": "[from p, to p, seconds]: build+orbit 26 s, deck-side hold 14 s (two style changes visible), flythrough 14 s", "rule": "starts by itself 3 s after load; any user input stops it; after 3 s without input it resumes from the current position (restarts from 0 if it had finished)" },
+  "stages": [
+    { "id": "lot",    "label": "The lot",        "from": 0.00, "to": 0.05, "copy": ["CLEARED + STAKED", "A Palisades-style bluff lot, graded and ready."] },
+    { "id": "piles",  "label": "Helical piles",  "from": 0.05, "to": 0.14, "copy": ["HELICAL STEEL PILES", "Screwed into the earth: no concrete pour, minimal digging."] },
+    { "id": "frame",  "label": "Steel frame",    "from": 0.14, "to": 0.34, "copy": ["ALL-STEEL FRAME", "Non-combustible structure from the very first beam."] },
+    { "id": "rough",  "label": "Rough-ins",      "from": 0.30, "to": 0.37, "copy": ["ROUGH-INS", "Power, plumbing and HVAC routed through the frame."] },
+    { "id": "wrap",   "label": "Closed in",      "from": 0.34, "to": 0.42, "copy": ["WEATHER-TIGHT FAST", "Insulated panels close the house in within days."] },
+    { "id": "clad",   "label": "Finishes",       "from": 0.42, "to": 0.50, "copy": ["YOUR STYLE GOES ON", "Cladding, roofing and deck, in the look you choose."] },
+    { "id": "glass",  "label": "Glazing",        "from": 0.50, "to": 0.54, "copy": ["GLASS + DOORS", "Wide sliders open the great room to the deck."] },
+    { "id": "solar",  "label": "Solar",          "from": 0.54, "to": 0.62, "copy": ["SOLAR ON EVERY ROOF", "The last thing to go on, and the first to pay you back."] },
+    { "id": "done",   "label": "Move-in ready",  "from": 0.62, "to": 0.76, "copy": ["BUILT IN 30-60 DAYS", "From first pile to front door. Pick your style."] },
+    { "id": "inside", "label": "Step inside",    "from": 0.76, "to": 1.00, "copy": ["MAKE IT YOURS", "Style, palette, finishes and furniture, room by room."] }
+  ],
+  "flythrough": {
+    "from": 0.76, "to": 1.0,
+    "note": "Start outside on the deck side, glide through the great-room slider, pan to the kitchen, settle, then move to the living room framed with the room on the left two thirds and the slider on the right third.",
+    "keys": [
+      { "p": 0.76, "pos": [40, 22, 148], "look": [40, 6, 36], "beat": "hold end" },
+      { "p": 0.82, "pos": [41, 9, 84],   "look": [41, 6, 40], "beat": "approach the deck" },
+      { "p": 0.86, "pos": [41, 6, 47],   "look": [41, 5.5, 33], "beat": "at the slider" },
+      { "p": 0.90, "pos": [40, 5.6, 36], "look": [52, 4, 21],  "beat": "pan to the kitchen" },
+      { "p": 0.94, "pos": [37, 5.7, 34], "look": [53, 3.4, 22], "beat": "kitchen hold (island, style choosers)" },
+      { "p": 0.98, "pos": [24.5, 6.0, 26.5], "look": [60, 3.8, 33], "beat": "living room: room left 2/3, slider right 1/3, ocean through the glass" },
+      { "p": 1.00, "pos": [24.5, 6.0, 26.5], "look": [60, 3.8, 33], "beat": "hold" }
+    ]
+  },
+  "house": {
+    "_source": "A101-A105: overall 111'-9\" wide; garage 50'-6\" x 21'-11\"; great room 38'-9\"; deck 38'-9\" x 30'-6\" (1,181 SF); two lower suites 30'-10\" x 21'; ADU turned 20 degrees; roof tops +15'-7\", +14'-3\", garage +13'-0\"; lower floor -9'-2\". Schematic only: approximate positions read off A101.",
+    "volumes": [
+      { "id": "garage", "x": 60,  "z": 0,  "w": 51,   "d": 22,   "y0": 0,    "h": 13,    "role": "accent" },
+      { "id": "front",  "x": 30,  "z": 2,  "w": 30,   "d": 11,   "y0": 0,    "h": 14.25, "role": "wall" },
+      { "id": "great",  "x": 22,  "z": 13, "w": 38,   "d": 29,   "y0": 0,    "h": 15.6,  "role": "accent" },
+      { "id": "west",   "x": 0,   "z": 13, "w": 22,   "d": 40,   "y0": 0,    "h": 14.25, "role": "wall" },
+      { "id": "office", "x": 64.5, "z": 22, "w": 15.5, "d": 40,   "y0": 0,    "h": 13,    "role": "wall" },
+      { "id": "adu",    "x": -26,  "z": 6,  "w": 21.4, "d": 24.6, "y0": 0,    "h": 14.25, "role": "accent", "rotYDeg": -20 },
+      { "id": "lowA",   "x": 8,   "z": 52, "w": 30.8, "d": 21,   "y0": -9.2, "h": 8.5,   "role": "wall" },
+      { "id": "lowB",   "x": 46.6, "z": 52, "w": 30.8, "d": 21,   "y0": -9.2, "h": 8.5,   "role": "wall" }
+    ],
+    "deck": { "x": 22, "z": 42, "w": 38, "d": 30.5, "thickness": 0.7 }
+  }
+}
