@@ -15,8 +15,15 @@ node tools/aspen-master/qa/framediff.mjs <render-folder> "%04d.jpg"
 ```
 
 The pattern may be a printf sequence (`%04d.jpg`, read from frame 0 until a
-file is missing) or a glob (`*.jpg`, sorted naturally). The folder and pattern
-are both required.
+file is missing) or a glob (`*.jpg`, sorted by the numeric frame number in the
+filename). The folder and pattern are both required.
+
+Each output row is labelled with the real frame numbers parsed from the
+filenames (for example `0000` and `0390`), not with the list position. The
+`flag` column says `FLAG` when that pair's difference is greater than three
+times the median difference; the flagged pairs are listed again at the end.
+Missing folders and fewer than two matching frames print a clear error and exit
+non-zero.
 
 ## contact.mjs
 
@@ -31,6 +38,13 @@ node tools/aspen-master/qa/contact.mjs <render-folder> "%04d.jpg" 39 .qa-input/c
 
 Arguments: `[frame-folder] [frame-pattern] [every-N] [output.jpg]`.
 Defaults: `.qa-input`, `%04d.jpg`, `39`, `<frame-folder>/contact.jpg`.
+
+The pattern may be a printf sequence (`%04d.jpg`) or a glob (`*.jpg`). Matching
+files are sorted by their numeric frame number, written to a temporary concat
+list inside `.qa-input/`, and fed to ffmpeg with the concat demuxer. `every-N`
+(default 39) keeps every Nth frame. A missing or empty frame folder prints a
+clear error and exits non-zero; ffmpeg failures are reported instead of being
+left as unhandled exceptions.
 
 ## camcheck.mjs
 

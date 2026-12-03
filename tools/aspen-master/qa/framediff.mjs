@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
 
 const WIDTH = 160
 const HEIGHT = 90
@@ -12,18 +12,37 @@ function usage() {
   console.error('  pattern is a printf sequence (e.g. %04d.jpg) or a glob (e.g. *.jpg)')
 }
 
+function fail(message) {
+  console.error(`framediff.mjs: ${message}`)
+  process.exit(1)
+}
+
 function globToRegExp(pattern) {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&')
   return new RegExp('^' + escaped.replace(/\*/g, '.*').replace(/\?/g, '.') + '$')
 }
 
+function printfName(pattern, index) {
+  return pattern.replace(/%0?(\d*)d/, (_, width) => String(index).padStart(width ? Number(width) : 0, '0'))
+}
+
+function frameLabel(name) {
+  const base = basename(name)
+  const match = base.match(/\d+/)
+  return match ? match[0] : base
+}
+
+function frameNumber(name) {
+  const match = basename(name).match(/\d+/)
+  return match ? Number(match[0]) : Number.POSITIVE_INFINITY
+}
+
 function frameFiles(folder, pattern) {
-  const absolute = resolve(folder)
   if (pattern.includes('%')) {
     const files = []
     for (let i = 0; ; i++) {
-      const name = pattern.replace(/%0?(\d*)d/, (_, width) => String(i).padStart(width ? Number(width) : 0, '0'))
-      const path = join(absolute, name)
+      const name = printfName(pattern, i)
+      const path = join(folder, name)
       if (!existsSync(path)) break
       files.push(path)
     }
@@ -31,19 +50,24 @@ function frameFiles(folder, pattern) {
   }
 
   const matcher = globToRegExp(pattern)
-  return readdirSync(absolute)
+  return readdirSync(folder)
     .filter((name) => matcher.test(name))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map((name) => join(absolute, name))
+    .sort((a, b) => frameNumber(a) - frameNumber(b) || a.localeCompare(b, undefined, { numeric: true }))
+    .map((name) => join(folder, name))
 }
 
 function grayFrame(file) {
-  const raw = execFileSync(
-    'ffmpeg',
-    ['-v', 'error', '-i', file, '-vf', `scale=${WIDTH}:${HEIGHT},format=gray`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
-    { maxBuffer: PIXELS * 4 },
-  )
-  if (raw.length !== PIXELS) throw new Error(`Unexpected frame size for ${file}: ${raw.length} bytes`)
+  let raw
+  try {
+    raw = execFileSync(
+      'ffmpeg',
+      ['-v', 'error', '-i', file, '-vf', `scale=${WIDTH}:${HEIGHT},format=gray`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
+      { maxBuffer: PIXELS * 4 },
+    )
+  } catch (error) {
+    fail(`could not read frame ${file}: ${error.message}`)
+  }
+  if (raw.length !== PIXELS) fail(`unexpected frame size for ${file}: ${raw.length} bytes (expected ${PIXELS})`)
   return raw
 }
 
@@ -59,19 +83,22 @@ function median(values) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
 }
 
-const [folder, pattern] = process.argv.slice(2)
-if (!folder || !pattern) {
+const [folderArg, pattern] = process.argv.slice(2)
+if (!folderArg || !pattern) {
   usage()
   process.exit(2)
 }
 
+const folder = resolve(folderArg)
+if (!existsSync(folder)) fail(`frame folder not found: ${folder}`)
+if (!statSync(folder).isDirectory()) fail(`not a directory: ${folder}`)
+
 const files = frameFiles(folder, pattern)
 if (files.length < 2) {
-  console.error(`Need at least 2 frames, found ${files.length} matching "${pattern}" in ${folder}`)
-  process.exit(1)
+  fail(`need at least 2 frames, found ${files.length} matching "${pattern}" in ${folder}`)
 }
 
-console.log(`Frames: ${files.length} in ${resolve(folder)} (pattern ${pattern})`)
+console.log(`Frames: ${files.length} in ${folder} (pattern ${pattern})`)
 console.log(`Downscaled to ${WIDTH}x${HEIGHT} grayscale`)
 console.log('')
 console.log('pair  frame-a  frame-b  mean-abs-diff  flag')
@@ -91,7 +118,7 @@ for (let i = 0; i < differences.length; i++) {
   const diff = differences[i]
   const flag = diff > threshold ? 'FLAG' : ''
   console.log(
-    `${String(i + 1).padStart(4)}  ${String(i).padStart(7)}  ${String(i + 1).padStart(7)}  ${diff.toFixed(4).padStart(13)}  ${flag}`,
+    `${String(i + 1).padStart(4)}  ${frameLabel(files[i]).padStart(7)}  ${frameLabel(files[i + 1]).padStart(7)}  ${diff.toFixed(4).padStart(13)}  ${flag}`,
   )
 }
 
@@ -100,7 +127,11 @@ console.log(`Median: ${center.toFixed(4)}`)
 console.log(`Threshold (3x median): ${threshold.toFixed(4)}`)
 const flagged = differences.map((diff, i) => ({ diff, i })).filter(({ diff }) => diff > threshold)
 if (flagged.length) {
-  console.log(`Flagged: ${flagged.map(({ i, diff }) => `pair ${i + 1} (${diff.toFixed(4)})`).join(', ')}`)
+  console.log(
+    `Flagged: ${flagged
+      .map(({ i, diff }) => `pair ${frameLabel(files[i])}->${frameLabel(files[i + 1])} (${diff.toFixed(4)})`)
+      .join(', ')}`,
+  )
 } else {
   console.log('Flagged: none')
 }
