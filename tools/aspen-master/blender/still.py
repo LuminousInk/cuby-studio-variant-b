@@ -1,8 +1,22 @@
 # Render one still of the Aspen export in Blender Cycles, using the same camera pose as cam_path.json.
-# Run: blender -b --factory-startup --python tools/aspen-master/blender/still.py -- --glb <file> --frame N --out <png> [--res 1280 720] [--samples 64]
+# Run: blender -b --factory-startup --python tools/aspen-master/blender/still.py -- --glb <file> --cam <file> --frame N --out <png> [--res 1280 720] [--samples 64]
 # glTF is Y-up metres; Blender imports it Z-up (x, -z, y). Camera poses from cam_path.json are app coordinates (x, y, z).
-import bpy, json, math, sys, argparse, os
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import sys
+import time
+
+import bpy
 from mathutils import Vector
+
+# Blender executes a script passed to --python without adding its directory to sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+from site_detail import add_ocean, apply_site_materials
+from foliage import replace_scrub_cards
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 p = argparse.ArgumentParser()
@@ -16,22 +30,26 @@ p.add_argument("--device", default="CPU")
 p.add_argument("--hdr", default="")
 p.add_argument("--gpu", action="store_true", help="Intel Arc via oneAPI")
 p.add_argument("--ocean", action="store_true")
+p.add_argument("--foliage", action="store_true", help="Replace the export's hillside scrub cards")
+p.add_argument("--pbr", type=Path, help="Folder containing the ambientCG site materials")
 a = p.parse_args(argv)
 
+started = time.perf_counter()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(a.glb))
 
 def to_blender(x, y, z):
     return Vector((x, -z, y))
 
-cam_data = json.load(open(a.cam))
+with open(a.cam, encoding="utf-8") as camera_file:
+    cam_data = json.load(camera_file)
 pose = cam_data["frames"][a.frame]
 cam = bpy.data.cameras.new("Cam")
 cam.lens_unit = "FOV"
 cam.angle_y = math.radians(pose["fov"])
 cam.sensor_fit = "VERTICAL"
 cam.clip_start = 0.15
-cam.clip_end = 3000
+cam.clip_end = 42000 if a.ocean else 3000
 cam_obj = bpy.data.objects.new("Cam", cam)
 bpy.context.scene.collection.objects.link(cam_obj)
 bpy.context.scene.camera = cam_obj
@@ -50,7 +68,7 @@ az, el = math.radians(-36), math.radians(10)
 d = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
 sun.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
 
-# Sky: flat warm-blue world as a placeholder until the CC0 HDRI is added (P2).
+# Use the supplied HDRI or the existing flat world.
 world = bpy.data.worlds.new("World")
 bpy.context.scene.world = world
 world.use_nodes = True
@@ -66,18 +84,11 @@ else:
     bg.inputs[1].default_value = 1.0
 
 if a.ocean:
-    # Sea on the +Z side of the app (= -Y in Blender). Single plane at the app's sea level.
-    bpy.ops.mesh.primitive_plane_add(size=6000, location=(0, -(120.0), -2.6))
-    sea = bpy.context.active_object
-    sea.name = "Ocean"
-    m = bpy.data.materials.new("Sea")
-    m.use_nodes = True
-    pb = m.node_tree.nodes["Principled BSDF"]
-    pb.inputs["Base Color"].default_value = (0.02, 0.09, 0.16, 1)
-    pb.inputs["Roughness"].default_value = 0.04
-    pb.inputs["Coat Weight"].default_value = 0.0
-    pb.inputs["Specular IOR Level"].default_value = 0.6
-    sea.data.materials.append(m)
+    add_ocean(to_blender, pose["t"])
+if a.foliage:
+    replace_scrub_cards()
+if a.pbr:
+    apply_site_materials(a.pbr)
 
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
@@ -98,8 +109,8 @@ scene.render.resolution_x, scene.render.resolution_y = a.res
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = os.path.abspath(a.out)
-import time as _t
-_t0 = _t.time()
+render_started = time.perf_counter()
 bpy.ops.render.render(write_still=True)
-print("RENDER_SECONDS", round(_t.time() - _t0, 2), "device", scene.cycles.device, "samples", a.samples)
+print("RENDER_SECONDS", round(time.perf_counter() - render_started, 2), "device", scene.cycles.device, "samples", a.samples)
+print("TOTAL_SECONDS", round(time.perf_counter() - started, 2))
 print("WROTE", a.out)
