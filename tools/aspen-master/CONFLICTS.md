@@ -15,3 +15,15 @@
 | Output root | `$RENDERS=/home/user/renders` | `RENDERS=D:/renders` (D: has about 785 GB free; C: has 36 GB). The OneDrive-synced repo copy is avoided for the same reason: clone at `C:\Users\diazd\work\cuby-aspen-master`. |
 | Push rule | `tools/agents/COMMON.md` rule 5 and rule 6 say no GitHub push or publish | The handoff and the owner's instruction ask for code and docs pushed to a new branch, `aspen-master-local`, never `main`. The owner's instruction is followed. Renders, frames and MP4s are not committed. |
 | Shader warning | none | Chromium warns `THREE.WebGLProgram ... (709,11-73): warning X4008: floating point division by zero` on the first frame. Frames 390 and 779 showed no visible artifact. Logged here so it can be checked. |
+
+## Owner-confirmed defaults (2026-12-03)
+
+| Item | Default applied | Why and what was checked |
+| --- | --- | --- |
+| D1 Sea visibility | No sea in finished deck-side views (frames 0 and 779). Sea visible mid-orbit on the street side (frame 390). | Owner's V4 correction. The older brief asked for sea at frame 0; that is superseded. Frame 0 and 779 cameras face inland, so the sea is absent there. |
+| D2 Roof | `aspen.ts` as built (12 flat roof sections and one ADU shed roof) | The older master direction said one 8-degree monoslope. |
+| D3 Solar | Last 3 s of the build (23-26 s), after glazing | The older brief said no solar. |
+| D4 Setback | `aspen.ts` garage face, 12.1 m from the street edge | The older brief said 18.3 m. |
+| D5 Finish | Style A, Modern Farmhouse | The older brief said Coastal Modern. |
+| GLB ocean | The export does contain an `ocean` placeholder node (index 429). Blender replaces it with a flat surface at the app's sea level. | An earlier note said the GLB had no ocean. Corrected after checking the file. See `docs/aspen-master/SEA.md`. |
+| Higgsfield scripting | Manual, one job at a time, until the owner confirms the trial terms | The owner said scripting is allowed. The trial terms pasted by the owner say manual use only. |

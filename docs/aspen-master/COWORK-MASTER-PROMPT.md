@@ -6,12 +6,13 @@ Read all of this before you act. Work autonomously inside the rules. Stop only a
 A professional architectural build film of the existing Aspen home on a Palisades-style bluff lot, 26 seconds, one continuous camera orbit at 25 ft. While it orbits, the house is built: helical piles, steel frame, rough-ins, insulated wrap, cladding, glazing, and solar panels last. It ends on the deck side, finished. Step 1 is a Blender Cycles master built from the real Aspen geometry. Step 2 is a Higgsfield video pass on that master, only after step 1 passes gate G5. Target: a result a client would accept. Never call it "perfect" or "UE5 quality" without the gate numbers.
 
 ## 2. State (verify it; do not trust this section)
-- Repo: https://github.com/LuminousInk/cuby-studio-variant-b, branch `aspen-master-local`. Never push to `main`. Clone to `%USERPROFILE%\work\cuby-aspen-master` (outside OneDrive). Last pushed commit: 0f5f5f0. Run `git log` first; a later commit may exist.
+- Repo: https://github.com/LuminousInk/cuby-studio-variant-b, branch `aspen-master-local`. Never push to `main`. Clone to `%USERPROFILE%\work\cuby-aspen-master` (outside OneDrive). Start from the head of the branch (`git log -1`). Do not rely on a hard-coded hash. The branch carries Codex's pass 1 draft as commit "Aspen master: accept Codex draft" (unreviewed for gates).
 - In the repo: render harness (`tools/aspen-master/`: render.mjs with `--gpu`, gl-check.mjs, camera.mjs, cam_path.mjs, scene.mjs), Blender still harness (`tools/aspen-master/blender/still.py`), quality plan (`docs/aspen-master/QUALITY-PLAN.md`), specs (`docs/model-home/aspen/`), `TIMING.md`, `CONFLICTS.md`, briefs in `tools/agents/aspen-master-*.md`.
 - Not in git (too large, local only): exported models in `%USERPROFILE%\OneDrive\Desktop\Cuby Studio Workspace\cuby-studio-variant-b\docs\model-home\aspen\export\` (`aspen-house.glb` 4 MB, `aspen-house-furnished.glb` 38 MB, `aspen-with-site.glb` 63 MB; metres, +Y up; `EXPORT-REPORT.md` beside them). Clay anchors in `...\aspen\clay\`. Camera path `D:\renders\aspen-master\cam_path.json`: 780 frames, 30 fps, 13.846 deg/s, radius 38 m, height 7.6 m, target (0.1, 2.0, 3.6).
 - Tools: Blender 5.3 at `%ProgramFiles%\Blender Foundation\Blender 5.3\blender.exe` (headless: `blender -b --factory-startup --python <script> -- <args>`). Node 24, git, ffmpeg on PATH, Playwright Chromium. Intel Arc A750 (Cycles oneAPI was not faster in tests), Ryzen 5 3600.
 - Measured: Blender Cycles on CPU, about 21 s per 1280x720 frame at 32 samples.
-- Known gaps: (a) the GLB contains no ocean; the sea must be rebuilt from the app's sea level and coastline (`live/src/landscape/ocean.ts`, `coastalSite.ts`, `terrain.ts`); (b) foliage clumps read as dark smudges; (c) materials are flat app colours; (d) no construction choreography or flythrough in Blender yet. A Codex pass on sea, foliage and CC0 materials may exist on the PC but was not reviewed; treat it as a draft.
+- Codex pass 1 is committed on this branch (commit "Aspen: sea, foliage and CC0 materials, pass 1"). Read `docs/aspen-master/SEA.md`, `FOLIAGE.md`, `CREDITS.md`, and the review renders in `D:\renders\aspen-master\blender-quality-1\`.
+- Known gaps after pass 1: (a) sea: the GLB has an `ocean` placeholder node (index 429). Blender replaces it with a flat surface at the app's sea level (Y = -38.5 m) beyond the coastline (`live/src/landscape/ocean.ts`, `coastalSite.ts`, `terrain.ts`). Frame 390 shows it, but the water reads flat and grey: it needs a better shader (fresnel, sky reflection, wave detail); (b) foliage: 657 hillside cards are now 12 mixed sage, buckwheat and bunchgrass variants, but the inland hills are smooth and the mature tree canopies stay dark; (c) materials: CC0 Ground110, Concrete034 and Wood051 are on terrain, paving and deck, so check them in close crops; (d) no construction choreography or flythrough in Blender yet.
 
 ## 3. Specs (authoritative, in this order)
 1. `docs/model-home/aspen/STORYBOARD-V4-CORRECTIONS.md` (wins on conflicts)
@@ -35,8 +36,8 @@ Film rules:
 - The owner said scripting is allowed. The trial terms (as pasted by the owner) say manual use only, no scripted batching. Do not automate Higgsfield calls until the owner confirms which applies. Default: manual.
 - Report credits before and after each batch. Stop after three failed jobs in a row.
 
-## 5. Decisions (use the default; log each in `tools/aspen-master/CONFLICTS.md`)
-- D1 Sea: default = owner's V4 rule: no sea in finished views; sea visible mid-orbit on the street side. The older Blender brief asked for sea on the +Z side from the start camera. Ask the owner if the default fails G1.
+## 5. Decisions (the owner confirmed all five defaults on 2026-12-03; log each in `tools/aspen-master/CONFLICTS.md`)
+- D1 Sea: default = owner's V4 rule: no sea in finished views; sea visible mid-orbit on the street side. The older Blender brief asked for sea on the +Z side from the start camera. Confirmed by the owner: use this default. Only ask again if the default fails G1.
 - D2 Roof: `aspen.ts` as built. (The older master direction said one 8-degree monoslope.)
 - D3 Solar: last 3 s of the build (23-26 s), after glazing. (The older brief said no solar.)
 - D4 Setback: `aspen.ts` garage face, 12.1 m from the street edge. (The older brief said 18.3 m.)
