@@ -18,7 +18,8 @@ const contentTypes = {
   '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
 }
 const usage = `Usage: node tools/aspen-master/render.mjs [--frames a-b[,n,...]] [--width 2560] [--height 1440]
-       [--fps 30] [--out "$RENDERS/aspen-master/frames"] [--background]`
+       [--fps 30] [--out "$RENDERS/aspen-master/frames"] [--background] [--gpu]
+--gpu uses native GPU ANGLE (d3d11 on Windows) instead of the SwiftShader fallback. Default is unchanged.`
 
 function parseOptions() {
   const { values } = parseArgs({
@@ -29,6 +30,7 @@ function parseOptions() {
       fps: { type: 'string', default: String(FPS) },
       out: { type: 'string', default: join(renderRoot, 'frames') },
       background: { type: 'boolean' },
+      gpu: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -190,7 +192,7 @@ async function saveFrame(destination, jpeg) {
   }
 }
 
-async function render({ frames, width, height, out }) {
+async function render({ frames, width, height, out, gpu }) {
   const destination = (frame) => join(out, `${String(frame).padStart(4, '0')}.jpg`)
   const pending = frames.filter((frame) => !existsSync(destination(frame)))
   console.log(`${pending.length} frames to render at ${width}x${height}, ${frames.length - pending.length} existing`)
@@ -201,10 +203,12 @@ async function render({ frames, width, height, out }) {
   let browser
   try {
     const chromiumPath = '/opt/pw-browsers/chromium'
-    const executablePath = await access(chromiumPath).then(() => chromiumPath, () => undefined)
+    const executablePath = gpu ? undefined : await access(chromiumPath).then(() => chromiumPath, () => undefined)
     browser = await chromium.launch({
       executablePath,
-      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'],
+      args: gpu
+        ? ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist']
+        : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'],
     })
     const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' })
     await context.route('**/*', (route) => (
